@@ -525,9 +525,24 @@ fun Emitter.ilFuseConcatUnit(unit: *IlUnit): Unit {
 // (impl_specs/linear-il.md). One it cannot spell is an extractor bug, so it fails.
 fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, level: Int, measure: Bool): Unit {
     val unit: IlUnit = ilExtractUnit(info, body, file)
+    // The pass checks (`--verify-il`, src/linear/VerifyIl.kt): the form's own findings are
+    // taken as extracted, and each pass answers for any it adds.
+    var baseline: List<List<Str>> = List<List<Str>>()
+    if (ilVerify()) {
+        baseline = ilVerifyBaseline(*unit)
+    }
     this.ilFuseConcatUnit(unit)
+    if (ilVerify()) {
+        ilVerifyStage(*unit, *baseline, "the concat fusion")
+    }
     ilPromoteRefsUnit(unit, info.facts, *this.freshHandles)
+    if (ilVerify()) {
+        ilVerifyStage(*unit, *baseline, "the reference promotion")
+    }
     ilReuseUnit(unit, *this.pureCallees)
+    if (ilVerify()) {
+        ilVerifyStage(*unit, *baseline, "the pure-call reuse")
+    }
     val emitted: IlText = this.emitIlBodyText(unit, level)
     if (!emitted.ok) {
         val infoSymbolText: Str = info.symbol

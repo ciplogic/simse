@@ -6542,3 +6542,48 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `TypeInferCall.kt` are the *typing* twins, step 7 and 8's to retire. Verified: `bun
   tools/iterate.js --full` - **176/176**, then **176/176 with the walk on**, and both
   fixed points; the published bootstrap refreshed.
+
+- **A rewrite that breaks a body names itself** (step 4 of
+  `impl_specs/linear-form-plan.md`). Two layers, in `src/linear/VerifyIl.kt`. *Always on, at
+  emission*: the structural checks - every operand inside the table it indexes (a literal's
+  negative operand inside the pool too), the operand count against the signature row, a
+  call's argument count against its method record, every jump on a label the body defines. A
+  finding is a compiler bug and fails as `internal:`. *Under `--verify-il`*: after each
+  op-level pass - the concat fusion, the reference promotion, the pure-call reuse - a
+  must-defined analysis over the control flow is taken again, and a read that no write
+  reaches on every path, which the pass added, fails the transpile naming the pass.
+  **It is differential on purpose.** The language default-constructs a declared slot, so an
+  unwritten read is a value - the program's own, read on a path that never assigned
+  (`trim`'s `var out: Str`, returned empty when there is nothing to trim). The compiler's
+  own tree carries 11 bodies with such reads, 19 between them. Zero of them is not the
+  target; what is never right is a *pass* creating one. So the findings are taken on the
+  form as extracted and each pass answers for what it adds. **The analysis is the greatest
+  fixed point** - every block starts holding every slot and the joins only shrink. The first
+  draft iterated the other way, upward from nothing, which computes the *least* fixed point:
+  a slot defined before a loop and read inside it is self-justifying in the loop's
+  equations, and the least answer says "never written" - **11,006 false findings** on the
+  compiler's own tree. That was read for a day as a shape of the form, and an uncommitted
+  linear walk stood in for the analysis (vacuous: every typed slot carries a hoisted
+  `Declare`, and counting that a definition leaves nothing to find). **Seen catching a
+  broken pass, twice** - each mutation built by a healthy compiler and run on the corpus
+  case that pins the pass: the promotion dropping the handle's definition (`escape-params`:
+  3 findings, `first after the reference promotion`), and the fusion dropping the fused
+  concatenation (`strings`: 35 findings, `first after the concat fusion`) - each finding
+  reported once, exit 1 with `internal: the IL verifier found N problem(s) a pass created`;
+  the same two compilers without the flag transpile in silence. **And the walk found a real
+  one on the way**: `emitFunction` read `fnNameDiag` on the path that lowers a function as
+  a task, before the line that declares it, so `--diagnostics async` printed
+  `fn  lowers as a task` with no name (`stress/suspend`); the name is taken where it is
+  read. Measured: the compiler's own tree reports **0** over 1,949 bodies, at about a
+  second; the corpus **176/176** with the flag, at the same 16 s. **The flag joins the
+  commit loop**: `iterate --full`'s second pass runs `--for-walk --verify-il`, so every
+  rewrite from here - the temporaries' folding, the element in the loop variable, the
+  machine's out slot, `SpanOf` - is checked by the loop on the default path. Two lessons of
+  method, both from the mutations. A compiler with one mutated pass built the next mutation,
+  and the binary under test was itself miscompiled - blank report lines, from a compiler
+  whose own concatenations the broken fusion had dropped: restage from the published
+  bootstrap before each such build. And `git checkout` restores a file with CRLF, where an
+  edit script anchored on LF matches nothing; one that does not assert applies no mutation
+  at all, and the test then "passes" against the unmutated compiler. Verified: `bun
+  tools/iterate.js --full` - **176/176**, then **176/176 with the walk and the verifier
+  on**, and both fixed points; the published bootstrap refreshed.

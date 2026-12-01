@@ -366,6 +366,22 @@ the labels (an intersection at every join; an `Addr` that feeds an `Out` argumen
 the slot it addresses) reports `<slot> read before a write`, after every op-level pass in
 `emitBodyAt` and `dumpIl`, naming the pass. The flag joins the corpus's second pass.
 
+*Landed (2026-11-28) - with two changes from this default, both learned the hard way.*
+The checks are **differential**: the language default-constructs a declared slot, so an
+unwritten read is a value - the compiler's own tree carries 11 bodies with them (`trim`'s
+bare `var out: Str`, returned empty when there is nothing to trim) - and "zero" was the
+wrong target. The findings are taken on the form as extracted, each pass answers for what
+it adds, and a finding a pass added fails the transpile naming the pass. And the analysis
+is the **greatest** fixed point, every block starting full: iterated upward from nothing it
+computes the least one, which cannot justify a slot defined before a loop and read inside
+it - 11,006 false findings on the compiler's own tree, first read as the form's shape. Seen
+catching two deliberately broken passes (the promotion: 3 findings; the fusion: 35), each
+built by a healthy compiler; 0 reports on the tree and the corpus; about a second over
+1,949 bodies. The walk also found a real read-before-write in a trace line
+(`fn  lowers as a task`, no name). The dry run (`dumpIl`) verifies nothing: only the
+emitted path does. The flag runs in the commit loop's second pass beside `--for-walk`.
+The record is `impl_specs/capability-matrix.md`.
+
 *Accept:* zero reports on the corpus and the self-transpile. *Why here:* every later step
 is a rewrite, and this is what makes a rewrite that breaks a body name the pass that broke
 it - in the last stage a miscompile took the compiler itself down, and the only tool left

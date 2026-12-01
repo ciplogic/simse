@@ -259,7 +259,11 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
     // own (the file and socket steps).
     if (this.asyncFns.has(fn.name)) {
         if (diagOn("async")) {
-            diagTrace("async", `fn @fnNameDiag lowers as a task`)
+            // The name is taken here: `fnNameDiag` is declared further down, after this
+            // path has returned, so this line read the empty slot and printed no name.
+            // The IL verifier's walk found it (`--verify-il --diagnostics il`).
+            val asyncName: Str = fn.name
+            diagTrace("async", `fn @asyncName lowers as a task`)
         }
         this.emitTask(fn, decl, prototypeOnly, facts)
         return

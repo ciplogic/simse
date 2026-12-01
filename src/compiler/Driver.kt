@@ -307,6 +307,17 @@ fun main(args: List<Str>): Int {
                 epSetNoEscape(true)
             }
 
+            // The IL's pass verifier (src/linear/VerifyIl.kt, impl_specs/linear-form-plan.md
+            // step 4): after every op-level pass, a must-defined analysis over the control
+            // flow compares the body's unwritten reads with the form's own as extracted -
+            // and one a pass added fails the transpile, naming the pass. A broken body is
+            // the compiler's bug, never the program's. The structural checks (the operands
+            // against their roles, a call's arity against its record, jump labels) run
+            // without the flag, at emission.
+            "--verify-il" -> {
+                ilSetVerify(true)
+            }
+
             // The auto-borrow decision for every candidate, on stderr.
             "--showBorrow" -> {
                 bpSetShow(true)
@@ -370,7 +381,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 
@@ -697,6 +708,11 @@ fun main(args: List<Str>): Int {
     val emitted: Res<Str> = emitProgram(cgInputs, resourceStored)
     if (!emitted.isOk()) {
         eprintln(diagRender(emitted.Error))
+        return 1
+    }
+    if (ilVerifyReported()) {
+        val countText: Str = ilVerifyReports.toString()
+        eprintln(`internal: the IL verifier found @countText problem(s) a pass created (--verify-il, src/linear/VerifyIl.kt)`)
         return 1
     }
     if (semCheckTypes()) {

@@ -26,9 +26,9 @@
 //                 when the emission moved, the file is refreshed and the line says so
 //
 // `--full` is the commit loop: the release build, the corpus, the corpus once more with
-// `--for-walk` (what each program does; the walk changes the emission by design), the
-// bootstrap refresh (bun build.js --bootstrap) and the two-way fixed point
-// (bun tools/bootstrap.js).
+// `--for-walk` and `--verify-il` (what each program does; the walk changes the emission by
+// design, and the verifier fails a case whose IL a pass broke), the bootstrap refresh
+// (bun build.js --bootstrap) and the two-way fixed point (bun tools/bootstrap.js).
 //
 // Every spawned step's output is captured: a passing run prints one line per step and the
 // total, and a failing step's whole output. Corpus options are stress.js's: --simse,
@@ -146,7 +146,7 @@ public static class Program
             usage: dotnet run --project tools/iterate -- [options]
 
               --full            the commit loop: release build + corpus + corpus with --for-walk
-                                + bootstrap refresh + fixed point
+                                --verify-il + bootstrap refresh + fixed point
                                 (default: the fast loop - debug build + corpus + bootstrap in-sync check)
               --filter <text>   only stress cases whose path contains <text> (repeatable)
               --jobs <n>        stress cases to run at once (default: 16)
@@ -386,7 +386,7 @@ public static class Program
         public required Options Opts;
         public required string Work;
         // What every case is transpiled with, after its own `compiler-args` - the commit
-        // loop's second pass spells `--for-walk` here.
+        // loop's second pass spells `--for-walk` and `--verify-il` here.
         public List<string> ExtraCompilerArgs { get; init; } = new();
         // That pass changes the emission by design, so it compares what a program does and
         // leaves `expected.cpp.out` to the first.
@@ -890,9 +890,11 @@ public static class Program
         }
 
         // The walk step, the commit loop only: the whole corpus once more with `--for-walk`
-        // (impl_specs/for-walk.md), checking what each program does. The walk changes the
-        // emission by design, so no golden is compared here - the first pass did - and it
-        // writes its own work directory, so the two passes keep each other's files.
+        // (impl_specs/for-walk.md) and `--verify-il` (impl_specs/linear-form-plan.md, step
+        // 4), checking what each program does - and that no op-level pass broke a body's
+        // IL, which fails the transpile. The walk changes the emission by design, so no
+        // golden is compared here - the first pass did - and the pass writes its own work
+        // directory, so the two keep each other's files.
         if (opts.Full)
         {
             var walk = new CorpusBuild
@@ -903,7 +905,7 @@ public static class Program
                 Flags = flags,
                 Opts = opts,
                 Work = Path.Combine(Stress, ".work", "walk"),
-                ExtraCompilerArgs = new List<string> { "--for-walk" },
+                ExtraCompilerArgs = new List<string> { "--for-walk", "--verify-il" },
                 SkipEmissionGolden = true,
             };
             if (await RunCorpus(walk, cases) != 0)

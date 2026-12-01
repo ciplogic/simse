@@ -45,7 +45,8 @@
 //   --verbose         print the commands, and each program's output
 //   --compiler-arg <text>  one more argument for the *transpiler*, after the case's own
 //                     `compiler-args` (repeatable). The commit loop's second pass uses
-//                     `--for-walk`: the whole corpus once more with the walk on
+//                     `--for-walk` and `--verify-il`: the whole corpus once more with the
+//                     walk on and the IL verifier on
 //   --work-sub <name> write under `stress/.work/<name>/` instead of `stress/.work/`, so a
 //                     second pass does not overwrite the first one's files
 //   --no-emission-golden  do not compare `expected.cpp.out`: for a pass whose extra

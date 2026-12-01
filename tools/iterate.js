@@ -18,9 +18,10 @@
 //                 emission moved, the file is refreshed and the line says so
 //
 // `--full` is the commit loop: the release build, the corpus, the corpus once more with
-// `--for-walk` (what each program does - the walk changes the emission by design, so that
-// pass compares no golden), the bootstrap refresh and the two-way fixed point (including
-// the published file's own compile). Run it before committing; iterate with the fast loop.
+// `--for-walk` and `--verify-il` (what each program does - the walk changes the emission by
+// design, so that pass compares no golden - and that no op-level pass broke a body's IL),
+// the bootstrap refresh and the two-way fixed point (including the published file's own
+// compile). Run it before committing; iterate with the fast loop.
 //
 // Every step's output is captured: a passing run prints one line per step and the total, and
 // a failing step's whole output. `--quiet` prints only the total. All of this is JS on bun -
@@ -56,7 +57,7 @@ function usage() {
   console.log(`usage: bun tools/iterate.js [options]
 
   --full            the commit loop: release build + corpus + corpus with --for-walk
-                    + bootstrap refresh + fixed point
+                    --verify-il + bootstrap refresh + fixed point
                     (default: the fast loop - debug build + corpus + bootstrap in-sync check)
   --filter <text>   only stress cases whose path contains <text> (repeatable)
   --quiet           only the final line
@@ -139,11 +140,13 @@ async function jsLoop(raw) {
   }
 
   const filterArgs = opts.filters.flatMap((filter) => ["--filter", filter]);
-  // The walk step is the corpus with `--for-walk` (impl_specs/for-walk.md): what each
-  // program does, once more. It changes the emission by design, so it compares no golden -
-  // the pass before it did - and writes `stress/.work/walk/` to keep that pass's files.
-  const walkArgs = ["tools/stress.js", "--quiet", "--compiler-arg", "--for-walk", "--work-sub", "walk",
-    "--no-emission-golden", ...filterArgs];
+  // The walk step is the corpus with `--for-walk` (impl_specs/for-walk.md) and
+  // `--verify-il` (impl_specs/linear-form-plan.md, step 4): what each program does, once
+  // more, and that no op-level pass broke a body's IL. The walk changes the emission by
+  // design, so the pass compares no golden - the one before it did - and it writes
+  // `stress/.work/walk/` to keep that pass's files.
+  const walkArgs = ["tools/stress.js", "--quiet", "--compiler-arg", "--for-walk", "--compiler-arg", "--verify-il",
+    "--work-sub", "walk", "--no-emission-golden", ...filterArgs];
   const steps = opts.full
       ? [
         ["build", ["build.js", "--release", "--no-lto", "--quiet"]],

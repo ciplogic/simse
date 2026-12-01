@@ -31,9 +31,10 @@ string library, modules/packages and `simse.md` manifests, `main(args)`, resourc
 `@SmGen("native", ...)` on Windows), diagnostics with positions.
 
 Toolchain: `--showLinearRepresentation`, `--showAsync`, `--showBorrow`, `--showEscape`,
-`--no-concat`, `--no-borrow`, `--no-escape`, `--profile`, `--version`, the stress corpus, the
-bootstrap fixed point, and the iterate loop that runs them (`bun tools/iterate.js`, `--full`
-before committing).
+`--no-concat`, `--no-borrow`, `--no-escape`, `--no-check-types`, `--verify-il`, `--profile`,
+`--version`, the stress corpus, the bootstrap fixed point, and the iterate loop that runs
+them (`bun tools/iterate.js`, `--full` before committing - its second corpus pass runs with
+`--for-walk` and `--verify-il`).
 
 ## Deferred (specified or planned, not implemented)
 
@@ -103,6 +104,12 @@ before committing).
   the corpus and the self-transpile it reported nothing; step 1b flipped it: a comparison
   that fails is an error at the expression's own line, in the language's names
   (`stress/diagnostic-type-*` pins one per shape), and `--no-check-types` is the hatch.
+  Steps 2 to 4 are in: a report points at its own statement and a hello-world builds with
+  no warning; the IL says which arguments a callee writes (`IlMethod.writes`, the `Out`
+  role) and `&place` is the out argument for every callee, by signature; and under
+  `--verify-il` every op-level pass answers for any read it leaves without a write on some
+  path (`src/linear/VerifyIl.kt`) - the findings are the form's own as extracted, so a pass
+  is named only for what it adds.
 - The single amalgamated translation unit is 4.07 MB of C++ (118,039 lines, measured
   November 2026 - it was ~190 KB when this note was written); revisit if the compiler grows
   much.
