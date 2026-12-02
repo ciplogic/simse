@@ -482,32 +482,20 @@ struct Range_iterValues_yieldable {
 };
 
 Bool advance(Range_iterValues_yieldable* self) {
-    Bool _sm_base1, _sm_base3, _sm_expr2;
-    Int _sm_base2, _sm_base4, _sm_base5, _sm_base8, _sm_base9, _sm_base10, _sm_base11, _sm_expr1;
-    Range* _sm_base6, * _sm_base7;
-    _sm_base2 = self->branch;
-    _sm_base1 = _sm_base2 == -1;
-    if (_sm_base1) goto L2;
-    _sm_base4 = self->branch;
-    _sm_base3 = _sm_base4 == 1;
-    if (_sm_base3) goto LY1;
-    _sm_base6 = self->_sm_self;
-    _sm_base5 = _sm_base6->from;
-    self->i = _sm_base5;
+    Int _sm_expr1;
+    Bool _sm_expr2;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
+    self->i = self->_sm_self->from;
     L1:;
-    _sm_base7 = self->_sm_self;
-    _sm_expr1 = _sm_base7->to;
-    _sm_base8 = self->i;
-    _sm_expr2 = _sm_base8 <= _sm_expr1;
+    _sm_expr1 = self->_sm_self->to;
+    _sm_expr2 = self->i <= _sm_expr1;
     if (!(_sm_expr2)) goto L2;
-    _sm_base9 = self->i;
-    self->current = _sm_base9;
+    self->current = self->i;
     self->branch = 1;
     return true;
     LY1:;
-    _sm_base10 = self->i;
-    _sm_base11 = _sm_base10 + 1;
-    self->i = _sm_base11;
+    self->i = self->i + 1;
     goto L1;
     L2:;
     self->branch = -1;
@@ -565,35 +553,23 @@ struct Span_iterValues_yieldable {
 
 template <class T>
 Bool advance(Span_iterValues_yieldable<T>* self) {
-    Bool _sm_base1, _sm_base3, _sm_expr1;
-    Int _sm_base2, _sm_base4, _sm_base5, _sm_base7, _sm_base8, _sm_base10, _sm_base11, _sm_base12;
-    Span<T>* _sm_base6, * _sm_base9;
+    Int _sm_base5;
+    Bool _sm_expr1;
     T _sm_expr2;
-    _sm_base2 = self->branch;
-    _sm_base1 = _sm_base2 == -1;
-    if (_sm_base1) goto L2;
-    _sm_base4 = self->branch;
-    _sm_base3 = _sm_base4 == 1;
-    if (_sm_base3) goto LY1;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
     self->i = 0;
-    _sm_base6 = self->_sm_self;
-    _sm_base5 = size(_sm_base6);
+    _sm_base5 = size(self->_sm_self);
     self->len = _sm_base5;
     L1:;
-    _sm_base7 = self->i;
-    _sm_base8 = self->len;
-    _sm_expr1 = _sm_base7 < _sm_base8;
+    _sm_expr1 = self->i < self->len;
     if (!(_sm_expr1)) goto L2;
-    _sm_base9 = self->_sm_self;
-    _sm_base10 = self->i;
-    _sm_expr2 = get(_sm_base9, _sm_base10);
+    _sm_expr2 = get(self->_sm_self, self->i);
     self->current = _sm_expr2;
     self->branch = 1;
     return true;
     LY1:;
-    _sm_base11 = self->i;
-    _sm_base12 = _sm_base11 + 1;
-    self->i = _sm_base12;
+    self->i = self->i + 1;
     goto L1;
     L2:;
     self->branch = -1;
@@ -640,34 +616,22 @@ struct ns1_List_everyNth_yieldable {
 
 template <class T>
 Bool advance(ns1_List_everyNth_yieldable<T>* self) {
-    Bool _sm_base1, _sm_base3, _sm_expr2;
-    Int _sm_base2, _sm_base4, _sm_base6, _sm_base8, _sm_base9, _sm_base10, _sm_base11, _sm_expr1;
-    List<T>* _sm_base5, * _sm_base7;
+    Int _sm_expr1;
+    Bool _sm_expr2;
     T _sm_expr3;
-    _sm_base2 = self->branch;
-    _sm_base1 = _sm_base2 == -1;
-    if (_sm_base1) goto L2;
-    _sm_base4 = self->branch;
-    _sm_base3 = _sm_base4 == 1;
-    if (_sm_base3) goto LY1;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
     self->i = 0;
     L1:;
-    _sm_base5 = self->_sm_self;
-    _sm_expr1 = simse_lenOf((*_sm_base5));
-    _sm_base6 = self->i;
-    _sm_expr2 = _sm_base6 < _sm_expr1;
+    _sm_expr1 = simse_lenOf((*self->_sm_self));
+    _sm_expr2 = self->i < _sm_expr1;
     if (!(_sm_expr2)) goto L2;
-    _sm_base7 = self->_sm_self;
-    _sm_base8 = self->i;
-    _sm_expr3 = (*_sm_base7)[_sm_base8];
+    _sm_expr3 = (*self->_sm_self)[self->i];
     self->current = _sm_expr3;
     self->branch = 1;
     return true;
     LY1:;
-    _sm_base10 = self->i;
-    _sm_base11 = self->step;
-    _sm_base9 = _sm_base10 + _sm_base11;
-    self->i = _sm_base9;
+    self->i = self->i + self->step;
     goto L1;
     L2:;
     self->branch = -1;
@@ -695,36 +659,25 @@ struct ns1_everyOther_yieldable {
 };
 
 Bool advance(ns1_everyOther_yieldable* self) {
-    Bool _sm_base1, _sm_base3, _sm_expr1;
-    Int _sm_base2, _sm_base4, _sm_base5, _sm_base6, _sm_base7, _sm_base8, _sm_base9, _sm_base10,
-        _sm_expr2;
-    _sm_base2 = self->branch;
-    _sm_base1 = _sm_base2 == -1;
-    if (_sm_base1) goto L2;
-    _sm_base4 = self->branch;
-    _sm_base3 = _sm_base4 == 1;
-    if (_sm_base3) goto LY1;
+    Bool _sm_expr1;
+    Int _sm_expr2;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
     self->n = 10;
     self->i = 0;
     L1:;
-    _sm_base5 = self->i;
-    _sm_base6 = self->n;
-    _sm_expr1 = _sm_base5 < _sm_base6;
+    _sm_expr1 = self->i < self->n;
     if (!(_sm_expr1)) goto L2;
-    _sm_base7 = self->i;
-    _sm_expr2 = _sm_base7 % 2;
+    _sm_expr2 = self->i % 2;
     _sm_expr1 = _sm_expr2 == 0;
     if (_sm_expr1) goto L3;
     goto LY1;
     L3:;
-    _sm_base8 = self->i;
-    self->current = _sm_base8;
+    self->current = self->i;
     self->branch = 1;
     return true;
     LY1:;
-    _sm_base10 = self->i;
-    _sm_base9 = _sm_base10 + 1;
-    self->i = _sm_base9;
+    self->i = self->i + 1;
     goto L1;
     L2:;
     self->branch = -1;
@@ -748,27 +701,18 @@ struct ns1_countdown_yieldable {
 };
 
 Bool advance(ns1_countdown_yieldable* self) {
-    Bool _sm_base1, _sm_base3, _sm_expr1;
-    Int _sm_base2, _sm_base4, _sm_base5, _sm_base6, _sm_base7, _sm_base8;
-    _sm_base2 = self->branch;
-    _sm_base1 = _sm_base2 == -1;
-    if (_sm_base1) goto L2;
-    _sm_base4 = self->branch;
-    _sm_base3 = _sm_base4 == 1;
-    if (_sm_base3) goto LY1;
+    Bool _sm_expr1;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
     self->value = 3;
     L1:;
-    _sm_base5 = self->value;
-    _sm_expr1 = _sm_base5 > 0;
+    _sm_expr1 = self->value > 0;
     if (!(_sm_expr1)) goto L2;
-    _sm_base6 = self->value;
-    self->current = _sm_base6;
+    self->current = self->value;
     self->branch = 1;
     return true;
     LY1:;
-    _sm_base8 = self->value;
-    _sm_base7 = _sm_base8 - 1;
-    self->value = _sm_base7;
+    self->value = self->value - 1;
     goto L1;
     L2:;
     self->branch = -1;
@@ -795,37 +739,25 @@ struct ns1_shadowing_yieldable {
 };
 
 Bool advance(ns1_shadowing_yieldable* self) {
-    Bool _sm_base1, _sm_base3, _sm_expr1;
-    Int _sm_base2, _sm_base4, _sm_base5, _sm_base6, _sm_base7, _sm_base8, _sm_base9, _sm_base10,
-        _sm_base11, _sm_expr2, _sm_expr3, _sm_expr4;
-    _sm_base2 = self->branch;
-    _sm_base1 = _sm_base2 == -1;
-    if (_sm_base1) goto L2;
-    _sm_base4 = self->branch;
-    _sm_base3 = _sm_base4 == 1;
-    if (_sm_base3) goto LY1;
+    Bool _sm_expr1;
+    Int _sm_expr2, _sm_expr3, _sm_expr4;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
     self->_sm_current_2 = 10;
     self->_sm_f_advance = 1;
     self->_sm_branch_2 = 2;
     self->value = 3;
     L1:;
-    _sm_base5 = self->value;
-    _sm_expr1 = _sm_base5 > 0;
+    _sm_expr1 = self->value > 0;
     if (!(_sm_expr1)) goto L2;
-    _sm_base6 = self->_sm_current_2;
-    _sm_base7 = self->_sm_f_advance;
-    _sm_expr2 = _sm_base6 + _sm_base7;
-    _sm_base8 = self->_sm_branch_2;
-    _sm_expr3 = _sm_expr2 + _sm_base8;
-    _sm_base9 = self->value;
-    _sm_expr4 = _sm_expr3 + _sm_base9;
+    _sm_expr2 = self->_sm_current_2 + self->_sm_f_advance;
+    _sm_expr3 = _sm_expr2 + self->_sm_branch_2;
+    _sm_expr4 = _sm_expr3 + self->value;
     self->current = _sm_expr4;
     self->branch = 1;
     return true;
     LY1:;
-    _sm_base11 = self->value;
-    _sm_base10 = _sm_base11 - 1;
-    self->value = _sm_base10;
+    self->value = self->value - 1;
     goto L1;
     L2:;
     self->branch = -1;
@@ -857,28 +789,21 @@ Int size(Span<T>* self) {
 }
 template <class T>
 T at(Span<T>* self, Int index) {
-    T* _sm_base1;
     T _sm_expr1;
-    _sm_base1 = self->ptr;
-    _sm_expr1 = _sm_base1[index];
+    _sm_expr1 = self->ptr[index];
     return _sm_expr1;
 }
 template <class T>
 T get(Span<T>* self, Int index) {
-    T* _sm_base1;
     T _sm_expr1;
-    _sm_base1 = self->ptr;
-    _sm_expr1 = _sm_base1[index];
+    _sm_expr1 = self->ptr[index];
     return _sm_expr1;
 }
 template <class T>
 void set(Span<T>* self, Int index, T value) {
-    T* _sm_base1;
-    _sm_base1 = self->ptr;
-    _sm_base1[index] = value;
+    self->ptr[index] = value;
 }
 Str substr(Span<Char>* self, Int from, Int count) {
-    Char* _sm_base1;
     Int len, begin, take;
     Bool _sm_expr1;
     len = size(self);
@@ -911,8 +836,7 @@ Str substr(Span<Char>* self, Int from, Int count) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_base1 = self->ptr;
-    simse_str_setBytes(out, _sm_base1, begin, take);
+    simse_str_setBytes(out, self->ptr, begin, take);
     L9:;
     return out;
 }
@@ -924,8 +848,7 @@ Str toString(Span<Char>* self) {
     return _sm_expr2;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base2, * _sm_base4, * _sm_base5;
-    Int _sm_base3, _sm_base6, _sm_expr1, _sm_expr2, _sm_diff_2, diff;
+    Int _sm_expr1, _sm_expr2, _sm_diff_2, diff;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
     _sm_expr2 = other.len;
@@ -933,10 +856,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    _sm_base1 = self->ptr;
-    _sm_base2 = other.ptr;
-    _sm_base3 = self->len;
-    _sm_diff_2 = simse_mem_compare(_sm_base1, 0, _sm_base2, 0, _sm_base3);
+    _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
     _sm_expr3 = _sm_diff_2 != 0;
     if (_sm_expr3) goto L3;
     goto L4;
@@ -954,10 +874,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     _sm_expr1 = -1;
     return _sm_expr1;
     L2:;
-    _sm_base4 = self->ptr;
-    _sm_base5 = other.ptr;
-    _sm_base6 = other.len;
-    diff = simse_mem_compare(_sm_base4, 0, _sm_base5, 0, _sm_base6);
+    diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
     _sm_expr3 = diff != 0;
     if (_sm_expr3) goto L7;
     goto L8;
@@ -967,8 +884,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base2;
-    Int _sm_base3, _sm_expr1, _sm_expr2;
+    Int _sm_expr1, _sm_expr2;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
     _sm_expr2 = other.len;
@@ -978,22 +894,16 @@ Bool equals(Span<Char>* self, Span<Char> other) {
     L1:;
     return false;
     L2:;
-    _sm_base1 = self->ptr;
-    _sm_base2 = other.ptr;
-    _sm_base3 = self->len;
-    _sm_expr1 = simse_mem_compare(_sm_base1, 0, _sm_base2, 0, _sm_base3);
+    _sm_expr1 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
     _sm_expr3 = _sm_expr1 == 0;
     return _sm_expr3;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base4, * _sm_expr5;
-    Int _sm_base2, _sm_base5, _sm_expr1, at, _sm_expr4;
-    Str* _sm_base3;
+    Int _sm_expr1, at, _sm_expr4;
     Bool _sm_expr2;
+    Char* _sm_expr5;
     Str result;
-    _sm_base1 = self->ptr;
-    _sm_base2 = self->len;
-    simse_str_setBytes(result, _sm_base1, 0, _sm_base2);
+    simse_str_setBytes(result, self->ptr, 0, self->len);
     _sm_expr1 = other.len;
     _sm_expr2 = _sm_expr1 > 0;
     if (_sm_expr2) goto L1;
@@ -1003,11 +913,8 @@ Str plus(Span<Char>* self, Span<Char> other) {
     _sm_expr1 = other.len;
     _sm_expr4 = at + _sm_expr1;
     simse_str_resize(result, _sm_expr4);
-    _sm_base3 = &result;
-    _sm_expr5 = simse_str_data(_sm_base3);
-    _sm_base4 = other.ptr;
-    _sm_base5 = other.len;
-    simse_mem_copy(_sm_expr5, at, _sm_base4, 0, _sm_base5);
+    _sm_expr5 = simse_str_data(&result);
+    simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
     L2:;
     return result;
 }
@@ -1183,7 +1090,6 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[11];
 }
 Str substr(Str* self, Int start, Int len) {
-    Str* _sm_base1;
     Int begin, _sm_expr2, count;
     Bool _sm_expr1;
     Char* _sm_expr8;
@@ -1218,26 +1124,22 @@ Str substr(Str* self, Int start, Int len) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_base1 = self;
-    _sm_expr8 = simse_str_data(_sm_base1);
+    _sm_expr8 = simse_str_data(self);
     simse_str_setBytes(out, _sm_expr8, begin, count);
     L9:;
     return out;
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 Str intToStr(Int64 value) {
-    Str* _sm_base1;
-    Char _sm_base2, ch;
     Int64 rest, _sm_expr4;
     Bool _sm_expr1;
     Str reversed, out;
     Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
+    Char ch;
     Span<Char> _sm_span4;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1276,13 +1178,11 @@ Str intToStr(Int64 value) {
     L8:;
     _sm_expr5 = simse_lenOf(reversed);
     i = _sm_expr5 - 1;
-    _sm_base1 = &reversed;
-    _sm_span4 = simse_spanOfStr(_sm_base1);
+    _sm_span4 = simse_spanOfStr(&reversed);
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
-    _sm_base2 = get(simse_addressOf(_sm_span4), i);
-    simse_str_append(out, _sm_base2);
+    simse_str_append(out, get(simse_addressOf(_sm_span4), i));
     i = i - 1;
     goto L9;
     L10:;
@@ -1344,7 +1244,6 @@ void ns1_pick(Opt<Int>* _sm_out, Int i) {
 }
 // stress/machines/src/main.kt
 void ns1_parse(Res<Str>* _sm_out, Int n) {
-    Str* _sm_base1;
     Str _sm_base2;
     Bool _sm_expr1;
     Res<Str> _sm_expr2;
@@ -1353,8 +1252,7 @@ void ns1_parse(Res<Str>* _sm_out, Int n) {
     goto L2;
     L1:;
     _sm_base2 = __sm_stringTable[7];
-    _sm_base1 = &_sm_base2;
-    _sm_expr2 = simse_resErr<Str>(_sm_base1);
+    _sm_expr2 = simse_resErr<Str>(&_sm_base2);
     *_sm_out = _sm_expr2;
     return;
     L2:;
@@ -1405,7 +1303,6 @@ Int ns1_countUntil(List<Str>* names) {
 }
 // stress/machines/src/main.kt
 Int ns1_partFlatBlocks() {
-    List<Str>* _sm_base1;
     Opt<Int> _sm_expr1, _sm_expr4;
     Int _sm_expr2, _sm_expr3, _sm_expr7, _sm_expr9;
     Bool _sm_expr5;
@@ -1427,8 +1324,7 @@ Int ns1_partFlatBlocks() {
     simse_list_append(names, __sm_stringTable[18]);
     simse_list_append(names, __sm_stringTable[19]);
     simse_list_append(names, __sm_stringTable[20]);
-    _sm_base1 = &names;
-    _sm_expr9 = ns1_countUntil(_sm_base1);
+    _sm_expr9 = ns1_countUntil(&names);
     simse_println((_sm_expr9), stdout);
     return 0;
 }
@@ -1532,7 +1428,6 @@ ns1_shadowing_yieldable ns1_shadowing() {
 // stress/machines/src/main.kt
 Int ns1_partYield() {
     Char* __sm_catP;
-    Int* _sm_base1, * _sm_base2;
     ns1_everyOther_yieldable evens, _sm_expr10, _sm_for4, _sm_expr13, _sm_for5, _sm_expr19, _sm_for6;
     Bool _sm_expr1, _sm_expr5;
     Str _sm_expr2, _sm_expr4, _sm_expr6, _sm_expr9, _sm_expr12, _sm_expr15, _sm_expr16, _sm_expr17,
@@ -1545,8 +1440,7 @@ Int ns1_partYield() {
     L1:;
     _sm_expr1 = advance(&evens);
     if (!(_sm_expr1)) goto L2;
-    _sm_base1 = simse_addressOf(evens.current);
-    _sm_expr2 = toString(_sm_base1);
+    _sm_expr2 = toString((simse_addressOf(evens.current)));
     simse_println((_sm_expr2), stdout);
     goto L1;
     L2:;
@@ -1555,8 +1449,7 @@ Int ns1_partYield() {
     L3:;
     _sm_expr1 = advance(&down);
     if (!(_sm_expr1)) goto L4;
-    _sm_base2 = simse_addressOf(down.current);
-    _sm_expr4 = toString(_sm_base2);
+    _sm_expr4 = toString((simse_addressOf(down.current)));
     simse_println((_sm_expr4), stdout);
     goto L3;
     L4:;

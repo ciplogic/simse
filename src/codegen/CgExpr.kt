@@ -472,6 +472,18 @@ fun Emitter.memberCallReturn(callee: *AstXmlNode): AstXmlNode {
 }
 
 fun Emitter.inferType(e: *AstXmlNode): AstXmlNode {
+    // An expression inlined for a typed slot (`ilFolded`) is that slot: its declared type
+    // is the answer, before any arm below derives one (`IlSlotType`).
+    if (ilStampTypes != null && xmlAttr(e, AstNodeAttributeKind.IlSlotType) != "") {
+        // Through a local: a member call on a file-level `*List` takes the variable's
+        // address for its receiver, and the C++ refuses it (limitations.md, "a member call
+        // on a file-level pointer").
+        val types: *List<AstXmlNode> = ilStampTypes
+        val found: Opt<Int> = xmlAttr(e, AstNodeAttributeKind.IlSlotType).toInt()
+        if (found.hasValue() && found.value() >= 0 && found.value() < types.size()) {
+            return (*types)[found.value()]
+        }
+    }
     val kind: AstNodeCategory = xmlKind(e)
     when (kind) {
         AstNodeCategory.ExprIntLit -> {
@@ -681,8 +693,23 @@ fun Emitter.inferType(e: *AstXmlNode): AstXmlNode {
             return node
         }
 
-        AstNodeCategory.ExprCopy, AstNodeCategory.ExprUnary -> {
+        AstNodeCategory.ExprUnary -> {
             return this.inferType(xmlChildPtr(e, AstNodeKind.Operand))
+        }
+
+        AstNodeCategory.ExprCopy -> {
+            // `copy(x)` is the *value*: the pointee of a handle, the operand itself
+            // otherwise - the type pass's rule (`SemInfer.infer`). This arm answered the
+            // operand's type, so a `copy` of a `*Str` read as the pointer: unseen while
+            // every operand was a named slot (whose type came from the frame), and wrong
+            // the moment one was inlined (impl_specs/linear-form-plan.md, step 5).
+            val operandType: AstXmlNode = this.inferType(xmlChildPtr(e, AstNodeKind.Operand))
+            if (xmlKind(operandType) == AstNodeCategory.TypePointer
+                || xmlKind(operandType) == AstNodeCategory.TypeReference
+            ) {
+                return semReRole(xmlChild(operandType, AstNodeKind.Inner), AstNodeKind.Type)
+            }
+            return operandType
         }
 
         AstNodeCategory.ExprBinary -> {

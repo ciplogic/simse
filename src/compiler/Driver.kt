@@ -710,6 +710,12 @@ fun main(args: List<Str>): Int {
         eprintln(diagRender(emitted.Error))
         return 1
     }
+    if (diagOn("il")) {
+        // The typed fold's measurement (impl_specs/linear-form-plan.md, step 5).
+        val singleText: Str = ilTypedSingleUse.toString()
+        val foldedText: Str = ilTypedFolded.toString()
+        diagTrace("il", `typed single-use temporaries: @singleText, inlined at their use: @foldedText`)
+    }
     if (ilVerifyReported()) {
         val countText: Str = ilVerifyReports.toString()
         eprintln(`internal: the IL verifier found @countText problem(s) a pass created (--verify-il, src/linear/VerifyIl.kt)`)

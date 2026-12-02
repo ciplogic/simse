@@ -576,10 +576,8 @@ Res<T> simse_resErr(Str* message) {
 void initByValue(Str* self) {
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/borrow-provenance/src/main.kt
@@ -637,30 +635,24 @@ Int ns1_stain(Str label) {
 // stress/borrow-provenance/src/main.kt
 int main() {
     simse_initStatics();
-    Str* _sm_base1, * _sm_base4;
     Str _sm_base2, mark, spot;
-    List<Str>* _sm_base3, * _sm_base5;
     List<Str> _sm_expr1;
     ns1_Tray tray;
     Int _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6;
     _sm_expr1 = List<Str>();
     tray = ns1_Tray{__sm_stringTable[3], _sm_expr1};
     _sm_base2 = __sm_stringTable[0];
-    _sm_base1 = &_sm_base2;
-    _sm_expr2 = ns1_restock(simse_addressOf(tray), _sm_base1);
+    _sm_expr2 = ns1_restock(simse_addressOf(tray), &_sm_base2);
     simse_println((_sm_expr2), stdout);
-    _sm_base3 = simse_addressOf(tray.items);
-    _sm_expr3 = simse_lenOf((*_sm_base3));
+    _sm_expr3 = simse_lenOf((*(simse_addressOf(tray.items))));
     simse_println((_sm_expr3), stdout);
     mark = __sm_stringTable[1];
-    _sm_base4 = &mark;
-    _sm_expr4 = ns1_tally(_sm_base4);
+    _sm_expr4 = ns1_tally(&mark);
     simse_println((_sm_expr4), stdout);
     spot = __sm_stringTable[2];
     _sm_expr5 = ns1_stain(spot);
     simse_println((_sm_expr5), stdout);
-    _sm_base5 = &ns1_pool;
-    _sm_expr6 = simse_lenOf((*_sm_base5));
+    _sm_expr6 = simse_lenOf((*(&ns1_pool)));
     simse_println((_sm_expr6), stdout);
     return 0;
 }

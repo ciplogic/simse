@@ -41,6 +41,10 @@ fun Emitter.ilOpOperand(operands: *List<Int>, index: Int): Int {
 // The position attributes of the op being emitted: what every reconstructed node carries,
 // so `fail` reports the statement the spelling stood on instead of falling back to the
 // declaration (`impl_specs/linear-form-plan.md`, step 2). Empty between ops.
+// The type nodes of the body being emitted (`IlBody.typeNodes`), for the `IlSlotType`
+// stamp an inlined expression carries: null between bodies.
+var ilStampTypes: *List<AstXmlNode> = null
+
 fun Emitter.ilPosAttrs(): List<AstNodeAttribute> {
     var attrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
     if (this.ilAtLine > 0) {
@@ -119,15 +123,221 @@ fun Emitter.ilAnalyze(il: *IlBody, frame: *IlFrame): Unit {
             }
         }
     }
+    this.ilDecideTypedFolds(il, frame)
 }
 
-// Whether a value is inlined at its use: an untyped temp with exactly one definition and
-// one use (`auto x;` is not a declaration, so it cannot be declared), and - the typed
-// exceptions - a placeholder whose single definition *is* its spelling: a null the
-// position typed (`RawPtr != RawPtr`, `Ui(null, ...)`) and a static name (`sort(names,
+// The op kinds whose result is a value with no effect of its own: a read, a copy, an
+// address, an arithmetic operation. A call is not one - its result stays declared - and
+// neither is a `Cast`, which rebuilds as no expression.
+fun ilFoldPureKind(kind: IlOpKind): Bool {
+    when (kind) {
+        IlOpKind.GetField, IlOpKind.GetIndex, IlOpKind.GetStatic, IlOpKind.GetStaticAddr,
+        IlOpKind.SetVar, IlOpKind.CopyValue, IlOpKind.BinaryOp, IlOpKind.UnaryOp,
+        IlOpKind.Addr, IlOpKind.FieldAddr, IlOpKind.IndexAddr, IlOpKind.Deref, IlOpKind.Box -> {
+            return true
+        }
+    }
+    return false
+}
+
+fun ilListHasInt(list: *List<Int>, wanted: Int): Bool {
+    for (item in list) {
+        if (item == wanted) {
+            return true
+        }
+    }
+    return false
+}
+
+// Over the whole program: the typed single-use temporaries, and how many of them are
+// inlined at their use (the measurement of impl_specs/linear-form-plan.md, step 5).
+var ilTypedSingleUse: Int = 0
+var ilTypedFolded: Int = 0
+
+// Whether the typed temporary `slot`, defined once by the op `def`, is inlined at its
+// single read (impl_specs/linear-form-plan.md, step 5). An untyped temporary has no
+// storage and must fold; a typed one has a slot, so inlining it *moves an evaluation*
+// from the definition to the use, and that is sound only under all of these:
+//
+// - the definition is a value with no effect of its own (`ilFoldPureKind`);
+// - the temporary is a scalar or a handle (`ilIsScalarOrHandle`). A record's copy stays a
+//   named object. Inlined, `_sm_base14 = (_sm_span5.ptr[c]); _sm_w_2 = _sm_base14.to` -
+//   two loads of the element - made MSVC schedule bench `graph`'s BFS loop 15% slower on
+//   this machine's fast cores, and no different on its slow ones; putting the three record
+//   copies of that loop back alone restored the row, and the scalar and handle temporaries
+//   of the same loop measured free. One benchmark, so the narrower rule is the one kept
+//   (impl_specs/linear-form-plan.md, step 5);
+// - between the definition and the read there is nothing but other such definitions, and
+//   a `Declare`: no label (the same run of straight-line code), no call, no store, no
+//   jump - so nothing runs that could change what the definition reads;
+// - none of those definitions writes a slot the definition reads (it read the earlier
+//   value, and would read the later one at the use);
+// - the read is a read. An argument the callee fills (`Out`) is the slot's storage, not
+//   its value, and so is the address of it: an `Addr`, or a `Deref` over a value - the
+//   two spell `&slot` - and a value used as the place a store writes through.
+//
+// The two typed exceptions that always folded are the first case: a null the position
+// typed, and a static name.
+fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int): Bool {
+    val kind: IlVarKind = il.vars[slot].kind
+    if (kind != IlVarKind.Temp && kind != IlVarKind.Expression) {
+        return false
+    }
+    if (this.ilIntAt(frame.defineCount, slot, 0) != 1 || this.ilIntAt(frame.useCount, slot, 0) != 1) {
+        return false
+    }
+    if (def < 0 || def >= il.ops.size()) {
+        return false
+    }
+    val defOp: *IlOp = *il.ops[def]
+    if (this.ilConstructsClosure(defOp, il)) {
+        return false
+    }
+    if (defOp.kind == IlOpKind.SetVar_Null || defOp.kind == IlOpKind.GetStatic) {
+        return true
+    }
+    if (!ilFoldPureKind(defOp.kind)) {
+        return false
+    }
+    if (!ilIsScalarOrHandle(*ilVarType(il, slot))) {
+        return false // a record's copy stays a named object
+    }
+    var reads: List<Int> = List<Int>()
+    ilVerifyReads(il, defOp, *reads)
+    var use: Int = -1
+    var i: Int = def + 1
+    while (i < il.ops.size()) {
+        val op: *IlOp = *il.ops[i]
+        if (ilOpReadsSlot(il, op, slot)) {
+            use = i
+            break
+        }
+        if (op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit) {
+            i++
+            continue
+        }
+        if (!ilWritesDestination(op.kind) || !ilFoldPureKind(op.kind)) {
+            return false
+        }
+        val other: Int = ilOperandAt(op.operands, 0)
+        if (other >= 0 && other < il.vars.size() && ilListHasInt(*reads, other)) {
+            return false
+        }
+        i++
+    }
+    if (use < 0) {
+        return false // the one read is not after the definition
+    }
+    val useOp: *IlOp = *il.ops[use]
+    val handle: Bool = ilIsHandleType(ilVarType(il, slot))
+    // The slot is what the op addresses or writes through only where it is the operand
+    // such an op takes that from: `Addr`'s and `Deref`'s source, and operand 0 of a
+    // `Store`, a `SetField` or a `SetIndex`. In any other position it is the op's value.
+    val atZero: Bool = useOp.operands.size() > 0 && useOp.operands[0] == slot
+    if (useOp.kind == IlOpKind.Addr) {
+        return false // `&slot`: the address of the temporary, not its value
+    }
+    if (!handle) {
+        if (useOp.kind == IlOpKind.Deref) {
+            return false // `&slot` again: the conversion's spelling of it over a value
+        }
+        if (atZero && (useOp.kind == IlOpKind.Store || useOp.kind == IlOpKind.SetField
+                || useOp.kind == IlOpKind.SetIndex)
+        ) {
+            return false // a value used as the place a store writes through
+        }
+    }
+    return true
+}
+
+// After the counts, two questions. First, with the ops alone: is the temporary a pure
+// definition nothing comes between (`ilTypedTempFolds`)? Every slot a writing op defines
+// is asked once.
+fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
+    var i: Int = 0
+    while (i < il.ops.size()) {
+        val op: IlOp = *il.ops[i]
+        if (ilWritesDestination(op.kind)) {
+            val slot: Int = ilOperandAt(op.operands, 0)
+            if (slot >= 0 && slot < il.vars.size() && !frame.typedFold.has(slot)) {
+                frame.typedFold.insert(slot, this.ilTypedTempFolds(il, frame, slot, i))
+            }
+        }
+        i++
+    }
+    // Second, with the expression built: does it have the slot's type (`ilFoldTypeAgrees`)?
+    // Asked after the first pass, because a built expression embeds the other temporaries
+    // the first pass decided.
+    for (key in frame.typedFold.keys()) {
+        val slot: Int = key
+        if (xmlIsEmpty(ilVarType(il, slot))
+            || (il.vars[slot].kind != IlVarKind.Temp && il.vars[slot].kind != IlVarKind.Expression)
+            || this.ilIntAt(frame.defineCount, slot, 0) != 1
+            || this.ilIntAt(frame.useCount, slot, 0) != 1
+        ) {
+            continue
+        }
+        ilTypedSingleUse++
+        val decided: *Bool = frame.typedFold.getPtr(slot)
+        if (decided == null || !(*decided)) {
+            continue
+        }
+        if (this.ilFoldTypeAgrees(il, frame, slot, this.ilIntAt(frame.defOp, slot, -1))) {
+            ilTypedFolded++
+        } else {
+            frame.typedFold.insert(slot, false)
+        }
+    }
+}
+
+// The second question: the expression a slot's definition rebuilds to must *be* the slot.
+// A slot is declared with a type, and everything downstream of it - the spellings that
+// decide `.` or `->` and `.get()` or `*`, the conversions the definition applied, the C++
+// overload set a call resolves against - read that type. Inlined, the expression is spelled
+// where nothing knows it, so it is inlined only where it already has it:
+//
+// - a `SetVar` from a **literal** never folds. A literal has a type of its own - a pool
+//   entry is a view, an integer literal is 32-bit - and a call would resolve against that
+//   one: `f(t)` with `t: Int64` and `f(5)` are different overloads.
+// - where the emitter's own inference over the rebuilt expression answers a type, it must
+//   be the slot's: the temp declared `*Base` over a derived value keeps the `reinterpret_cast`
+//   its definition applied. Where it answers nothing, the slot's type travels with the
+//   expression instead (`IlSlotType`).
+fun Emitter.ilFoldTypeAgrees(il: *IlBody, frame: *IlFrame, slot: Int, def: Int): Bool {
+    if (def < 0 || def >= il.ops.size()) {
+        return false
+    }
+    val defOp: *IlOp = *il.ops[def]
+    if (defOp.kind == IlOpKind.SetVar && ilOperandAt(defOp.operands, 1) < 0) {
+        return false
+    }
+    if (defOp.kind == IlOpKind.SetVar_Null || defOp.kind == IlOpKind.GetStatic) {
+        return true // the two that always folded
+    }
+    var built: AstXmlNode = this.ilOpValueNode(il, frame, def, 0)
+    if (xmlIsEmpty(built)) {
+        return false
+    }
+    val builtAt: *AstXmlNode = *built
+    val natural: AstXmlNode = this.inferType(builtAt)
+    val want: AstXmlNode = ilVarType(il, slot)
+    if (xmlIsEmpty(natural) || xmlIsEmpty(want)) {
+        return true // nothing to compare: the stamp speaks for the expression
+    }
+    val naturalAt: *AstXmlNode = *natural
+    val wantAt: *AstXmlNode = *want
+    return ilTypeText(this.resolveAlias(naturalAt)) == ilTypeText(this.resolveAlias(wantAt))
+}
+
+// Whether a value is inlined at its use. An untyped temp with exactly one definition and
+// one use (`auto x;` is not a declaration, so it cannot be declared) always is. A typed
+// one is when `ilTypedTempFolds` said so: the two that always were - a null the position
+// typed (`RawPtr != RawPtr`, `Ui(null, ...)`) and a static name (`sort(names,
 // compareLessThan)`, a function reference the call spells; an enum constant the
-// construction spells). impl_specs/typed-il.md: the type is for the passes, the use
-// already knows the C++.
+// construction spells; impl_specs/typed-il.md: the type is for the passes, the use
+// already knows the C++) - and, since impl_specs/linear-form-plan.md step 5, any
+// compiler-made temporary of a scalar or a handle type whose pure definition nothing comes
+// between (`_sm_base1 = &xs; f(_sm_base1)` is `f(&xs)`). A record's copy stays declared.
 fun Emitter.ilFolded(il: *IlBody, frame: *IlFrame, slot: Int): Bool {
     if (slot < 0 || slot >= il.vars.size()) {
         return false
@@ -137,12 +347,12 @@ fun Emitter.ilFolded(il: *IlBody, frame: *IlFrame, slot: Int): Bool {
     }
     val slotType: AstXmlNode = ilVarType(il, slot)
     if (!xmlIsEmpty(slotType)) {
-        val def: Int = this.ilIntAt(frame.defOp, slot, -1)
-        if (def < 0 || def >= il.ops.size()
-            || (il.ops[def].kind != IlOpKind.SetVar_Null && il.ops[def].kind != IlOpKind.GetStatic)
-        ) {
-            return false // a typed slot is declared
+        // A typed slot's answer was taken once, with every op seen (`ilTypedTempFolds`).
+        val decided: *Bool = frame.typedFold.getPtr(slot)
+        if (decided == null) {
+            return false
         }
+        return *decided
     }
     if (this.ilIntAt(frame.defineCount, slot, 0) != 1) {
         return false
@@ -392,7 +602,17 @@ fun Emitter.ilSlotNode(il: *IlBody, frame: *IlFrame, slot: Int, depth: Int): Ast
         }
     }
     if (this.ilFolded(il, frame, slot)) {
-        return this.ilOpValueNode(il, frame, this.ilIntAt(frame.defOp, slot, -1), depth + 1)
+        var built: AstXmlNode = this.ilOpValueNode(il, frame, this.ilIntAt(frame.defOp, slot, -1), depth + 1)
+        if (!xmlIsEmpty(ilVarType(il, slot))) {
+            // The expression stands for this slot, so it has the slot's declared type
+            // (`IlSlotType`): what a member access, a view conversion or an address decides
+            // by, where the emitter's own inference over the rebuilt expression may know
+            // nothing - a closure's captured field - or something else.
+            built.attributes.append(
+                AstNodeAttribute(AstNodeAttributeKind.IlSlotType, il.vars[slot].typeIndex.toString())
+            )
+        }
+        return built
     }
     return this.ilNameNode(name)
 }

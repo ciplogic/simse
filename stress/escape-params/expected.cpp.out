@@ -612,10 +612,8 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[0];
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/escape-params/src/main.kt
@@ -650,14 +648,13 @@ Int ns1_propagated() {
 }
 // stress/escape-params/src/main.kt
 Int ns1_kept() {
-    Int _sm_base1, _sm_expr1, _sm_expr2;
     ns1_Cell _sm_stk0;
     ns1_Cell* c;
+    Int _sm_expr1, _sm_expr2;
     _sm_stk0 = ns1_Cell{3};
     c = &_sm_stk0;
     _sm_expr1 = c->value;
-    _sm_base1 = _sm_expr1 + 1;
-    c->value = _sm_base1;
+    c->value = _sm_expr1 + 1;
     _sm_expr2 = c->value;
     return _sm_expr2;
 }

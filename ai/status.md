@@ -92,7 +92,7 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   `impl_specs/linear-form-plan.md` is the measured list of what is still wrong with the
   compiler's middle end now that it is typed - 94 decisions keyed on a name, the type rule
   written in two to six places, 1,859 operands a callee writes that the IL records as
-  reads, 1,138 typed single-use temporaries that never fold - and the order to fix them in.
+  reads, 10,839 typed single-use temporaries that never folded - and the order to fix them in.
   Its three open decisions are taken, by default: `advance()`/`current` stay and the
   machine's step folds under them; `&place` is the out argument for every callee, by
   signature; type checks become errors as soon as they are clean. Step 0 is in: the dump,
@@ -109,9 +109,14 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   role) and `&place` is the out argument for every callee, by signature; and under
   `--verify-il` every op-level pass answers for any read it leaves without a write on some
   path (`src/linear/VerifyIl.kt`) - the findings are the form's own as extracted, so a pass
-  is named only for what it adds.
-- The single amalgamated translation unit is 4.07 MB of C++ (118,039 lines, measured
-  November 2026 - it was ~190 KB when this note was written); revisit if the compiler grows
-  much.
+  is named only for what it adds. Step 5 is in: a typed temporary folds at its use when its
+  one definition is pure, nothing comes between it and its one read, and the read is a read
+  (`ilTypedTempFolds`) - for a scalar or a handle; a record's copy stays a named object,
+  because folding it moved bench `graph` by 15% on this machine's fast cores and nothing
+  on its slow ones. The compiler's own emission lost 9,909 lines and 7,886 temporary
+  assignments; 39 goldens were re-pinned after a three-level mechanical audit.
+- The single amalgamated translation unit is 3.69 MB of C++ (112,782 lines, measured
+  December 2026 after the typed fold; 4.07 MB and 118,039 lines the month before - and
+  ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.

@@ -16,9 +16,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 164 cases, emission goldens on 40; the bootstrap fixed point holds both ways |
+| corpus | 177 cases, emission goldens on 41; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 4.07 MB, 118,039 lines |
+| the compiler's own C++ | **0** `auto`; 3.69 MB, 112,782 lines (December 2026, after step 5; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -119,6 +119,13 @@ none folds. 635 of them are a pure read or copy (a field read 255, a copy 253, a
 read 54, arithmetic 64); 499 are a call's result. One `&self->mapped` in `select`'s step is
 three pointer temporaries. Typing the form removed the `?`s, and with them the folding;
 nobody chose that.
+
+*Corrected (2026-12-02):* those counts do not reproduce. By the recipe under "Re-taking the
+measurements" (`tools/_foldscan.mjs`, the frame's own counting over the dumped bodies), the
+compiler's tree has 28,744 compiler-made slots and **20,069 typed single-use** ones: 3,736
+the two that always folded, 5,494 a call's result or an aggregate, and **10,839 a pure read
+or a computation** - 6,884 of a handle type, 1,486 a scalar, 2,469 a record. The paragraph
+above stays as it was written; what was built on it is under step 5.
 
 ### 6. The C++ compiler is the type checker
 
@@ -399,6 +406,43 @@ do not move.
 (`GetField`, `GetIndex`, `GetStatic`, `SetVar`, `CopyValue`, `BinaryOp`, `UnaryOp`), no
 `Label` between the definition and the use, a spellable type, no closure; the slot's
 `Declare` goes with it.
+
+*Landed (2026-12-02) - with one narrowing this default did not have, and two gates the first
+cut taught.* `ilTypedTempFolds` (`src/codegen/IlSlot.kt`) decides once per body, after the
+counts: a compiler-made slot of kind `Temp` or `Expression`, one definition, one read, a
+pure definition (`ilFoldPureKind` - reads, copies, addresses, arithmetic), and between the
+two nothing but other such definitions and a `Declare` (a label ends it, and so does a
+call, a store or a jump), none of them writing a slot the definition reads; and the read is
+a read - not an `Out` argument, not the slot's address (an `Addr`, a `Deref` over a value),
+not the place a store writes through. **The two gates.** A `SetVar` from a literal never
+folds: a pool entry is a view and an integer literal is 32-bit, so a call would resolve
+against another overload. And where the emitter can infer a type for the built expression,
+it must be the slot's - a temporary declared `*Base` over a derived value keeps the
+`reinterpret_cast` its definition applied (`ilFoldTypeAgrees`). Where it can infer nothing -
+a closure's captured field, rebuilt as an expression - the slot's declared type travels with
+the expression (`IlSlotType`, the first thing `inferType` reads). **The fold exposed three
+weaknesses in the emitter, each fixed:** `inferType` over `copy(x)` answered the handle
+where the type pass says the pointee; a concatenation part that is an expression had
+`.data()` appended outside it; and a member access on a rebuilt expression guessed `.`
+or `->`. **The bench moved one row, and the fold was narrowed.** `graph` read +12% in
+both interleaved rounds. Pinned to one fast core it was 896 against 1,041 ms, the same on
+another fast core and *nothing on a slow one* (6 slow and 12 fast logical processors, 1.65x
+apart); the image base was not it; the machine code was - 132 of 133 functions
+byte-identical, `main` scheduled differently in its BFS loop. The fold's sites in that one
+function, put back by hand a group at a time: all of them restored the row; the build
+loop's changed nothing; all five of the BFS's restored it; **only the three that copy a
+record** (`_sm_base14 = (_sm_span5.ptr[c]); _sm_w_2 = _sm_base14.to`) restored it; only
+the two scalar ones changed nothing. So a record's copy stays a named object
+(`ilIsScalarOrHandle`): 12,635 of the 14,398 the full fold inlined at emission, and the
+row is the step-4 compiler's within 1%, pinned and unpinned. **Reading 39 goldens was made
+mechanical first** - structure (only a temporary's assignment goes, a declaration line
+changes, a use line changes in place), skeleton (a changed use line is the old one with a
+temporary's name grown), definition (what grew is what the temporary was defined as, in
+the same function): 1,944 temporaries' assignments gone, 692 changed, 717 use lines, and
+1,085 of 1,085 grown names confirmed. *On the compiler's own tree:* 122,691 to 112,782
+lines, 34,049 to 26,163 temporary assignments, 101,337 to 77,675 temporary-name mentions;
+`stress/by-value-copy` pins the by-value boundary the fold's argument inlining was read
+against. The record is `impl_specs/capability-matrix.md`.
 
 ### 6. The element lands in the loop variable (S, after 3 and 5)
 

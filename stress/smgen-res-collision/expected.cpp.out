@@ -481,17 +481,13 @@ Int size(Span<T>* self) {
 }
 template <class T>
 T get(Span<T>* self, Int index) {
-    T* _sm_base1;
     T _sm_expr1;
-    _sm_base1 = self->ptr;
-    _sm_expr1 = _sm_base1[index];
+    _sm_expr1 = self->ptr[index];
     return _sm_expr1;
 }
 template <class T>
 void set(Span<T>* self, Int index, T value) {
-    T* _sm_base1;
-    _sm_base1 = self->ptr;
-    _sm_base1[index] = value;
+    self->ptr[index] = value;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
@@ -555,10 +551,8 @@ Res<T> simse_resErr(Str* message) {
 void initByValue(Str* self) {
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/smgen-res-collision/src/main.kt

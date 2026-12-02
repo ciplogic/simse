@@ -519,28 +519,21 @@ Int size(Span<T>* self) {
 }
 template <class T>
 T at(Span<T>* self, Int index) {
-    T* _sm_base1;
     T _sm_expr1;
-    _sm_base1 = self->ptr;
-    _sm_expr1 = _sm_base1[index];
+    _sm_expr1 = self->ptr[index];
     return _sm_expr1;
 }
 template <class T>
 T get(Span<T>* self, Int index) {
-    T* _sm_base1;
     T _sm_expr1;
-    _sm_base1 = self->ptr;
-    _sm_expr1 = _sm_base1[index];
+    _sm_expr1 = self->ptr[index];
     return _sm_expr1;
 }
 template <class T>
 void set(Span<T>* self, Int index, T value) {
-    T* _sm_base1;
-    _sm_base1 = self->ptr;
-    _sm_base1[index] = value;
+    self->ptr[index] = value;
 }
 Str substr(Span<Char>* self, Int from, Int count) {
-    Char* _sm_base1;
     Int len, begin, take;
     Bool _sm_expr1;
     len = size(self);
@@ -573,8 +566,7 @@ Str substr(Span<Char>* self, Int from, Int count) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_base1 = self->ptr;
-    simse_str_setBytes(out, _sm_base1, begin, take);
+    simse_str_setBytes(out, self->ptr, begin, take);
     L9:;
     return out;
 }
@@ -586,8 +578,7 @@ Str toString(Span<Char>* self) {
     return _sm_expr2;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base2, * _sm_base4, * _sm_base5;
-    Int _sm_base3, _sm_base6, _sm_expr1, _sm_expr2, _sm_diff_2, diff;
+    Int _sm_expr1, _sm_expr2, _sm_diff_2, diff;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
     _sm_expr2 = other.len;
@@ -595,10 +586,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    _sm_base1 = self->ptr;
-    _sm_base2 = other.ptr;
-    _sm_base3 = self->len;
-    _sm_diff_2 = simse_mem_compare(_sm_base1, 0, _sm_base2, 0, _sm_base3);
+    _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
     _sm_expr3 = _sm_diff_2 != 0;
     if (_sm_expr3) goto L3;
     goto L4;
@@ -616,10 +604,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     _sm_expr1 = -1;
     return _sm_expr1;
     L2:;
-    _sm_base4 = self->ptr;
-    _sm_base5 = other.ptr;
-    _sm_base6 = other.len;
-    diff = simse_mem_compare(_sm_base4, 0, _sm_base5, 0, _sm_base6);
+    diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
     _sm_expr3 = diff != 0;
     if (_sm_expr3) goto L7;
     goto L8;
@@ -629,8 +614,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base2;
-    Int _sm_base3, _sm_expr1, _sm_expr2;
+    Int _sm_expr1, _sm_expr2;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
     _sm_expr2 = other.len;
@@ -640,22 +624,16 @@ Bool equals(Span<Char>* self, Span<Char> other) {
     L1:;
     return false;
     L2:;
-    _sm_base1 = self->ptr;
-    _sm_base2 = other.ptr;
-    _sm_base3 = self->len;
-    _sm_expr1 = simse_mem_compare(_sm_base1, 0, _sm_base2, 0, _sm_base3);
+    _sm_expr1 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
     _sm_expr3 = _sm_expr1 == 0;
     return _sm_expr3;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base4, * _sm_expr5;
-    Int _sm_base2, _sm_base5, _sm_expr1, at, _sm_expr4;
-    Str* _sm_base3;
+    Int _sm_expr1, at, _sm_expr4;
     Bool _sm_expr2;
+    Char* _sm_expr5;
     Str result;
-    _sm_base1 = self->ptr;
-    _sm_base2 = self->len;
-    simse_str_setBytes(result, _sm_base1, 0, _sm_base2);
+    simse_str_setBytes(result, self->ptr, 0, self->len);
     _sm_expr1 = other.len;
     _sm_expr2 = _sm_expr1 > 0;
     if (_sm_expr2) goto L1;
@@ -665,11 +643,8 @@ Str plus(Span<Char>* self, Span<Char> other) {
     _sm_expr1 = other.len;
     _sm_expr4 = at + _sm_expr1;
     simse_str_resize(result, _sm_expr4);
-    _sm_base3 = &result;
-    _sm_expr5 = simse_str_data(_sm_base3);
-    _sm_base4 = other.ptr;
-    _sm_base5 = other.len;
-    simse_mem_copy(_sm_expr5, at, _sm_base4, 0, _sm_base5);
+    _sm_expr5 = simse_str_data(&result);
+    simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
     L2:;
     return result;
 }
@@ -838,7 +813,6 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[0];
 }
 Str substr(Str* self, Int start, Int len) {
-    Str* _sm_base1;
     Int begin, _sm_expr2, count;
     Bool _sm_expr1;
     Char* _sm_expr8;
@@ -873,26 +847,22 @@ Str substr(Str* self, Int start, Int len) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_base1 = self;
-    _sm_expr8 = simse_str_data(_sm_base1);
+    _sm_expr8 = simse_str_data(self);
     simse_str_setBytes(out, _sm_expr8, begin, count);
     L9:;
     return out;
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 Str intToStr(Int64 value) {
-    Str* _sm_base1;
-    Char _sm_base2, ch;
     Int64 rest, _sm_expr4;
     Bool _sm_expr1;
     Str reversed, out;
     Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
+    Char ch;
     Span<Char> _sm_span4;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -931,13 +901,11 @@ Str intToStr(Int64 value) {
     L8:;
     _sm_expr5 = simse_lenOf(reversed);
     i = _sm_expr5 - 1;
-    _sm_base1 = &reversed;
-    _sm_span4 = simse_spanOfStr(_sm_base1);
+    _sm_span4 = simse_spanOfStr(&reversed);
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
-    _sm_base2 = get(simse_addressOf(_sm_span4), i);
-    simse_str_append(out, _sm_base2);
+    simse_str_append(out, get(simse_addressOf(_sm_span4), i));
     i = i - 1;
     goto L9;
     L10:;
@@ -983,16 +951,13 @@ Int ns1_use(Str* text) {
 }
 // stress/borrow-overload/src/main.kt
 int main() {
-    Str* _sm_base1, * _sm_base2;
     Str name, _sm_expr2, _sm_expr4;
     Int _sm_expr1, _sm_expr3;
     name = __sm_stringTable[1];
-    _sm_base1 = &name;
-    _sm_expr1 = ns1_use(_sm_base1);
+    _sm_expr1 = ns1_use(&name);
     _sm_expr2 = toString(simse_addressOf(_sm_expr1));
     simse_println((_sm_expr2), stdout);
-    _sm_base2 = &name;
-    _sm_expr3 = ns1_width(_sm_base2);
+    _sm_expr3 = ns1_width(&name);
     _sm_expr4 = toString(simse_addressOf(_sm_expr3));
     simse_println((_sm_expr4), stdout);
     return 0;

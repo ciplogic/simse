@@ -606,6 +606,26 @@ fun ilOperandIsOut(il: *IlBody, op: *IlOp, index: Int): Bool {
     return ilWritesHas(method.writes, index - base)
 }
 
+// Whether `op` reads `slot`: the slot stands in a `Var`/`Value` position that is neither
+// the destination nor an `Out` argument. A `Declare` reads nothing.
+fun ilOpReadsSlot(il: *IlBody, op: *IlOp, slot: Int): Bool {
+    if (op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit) {
+        return false
+    }
+    val writes: Bool = ilWritesDestination(op.kind)
+    var j: Int = 0
+    while (j < op.operands.size()) {
+        val kind: IlOperandKind = ilOperandKind(op, j)
+        if ((kind == IlOperandKind.Var || kind == IlOperandKind.Value) && op.operands[j] == slot) {
+            if (!(j == 0 && writes) && !ilOperandIsOut(il, op, j)) {
+                return true
+            }
+        }
+        j++
+    }
+    return false
+}
+
 // What operand `index` of `op` is, the mask consulted: a `Value` position the callee
 // writes is `Out` (impl_specs/linear-form-plan.md, step 3). Everything else is the
 // signature table's answer.

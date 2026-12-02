@@ -564,10 +564,8 @@ Res<T> simse_resErr(Str* message) {
 void initByValue(Str* self) {
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/escape-twin/src/main.kt
@@ -584,12 +582,12 @@ void ns1_createUser_v(ns1_User* _sm_out, Str name, Int age) {
 // stress/escape-twin/src/main.kt
 int main() {
     Str _sm_base1, _sm_base2;
-    Ref<ns1_User> _sm_base3, kept;
     ns1_User _sm_stk0;
     ns1_User* user;
     Int _sm_expr1, _sm_expr3;
     Bool _sm_expr2;
     List<Ref<ns1_User>> users;
+    Ref<ns1_User> kept;
     ns1_createUser_v(&_sm_stk0, __sm_stringTable[0], 100);
     user = &_sm_stk0;
     _sm_expr1 = user->age;
@@ -606,8 +604,7 @@ int main() {
     simse_list_append(users, kept);
     _sm_expr3 = simse_lenOf(users);
     simse_println((_sm_expr3), stdout);
-    _sm_base3 = users[0];
-    _sm_base2 = _sm_base3->name;
+    _sm_base2 = users[0]->name;
     simse_println((_sm_base2), stdout);
     return 0;
 }

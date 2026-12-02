@@ -339,14 +339,39 @@ fun Emitter.ilConcatPartText(il: *IlBody, frame: *IlFrame, part: Int): Str {
     if (xmlIsEmpty(node)) {
         return ""
     }
-    val text: Str = this.expr(node, 0, xmlEmptyNode())
+    var text: Str = this.expr(node, 0, xmlEmptyNode())
     if (part >= 0) {
         var typeNode: AstXmlNode = ilVarType(il, part)
         if (this.isHandleType(*typeNode)) {
-            return `(*@text)`
+            text = `(*@text)`
         }
     }
+    // The expansion appends `.data()` and `.size()` to this text, so it has to be one
+    // operand. A slot's name is; an expression inlined at its use (step 5) is not - `*x`
+    // followed by `.data()` reads as `*(x.data())` - and anything but a bare name is
+    // wrapped.
+    if (!cgIsBareName(text)) {
+        return `(@text)`
+    }
     return text
+}
+
+// Whether `text` is a bare identifier: a name, nothing to parenthesize before a suffix.
+fun cgIsBareName(text: Str): Bool {
+    if (text.size() == 0) {
+        return false
+    }
+    var i: Int = 0
+    while (i < text.size()) {
+        val ch: Char = text[i]
+        val ok: Bool = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+            || (ch >= '0' && ch <= '9') || ch == '_'
+        if (!ok) {
+            return false
+        }
+        i++
+    }
+    return true
 }
 
 // The right-hand side of one instruction, as C++: the computed expression, or - for an

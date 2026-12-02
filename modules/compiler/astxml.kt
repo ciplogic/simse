@@ -158,7 +158,16 @@ enum class AstNodeAttributeKind {
     // it sits on the `..T` pattern the receiver was normalized to - the authored spelling,
     // kept for the IL to name (`ilReceiverTypeText`: `Yieldable<*T>`, not `*?`) and for
     // diagnostics to quote. Appended last, so the values already in use do not move.
-    MachineProtocol
+    MachineProtocol,
+
+    // An expression the IL emitter rebuilt for a *typed* slot that is inlined at its use
+    // (`ilFolded`, impl_specs/linear-form-plan.md step 5): the value is the slot's index
+    // into the body's type table. The slot's declared type is what every spelling decides
+    // by - `.` or `->`, a view conversion, an address - where the emitter's own inference
+    // over the rebuilt expression can answer nothing (a closure's captured field), or
+    // something else. Read only by `Emitter.inferType` (`src/codegen/CgExpr.kt`).
+    // Appended last, so the values already in use do not move.
+    IlSlotType
 }
 
 // What a node is - the schema's `kind` - as against its role (`AstNodeKind`, where it

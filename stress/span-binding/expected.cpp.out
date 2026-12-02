@@ -520,29 +520,22 @@ Int size(Span<T>* self) {
 }
 template <class T>
 T at(Span<T>* self, Int index) {
-    T* _sm_base1;
     T _sm_expr1;
-    _sm_base1 = self->ptr;
-    _sm_expr1 = _sm_base1[index];
+    _sm_expr1 = self->ptr[index];
     return _sm_expr1;
 }
 template <class T>
 T get(Span<T>* self, Int index) {
-    T* _sm_base1;
     T _sm_expr1;
-    _sm_base1 = self->ptr;
-    _sm_expr1 = _sm_base1[index];
+    _sm_expr1 = self->ptr[index];
     return _sm_expr1;
 }
 template <class T>
 void set(Span<T>* self, Int index, T value) {
-    T* _sm_base1;
-    _sm_base1 = self->ptr;
-    _sm_base1[index] = value;
+    self->ptr[index] = value;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base2, * _sm_base4, * _sm_base5;
-    Int _sm_base3, _sm_base6, _sm_expr1, _sm_expr2, _sm_diff_2, diff;
+    Int _sm_expr1, _sm_expr2, _sm_diff_2, diff;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
     _sm_expr2 = other.len;
@@ -550,10 +543,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
-    _sm_base1 = self->ptr;
-    _sm_base2 = other.ptr;
-    _sm_base3 = self->len;
-    _sm_diff_2 = simse_mem_compare(_sm_base1, 0, _sm_base2, 0, _sm_base3);
+    _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
     _sm_expr3 = _sm_diff_2 != 0;
     if (_sm_expr3) goto L3;
     goto L4;
@@ -571,10 +561,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     _sm_expr1 = -1;
     return _sm_expr1;
     L2:;
-    _sm_base4 = self->ptr;
-    _sm_base5 = other.ptr;
-    _sm_base6 = other.len;
-    diff = simse_mem_compare(_sm_base4, 0, _sm_base5, 0, _sm_base6);
+    diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
     _sm_expr3 = diff != 0;
     if (_sm_expr3) goto L7;
     goto L8;
@@ -584,8 +571,7 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base2;
-    Int _sm_base3, _sm_expr1, _sm_expr2;
+    Int _sm_expr1, _sm_expr2;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
     _sm_expr2 = other.len;
@@ -595,22 +581,16 @@ Bool equals(Span<Char>* self, Span<Char> other) {
     L1:;
     return false;
     L2:;
-    _sm_base1 = self->ptr;
-    _sm_base2 = other.ptr;
-    _sm_base3 = self->len;
-    _sm_expr1 = simse_mem_compare(_sm_base1, 0, _sm_base2, 0, _sm_base3);
+    _sm_expr1 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
     _sm_expr3 = _sm_expr1 == 0;
     return _sm_expr3;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Char* _sm_base1, * _sm_base4, * _sm_expr5;
-    Int _sm_base2, _sm_base5, _sm_expr1, at, _sm_expr4;
-    Str* _sm_base3;
+    Int _sm_expr1, at, _sm_expr4;
     Bool _sm_expr2;
+    Char* _sm_expr5;
     Str result;
-    _sm_base1 = self->ptr;
-    _sm_base2 = self->len;
-    simse_str_setBytes(result, _sm_base1, 0, _sm_base2);
+    simse_str_setBytes(result, self->ptr, 0, self->len);
     _sm_expr1 = other.len;
     _sm_expr2 = _sm_expr1 > 0;
     if (_sm_expr2) goto L1;
@@ -620,11 +600,8 @@ Str plus(Span<Char>* self, Span<Char> other) {
     _sm_expr1 = other.len;
     _sm_expr4 = at + _sm_expr1;
     simse_str_resize(result, _sm_expr4);
-    _sm_base3 = &result;
-    _sm_expr5 = simse_str_data(_sm_base3);
-    _sm_base4 = other.ptr;
-    _sm_base5 = other.len;
-    simse_mem_copy(_sm_expr5, at, _sm_base4, 0, _sm_base5);
+    _sm_expr5 = simse_str_data(&result);
+    simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
     L2:;
     return result;
 }
@@ -793,10 +770,8 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[0];
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/span-binding/src/main.kt
@@ -821,7 +796,6 @@ void ns1_fill(Str* dst) {
 }
 // stress/span-binding/src/main.kt
 Int ns1_drain(Str* src) {
-    Char _sm_base1;
     Int total, k, _sm_expr1;
     Span<Char> _sm_span6;
     Bool _sm_expr2;
@@ -832,8 +806,7 @@ Int ns1_drain(Str* src) {
     _sm_expr1 = simse_lenOf((*src));
     _sm_expr2 = k < _sm_expr1;
     if (!(_sm_expr2)) goto L2;
-    _sm_base1 = get(simse_addressOf(_sm_span6), k);
-    _sm_expr1 = Int(_sm_base1);
+    _sm_expr1 = Int(get(simse_addressOf(_sm_span6), k));
     total = total + _sm_expr1;
     k = k + 1;
     goto L1;
@@ -879,7 +852,7 @@ void ns1_rebindy(ns1_Cell* box) {
 }
 // stress/span-binding/src/main.kt
 int main() {
-    Str* _sm_base1, * _sm_base2, * _sm_base3;
+    Str* _sm_base1, * _sm_base3;
     ns1_Cell* _sm_base4;
     Str _sm_base5, a, b;
     Int i, _sm_expr2, _sm_expr4, _sm_expr5;
@@ -899,8 +872,7 @@ int main() {
     L2:;
     _sm_base1 = &a;
     ns1_fill(_sm_base1);
-    _sm_base2 = &a;
-    _sm_expr4 = ns1_drain(_sm_base2);
+    _sm_expr4 = ns1_drain(&a);
     simse_println((_sm_expr4), stdout);
     b = Str(__sm_stringTable[2]);
     _sm_base3 = &b;

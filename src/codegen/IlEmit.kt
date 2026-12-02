@@ -833,7 +833,9 @@ fun ilUnsupportedHint(what: *Str): Str {
 // One body's text, with its frame analysed and the type pass's failure state kept out
 // of the caller's: a body the IL cannot spell is a *report*, not an error.
 fun Emitter.ilEmitOpsChecked(il: *IlBody, level: Int): IlText {
-    var frame: IlFrame = IlFrame(Dictionary<Int, Int>(), Dictionary<Int, Int>(), Dictionary<Int, Int>())
+    var frame: IlFrame = IlFrame(
+        Dictionary<Int, Int>(), Dictionary<Int, Int>(), Dictionary<Int, Int>(), Dictionary<Int, Bool>()
+    )
     this.ilAnalyze(il, frame)
     val savedFailed: Bool = this.failed
     val savedError: Str = this.error
@@ -900,7 +902,10 @@ fun Emitter.emitIlBodyText(unit: *IlUnit, level: Int): IlText {
     val savedClosures: Dictionary<Str, Str> = this.closureTypes
     this.ilSeedFrameTypes(il)
     this.closureTypes = this.ilClosureTypeTable(unit)
+    val savedStamp: *List<AstXmlNode> = ilStampTypes
+    ilStampTypes = *il.typeNodes
     val result: IlText = this.ilEmitOpsChecked(il, level)
+    ilStampTypes = savedStamp
     this.nameKinds = savedKinds
     this.localTypes = savedTypes
     this.closureTypes = savedClosures
@@ -948,7 +953,10 @@ fun Emitter.emitClosureBodyText(unit: *IlUnit, closure: *IlClosure, level: Int):
     // `this` inside a lambda).
     this.inClosureMethod = false
     this.curReturnType = closure.returnType
+    val savedStamp: *List<AstXmlNode> = ilStampTypes
+    ilStampTypes = *body.typeNodes
     val result: IlText = this.ilEmitOpsChecked(body, level)
+    ilStampTypes = savedStamp
     this.nameKinds = savedKinds
     this.localTypes = savedTypes
     this.selfKind = savedSelfKind

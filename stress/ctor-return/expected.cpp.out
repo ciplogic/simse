@@ -540,10 +540,8 @@ Res<T> simse_resErr(Str* message) {
 void initByValue(Str* self) {
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/ctor-return/src/main.kt
@@ -574,9 +572,9 @@ void ns1_pair(ns1_Point* _sm_out) {
 }
 // stress/ctor-return/src/main.kt
 int main() {
-    Int _sm_base1, _sm_base2, _sm_base3, _sm_base4, _sm_base5, _sm_expr2, _sm_expr4;
     Opt<Int> a, b;
     Bool _sm_expr1, _sm_expr3;
+    Int _sm_expr2, _sm_expr4;
     ns1_Point p, boxed;
     Str typedStr;
     ns1_three(&a);
@@ -591,16 +589,12 @@ int main() {
     _sm_expr3 = simse_optHasValue(simse_addressOf(b));
     simse_println((_sm_expr3), stdout);
     ns1_pair(&p);
-    _sm_base1 = p.x;
-    simse_println((_sm_base1), stdout);
-    _sm_base2 = p.y;
-    simse_println((_sm_base2), stdout);
+    simse_println((p.x), stdout);
+    simse_println((p.y), stdout);
     ns1_Point q;
     ns1_initByValue(simse_addressOf(q), 7, 8);
-    _sm_base3 = q.x;
-    simse_println((_sm_base3), stdout);
-    _sm_base4 = q.y;
-    simse_println((_sm_base4), stdout);
+    simse_println((q.x), stdout);
+    simse_println((q.y), stdout);
     Str s;
     simse_str_initByValue(s, __sm_stringTable[0]);
     simse_println((s), stdout);
@@ -611,8 +605,7 @@ int main() {
     typedStr = Str(__sm_stringTable[1]);
     simse_println((typedStr), stdout);
     boxed = ns1_Point{1, 2};
-    _sm_base5 = boxed.y;
-    simse_println((_sm_base5), stdout);
+    simse_println((boxed.y), stdout);
 }
 
 inline Int simse_lenOf(const Str& self) {

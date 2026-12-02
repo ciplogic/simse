@@ -642,3 +642,19 @@ fun ilIsHandleType(typeNode: *AstXmlNode): Bool {
     }
     return false
 }
+
+// Whether a temporary of this type is inlined at its use (`ilTypedTempFolds`): a scalar or a
+// handle. A record's is not - its copy stays a named object.
+fun ilIsScalarOrHandle(typeNode: *AstXmlNode): Bool {
+    if (typeNode == null || xmlIsEmpty(*typeNode)) {
+        return true // untyped: no object is copied
+    }
+    if (ilIsHandleType(typeNode)) {
+        return true
+    }
+    if (xmlKind(*typeNode) != AstNodeCategory.TypeNamed) {
+        return false
+    }
+    val name: *Str = xmlAttr(typeNode, AstNodeAttributeKind.Name)
+    return tcIsScalarName(name) || name == "RawPtr"
+}

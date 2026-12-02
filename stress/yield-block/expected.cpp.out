@@ -479,32 +479,20 @@ struct Range_iterValues_yieldable {
 };
 
 Bool advance(Range_iterValues_yieldable* self) {
-    Bool _sm_base1, _sm_base3, _sm_expr2;
-    Int _sm_base2, _sm_base4, _sm_base5, _sm_base8, _sm_base9, _sm_base10, _sm_base11, _sm_expr1;
-    Range* _sm_base6, * _sm_base7;
-    _sm_base2 = self->branch;
-    _sm_base1 = _sm_base2 == -1;
-    if (_sm_base1) goto L2;
-    _sm_base4 = self->branch;
-    _sm_base3 = _sm_base4 == 1;
-    if (_sm_base3) goto LY1;
-    _sm_base6 = self->_sm_self;
-    _sm_base5 = _sm_base6->from;
-    self->i = _sm_base5;
+    Int _sm_expr1;
+    Bool _sm_expr2;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
+    self->i = self->_sm_self->from;
     L1:;
-    _sm_base7 = self->_sm_self;
-    _sm_expr1 = _sm_base7->to;
-    _sm_base8 = self->i;
-    _sm_expr2 = _sm_base8 <= _sm_expr1;
+    _sm_expr1 = self->_sm_self->to;
+    _sm_expr2 = self->i <= _sm_expr1;
     if (!(_sm_expr2)) goto L2;
-    _sm_base9 = self->i;
-    self->current = _sm_base9;
+    self->current = self->i;
     self->branch = 1;
     return true;
     LY1:;
-    _sm_base10 = self->i;
-    _sm_base11 = _sm_base10 + 1;
-    self->i = _sm_base11;
+    self->i = self->i + 1;
     goto L1;
     L2:;
     self->branch = -1;
@@ -555,27 +543,18 @@ struct ns1_tally_yieldable {
 };
 
 Bool advance(ns1_tally_yieldable* self) {
-    Bool _sm_base1, _sm_base3, _sm_expr2;
-    Int _sm_base2, _sm_base4, _sm_base6, _sm_base10, _sm_base13, _sm_base14, _sm_expr1;
-    List<Str>* _sm_base5, * _sm_base9;
     Str _sm_base7, _sm_base8, _sm_base12;
     Str* _sm_base11;
-    _sm_base2 = self->branch;
-    _sm_base1 = _sm_base2 == -1;
-    if (_sm_base1) goto L2;
-    _sm_base4 = self->branch;
-    _sm_base3 = _sm_base4 == 1;
-    if (_sm_base3) goto LY1;
+    Int _sm_expr1;
+    Bool _sm_expr2;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
     self->i = 0;
     L1:;
-    _sm_base5 = self->words;
-    _sm_expr1 = simse_lenOf((*_sm_base5));
-    _sm_base6 = self->i;
-    _sm_expr2 = _sm_base6 < _sm_expr1;
+    _sm_expr1 = simse_lenOf((*self->words));
+    _sm_expr2 = self->i < _sm_expr1;
     if (!(_sm_expr2)) goto L2;
-    _sm_base9 = self->words;
-    _sm_base10 = self->i;
-    _sm_base8 = (*_sm_base9)[_sm_base10];
+    _sm_base8 = (*self->words)[self->i];
     _sm_base7 = Str(_sm_base8);
     self->acc = _sm_base7;
     _sm_base11 = simse_addressOf(self->acc);
@@ -585,9 +564,7 @@ Bool advance(ns1_tally_yieldable* self) {
     self->branch = 1;
     return true;
     LY1:;
-    _sm_base14 = self->i;
-    _sm_base13 = _sm_base14 + 1;
-    self->i = _sm_base13;
+    self->i = self->i + 1;
     goto L1;
     L2:;
     self->branch = -1;
@@ -781,10 +758,8 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[0];
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/yield-block/src/main.kt
@@ -796,7 +771,6 @@ ns1_tally_yieldable ns1_tally(List<Str>* words) {
 }
 // stress/yield-block/src/main.kt
 int main() {
-    List<Str>* _sm_base1;
     List<Str> xs;
     ns1_tally_yieldable _sm_expr1, _sm_for1;
     Bool _sm_expr2;
@@ -804,8 +778,7 @@ int main() {
     xs = List<Str>(0);
     simse_list_append(xs, __sm_stringTable[3]);
     simse_list_append(xs, __sm_stringTable[4]);
-    _sm_base1 = &xs;
-    _sm_expr1 = ns1_tally(_sm_base1);
+    _sm_expr1 = ns1_tally(&xs);
     _sm_for1 = _sm_expr1;
     Str _sm_item1;
     L1:;

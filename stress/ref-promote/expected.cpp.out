@@ -247,29 +247,25 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[0];
 }
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/ref-promote/src/main.kt
 void ns1_add(ns1_Cell* self, Int n) {
-    Int _sm_base1, _sm_expr1;
+    Int _sm_expr1;
     _sm_expr1 = self->value;
-    _sm_base1 = _sm_expr1 + n;
-    self->value = _sm_base1;
+    self->value = _sm_expr1 + n;
 }
 // stress/ref-promote/src/main.kt
 Int ns1_bump() {
-    Int _sm_base1, _sm_expr1, _sm_expr2;
     ns1_Cell _sm_stk0;
     ns1_Cell* c;
+    Int _sm_expr1, _sm_expr2;
     _sm_stk0 = ns1_Cell{7};
     c = &_sm_stk0;
     _sm_expr1 = c->value;
-    _sm_base1 = _sm_expr1 + 1;
-    c->value = _sm_base1;
+    c->value = _sm_expr1 + 1;
     _sm_expr2 = c->value;
     return _sm_expr2;
 }
@@ -283,23 +279,21 @@ Ref<ns1_Cell> ns1_make() {
 }
 // stress/ref-promote/src/main.kt
 Int ns1_point() {
-    Int _sm_base1, _sm_expr1, _sm_expr2;
     ns1_Cell _sm_stk0;
     ns1_Cell* c, * p;
+    Int _sm_expr1, _sm_expr2;
     _sm_stk0 = ns1_Cell{3};
     c = &_sm_stk0;
     p = c;
     _sm_expr1 = p->value;
-    _sm_base1 = _sm_expr1 + 1;
-    p->value = _sm_base1;
+    p->value = _sm_expr1 + 1;
     _sm_expr2 = c->value;
     return _sm_expr2;
 }
 // stress/ref-promote/src/main.kt
 int main() {
-    Int _sm_base1, _sm_base2, _sm_base3, _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5,
-        _sm_expr6;
     List<Int> _sm_base4;
+    Int _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6;
     Ref<ns1_Cell> p;
     ns1_Cell _sm_stk3;
     ns1_Cell* c;
@@ -308,15 +302,12 @@ int main() {
     simse_println((_sm_expr1), stdout);
     p = ns1_make();
     _sm_expr2 = p->value;
-    _sm_base1 = _sm_expr2 + 5;
-    p->value = _sm_base1;
-    _sm_base2 = p->value;
-    simse_println((_sm_base2), stdout);
+    p->value = _sm_expr2 + 5;
+    simse_println((p->value), stdout);
     _sm_stk3 = ns1_Cell{1};
     c = &_sm_stk3;
     ns1_add(c, 4);
-    _sm_base3 = c->value;
-    simse_println((_sm_base3), stdout);
+    simse_println((c->value), stdout);
     _sm_base4 = List<Int>();
     xs = &_sm_base4;
     simse_list_append((*xs), 3);

@@ -100,6 +100,15 @@ its item here retires.
   *argument* is the compiler's report now (the assignability check,
   `impl_specs/linear-form-plan.md` step 1b); the bare-name coercion itself has no
   diagnostic yet.
+- **A member call on a file-level pointer takes the variable's address, not its value.**
+  `var names: *List<Str>` at file level, then `names.size()` is extracted with
+  `GetStaticAddr "names"` for its receiver - the address of the *variable*, typed
+  `**List<Str>`, where the method takes `*List<Str>` - and the C++ refuses it (`cannot
+  convert from 'SmallVector<Str,4>' to 'SmallVector<Str,4> **'`). The same call through a
+  local is right (`val p = names; p.size()`). Workaround: read the global into a local
+  first, as the compiler's `inferType` does with `ilStampTypes`. Found by step 5 of the
+  linear-form plan; the rule a fix needs is the one step 3b wrote for `&place` arguments -
+  a pointer-typed slot is the value.
 
 ## The `native` boundary's own hazards
 

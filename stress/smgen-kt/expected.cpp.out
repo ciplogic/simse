@@ -131,10 +131,8 @@ void set(Str* self, Int index, Char value);
 void greeting(Str* _sm_out, Str name);
 
 void set(Str* self, Int index, Char value) {
-    Str* _sm_base1;
     Char* bytes;
-    _sm_base1 = self;
-    bytes = simse_str_data(_sm_base1);
+    bytes = simse_str_data(self);
     bytes[index] = value;
 }
 // stress/smgen-kt/src/main.kt

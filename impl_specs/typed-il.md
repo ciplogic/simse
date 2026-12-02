@@ -118,6 +118,16 @@ that survive to emission) and tightens as ops gain types; when it is strict, the
   walk), and every span-hoist refusal names the gate that actually failed (`f4c5992` -
   the syntactic gates run before the type question, and a body-local root is the rebind
   it is). `hoistSpan ... type unknown` is zero on the self-transpile.
+- **A typed temporary folds at its use** (step 5 of
+  `impl_specs/linear-form-plan.md`): the type is for the passes and the use already knows
+  the C++, so a typed single-use temporary of a scalar or a handle type with a pure
+  definition is inlined where it is read (`ilTypedTempFolds`, `src/codegen/IlSlot.kt`) -
+  12,635 at emission on the compiler's tree, whose temporary assignments fell from 34,049
+  to 26,163. Inlined, the expression carries its slot's declared type (`IlSlotType`), which
+  `inferType` reads before its own arms where they would answer nothing - a closure's
+  captured field - or something else. A record's copy stays a named object: folding it
+  moved bench `graph` by 15% on this machine's fast cores and by nothing on its slow ones
+  (`impl_specs/capability-matrix.md`).
 - **The buffer hoist is in (v3, landed)**: the stability walker (`bpSpanStableNode`) and
   the declaration-free rewrite (`hoistSpanAt`: every `c[i]` in a storage-stable loop
   becomes `spanOf(c)[i]`, the emitter spelling the span index through its pointer; no

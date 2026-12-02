@@ -6587,3 +6587,53 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   at all, and the test then "passes" against the unmutated compiler. Verified: `bun
   tools/iterate.js --full` - **176/176**, then **176/176 with the walk and the verifier
   on**, and both fixed points; the published bootstrap refreshed.
+
+- **A typed temporary folds at its use** (step 5 of
+  `impl_specs/linear-form-plan.md`). `ilTypedTempFolds` (`src/codegen/IlSlot.kt`) decides
+  once per body, after the counts. A compiler-made slot of kind `Temp` or `Expression`,
+  one definition, one read, a pure definition (`ilFoldPureKind` - a read, a copy, an
+  address, arithmetic), nothing between the two but other such definitions and a
+  `Declare` - a label ends it, and so does a call, a store or a jump - and none of those
+  writing a slot the definition reads; and the read is a read: not an `Out` argument, not
+  the slot's address, not the place a store writes through. **The measurement was off by
+  six.** The plan counted 1,138 typed single-use temporaries in the tree, 635 of them pure;
+  the recipe it gives (`tools/_foldscan.mjs`, the frame's own counting) finds 20,069 and
+  10,839. **The first cut did not compile the compiler.** Seven corpus cases and the tree
+  itself failed in C++, and each failure was an emitter weakness a named temporary had been
+  hiding: `inferType` over `copy(x)` answered the handle where the type pass says the
+  pointee; a concatenation part that is an expression had `.data()` appended outside it
+  (`*x.data()`); a member access on a rebuilt expression - a closure's captured field -
+  guessed `.` or `->`. Each is fixed where it stands, and an inlined expression now carries
+  its slot's declared type (`IlSlotType`), the first thing `inferType` reads. **Two gates
+  came out of the same failures.** A `SetVar` from a literal never folds: a pool entry is
+  a view and an integer literal is 32-bit, so a call would resolve against another
+  overload. And where the emitter can infer a type for the built expression it must be the
+  slot's - a temporary declared `*Base` over a derived value keeps the `reinterpret_cast`
+  its definition applied. **The bench moved one row, and that decided the scope.** With
+  every typed temporary folding, `graph` read +12% in both interleaved rounds. Not the
+  core it landed on: pinned to one fast logical processor it was 896 against 1,041 ms, the
+  same on another fast one - and nothing (+1%) on a slow one; this machine has six of
+  those and twelve fast ones, 1.65x apart, which is what makes its unpinned harness noise.
+  Not the image base: the same code at three bases timed alike. The machine code: 132 of
+  133 functions byte-identical, `main` scheduled differently in its BFS loop. So the
+  fold's sites in that function were put back by hand, a group at a time: all ten restored
+  the row; the build loop's two changed nothing; all five of the BFS's restored it; **the
+  three that copy a record restored it on their own, and the two scalar ones changed
+  nothing on their own.** A record's copy stays a named object, then
+  (`ilIsScalarOrHandle`): 12,635 temporaries inlined at emission where the full fold had
+  14,398, and `graph` is the step-4 compiler's within 1%, pinned and unpinned. **Reading
+  39 goldens was made mechanical first.** Three levels, each accepted only if the one
+  before it holds: structure (a temporary's assignment goes, a declaration line changes, a
+  use line changes in place, and nothing else), skeleton (a changed use line is the old one
+  with a temporary's name grown), definition (what grew is what the temporary was defined
+  as, in the same function). 1,944 temporaries' assignments gone, 692 changed, 717 use
+  lines changed, 1,085 of 1,085 grown names confirmed, nothing left to read by eye.
+  *Numbers:* the compiler's own tree 122,691 to 112,782 lines (3.69 MB), 34,049 to 26,163
+  temporary assignments, 101,337 to 77,675 temporary-name mentions; the scan splits the
+  pure scope 6,884 handle, 1,486 scalar, 2,469 record; deterministic, two runs
+  byte-identical. `stress/by-value-copy` pins the by-value boundary the argument inlining
+  was read against (a callee that writes its parameter keeps the C++ copy; a read-only one
+  is lent the caller's variables). Found on the way and recorded, not fixed here: a member
+  call on a file-level pointer takes the variable's address (`limitations.md`).
+  Verified: `bun tools/iterate.js --full` - **177/177**, then **177/177 with the walk and
+  the verifier on**, and both fixed points; the published bootstrap refreshed.
