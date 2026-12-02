@@ -376,378 +376,62 @@ fun Emitter.unifyType(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *Li
     return false
 }
 
-fun Emitter.functionReturn(name: *Str): AstXmlNode {
-    val named: *List<Int> = this.functionsByName.getPtr(name)
-    if (named == null) {
+// The program-wide semantic facts (`Emitter.run` binds them right after `collect`), so
+// every type question outside a stamped IL slot goes to the single oracle `semTypeOfExpr`
+// (`impl_specs/linear-form-plan.md`, step 7).
+var cgSemFacts: *SemFacts = null
+
+// Hit counters for `Emitter.inferType` under `--diagnostics codegen`: separates O(1)
+// `IlSlotType` frame reads (`stamped`) from oracle queries (`oracle`).
+var cgInferHits: Dictionary<Str, Int> = Dictionary<Str, Int>()
+
+fun cgInferCount(arm: Str): Unit {
+    if (!diagOn("codegen")) {
+        return
+    }
+    var key: Str = arm
+    if (ilStampTypes == null) {
+        key = "noIL:" + arm
+    }
+    val prev: *Int = cgInferHits.getPtr(key)
+    if (prev != null) {
+        cgInferHits.insert(key, *prev + 1)
+    } else {
+        cgInferHits.insert(key, 1)
+    }
+}
+
+// Queries the single semantic oracle (`SemInfer.infer` via `semTypeOfExpr`) with `names`
+// as the active local map.
+fun Emitter.cgOracleTypeIn(e: *AstXmlNode, names: *Dictionary<Str, AstXmlNode>): AstXmlNode {
+    if (cgSemFacts == null) {
         return xmlEmptyNode()
     }
-    for (i in named) {
-        val fn: *CgFn = *this.functions[i]
-        val ret: *AstXmlNode = xmlChildPtr(fn.decl, AstNodeKind.ReturnType)
-        if (!xmlIsEmpty(ret)) {
-            return ret
-        }
-    }
-    return xmlEmptyNode()
-}
-
-fun Emitter.memberCallReturn(callee: *AstXmlNode): AstXmlNode {
-    val receiverType: AstXmlNode = this.inferType(xmlChildPtr(callee, AstNodeKind.Receiver))
-    val recv: AstXmlNode = this.resolveAlias(this.pointee(receiverType))
-    val calleeText: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-    val named: *List<Int> = this.functionsByName.getPtr(calleeText)
-    if (named != null) {
-        for (i in named) {
-            val fn: *CgFn = *this.functions[i]
-            if (fn.isNative || xmlIsEmpty(fn.receiver)) {
-                continue
-            }
-            val ret: *AstXmlNode = xmlChildPtr(fn.decl, AstNodeKind.ReturnType)
-            if (!xmlIsEmpty(recv) && this.unifyType(this.resolveAlias(fn.receiver), recv, fn.templateParams)
-                && !xmlIsEmpty(ret)
-            ) {
-                return ret
-            }
-        }
-    }
-    val extensions: *List<CgNativeExt> = this.nativeExtensions.getPtr(calleeText)
-    if (extensions != null) {
-        for (*ext in extensions) {
-            if (!xmlIsEmpty(recv) && !xmlIsEmpty(ext.receiver)
-                && this.unifyType(this.resolveAlias(ext.receiver), recv, ext.typeParams)
-                && !xmlIsEmpty(ext.returnType)
-            ) {
-                return ext.returnType
-            }
-        }
-    }
-    if (!xmlIsEmpty(recv) && xmlKind(recv) == AstNodeCategory.TypeGeneric) {
-        val typeArgs: List<AstXmlNode> = xmlChildren(recv, AstNodeKind.TypeArg)
-        val recvName: Str = xmlAttr(recv, AstNodeAttributeKind.Name)
-        if (calleeText == "value" && (recvName == "Opt" || recvName == "Res")
-            && typeArgs.size() > 0
-        ) {
-            return typeArgs[0]
-        }
-        if (calleeText == "error" && recvName == "Res") {
-            return this.namedType("Str")
-        }
-    }
-    if (!xmlIsEmpty(recv) && (calleeText == "size" || calleeText == "count")) {
-        val recvName: Str = xmlAttr(recv, AstNodeAttributeKind.Name)
-        if (recvName == "List" || recvName == "Str" || recvName == "Array"
-            || recvName == "Dictionary" || recvName == "SmallVector"
-        ) {
-            return this.namedType("Int")
-        }
-    }
-    if (calleeText == "isOk" || calleeText == "hasValue") {
-        return this.namedType("Bool")
-    }
-    if (!xmlIsEmpty(recv) && xmlKind(recv) == AstNodeCategory.TypeYield) {
-        // A machine's own surface (`impl_specs/for.md`): `advance()` answers whether there
-        // was a value, `current` is the field holding it, and `tryAdvance(slot)` is the
-        // one-method form the `Yieldable` protocol names; the type pass answers all three
-        // the same way.
-        if (calleeText == "advance" || calleeText == "tryAdvance") {
-            return this.namedType("Bool")
-        }
-        if (calleeText == "current") {
-            return xmlChild(recv, AstNodeKind.Inner)
-        }
-    }
-    // An enum's conversions (`specs/declarations.md`): `toInt()` is the member's value,
-    // `fromInt(n)` the unchecked cast back.
-    if (!xmlIsEmpty(recv) && xmlKind(recv) == AstNodeCategory.TypeNamed
-        && this.enumNames.has(xmlAttr(recv, AstNodeAttributeKind.Name))
+    var selfDecl: AstXmlNode = xmlEmptyNode()
+    if (!xmlIsEmpty(this.machineDecl) && !xmlIsEmpty(this.selfType)
+        && xmlAttr(this.machineDecl, AstNodeAttributeKind.Name) == xmlAttr(this.selfType, AstNodeAttributeKind.Name)
     ) {
-        if (calleeText == "toInt") {
-            return this.namedType("Int")
-        }
-        if (calleeText == "fromInt") {
-            return this.renameRole(recv, AstNodeKind.Type)
-        }
+        selfDecl = this.machineDecl
     }
-    return xmlEmptyNode()
+    var ctx: SemBody = SemBody(
+        xmlEmptyNode(), this.activeTypeParams.keys(), this.selfType, selfDecl,
+        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
+    )
+    return semTypeOfExpr(e, cgSemFacts, *ctx, names)
 }
 
+// The emitter's type query (`impl_specs/linear-form-plan.md`, step 7): reads the IL frame
+// stamp (`IlSlotType`) first, and delegates everything unstamped (reachability, static
+// initializers, raw fold checks, reconstructed targets) to the single oracle `semTypeOfExpr`.
+// No expression typing rules live in `src/codegen/`.
 fun Emitter.inferType(e: *AstXmlNode): AstXmlNode {
-    // An expression inlined for a typed slot (`ilFolded`) is that slot: its declared type
-    // is the answer, before any arm below derives one (`IlSlotType`).
     if (ilStampTypes != null) {
         val stamped: Opt<Int> = xmlAttr(e, AstNodeAttributeKind.IlSlotType).toInt()
         if (stamped.hasValue() && stamped.value() >= 0 && stamped.value() < ilStampTypes.size()) {
+            cgInferCount("stamped")
             return (*ilStampTypes)[stamped.value()]
         }
     }
-    val kind: AstNodeCategory = xmlKind(e)
-    when (kind) {
-        AstNodeCategory.ExprIntLit -> {
-            return this.namedType("Int")
-        }
-
-        AstNodeCategory.ExprFloatLit -> {
-            return this.namedType("Float64")
-        }
-
-        AstNodeCategory.ExprStrLit -> {
-            return this.namedType("Str")
-        }
-
-        AstNodeCategory.ExprCharLit -> {
-            return this.namedType("Char")
-        }
-
-        AstNodeCategory.ExprBoolLit -> {
-            return this.namedType("Bool")
-        }
-
-        AstNodeCategory.ExprNullLit -> {
-            return xmlEmptyNode()
-        }
-
-        AstNodeCategory.ExprName -> {
-            val name: Str = xmlAttr(e, AstNodeAttributeKind.Name)
-            if (name == "this") {
-                return this.selfType
-            }
-            val localType: *AstXmlNode = this.localTypes.getPtr(name)
-            if (localType != null) {
-                return *localType
-            }
-            val staticNode: AstXmlNode = this.staticType(name)
-            if (!xmlIsEmpty(staticNode)) {
-                return staticNode
-            }
-            if (this.enumNames.has(name)) {
-                return this.namedType(name)
-            }
-            return xmlEmptyNode()
-        }
-
-        AstNodeCategory.ExprGenericName -> {
-            return this.genericTypeExpr(xmlAttr(e, AstNodeAttributeKind.Name), xmlChildren(e, AstNodeKind.TypeArg))
-        }
-
-        AstNodeCategory.ExprMember -> {
-            val lhs: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Receiver)
-            if (xmlKind(lhs) == AstNodeCategory.ExprName && this.enumNames.has(
-                    copy(
-                        xmlAttr(
-                            lhs,
-                            AstNodeAttributeKind.Name
-                        )
-                    )
-                )
-            ) {
-                return this.namedType(xmlAttr(lhs, AstNodeAttributeKind.Name))
-            }
-            val baseType: AstXmlNode = this.inferType(lhs)
-            val base: AstXmlNode = this.pointee(baseType)
-            if (xmlIsEmpty(base)) {
-                return xmlEmptyNode()
-            }
-            val memberText: Str = xmlAttr(e, AstNodeAttributeKind.Name)
-            if (xmlKind(base) == AstNodeCategory.TypeYield) {
-                // A machine's own field (`impl_specs/for.md`): what it last yielded.
-                if (memberText == "current") {
-                    return xmlChild(base, AstNodeKind.Inner)
-                }
-            }
-            if (xmlKind(base) == AstNodeCategory.TypeGeneric && xmlAttr(
-                    base,
-                    AstNodeAttributeKind.Name
-                ) == "Res"
-            ) {
-                val typeArgs: List<AstXmlNode> = xmlChildren(base, AstNodeKind.TypeArg)
-                if (memberText == "value" && typeArgs.size() > 0) {
-                    return typeArgs[0]
-                }
-                if (memberText == "error") {
-                    return this.namedType("Str")
-                }
-            }
-            val baseKind: AstNodeCategory = xmlKind(base)
-            if (baseKind == AstNodeCategory.TypeNamed || baseKind == AstNodeCategory.TypeGeneric) {
-                val baseName: Str = xmlAttr(base, AstNodeAttributeKind.Name)
-                val decl: *AstXmlNode = this.types.getPtr(baseName)
-                if (decl != null && decl.name == AstNodeKind.DataClass) {
-                    // A field may be inherited from a base: the chain decides which class
-                    // declares it (`semAllFields` puts the base's fields first).
-                    val field: AstXmlNode = semFindField(*this.types, *decl, memberText)
-                    if (!xmlIsEmpty(field)) {
-                        return xmlChild(field, AstNodeKind.Type)
-                    }
-                }
-            }
-            return xmlEmptyNode()
-        }
-
-        AstNodeCategory.ExprCall -> {
-            val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
-            val calleeKind: AstNodeCategory = xmlKind(callee)
-            if (calleeKind == AstNodeCategory.ExprGenericName) {
-                val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-                if (this.types.has(name) || semIsRtlTypeName(name)) {
-                    return this.genericTypeExpr(name, xmlChildren(callee, AstNodeKind.TypeArg))
-                }
-                return this.functionReturn(name)
-            }
-            if (calleeKind == AstNodeCategory.ExprName) {
-                val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-                if (this.types.has(name) || semIsRtlTypeName(name)) {
-                    return this.namedType(name)
-                }
-                return this.functionReturn(name)
-            }
-            if (calleeKind == AstNodeCategory.ExprMember) {
-                return this.memberCallReturn(callee)
-            }
-            return xmlEmptyNode()
-        }
-
-        AstNodeCategory.ExprIndex -> {
-            val baseType: AstXmlNode = this.inferType(xmlChildPtr(e, AstNodeKind.Receiver))
-            val base: AstXmlNode = this.pointee(baseType)
-            if (xmlIsEmpty(base)) {
-                return xmlEmptyNode()
-            }
-            if (xmlKind(base) == AstNodeCategory.TypeNamed && xmlAttr(base, AstNodeAttributeKind.Name) == "Str") {
-                return this.namedType("Char")
-            }
-            if (xmlKind(base) != AstNodeCategory.TypeGeneric) {
-                val pointee: *AstXmlNode = xmlChildPtr(baseType, AstNodeKind.Inner)
-                // The emitter's mirror of the type rules' pointer-index rule (sema
-                // TypeInferCall): a raw pointer indexed with no container underneath is C
-                // pointer arithmetic - the element is the pointee, one handle layer off
-                // (impl_specs/typed-il.md, step 2). A pointer to a container never reaches
-                // this arm: the generic arms above answered.
-                if (xmlKind(baseType) == AstNodeCategory.TypePointer && !xmlIsEmpty(pointee)) {
-                    return *pointee
-                }
-                return xmlEmptyNode()
-            }
-            val typeArgs: List<AstXmlNode> = xmlChildren(base, AstNodeKind.TypeArg)
-            if (typeArgs.size() == 0) {
-                return xmlEmptyNode()
-            }
-            val baseName: Str = xmlAttr(base, AstNodeAttributeKind.Name)
-            if (baseName == "SmallVector" && typeArgs.size() == 2) {
-                return typeArgs[1]
-            }
-            if (baseName == "Dictionary" && typeArgs.size() == 2) {
-                return typeArgs[1]
-            }
-            return typeArgs[0]
-        }
-
-        AstNodeCategory.ExprRef -> {
-            var node: AstXmlNode = AstXmlNode(
-                AstNodeKind.Type,
-                AstNodeCategory.TypeReference,
-                List<AstNodeAttribute>(),
-                Array<AstXmlNode>()
-            )
-            xmlAddChild(
-                node,
-                this.renameRole(this.inferType(xmlChildPtr(e, AstNodeKind.Operand)), AstNodeKind.Inner)
-            )
-            return node
-        }
-
-        AstNodeCategory.ExprDeref -> {
-            // `*x` is the address of what `x` denotes: a value's storage (`&x`), a counted
-            // reference's pointee (`x.get()`), or the pointer itself - in which case the
-            // type is the pointee. `SemInfer.infer` spells the same three cases.
-            val operand: AstXmlNode = this.inferType(xmlChildPtr(e, AstNodeKind.Operand))
-            if (xmlIsEmpty(operand)) {
-                return xmlEmptyNode()
-            }
-            val operandKind: AstNodeCategory = xmlKind(operand)
-            if (operandKind == AstNodeCategory.TypePointer) {
-                val pointee: *AstXmlNode = xmlChildPtr(operand, AstNodeKind.Inner)
-                if (xmlIsEmpty(pointee)) {
-                    return xmlEmptyNode()
-                }
-                return this.renameRole(pointee, AstNodeKind.Type)
-            }
-            var node: AstXmlNode =
-                AstXmlNode(
-                    AstNodeKind.Type,
-                    AstNodeCategory.TypePointer,
-                    List<AstNodeAttribute>(),
-                    Array<AstXmlNode>()
-                )
-            var inner: AstXmlNode = operand
-            if (operandKind == AstNodeCategory.TypeReference) {
-                inner = xmlChild(operand, AstNodeKind.Inner)
-            }
-            if (xmlIsEmpty(inner)) {
-                return xmlEmptyNode()
-            }
-            xmlAddChild(node, this.renameRole(inner, AstNodeKind.Inner))
-            return node
-        }
-
-        AstNodeCategory.ExprUnary -> {
-            return this.inferType(xmlChildPtr(e, AstNodeKind.Operand))
-        }
-
-        AstNodeCategory.ExprCopy -> {
-            // `copy(x)` is the *value*: the pointee of a handle, the operand itself
-            // otherwise - the type pass's rule (`SemInfer.infer`). This arm answered the
-            // operand's type, so a `copy` of a `*Str` read as the pointer: unseen while
-            // every operand was a named slot (whose type came from the frame), and wrong
-            // the moment one was inlined (impl_specs/linear-form-plan.md, step 5).
-            val operandType: AstXmlNode = this.inferType(xmlChildPtr(e, AstNodeKind.Operand))
-            if (xmlKind(operandType) == AstNodeCategory.TypePointer
-                || xmlKind(operandType) == AstNodeCategory.TypeReference
-            ) {
-                return semReRole(xmlChild(operandType, AstNodeKind.Inner), AstNodeKind.Type)
-            }
-            return operandType
-        }
-
-        AstNodeCategory.ExprBinary -> {
-            val op: Str = xmlAttr(e, AstNodeAttributeKind.Op)
-            if (op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">="
-                || op == "&&" || op == "||"
-            ) {
-                return this.namedType("Bool")
-            }
-            // A declared operator answers the expression's type (`a + b` is `a.plus(b)`,
-            // specs/functions.md) where the built-in rule answers the left operand.
-            val operatorName: Str = semBinaryOperatorName(op)
-            if (operatorName != "") {
-                val at: Int = this.operatorBinaryFn(
-                    operatorName, xmlChildPtr(e, AstNodeKind.Lhs), 1
-                )
-                if (at >= 0) {
-                    val fn: *CgFn = *this.functions[at]
-                    if (xmlAttr(fn.decl, AstNodeAttributeKind.IsOperator) == "true") {
-                        val ret: *AstXmlNode = xmlChildPtr(fn.decl, AstNodeKind.ReturnType)
-                        if (!xmlIsEmpty(ret)) {
-                            return ret
-                        }
-                    }
-                }
-            }
-            // The operation is on values: a handle operand is read through to its pointee -
-            // the `*T -> T` row, spelled at the operand (`binaryOperand`).
-            return this.pointee(this.inferType(xmlChildPtr(e, AstNodeKind.Lhs)))
-        }
-
-        AstNodeCategory.ExprLambda -> {
-            var fnType: AstXmlNode = AstXmlNode(
-                AstNodeKind.Type,
-                AstNodeCategory.TypeFunction,
-                List<AstNodeAttribute>(),
-                Array<AstXmlNode>()
-            )
-            val paramTypes: List<AstXmlNode> = xmlChildren(e, AstNodeKind.ParamType)
-            xmlAddChildren(fnType, paramTypes)
-            return fnType
-        }
-    }
-    return xmlEmptyNode()
+    cgInferCount("oracle")
+    return this.cgOracleTypeIn(e, *this.localTypes)
 }

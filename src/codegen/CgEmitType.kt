@@ -1024,8 +1024,20 @@ fun Emitter.reachOperandStringy(expr: *AstXmlNode): Bool {
             return this.reachNameIsStr(xmlAttr(expr, AstNodeAttributeKind.Name))
         }
     }
-    val answer: Bool = this.isViewableStringOperand(expr)
-    return answer
+    val type: AstXmlNode = this.resolveAlias(this.pointee(this.cgOracleTypeIn(expr, *this.reachLocalTypes)))
+    if (xmlIsEmpty(type)) {
+        return false
+    }
+    val kind: AstNodeCategory = xmlKind(type)
+    if (kind == AstNodeCategory.TypeNamed && xmlAttr(type, AstNodeAttributeKind.Name) == "Str") {
+        return true
+    }
+    if (kind == AstNodeCategory.TypeGeneric && xmlAttr(type, AstNodeAttributeKind.Name) == "Span") {
+        val args: List<AstXmlNode> = xmlChildren(type, AstNodeKind.TypeArg)
+        return args.size() == 1 && xmlKind(args[0]) == AstNodeCategory.TypeNamed
+                && xmlAttr(args[0], AstNodeAttributeKind.Name) == "Char"
+    }
+    return false
 }
 
 // The map lookup behind both spellings of a walk operand: a local's or a parameter's
@@ -1079,7 +1091,7 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
             if (xmlIsEmpty(declType)) {
                 val init: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Init)
                 if (!xmlIsEmpty(init)) {
-                    declType = this.inferType(init)
+                    declType = this.cgOracleTypeIn(init, *this.reachLocalTypes)
                 }
             }
             if (!xmlIsEmpty(declType)) {

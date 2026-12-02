@@ -2046,7 +2046,6 @@ void ns1_makeParen(ns1_DoubleOrFloat* _sm_out) {
 }
 // stress/unions/src/main.kt
 Int ns1_partUnionGenerics() {
-    Int _sm_base2, _sm_expr14, _sm_expr18, _sm_expr19;
     Str _sm_base5, _sm_base7, _sm_base9, _sm_base10, _sm_base12, _sm_base19, _sm_base21, out;
     Res<Int> a, e;
     ns1_Res2<Int> b, e2;
@@ -2056,6 +2055,7 @@ Int ns1_partUnionGenerics() {
     Str* e2e, * later, * sv, * _sm_expr21, * _sm_expr23;
     ns1_SmRes2Types _sm_expr5;
     Opt<Int> o, empty;
+    Int _sm_expr14, _sm_expr18, _sm_expr19;
     List<Int> numbers;
     ns1_Res2<List<Int>> l;
     List<Int>* lv;
@@ -2066,8 +2066,7 @@ Int ns1_partUnionGenerics() {
     simse_println((_sm_expr1), stdout);
     _sm_expr2 = ns1_isOk2(&b);
     simse_println((_sm_expr2), stdout);
-    _sm_base2 = a.Value;
-    simse_println((_sm_base2), stdout);
+    simse_println((a.Value), stdout);
     bv = ns1_getValue(simse_addressOf(b));
     simse_println((*bv), stdout);
     _sm_base5 = __sm_stringTable[19];

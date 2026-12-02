@@ -969,7 +969,6 @@ void ns1_run(ns1_Handler<Int> h) {
 // stress/type-alias-generic/src/main.kt
 int main() {
     main_closure1 _sm_base1;
-    List<Int>* _sm_base3;
     ns1_Matrix<Int> m;
     List<Int> row;
     Str _sm_expr1;
@@ -980,8 +979,7 @@ int main() {
     row = List<Int>(0);
     simse_list_append(row, 1);
     simse_list_append(m, row);
-    _sm_base3 = simse_addressOf(m[0]);
-    _sm_expr1 = toString((simse_addressOf((*_sm_base3)[0])));
+    _sm_expr1 = toString((simse_addressOf((*(simse_addressOf(m[0])))[0])));
     simse_println((_sm_expr1), stdout);
     g = main_closure2{};
     g(__sm_stringTable[0]);

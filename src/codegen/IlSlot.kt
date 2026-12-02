@@ -585,11 +585,45 @@ fun Emitter.ilLiteralNode(text: *Str): AstXmlNode {
     return node
 }
 
+// Stamps an IL type index onto a reconstructed expression node (`IlSlotType`), replacing
+// any earlier stamp so the outermost op's own destination type wins.
+fun ilStampAttr(node: *AstXmlNode, typeIndex: Int): Unit {
+    if (typeIndex < 0 || xmlIsEmpty(node)) {
+        return
+    }
+    var replaced: Bool = false
+    var i: Int = 0
+    while (i < node.attributes.size()) {
+        if (node.attributes[i].name == AstNodeAttributeKind.IlSlotType) {
+            node.attributes[i] = AstNodeAttribute(AstNodeAttributeKind.IlSlotType, typeIndex.toString())
+            replaced = true
+            break
+        }
+        i++
+    }
+    if (!replaced) {
+        node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.IlSlotType, typeIndex.toString()))
+    }
+}
+
+// Stamps an explicit type node onto a reconstructed inner node (such as the field or index
+// inside `FieldAddr`/`IndexAddr`), storing it in `il.typeNodes` so `Emitter.inferType`
+// reads it straight from `ilStampTypes`.
+fun ilStampTypeNode(il: *IlBody, node: *AstXmlNode, typeNode: AstXmlNode): Unit {
+    if (xmlIsEmpty(node) || xmlIsEmpty(typeNode)) {
+        return
+    }
+    val idx: Int = il.typeNodes.size()
+    il.typeNodes.append(typeNode)
+    ilStampAttr(node, idx)
+}
+
 fun Emitter.ilSlotNode(il: *IlBody, frame: *IlFrame, slot: Int, depth: Int): AstXmlNode {
     if (slot < 0 || slot >= il.vars.size() || depth > 24) {
         return xmlEmptyNode()
     }
     val name: Str = il.vars[slot].name
+    val typeIdx: Int = il.vars[slot].typeIndex
     // A receiver slot is the language's `this`, which the emitter spells `(*self)` /
     // `this->`. A lambda's free invoke is the one body whose `self` is a real value (its
     // class passed by copy), so there the name stands as it is (`emitClosureBodyText`).
@@ -608,13 +642,15 @@ fun Emitter.ilSlotNode(il: *IlBody, frame: *IlFrame, slot: Int, depth: Int): Ast
             // (`IlSlotType`): what a member access, a view conversion or an address decides
             // by, where the emitter's own inference over the rebuilt expression may know
             // nothing - a closure's captured field - or something else.
-            built.attributes.append(
-                AstNodeAttribute(AstNodeAttributeKind.IlSlotType, il.vars[slot].typeIndex.toString())
-            )
+            ilStampAttr(*built, typeIdx)
         }
         return built
     }
-    return this.ilNameNode(name)
+    var named: AstXmlNode = this.ilNameNode(name)
+    if (!xmlIsEmpty(ilVarType(il, slot))) {
+        ilStampAttr(*named, typeIdx)
+    }
+    return named
 }
 
 fun Emitter.ilOperandNode(il: *IlBody, frame: *IlFrame, operand: Int, depth: Int): AstXmlNode {
@@ -942,9 +978,13 @@ fun Emitter.ilOpValueNode(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int
                 return xmlEmptyNode()
             }
             val base: AstXmlNode = this.ilSlotNode(il, frame, this.ilOpOperand(op.operands, 1), depth)
-            val member: AstXmlNode = this.ilMemberNode(base, il.pool[textIndex])
+            var member: AstXmlNode = this.ilMemberNode(base, il.pool[textIndex])
             if (kind == IlOpKind.GetField) {
                 return member
+            }
+            val dstSlot: Int = this.ilDst(op)
+            if (dstSlot >= 0) {
+                ilStampTypeNode(il, *member, semPointee(ilVarType(il, dstSlot)))
             }
             return this.ilBorrowNode(member, depth)
         }
@@ -966,6 +1006,10 @@ fun Emitter.ilOpValueNode(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int
             xmlAddChild(node, this.renameRole(index, AstNodeKind.Index))
             if (kind == IlOpKind.GetIndex) {
                 return node
+            }
+            val dstSlot: Int = this.ilDst(op)
+            if (dstSlot >= 0) {
+                ilStampTypeNode(il, *node, semPointee(ilVarType(il, dstSlot)))
             }
             return this.ilBorrowNode(node, depth)
         }

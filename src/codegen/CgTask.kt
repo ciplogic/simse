@@ -365,6 +365,12 @@ fun Emitter.run(): Res<Str> {
         diagTrace("codegen", `emitting @inputsDiag input module(s)`)
     }
     this.collect()
+    // The facts the semantic oracle reads (sema/TypeInfer.kt), one value per program:
+    // built right after collection so both reachability and emission share one oracle
+    // (`impl_specs/linear-form-plan.md`, step 7).
+    val facts: SemFacts = this.collectFacts()
+    val savedFacts: *SemFacts = cgSemFacts
+    cgSemFacts = *facts
     // The protocol implementations the dispatch sets will reach must count as reached
     // *before* the reached-name fixpoint runs (`CgProtocol.kt`): a prelude body the glue
     // reaches calls its own callees, and the fixpoint is what pulls those in - after it,
@@ -397,9 +403,6 @@ fun Emitter.run(): Res<Str> {
         foldGlobalScanBodies(*input.module)
     }
     linConstGlobalsBuild()
-    // The facts the semantic step reads (sema/TypeInfer.kt), one value per program; they
-    // are threaded to the emitters rather than stored on the emitter.
-    val facts: SemFacts = this.collectFacts()
     // The assembly phases, in order (impl_specs/generators.md): includes, support,
     // profile, types, strings, resources, forward, statics, prototypes, closures, init,
     // bodies. `support` and `forward` are not begun here because a generator writes them,
@@ -480,9 +483,18 @@ fun Emitter.run(): Res<Str> {
         return Res<Str>.err(this.error)
     }
     val rendered: Str = this.sections.render()
+    cgSemFacts = savedFacts
     if (diagOn("codegen")) {
         val linesDiag: Str = rendered.size().toString()
         diagTrace("codegen", `amalgamation: @linesDiag bytes`)
+        val arms: List<Str> = cgInferHits.keys()
+        for (arm in arms) {
+            val countPtr: *Int = cgInferHits.getPtr(arm)
+            if (countPtr != null) {
+                val countText: Str = (*countPtr).toString()
+                diagTrace("codegen", `inferType[@arm] = @countText`)
+            }
+        }
     }
     return Res<Str>.ok(rendered)
 }

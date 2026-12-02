@@ -1695,19 +1695,17 @@ T ns1_identity(T value) {
 }
 // stress/objects/src/main.kt
 Int ns1_partGenerics() {
-    Int _sm_base1, _sm_base2, _sm_expr1, _sm_expr2;
     List<Int> numbers;
     ns1_Pair<Int, Bool> a;
     ns1_Pair<Str, Int> b;
+    Int _sm_expr1, _sm_expr2;
     numbers = List<Int>();
     a = ns1_Pair<Int, Bool>{1, true};
     b = ns1_Pair<Str, Int>{__sm_stringTable[27], 2};
     _sm_expr1 = ns1_identity<Int>(7);
     simse_println((_sm_expr1), stdout);
-    _sm_base1 = a.first;
-    simse_println((_sm_base1), stdout);
-    _sm_base2 = b.second;
-    simse_println((_sm_base2), stdout);
+    simse_println((a.first), stdout);
+    simse_println((b.second), stdout);
     _sm_expr2 = simse_lenOf(numbers);
     simse_println((_sm_expr2), stdout);
     return 0;
@@ -2068,7 +2066,6 @@ void ns1_longError(Res<Int>* _sm_out) {
 }
 // stress/objects/src/main.kt
 void ns1_echo(Res<Int>* _sm_out, Res<Int>* r) {
-    Int _sm_base3;
     Res<Int> copy, _sm_expr3;
     Bool _sm_expr1, _sm_expr2;
     copy = *(r);
@@ -2081,8 +2078,7 @@ void ns1_echo(Res<Int>* _sm_out, Res<Int>* r) {
     *_sm_out = _sm_expr3;
     return;
     L2:;
-    _sm_base3 = copy.Value;
-    _sm_expr3 = simse_resOk<Int>(_sm_base3);
+    _sm_expr3 = simse_resOk<Int>(copy.Value);
     *_sm_out = _sm_expr3;
     return;
 }

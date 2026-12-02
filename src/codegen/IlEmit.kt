@@ -526,7 +526,7 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 Array<AstXmlNode>()
             )
             xmlAddChild(target, this.renameRole(ptr, AstNodeKind.Operand))
-            val targetType: AstXmlNode = this.inferType(target)
+            val targetType: AstXmlNode = semPointee(ilVarType(il, this.ilOpOperand(op.operands, 0)))
             val exprText: Str = this.expr(target, 0, xmlEmptyNode())
             val exprText2: Str = this.expr(value, 0, targetType)
             this.ilLine(
@@ -551,7 +551,7 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 // A span write goes through its pointer directly: the operator set is a
                 // generic template whose declaration can trail the use in the amalgamation,
                 // and the direct spelling is the faster one anyway (the span hoist writes).
-                val baseType: AstXmlNode = this.inferType(base)
+                val baseType: AstXmlNode = ilVarType(il, this.ilOpOperand(op.operands, 0))
                 if (xmlKind(baseType) == AstNodeCategory.TypeGeneric
                     && xmlAttr(baseType, AstNodeAttributeKind.Name) == "Span"
                     && !xmlIsEmpty(base) && !xmlIsEmpty(index)
@@ -629,7 +629,7 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 val base: AstXmlNode = this.ilNameNode(staticText.substr(0, dot))
                 target = this.ilMemberNode(base, staticText.substr(dot + 1, staticText.size() - dot - 1))
             }
-            val targetType: AstXmlNode = this.inferType(target)
+            val targetType: AstXmlNode = this.staticType(staticText)
             val exprText5: Str = this.expr(target, 0, xmlEmptyNode())
             val exprText6: Str = this.expr(value, 0, targetType)
             this.ilLine(
