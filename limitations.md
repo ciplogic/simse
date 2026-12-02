@@ -8,6 +8,17 @@ its item here retires.
 
 ## Fixed (the record, and where the pin lives)
 
+- **A member call on a file-level pointer takes the pointer's value.** `receiverOf` took a
+  file-level name's own *address* for every base - right for a value (`plain.size()` on
+  `var plain: List<Int>`: the method takes `*List<Int>`, the variable is the list) and
+  wrong for a handle: `names.size()` on `var names: *List<Str>` was extracted as
+  `GetStaticAddr "names"`, typed `**List<Str>`, and the C++ refused it (`cannot convert
+  from 'SmallVector<Str,4>' to 'SmallVector<Str,4> **'`); a field read or write through
+  the pointer failed the same way. A file-level handle is read for its value now, as a
+  local handle's slot is - the rule the out-argument conversion already had (a
+  pointer-typed slot is the value). `stress/global-ptr-list` pins it. Found by step 5 of
+  the linear-form plan, which read the compiler's `ilStampTypes` through a local until
+  this landed.
 - **Same-name extension methods resolved by name, not shape.** With `Query.whereBind(cond,
   value)` and `Query.whereBind2(cond, a, b)` both declared, a call spelling `whereBind`
   with three arguments once resolved `whereBind2`'s signature but emitted `whereBind`'s
@@ -100,15 +111,11 @@ its item here retires.
   *argument* is the compiler's report now (the assignability check,
   `impl_specs/linear-form-plan.md` step 1b); the bare-name coercion itself has no
   diagnostic yet.
-- **A member call on a file-level pointer takes the variable's address, not its value.**
-  `var names: *List<Str>` at file level, then `names.size()` is extracted with
-  `GetStaticAddr "names"` for its receiver - the address of the *variable*, typed
-  `**List<Str>`, where the method takes `*List<Str>` - and the C++ refuses it (`cannot
-  convert from 'SmallVector<Str,4>' to 'SmallVector<Str,4> **'`). The same call through a
-  local is right (`val p = names; p.size()`). Workaround: read the global into a local
-  first, as the compiler's `inferType` does with `ilStampTypes`. Found by step 5 of the
-  linear-form plan; the rule a fix needs is the one step 3b wrote for `&place` arguments -
-  a pointer-typed slot is the value.
+- **`listOf(...)` does not initialize a file-level variable.** `var xs: List<Int> =
+  listOf(1, 2)` emits `simse_listOf(1, 2)` in the initialization pass, which no overload
+  matches (`no matching overloaded function found`), where the same expression in a
+  function's body is a list literal; `List<Int>(3)` and a `Str` literal do initialize one.
+  Workaround: construct with `List<T>(...)`, or assign in `main`.
 
 ## The `native` boundary's own hazards
 

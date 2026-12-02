@@ -6637,3 +6637,23 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   call on a file-level pointer takes the variable's address (`limitations.md`).
   Verified: `bun tools/iterate.js --full` - **177/177**, then **177/177 with the walk and
   the verifier on**, and both fixed points; the published bootstrap refreshed.
+
+- **A file-level pointer is read for its value as a base** (found by step 5 of
+  `impl_specs/linear-form-plan.md`, which read the compiler's own `ilStampTypes` through
+  a local until this landed). `receiverOf` (`src/linear/LinearFormStmt.kt`) took a
+  file-level name's own address for every base: right for a value (`plain.size()` on
+  `var plain: List<Int>` - the method takes `*List<Int>`, and the variable is the list)
+  and wrong for a handle - `names.size()` on `var names: *List<Str>` was extracted as
+  `GetStaticAddr "names"`, typed `**List<Str>`, and the C++ refused it; a field read or
+  write through the pointer failed the same way. A file-level handle is read for its value
+  now, as a local handle's slot is: the rule the out-argument conversion already had, a
+  pointer-typed slot is the value. `stress/global-ptr-list` pins a call, a call that
+  mutates through the pointer, and a field read and a write through it, beside a
+  value-typed static whose base is still its address; it is red on the previous compiler.
+  With the workaround gone from `inferType`, the compiler's own tree spells
+  `ilStampTypes.size()` through the pointer, so the bootstrap refresh exercises the rule.
+  A second bug met while writing the pin is recorded in `limitations.md`, not fixed:
+  `listOf(1, 2)` as a file-level initializer emits `simse_listOf(1, 2)`, which no
+  overload matches. Verified: `bun tools/iterate.js --full` - **178/178**, then
+  **178/178 with the walk and the verifier on**, and both fixed points; the published
+  bootstrap refreshed.

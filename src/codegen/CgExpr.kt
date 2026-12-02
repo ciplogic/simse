@@ -474,14 +474,10 @@ fun Emitter.memberCallReturn(callee: *AstXmlNode): AstXmlNode {
 fun Emitter.inferType(e: *AstXmlNode): AstXmlNode {
     // An expression inlined for a typed slot (`ilFolded`) is that slot: its declared type
     // is the answer, before any arm below derives one (`IlSlotType`).
-    if (ilStampTypes != null && xmlAttr(e, AstNodeAttributeKind.IlSlotType) != "") {
-        // Through a local: a member call on a file-level `*List` takes the variable's
-        // address for its receiver, and the C++ refuses it (limitations.md, "a member call
-        // on a file-level pointer").
-        val types: *List<AstXmlNode> = ilStampTypes
-        val found: Opt<Int> = xmlAttr(e, AstNodeAttributeKind.IlSlotType).toInt()
-        if (found.hasValue() && found.value() >= 0 && found.value() < types.size()) {
-            return (*types)[found.value()]
+    if (ilStampTypes != null) {
+        val stamped: Opt<Int> = xmlAttr(e, AstNodeAttributeKind.IlSlotType).toInt()
+        if (stamped.hasValue() && stamped.value() >= 0 && stamped.value() < ilStampTypes.size()) {
+            return (*ilStampTypes)[stamped.value()]
         }
     }
     val kind: AstNodeCategory = xmlKind(e)

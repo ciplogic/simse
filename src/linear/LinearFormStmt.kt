@@ -1085,8 +1085,15 @@ fun IlExtractor.receiverOf(e: *AstXmlNode): Int {
     when (kind) {
         AstNodeCategory.ExprName -> {
             // A file-level static is not a frame slot: as a base it is its own *address*, so a call
-            // that mutates it reaches the storage (`names.append(x)` appends to `names`).
-            if (this.isStaticName(xmlAttr(e, AstNodeAttributeKind.Name))) {
+            // that mutates it reaches the storage (`names.append(x)` appends to `names`) - unless
+            // the static is itself a handle, when its *value* is the base, as a local handle's is
+            // (`stress/global-ptr-list`: `names.size()` on `var names: *List<Str>` took the
+            // variable's address, `**List<Str>`, for a receiver the method takes as `*List<Str>`).
+            val name: Str = xmlAttr(e, AstNodeAttributeKind.Name)
+            if (this.isStaticName(name)) {
+                if (ilIsHandleType(*this.exprType(e))) {
+                    return this.readStatic(e, this.poolIndex(name))
+                }
                 return this.staticAddr(e)
             }
             return this.nameOf(e)
