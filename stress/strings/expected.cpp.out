@@ -1596,17 +1596,15 @@ Str toLower(Str* self) {
     Span<Char> _sm_expr2;
     Span_iterValues_yieldable<Char> _sm_for2;
     Bool _sm_expr3;
-    Char ch;
     Str out;
     _sm_expr1 = simse_lenOf((*self));
     simse_str_reserve(out, _sm_expr1);
     _sm_expr2 = simse_spanOfStr(self);
     _sm_for2 = iterValues(simse_addressOf(_sm_expr2));
-    Char _sm_item2;
+    Char ch;
     L1:;
-    _sm_expr3 = tryAdvance(&_sm_for2, &_sm_item2);
+    _sm_expr3 = tryAdvance(&_sm_for2, &ch);
     if (!(_sm_expr3)) goto L2;
-    ch = _sm_item2;
     _sm_expr3 = ch >= 'A';
     if (_sm_expr3) goto L5;
     goto L4;
@@ -2456,21 +2454,19 @@ void ns1_fixed(Str* _sm_out, Str* op) {
 Int ns1_partWhenStrings() {
     Char* __sm_catP;
     Str _sm_base2, _sm_base7, _sm_base9, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr8, _sm_expr10,
-        _sm_expr11, _sm_expr12, word, _sm_expr17, _sm_expr21;
+        _sm_expr11, _sm_expr12, _sm_expr17, _sm_expr21;
     List<Str> ops, words;
     Span<Str> _sm_expr1, _sm_expr13;
     Span_iter_yieldable<Str> _sm_for6;
     Bool _sm_expr2;
-    Str* op;
     Span_iterValues_yieldable<Str> _sm_for7;
     ops = List<Str>{__sm_stringTable[98], __sm_stringTable[97], __sm_stringTable[90], __sm_stringTable[79], __sm_stringTable[66], __sm_stringTable[63], __sm_stringTable[82], __sm_stringTable[84], __sm_stringTable[65], __sm_stringTable[67], __sm_stringTable[64], __sm_stringTable[75], __sm_stringTable[76]};
     _sm_expr1 = simse_spanOf(&ops);
     _sm_for6 = iter(simse_addressOf(_sm_expr1));
-    Str* _sm_item6;
+    Str* op;
     L1:;
-    _sm_expr2 = tryAdvance(&_sm_for6, &_sm_item6);
+    _sm_expr2 = tryAdvance(&_sm_for6, &op);
     if (!(_sm_expr2)) goto L2;
-    op = _sm_item6;
     _sm_base2 = *(op);
     _sm_expr3.resize(4 + _sm_base2.size());
     __sm_catP = simse_str_data(&_sm_expr3);
@@ -2510,11 +2506,10 @@ Int ns1_partWhenStrings() {
     words = List<Str>{__sm_stringTable[98], __sm_stringTable[97], __sm_stringTable[72], __sm_stringTable[75]};
     _sm_expr13 = simse_spanOf(&words);
     _sm_for7 = iterValues(simse_addressOf(_sm_expr13));
-    Str _sm_item7;
+    Str word;
     L3:;
-    _sm_expr2 = tryAdvance(&_sm_for7, &_sm_item7);
+    _sm_expr2 = tryAdvance(&_sm_for7, &word);
     if (!(_sm_expr2)) goto L4;
-    word = _sm_item7;
     _sm_expr3.resize(3 + word.size());
     __sm_catP = simse_str_data(&_sm_expr3);
     std::memcpy(__sm_catP, word.data(), word.size());

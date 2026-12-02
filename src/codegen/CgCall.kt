@@ -590,7 +590,7 @@ fun Emitter.call(e: *AstXmlNode): Str {
                 // a machine receiver whose callee resolves to nothing is the generated
                 // surface; a declared machine-receiver extension (`select`, `where`)
                 // resolves below and spells its own way. An `Out` argument arrives as the
-                // place itself (`IlBody.outPlaces`, wrapped in the reference node), so the
+                // place itself (`IlMethod.places`, wrapped in the reference node), so the
                 // `&` spells the raw address the wrapper writes through - a `Ref<T>` box
                 // would allocate on every call.
                 if (xmlKind(receiver) == AstNodeCategory.TypeYield

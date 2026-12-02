@@ -16,9 +16,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 177 cases, emission goldens on 41; the bootstrap fixed point holds both ways |
+| corpus | 179 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.69 MB, 112,782 lines (December 2026, after step 5; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,127 lines (December 2026, after step 6; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -457,6 +457,33 @@ template part and becomes what it is: a temporary a pass can forward.
 declaration carries the template's id as an attribute; `forItemMachine`, the checker's
 val-ness rule, `bpClassifyPlace` and `forWalkAt` read that attribute where they read a
 `_sm_item` name today. Assigning to a loop variable stays the diagnostic it is.
+
+*Landed (2026-12-02) - with a change from this default, and a latent step-3b bug fixed on the
+way.* Declaring the loop variable outside the `while` in `parseFor` leaks the name into the
+enclosing scope (`val x = 1; for (x in xs) {}; println(x)` and sequential `for (x in ...)`
+loops) unless wrapped in a `StmtBlock` that sema, borrow analysis and `forWalkAt` do not
+handle. Instead, `parseFor` keeps the binding scoped inside the loop body - preserving
+scoping, the `cannot assign to val` check, `bpClassifyPlace` and `--for-walk` unchanged -
+and `linMergeForElements` (`src/linear/SimplifyNames.kt`) folds every machine-form binding
+(`semaForElementSlot`, `src/sema/SemaCall.kt`) into its out slot inside
+`linFinishForEmission`, right after `linRenameShadowed` has given every declaration a unique
+name and before hoisting and IL extraction. **The step-3b bug this exposed:** `IlBody.outPlaces`
+recorded out-place slots by slot index alone, which worked only while `_sm_item<n>` was never
+passed to another callee. Once a pointer loop variable (`for (*lambda in unit.lambdas)`) became
+the out slot itself and was passed to a mutating call (`ilReuseExprs(lambda, pure)`),
+`ilCallNode` wrapped it in `ExprRef` (`makeRef<...>(lambda)`). `IlBody.outPlaces` is deleted
+and replaced by `IlMethod.places` (comma-separated argument positions on the call record, keyed
+in `methodIndex`), so `&slot` applies only at the call site and argument position where
+`convertArgument`'s place rule fired. *On the compiler's own tree:* `2,770` `_sm_item<n>` lines
+and `762` `SetVar ..., _sm_item<n>` copies in the IL dump drop to **0** and **0** (`1,259`
+`tryAdvance` steps); the amalgamated C++ drops `113,158` to `112,128` lines on the same source
+tree (`112,127` lines, `3.67 MB`). Nine emission goldens moved (`55` copies gone), audited
+mechanically (7 clean; the 4 remaining hunks in `collections` and `minui-layout` are storage
+reuse no longer aliasing the out-slot loop variable, two unused `Char` loop variables keeping
+their source names, and one newly fused `strCountDigits`/`strAddInt` in `collections`).
+`stress/diagnostic-for-val` pins `cannot assign to val 'v'`. Bench (P-core pinned, interleaved,
+3 reps): `particles` `0.989`, `sum` `1.003`, `records` `1.012`, `graph` `0.981`, `strlist`
+`0.994`, `words` `1.002`. The record is `impl_specs/capability-matrix.md`.
 
 ### 6b. The machine writes through its out slot (M, measured)
 

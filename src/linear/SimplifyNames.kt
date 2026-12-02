@@ -293,14 +293,159 @@ fun linHoistSlots(body: *List<AstXmlNode>): LinLowered {
     return LinLowered(hoisted, true)
 }
 
+// The `for` template's element binding folds into its slot (impl_specs/linear-form-plan.md,
+// step 6). The desugar declares the slot the machine's step fills (`var _sm_item<n>`) beside
+// the loop and binds the loop variable to it first thing in the loop body (`val x =
+// _sm_item<n>`): a copy, made once per element. By now the checker and the type pass have
+// scoped and typed `x` on the template as written, and every declaration has a name of its
+// own (`linRenameShadowed`), so the slot can simply *be* `x`: it takes the loop variable's
+// name where it is declared, the step fills it under that name, and the binding is gone -
+// one declaration and no copy for the hoisting that follows. A binding the walk rewrote (its
+// initializer an index or the counter, not the slot) is a copy and stays (`semaForElementSlot`).
+//
+// A statement list is walked with its blocks: a block's binding names a slot *this* list
+// declares, since the template's loop and its slot are siblings; the block's own statements
+// are then walked the same way, for the loops nested in it. A lambda is a body of its own.
+// Everything is edited in place, through the tree's own nodes.
+fun linMergeForElements(stmts: *List<AstXmlNode>): Unit {
+    for (*stmt in stmts) {
+        linMergeElementBlock(stmt, AstNodeKind.Body, stmts, * xmlMissingNode)
+        linMergeElementBlock(stmt, AstNodeKind.Then, stmts, * xmlMissingNode)
+        linMergeElementBlock(stmt, AstNodeKind.Else, stmts, * xmlMissingNode)
+    }
+}
+
+// The statements of a nested block, the block's node as the list a slot is declared in.
+fun linMergeElementsIn(container: *AstXmlNode): Unit {
+    for (*stmt in container.Children) {
+        linMergeElementBlock(stmt, AstNodeKind.Body, null, container)
+        linMergeElementBlock(stmt, AstNodeKind.Then, null, container)
+        linMergeElementBlock(stmt, AstNodeKind.Else, null, container)
+    }
+}
+
+// One block of the statement `stmt` - the role names it - merged for a binding to a slot of
+// `top` (a function body's own list) or of `nested` (a block's node); the other is empty.
+// The step that fills the slot is a statement of that same list (the linear form has no
+// `while`: the loop is a label, the step, a jump and the body's block), so the slot's new
+// name is carried to every statement of the list, not to the block's own statement only.
+fun linMergeElementBlock(
+    stmt: *AstXmlNode, role: AstNodeKind, top: *List<AstXmlNode>, nested: *AstXmlNode
+): Unit {
+    val block: *AstXmlNode = xmlChildPtr(stmt, role)
+    if (xmlIsEmpty(block)) {
+        return
+    }
+    val itemName: Str = linElementBindingSlot(block)
+    if (itemName != "") {
+        var slotDecl: *AstXmlNode = * xmlMissingNode
+        if (top != null) {
+            slotDecl = linForSlotDeclTop(top, itemName)
+        } else {
+            slotDecl = linForSlotDeclIn(nested, itemName)
+        }
+        if (!xmlIsEmpty(slotDecl)) {
+            val loopName: Str = linFoldElementBinding(block, itemName)
+            if (loopName != "") {
+                semaWalkRename(slotDecl, loopName)
+                if (top != null) {
+                    for (*sibling in top) {
+                        semaWalkRenameNames(sibling, itemName, loopName)
+                    }
+                } else {
+                    for (*sibling in nested.Children) {
+                        semaWalkRenameNames(sibling, itemName, loopName)
+                    }
+                }
+            }
+        }
+    }
+    linMergeElementsIn(block)
+}
+
+// The slot a block's leading statements bind the loop variable to, among the first three
+// (the binding is first, or second when the indexed form's counter bump precedes it); empty
+// when there is none in its machine form.
+fun linElementBindingSlot(block: *AstXmlNode): Str {
+    var seen: Int = 0
+    for (*child in block.Children) {
+        if (child.name == AstNodeKind.Stmt) {
+            if (seen >= 3) {
+                return ""
+            }
+            val itemName: Str = semaForElementSlot(child)
+            if (itemName != "") {
+                return itemName
+            }
+            seen++
+        }
+    }
+    return ""
+}
+
+// `var _sm_item<n>`: the template's slot, declared with no initializer of its own.
+fun linIsForSlotDecl(stmt: *AstXmlNode, itemName: Str): Bool {
+    if (xmlKind(stmt) != AstNodeCategory.StmtVarDecl) {
+        return false
+    }
+    if (xmlAttr(stmt, AstNodeAttributeKind.Name) != itemName) {
+        return false
+    }
+    return xmlIsEmpty(xmlChildPtr(stmt, AstNodeKind.Init))
+}
+
+fun linForSlotDeclTop(stmts: *List<AstXmlNode>, itemName: Str): *AstXmlNode {
+    for (*stmt in stmts) {
+        if (linIsForSlotDecl(stmt, itemName)) {
+            return stmt
+        }
+    }
+    return * xmlMissingNode
+}
+
+fun linForSlotDeclIn(container: *AstXmlNode, itemName: Str): *AstXmlNode {
+    for (*stmt in container.Children) {
+        if (linIsForSlotDecl(stmt, itemName)) {
+            return stmt
+        }
+    }
+    return * xmlMissingNode
+}
+
+// The binding leaves the block; the loop variable's name is the answer, empty when the block
+// holds no such binding after all.
+fun linFoldElementBinding(block: *AstXmlNode, itemName: Str): Str {
+    var loopName: Str = ""
+    var seen: Int = 0
+    var removed: Bool = false
+    var kept: List<AstXmlNode> = List<AstXmlNode>()
+    for (*child in block.Children) {
+        if (!removed && seen < 3 && semaForElementSlot(child) == itemName) {
+            loopName = xmlAttr(child, AstNodeAttributeKind.Name)
+            removed = true
+            continue
+        }
+        if (child.name == AstNodeKind.Stmt) {
+            seen++
+        }
+        kept.append(child)
+    }
+    if (removed) {
+        block.Children = kept.toArray()
+    }
+    return loopName
+}
+
 // The second half of the pipeline for one body, run once `semInferTypes` has spelled the
-// declarations: shadowing resolved, declarations hoisted to the top (which lets the folding
-// fold the blocks they forced), then the peephole again. The loop is `linLowerForEmission`'s
-// shape with hoisting in place of the rewriting stages. `reserved` is what the emitter has
-// already declared in the body's scope (its parameters, `self`); `signature` is the body's
-// emitted identity, the key its use-def cache box lives under (`UseDefs.kt`).
+// declarations: shadowing resolved, the `for` bindings folded into their slots, declarations
+// hoisted to the top (which lets the folding fold the blocks they forced), then the peephole
+// again. The loop is `linLowerForEmission`'s shape with hoisting in place of the rewriting
+// stages. `reserved` is what the emitter has already declared in the body's scope (its
+// parameters, `self`); `signature` is the body's emitted identity, the key its use-def cache
+// box lives under (`UseDefs.kt`).
 fun linFinishForEmission(body: *List<AstXmlNode>, reserved: *List<Str>, signature: *Str): List<AstXmlNode> {
     var current: List<AstXmlNode> = linRenameShadowed(body, reserved)
+    linMergeForElements(*current)
     val useDefs: &LinUseDefs = linUseDefsFor(signature)
     var canChange: Bool = true
     var guard: Int = 0

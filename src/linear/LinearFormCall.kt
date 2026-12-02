@@ -449,6 +449,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             writesMask = "1"
         }
     }
+    var placesMask: Str = ""
     var i: Int = 0
     while (i < plain) {
         var param: AstXmlNode = xmlEmptyNode()
@@ -495,6 +496,16 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         val slot: Int = this.convertArgument(
             paramOwner, paramType, argNode, receiverCall && ilWritesHas(writesMask, i + 1)
         )
+        if (this.lastArgWasPlace) {
+            var placePos: Int = i
+            if (receiverCall) {
+                placePos = i + 1
+            }
+            if (!placesMask.isEmpty()) {
+                placesMask = placesMask + ","
+            }
+            placesMask = placesMask + ilIntText(placePos)
+        }
         this.ilTypeElementFill(callee, argNodes[i], slot)
         args.append(slot)
         argTypes.append(this.operandType(slot, argNodes[i]))
@@ -530,7 +541,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         operands.append(
             this.methodIndex(
                 calleeName, IlMethodKind.Method, -1, returnType, fullTypes, recvIsValue, "", "",
-                writesMask, ilCallGrows(calleeName, target)
+                writesMask, ilCallGrows(calleeName, target), placesMask
             )
         )
         operands.append(recvSlot)
@@ -559,7 +570,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
                 calleeName, IlMethodKind.Function,
                 this.typeIndex(this.baseText(lhs), this.calleeToType(lhs)),
                 returnType, argTypes, true, "", "",
-                ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target)
+                ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target), placesMask
             )
         )
         i = 0
@@ -627,7 +638,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     operands.append(
         this.methodIndex(
             callName, IlMethodKind.Function, -1, returnType, argTypes, true, targetPackage, nativeSymbol,
-            ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target)
+            ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask
         )
     )
     i = 0
@@ -1110,7 +1121,7 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         Dictionary<Str, Int>(), Dictionary<Str, Int>(),
         Dictionary<Str, Int>(), Dictionary<Str, Int>(), 1, 0, 0,
         List<Int>(), List<Int>(),
-        *innerContext, false, Dictionary<Str, AstXmlNode>(), true
+        *innerContext, false, Dictionary<Str, AstXmlNode>(), true, false
     )
     inner.begin(this.out.file)
     val innerBody: IlBody = inner.run(lowered)

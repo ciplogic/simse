@@ -133,7 +133,14 @@ data class IlMethod(
 // that replaces storage is a different fact from one that fills it: the promotion's Box
 // rule weighs a written slot as a construction of it only when the write cannot have
 // moved the buffer out from under the box.
-    var grows: Bool
+    var grows: Bool,
+
+// The argument positions this call passes as the *place itself* (`&slot` at an `Out`
+// position, `convertArgument`'s place rule - impl_specs/linear-form-plan.md, step 3b),
+// comma-separated, the receiver at 0 for a `Method` record. Carried on the call's method
+// record rather than on the slot so a slot written by an `Out` call (`tryAdvance(&m, &x)`)
+// and later passed as a pointer argument (`f(x)`) is spelled `&x` only at the out call.
+    var places: Str
 )
 
 // One instruction. An operand's meaning is its opcode's operand kind: an index into a table,
@@ -159,13 +166,7 @@ data class IlBody(
 // The column beside each line, from the statement the extraction stood on: a report the
 // IL carries points where the statement was written, not at the declaration
 // (impl_specs/linear-form-plan.md, step 2).
-    var cols: List<Int>,
-
-// The slots an `Out` argument rides as the *place itself* - no conversion op, the call's
-// spelling takes the address (`&slot`). The extractor records them when the place rule
-// fires (`convertArgument`); the emitter's call spelling reads the set - the fact "this
-// argument is the place" travels beside the instruction, not through a name test.
-    var outPlaces: Dictionary<Int, Bool>
+    var cols: List<Int>
 )
 
 // What the extractor needs to know about the body's function. A lambda (or machine-method)
@@ -263,7 +264,8 @@ data class IlExtractor(
     var typeContext: *SemBody,
     var typeContextReady: Bool,
     var frameNames: Dictionary<Str, AstXmlNode>,
-    var frameNamesStale: Bool
+    var frameNamesStale: Bool,
+    var lastArgWasPlace: Bool
 ) {
 
 }
@@ -351,8 +353,7 @@ fun ilEmptyBody(): IlBody {
     return IlBody(
         "", 0, "", "", List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(),
         List<IlVar>(), List<Str>(),
-        List<IlMethod>(), List<Str>(), List<IlOp>(), List<Int>(), List<Int>(),
-        Dictionary<Int, Bool>()
+        List<IlMethod>(), List<Str>(), List<IlOp>(), List<Int>(), List<Int>()
     )
 }
 
@@ -385,7 +386,7 @@ fun ilExtractUnit(fn: *IlFunction, body: *List<AstXmlNode>, file: *Str): IlUnit 
         Dictionary<Str, Int>(), Dictionary<Str, Int>(),
         Dictionary<Str, Int>(), Dictionary<Str, Int>(),
         Dictionary<Str, Int>(), 1, 0, 0, List<Int>(), List<Int>(),
-        *context, false, Dictionary<Str, AstXmlNode>(), true
+        *context, false, Dictionary<Str, AstXmlNode>(), true, false
     )
     extractor.begin(file)
     val extracted: IlBody = extractor.run(body)

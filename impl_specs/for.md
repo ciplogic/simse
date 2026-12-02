@@ -43,7 +43,10 @@ diagnostic - from sema or the C++ compiler - points at the line the user wrote.
 
 - **The step is the loop's condition, and the body starts with the value.** `tryAdvance` is
   the `while` condition, so the loop moves on where the step used to be, and the body's first
-  statement binds the slot it filled (`val v = _sm_item1`, one copy).
+  statement binds the slot it filled (`val v = _sm_item1`, scoped to the body for sema, borrow
+  analysis and `--for-walk`; then `linMergeForElements` in `linFinishForEmission` folds the
+  binding into the out slot once shadowing is resolved, so the emitted loop steps directly into
+  `&v` with no copy).
   `continue` jumps to the condition, the machine's own step, so a skipped iteration still moves
   the machine on.
 - **The index starts at `-1` and is pre-incremented as the body's first statement**, for the

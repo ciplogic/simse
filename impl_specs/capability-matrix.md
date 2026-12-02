@@ -6657,3 +6657,37 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   overload matches. Verified: `bun tools/iterate.js --full` - **178/178**, then
   **178/178 with the walk and the verifier on**, and both fixed points; the published
   bootstrap refreshed.
+
+- **The element lands in the loop variable, and out-place tracking moves onto `IlMethod` (step
+  6 of `impl_specs/linear-form-plan.md`).** Every machine-driven `for` loop used to step into
+  `var _sm_item<n>` and immediately copy `val v = _sm_item<n>` at the head of the loop body.
+  Declaring `v` outside the `while` in `ParserStmt.parseFor` leaks `v` into the enclosing scope
+  unless wrapped in a `StmtBlock` that sema, borrow analysis and `forWalkAt` do not handle.
+  Instead, `parseFor` keeps the binding scoped inside the loop body, and `linMergeForElements`
+  (`src/linear/SimplifyNames.kt`, keyed on `semaForElementSlot` in `src/sema/SemaCall.kt`)
+  folds the binding into its out slot inside `linFinishForEmission`, right after
+  `linRenameShadowed` has given every declaration a unique name and before slot hoisting and IL
+  extraction: the slot takes the loop variable's name, the sibling step call writes `&v`, and
+  the copy declaration is removed. **A latent step-3b bug surfaced during self-hosting and is
+  fixed beside it:** `IlBody.outPlaces` recorded out-place arguments by slot index alone, which
+  only held while `_sm_item<n>` was passed to `tryAdvance` and nowhere else. Once a pointer
+  loop variable (`for (*lambda in unit.lambdas)`) became the out slot and was later passed to a
+  mutating call (`ilReuseExprs(lambda, pure)`), `ilCallNode` saw both `outPlaces.has(slot)` and
+  `method.writes` and wrapped `lambda` in `ExprRef` (`makeRef<...>(lambda)`). `IlBody.outPlaces`
+  is removed in favor of `IlMethod.places` (comma-separated argument positions on the call
+  record, keyed in `methodIndex`), so `&slot` applies only at the call and position where
+  `convertArgument`'s place rule fired. *Numbers:* in the compiler's own IL dump, `2,770`
+  `_sm_item<n>` lines and `762` `SetVar ..., _sm_item<n>` copies drop to **0** and **0**
+  (`1,259` `tryAdvance` steps unchanged); the compiler's amalgamated C++ drops `113,158` to
+  `112,128` lines on the same source tree (`112,127` lines, `3.67 MB`). Nine emission goldens
+  moved (`collections`, `for-promote`, `for-template`, `machines`, `minui-layout`, `strings`,
+  `yield-block`, `yield-lambda`, `yieldable-receiver`, `55` copies gone), audited mechanically
+  (7 clean; the 4 remaining hunks in `collections` and `minui-layout` are storage reuse no
+  longer aliasing the out-slot loop variable, two unused `Char` loop variables keeping their
+  source names, and one newly fused `strCountDigits`/`strAddInt` in `collections`).
+  `stress/diagnostic-for-val` pins `cannot assign to val 'v'` on a loop variable. Benchmarks
+  (P-core pinned, interleaved, 3 reps, step 5 vs step 6): `particles` `0.989`, `sum` `1.003`,
+  `records` `1.012`, `graph` `0.981`, `strlist` `0.994`, `words` `1.002`. Verified:
+  `bun tools/iterate.js --full` - **179/179**, then **179/179 with the walk and the verifier
+  on**, and both fixed points; the published bootstrap refreshed.
+

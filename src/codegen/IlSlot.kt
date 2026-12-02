@@ -812,15 +812,17 @@ fun Emitter.ilCallNode(il: *IlBody, frame: *IlFrame, op: *IlOp): AstXmlNode {
             this.ilWhy = `an argument of '@methodNameText3'`
             return xmlEmptyNode()
         }
-        // A slot the extractor handed over as the *place* (`IlBody.outPlaces` - an `Out`
-        // argument the callee fills) is spelled `&`: wrapped in the reference node the
-        // call spelling takes the address through (impl_specs/linear-form-plan.md, step
-        // 3b - what the machine step's name test did, keyed on the fact the IL carries).
-        // Both facts must hold - the recorded place and the mask's position - since slot
-        // indices are reused by the passes, and a stale index alone would wrap a value.
-        if (il.outPlaces.has(op.operands[i])
-            && ilWritesHas(method.writes, i - first + 1)
-        ) {
+        // An argument the extractor handed over as the *place* (`IlMethod.places` - an `Out`
+        // argument the callee fills) is spelled `&`: wrapped in the reference node the call
+        // spelling takes the address through (impl_specs/linear-form-plan.md, step 3b). Keyed
+        // on the call's method record and position so a slot written by an out call
+        // (`tryAdvance(&m, &x)`) and later passed as a pointer (`f(x)`) wraps only at the out
+        // call.
+        var placeOffset: Int = 0
+        if (method.kind == IlMethodKind.Method) {
+            placeOffset = 1
+        }
+        if (ilWritesHas(method.places, i - first + placeOffset)) {
             var ref: AstXmlNode =
                 AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprRef, ilPosAttrs(), Array<AstXmlNode>())
             xmlAddChild(ref, this.renameRole(arg, AstNodeKind.Operand))

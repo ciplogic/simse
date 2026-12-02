@@ -546,6 +546,7 @@ fun IlExtractor.readThrough(pointeeType: *AstXmlNode, from: Int): Int {
 fun IlExtractor.convertArgument(
     callee: *AstXmlNode, param: *AstXmlNode, arg: *AstXmlNode, outPos: Bool
 ): Int {
+    this.lastArgWasPlace = false
     // The argument is the *place* the callee fills (`&x` bound to a `*P` parameter at an
     // `Out` position - `IlMethod.writes`, impl_specs/linear-form-plan.md step 3b): the
     // operand's own place rides to the call, and the spelling takes its address - a frame
@@ -570,13 +571,13 @@ fun IlExtractor.convertArgument(
                 this.into(bound, operand)
             }
             if (bound >= 0) {
-                this.out.outPlaces.insert(bound, true)
+                this.lastArgWasPlace = true
                 return bound
             }
         } else if (kind == AstNodeCategory.ExprMember) {
             val bound: Int = this.freshSlotText("?")
             this.into(bound, operand)
-            this.out.outPlaces.insert(bound, true)
+            this.lastArgWasPlace = true
             return bound
         }
     }

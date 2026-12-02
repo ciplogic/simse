@@ -1065,7 +1065,7 @@ int main(int argc, char** argv) {
     }
     Char* __sm_catP;
     Int _sm_base2, _sm_base3, _sm_i1, _sm_expr1, v, i, _sm_i2, _sm_v_2, _sm_i_2, _sm_i3, _sm_i_3,
-        _sm_index4, _sm_v_3, _sm_i_4, _sm_i5, _sm_expr34, _sm_expr35, cells, _sm_i7, r, _sm_i6, _sm_expr44,
+        _sm_index4, _sm_i_4, _sm_i5, _sm_expr34, _sm_expr35, cells, _sm_i7, r, _sm_i6, _sm_expr44,
         _sm_expr45, _sm_expr46;
     List<Int> xs, ys, _sm_expr38, _sm_expr39, row;
     Str out, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr47;
@@ -1181,13 +1181,12 @@ int main(int argc, char** argv) {
     ys = List<Int>{1, 2};
     _sm_expr22 = simse_spanOf(&ys);
     _sm_for4 = iterValues(simse_addressOf(_sm_expr22));
-    Int _sm_item4;
+    Int _sm_v_3;
     _sm_index4 = -1;
     L11:;
-    _sm_expr2 = tryAdvance(&_sm_for4, &_sm_item4);
+    _sm_expr2 = tryAdvance(&_sm_for4, &_sm_v_3);
     if (!(_sm_expr2)) goto L12;
     _sm_index4 = _sm_index4 + 1;
-    _sm_v_3 = _sm_item4;
     _sm_i_4 = _sm_index4;
     simse_list_append(ys, 9);
     _sm_expr4 = toString(simse_addressOf(_sm_i_4));

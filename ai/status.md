@@ -114,9 +114,15 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`ilTypedTempFolds`) - for a scalar or a handle; a record's copy stays a named object,
   because folding it moved bench `graph` by 15% on this machine's fast cores and nothing
   on its slow ones. The compiler's own emission lost 9,909 lines and 7,886 temporary
-  assignments; 39 goldens were re-pinned after a three-level mechanical audit.
-- The single amalgamated translation unit is 3.69 MB of C++ (112,782 lines, measured
-  December 2026 after the typed fold; 4.07 MB and 118,039 lines the month before - and
+  assignments; 39 goldens were re-pinned after a three-level mechanical audit. Step 6 is in:
+  `linMergeForElements` folds every machine-form `for` binding (`val v = _sm_item<n>`) into
+  its out slot after shadowing resolution (`0` `_sm_item<n>` slots and `0` copies remain in
+  the compiler's IL dump), and out-place tracking moved from slot-indexed `IlBody.outPlaces`
+  to call-record-indexed `IlMethod.places` so pointer loop variables passed to later mutating
+  calls are never re-wrapped as `&` / `makeRef`; 9 goldens were audited and re-pinned, and
+  `stress/diagnostic-for-val` pins loop-variable immutability.
+- The single amalgamated translation unit is 3.67 MB of C++ (112,127 lines, measured
+  December 2026 after step 6; 4.07 MB and 118,039 lines the month before - and
   ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.

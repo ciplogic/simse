@@ -1576,6 +1576,27 @@ fun semaForElementBinding(stmt: *AstXmlNode, machineName: Str): Str {
     return xmlAttr(stmt, AstNodeAttributeKind.Name)
 }
 
+// The `for` template's element binding in its *machine* form - `val x = _sm_item<n>`, the
+// initializer naming the out slot itself - answers that slot's name, empty for any other
+// statement. The walk rewrites this same statement's initializer (an index, an element's
+// place, a range's counter) and that binding is a copy, so it answers nothing there: what
+// reads it is the lowering's last pass, which folds the binding into its slot
+// (`linMergeForElements`, impl_specs/linear-form-plan.md step 6).
+fun semaForElementSlot(stmt: *AstXmlNode): Str {
+    if (xmlKind(stmt) != AstNodeCategory.StmtVarDecl) {
+        return ""
+    }
+    val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
+    if (xmlKind(init) != AstNodeCategory.ExprName) {
+        return ""
+    }
+    val initName: Str = xmlAttr(init, AstNodeAttributeKind.Name)
+    if (forItemMachine(*initName) == "") {
+        return ""
+    }
+    return initName
+}
+
 // `fresh` into a statement container right after the `index`-th Stmt child - the walk's
 // counter declaration or its step, standing where the template's would have. The container's
 // Children block is rebuilt whole (the parser's own template writes several statements); the
