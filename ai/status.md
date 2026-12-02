@@ -120,7 +120,10 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   the compiler's IL dump), and out-place tracking moved from slot-indexed `IlBody.outPlaces`
   to call-record-indexed `IlMethod.places` so pointer loop variables passed to later mutating
   calls are never re-wrapped as `&` / `makeRef`; 9 goldens were audited and re-pinned, and
-  `stress/diagnostic-for-val` pins loop-variable immutability.
+  `stress/diagnostic-for-val` pins loop-variable immutability. Step 6b (machine writing `*out`
+  directly instead of `self->current`) was built, verified (179/179), and measured on P-core
+  interleaved benchmarks: no row moved (`particles` `0.995`, `push` `1.010`, `sum` `1.010`
+  over 7 reps; MSVC already inlines `advance` into `tryAdvance`), so it was reverted per D1.
 - The single amalgamated translation unit is 3.67 MB of C++ (112,127 lines, measured
   December 2026 after step 6; 4.07 MB and 118,039 lines the month before - and
   ~190 KB when this note was written); revisit if the compiler grows much.

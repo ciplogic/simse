@@ -498,6 +498,21 @@ and re-pinned; the bench rows interleaved, `particles` among them (the machine's
 the shape MSVC pattern-matches there, `impl_specs/for-walk.md`). If no row moves, the
 number is recorded here and the fold is not kept.
 
+*Measured and not kept (2026-12-02).* Built and verified through stage 2 self-hosting and
+179/179 stress cases (`yldExpandSuspend` writing `*out`, `linLowerYield` lowering
+`tryAdvance`, `IlMachine` generating `advance(self)` as `tryAdvance(self, &self->current)`;
+zero `self->current` stores on suspend; `-52` lines on the compiler's own C++). Measured
+interleaved on a pinned fast core (`cpu 10`, 3 reps) across all 12 `for`-using benchmarks:
+`particles` `0.944`, `sum` `0.973`, `push` `0.958`, `strlist` `1.001`, `records` `0.991`,
+`tree` `0.972`, `interp` `1.013`, `graph` `0.992`, `words` `0.971`, `sexp` `0.992`, `scene`
+`1.004`, `blur` `1.009`. The four rows that looked slightly faster were re-measured over 7
+interleaved reps on another fast core (`cpu 12`) to strip cold first-run warmup: `particles`
+`261` vs `259` ms (`0.995`, min `259` vs `257`), `push` `90` vs `91` ms (`1.010`), `sum`
+`152` vs `153` ms (`1.010`), `words` `829` vs `859` ms (`1.036`, min `787` vs `779`). No
+row moves - MSVC `/O2 /Ob3 /GL` already inlines `advance(self)` into `tryAdvance(self, out)`
+and folds the intermediate `self->current` store/copy away - so per D1 the fold is reverted
+and not kept. The record is `impl_specs/capability-matrix.md`.
+
 ### 7. One type oracle (L)
 
 The frame has a type for every slot. The emitter stops deriving: it reads a name's type

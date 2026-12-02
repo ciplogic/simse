@@ -6691,3 +6691,19 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `bun tools/iterate.js --full` - **179/179**, then **179/179 with the walk and the verifier
   on**, and both fixed points; the published bootstrap refreshed.
 
+- **Step 6b measured and not kept: machine writes through its out slot (`impl_specs/linear-form-plan.md`,
+  decision D1).** Lowered `yldExpandSuspend` (`src/linear/Yield.kt`) to write `*out` directly
+  from `tryAdvance(self, out)` and generated `advance(self)` as `return tryAdvance(self,
+  &self->current)` (`src/codegen/IlMachine.kt`). Built stage 1 and stage 2 cleanly, passed
+  179/179 stress cases, and shaved 52 lines off the compiler's C++ (`112,138` to `112,086`).
+  Interleaved P-core-pinned benchmarks across all 12 `for`-using rows (`cpu 10`, 3 reps:
+  `particles` `0.944`, `sum` `0.973`, `push` `0.958`, `strlist` `1.001`, `records` `0.991`,
+  `tree` `0.972`, `interp` `1.013`, `graph` `0.992`, `words` `0.971`, `sexp` `0.992`, `scene`
+  `1.004`, `blur` `1.009`), followed by a 7-rep confirmation pass on `cpu 12` to remove cold
+  first-run warmup: `particles` `261` vs `259` ms (`0.995`, min `259` vs `257`), `push` `90`
+  vs `91` ms (`1.010`), `sum` `152` vs `153` ms (`1.010`), `words` `829` vs `859` ms
+  (`1.036`, min `787` vs `779`). MSVC `/O2 /Ob3 /GL` already inlines `advance(self)` into
+  `tryAdvance(self, out)` and eliminates the intermediate `self->current` copy, so no row
+  moved; reverted per D1 ("measured before kept").
+
+
