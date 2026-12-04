@@ -663,6 +663,36 @@ the extraction cannot type; then `attachMachineCallArgs` (the same rule against 
 slot type), the by-name lanes for a receiver whose type is unknown, a call through a type
 name, a plain call's package, and the static initializer, spelled from syntax.
 
+*Sized (2026-12-04, after part 3) - what is left, by what it costs.* The compiler's own
+IL has 19,141 calls, 1,389 constructions, 7,701 binary operators and 772 index reads.
+
+- *Operators and index reads - the one class left that is resolved twice, and the one the
+  inventory never counted.* A `BinaryOp` carries an operator text and no record, so
+  `operatorBinaryFn` - `findExtensionFn`, then the string-view fallback - runs at each of
+  the 8,473 spellings; an index read does the same for `get`. They are not `calleeText ==`
+  sites, which is why the count of 17 missed them. Carrying them takes an IL shape change
+  (`BinaryOp`'s signature gains a method operand) and the extractor asking the emitter's
+  whole rule, the view fallback included. This is the next piece of the step, and the
+  largest.
+- *Constructions* (1,389) are decided by name tables - `dataClassNames`, `typePackage`,
+  the union flag - with no overload to choose; *a static call's symbol* is the first
+  native extension of the name on that type (`staticCallSymbol`), a handful of calls.
+  Lookups, not resolutions; cheap to move onto the record, and little to gain.
+- `attachMachineCallArgs` asks `findExtensionFnByType` against the *raw* slot type, which
+  differs from `declAt` for a pointer-to-machine receiver (no template arguments are
+  attached there today), so it cannot read `declAt`.
+- *A finding about the extractor, to fix on its own:* `callTarget` checks the receiver
+  only to break a tie. With a single same-named candidate it never looks, so a protocol's
+  dispatch (`value.countItems()` on a `T` with `T: Countable`) resolves to the one
+  concrete `Crate.countItems` as the declaration the arguments convert against. The
+  emitter spells it right (its own lookup refuses), so nothing is wrong in the C++; the
+  conversion target is.
+- *The static initializer*, spelled from syntax (`emitStaticInit` calls `expr` on the
+  initializer): the path that keeps the by-name chain alive in the emitter. Routing it
+  through the IL is the last part, and would close the open limitation that `listOf(...)`
+  does not compile at file level (`limitations.md`) - the `Pack` the extractor builds is
+  not something the syntax path can spell.
+
 ### 9. `SpanOf`, and the proofs on the form (L)
 
 typed-IL step 3: `spanOf(c)` as an op whose result is `Span<T>`, with typed load and store
