@@ -111,11 +111,16 @@ its item here retires.
   *argument* is the compiler's report now (the assignability check,
   `impl_specs/linear-form-plan.md` step 1b); the bare-name coercion itself has no
   diagnostic yet.
-- **`listOf(...)` does not initialize a file-level variable.** `var xs: List<Int> =
-  listOf(1, 2)` emits `simse_listOf(1, 2)` in the initialization pass, which no overload
-  matches (`no matching overloaded function found`), where the same expression in a
-  function's body is a list literal; `List<Int>(3)` and a `Str` literal do initialize one.
-  Workaround: construct with `List<T>(...)`, or assign in `main`.
+- **`listOf(...)` did not initialize a file-level variable - fixed (2026-12-04).**
+  `var xs: List<Int> = listOf(1, 2)` emitted `simse_listOf(1, 2)` in the initialization
+  pass, which no overload matches (`no matching overloaded function found`), where the
+  same expression in a function's body is a list literal. A static's initializer is the
+  one path spelled from syntax, with no IL, and the literal is not a call - its
+  declaration exists so the checker has a signature to read. That path now spells the
+  literal the way the extraction's `Pack` does, `List<Int>{1, 2}`, with the type from the
+  variable's declaration or the call's own argument. `stress/statics-list` pins it. What
+  stays open is the path itself: an initializer gets none of the lowering a body gets
+  (`impl_specs/linear-form-plan.md`, step 8, the static initializer).
 
 ## The `native` boundary's own hazards
 

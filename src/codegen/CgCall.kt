@@ -103,7 +103,7 @@ fun Emitter.exprInner(e: *AstXmlNode, expected: *AstXmlNode): Str {
         }
 
         AstNodeCategory.ExprCall -> {
-            return this.call(e)
+            return this.call(e, expected)
         }
 
         AstNodeCategory.ExprIndex -> {
@@ -317,7 +317,7 @@ fun Emitter.exprInner(e: *AstXmlNode, expected: *AstXmlNode): Str {
     return "/*unsupported*/"
 }
 
-fun Emitter.call(e: *AstXmlNode): Str {
+fun Emitter.call(e: *AstXmlNode, expected: *AstXmlNode): Str {
     val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
     val calleeKind: AstNodeCategory = xmlKind(callee)
     val argNodes: List<AstXmlNode> = xmlChildren(e, AstNodeKind.Arg)
@@ -345,6 +345,14 @@ fun Emitter.call(e: *AstXmlNode): Str {
                 val typeArgsStringText2: Str = this.typeArgsString(name, xmlChildren(callee, AstNodeKind.TypeArg))
                 val cgJoinText: Str = cgJoin(args, ", ")
                 return `@qualifyText2<@typeArgsStringText2>{@cgJoinText}`
+            }
+            if (!hasPlainFunction && nativeOpt.hasValue()
+                && ilIsListLiteralSymbol(nativeOpt.value())
+            ) {
+                val literalText2: Str = this.listLiteralText(expected, callee, argNodes)
+                if (literalText2 != "") {
+                    return literalText2
+                }
             }
             val typeArgsStringText3: Str = this.typeArgsString(name, xmlChildren(callee, AstNodeKind.TypeArg))
             val cgJoinText2: Str = cgJoin(args, ", ")
@@ -470,6 +478,14 @@ fun Emitter.call(e: *AstXmlNode): Str {
                 return `@qualifyText3{@cgJoinText3}`
             }
             val cgJoinText4: Str = cgJoin(args, ", ")
+            if (!hasPlainFunction && nativeOpt.hasValue()
+                && ilIsListLiteralSymbol(nativeOpt.value())
+            ) {
+                val literalText: Str = this.listLiteralText(expected, callee, argNodes)
+                if (literalText != "") {
+                    return literalText
+                }
+            }
             return `@calleeName(@cgJoinText4)`
         }
 
@@ -939,6 +955,47 @@ fun Emitter.nativeExtension(
         return record.nativeAt
     }
     return this.findNativeExt(calleeText, receiverExpr, argCount)
+}
+
+// The list literal, spelled from syntax - a file-level static's initializer is the one
+// path with no IL. `listOf(1, 2)` is not a call (its declaration exists so the checker has
+// a signature to read): the extraction builds a `Pack`, spelled `List<T>{1, 2}` with the
+// elements as the pool spells them, and that is this spelling too. "" when no list type
+// is known, and the call is spelled as it always was.
+fun Emitter.listLiteralText(
+    expected: *AstXmlNode, callee: *AstXmlNode, argNodes: *List<AstXmlNode>
+): Str {
+    val literal: AstXmlNode = this.listLiteralType(expected, callee)
+    if (xmlIsEmpty(literal)) {
+        return ""
+    }
+    var values: List<Str> = List<Str>()
+    for (*argNode in argNodes) {
+        values.append(this.expr(argNode, 0, xmlEmptyNode()))
+    }
+    val literalText: Str = this.type(literal)
+    val joined: Str = cgJoin(values, ", ")
+    return `@literalText{@joined}`
+}
+
+// The `List<T>` a list literal builds when no extraction typed it: the type argument it
+// wrote, else the type the position declares - a file-level static's own - each through
+// its aliases. Empty when neither is a list.
+fun Emitter.listLiteralType(expected: *AstXmlNode, callee: *AstXmlNode): AstXmlNode {
+    if (xmlKind(callee) == AstNodeCategory.ExprGenericName) {
+        val written: List<AstXmlNode> = xmlChildren(callee, AstNodeKind.TypeArg)
+        if (written.size() == 1) {
+            return this.resolveAlias(semGenericType("List", written))
+        }
+    }
+    val resolved: AstXmlNode = this.resolveAlias(expected)
+    if (xmlIsEmpty(resolved) || xmlKind(resolved) != AstNodeCategory.TypeGeneric) {
+        return xmlEmptyNode()
+    }
+    if (xmlAttr(resolved, AstNodeAttributeKind.Name) != "List") {
+        return xmlEmptyNode()
+    }
+    return resolved
 }
 
 // The declared name of a member call on a ported `Opt`/`Res`: `value()`, `hasValue()`,

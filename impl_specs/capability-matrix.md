@@ -6863,3 +6863,21 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **179/179 with the walk and the verifier on**, the fixed point, the published bootstrap
   refreshed.
 
+- **Calls from a record, part 6: the list literal in a static's initializer (step 8 of
+  `impl_specs/linear-form-plan.md`).** The static initializer is the last path spelled
+  from syntax, with no IL, and it had a known symptom: `var xs: List<Int> = listOf(1, 2)`
+  emitted `simse_listOf(1, 2)`, which no overload matches - the literal is not a call
+  (its declaration exists so the checker has a signature to read), and only the
+  extraction knew that, building a `Pack`. The syntax path spells it the same way now
+  (`List<Int>{1, 2}` with the elements as the pool spells them; the type is the
+  variable's declared one, or the call's own argument), behind the literal's one
+  identity (`ilIsListLiteralSymbol`, beside the extractor's test). The expected type
+  reaches the call spelling for it (`Emitter.call` takes the position's type).
+  `stress/statics-list` pins it - it fails on the previous compiler with the overload
+  error and passes on this one - and the corpus is **180** cases. The compiler's own
+  tree has no such initializer, so it is byte-identical under the previous compiler and
+  this one (112,081 lines), as are the 42 goldens. What stays open is the path itself:
+  an initializer gets none of the lowering a body gets. Verified: `bun
+  tools/iterate.js --full` - **180/180**, then **180/180 with the walk and the verifier
+  on**, the fixed point, the published bootstrap refreshed.
+

@@ -19,9 +19,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 179 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 180 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.67 MB, 111,928 lines (December 2026, after step 8 part 5; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,081 lines (December 2026, after step 8 part 6; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -716,9 +716,13 @@ operators and 772 index reads.
   only the extractor's answer moved.
 - *The static initializer*, spelled from syntax (`emitStaticInit` calls `expr` on the
   initializer): the path that keeps the by-name chain alive in the emitter. Routing it
-  through the IL is the last part, and would close the open limitation that `listOf(...)`
-  does not compile at file level (`limitations.md`) - the `Pack` the extractor builds is
-  not something the syntax path can spell.
+  through the IL is the last part. *Its known symptom is closed in the meantime
+  (2026-12-04, part 6):* `listOf(...)` did not compile at file level - the syntax path
+  spelled a call to the literal's native, which is not a call - and that path now spells
+  the literal the way the extraction's `Pack` does (`List<Int>{1, 2}`, the type from the
+  variable's declaration or the call's argument); `stress/statics-list` pins it, the
+  compiler tree is byte-identical (it has no such initializer), and the corpus is 180
+  cases. An initializer still gets none of the lowering a body gets.
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 

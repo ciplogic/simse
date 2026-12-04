@@ -162,11 +162,18 @@ fun IlExtractor.ilNativeSymbolOf(decl: *AstXmlNode): Str {
     return text
 }
 
-// Whether a call's target is the prelude's list literal (`rtl.kt`'s `listOf<T>`).
+// The native the list literal is declared as (`rtl.kt`'s `listOf<T>(values: *List<T>)`).
+// It is not a call - the declaration exists so the checker has a signature to read - so a
+// backend spells it as the literal and never as this symbol.
+fun ilIsListLiteralSymbol(symbol: *Str): Bool {
+    return symbol == "simse_listOf"
+}
+
+// Whether a call's target is the prelude's list literal.
 fun IlExtractor.ilIsListOf(target: *AstXmlNode): Bool {
     return xmlAttr(target, AstNodeAttributeKind.IsNative) == "true"
             && xmlAttr(target, AstNodeAttributeKind.HasNativeSymbol) == "true"
-            && this.ilNativeSymbolOf(target) == "simse_listOf"
+            && ilIsListLiteralSymbol(this.ilNativeSymbolOf(target))
 }
 
 // The `List<T>` a `listOf<T>(...)` names: its written type argument, or - when it was
