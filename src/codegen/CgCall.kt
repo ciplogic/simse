@@ -548,6 +548,11 @@ fun Emitter.call(e: *AstXmlNode): Str {
                 return `@qualifyText4<@typeArgsStringText4>::@calleeText(@cgJoinText6)`
             }
 
+            // The declared receiver function this call spells, decided once: the record's
+            // for a call built from the IL (`IlMethod.declAt`), the lookup for one spelled
+            // from syntax. A machine's step and a native's member name none.
+            val declared: Int = this.memberDeclaration(e, receiverExpr, calleeText, args.size())
+
             val receiverType: AstXmlNode = this.inferType(receiverExpr)
             val receiver: AstXmlNode = this.pointee(receiverType)
             if (!xmlIsEmpty(receiver)) {
@@ -573,9 +578,7 @@ fun Emitter.call(e: *AstXmlNode): Str {
                 // place itself (`IlMethod.places`, wrapped in the reference node), so the
                 // `&` spells the raw address the wrapper writes through - a `Ref<T>` box
                 // would allocate on every call.
-                if (xmlKind(receiver) == AstNodeCategory.TypeYield
-                    && this.findExtensionFn(calleeText, receiverExpr, args.size()) < 0
-                ) {
+                if (xmlKind(receiver) == AstNodeCategory.TypeYield && declared < 0) {
                     var recvText: Str = ""
                     if (xmlKind(receiverExpr) == AstNodeCategory.ExprDeref) {
                         val operand: *AstXmlNode = xmlChildPtr(receiverExpr, AstNodeKind.Operand)
@@ -620,7 +623,7 @@ fun Emitter.call(e: *AstXmlNode): Str {
                     val argsText: Str = cgJoin(slotArgs, ", ")
                     return `tryAdvance(@recvText, @argsText)`
                 }
-                val fnIndex: Int = this.findExtensionFn(calleeText, receiverExpr, args.size())
+                val fnIndex: Int = declared
                 if (fnIndex >= 0) {
                     val fn: *CgFn = *this.functions[fnIndex]
                     val fixedArgs: List<Str> = this.cgLiteralBorrowFix(
@@ -846,6 +849,33 @@ fun Emitter.callSurface(
         return this.ilCallSurface(call)
     }
     return this.callSurfaceFromSyntax(receiverExpr, calleeText)
+}
+
+// The record a rebuilt call node was built from (`IlCallRecord`): null for a node spelled
+// from syntax, which has none.
+fun Emitter.ilCallRecord(call: *AstXmlNode): *IlMethod {
+    if (!ilCallIsRecorded(call)) {
+        return null
+    }
+    val stamped: Opt<Int> = xmlAttr(call, AstNodeAttributeKind.IlCallRecord).toInt()
+    return *(*ilCallMethods)[stamped.value()]
+}
+
+// The declared receiver function a member call spells, as its index into `functions`
+// (`findExtensionFn`'s rule: the first of the name whose receiver unifies, at the call's
+// arity). A call built from the IL carries the extraction's answer (`IlMethod.declAt`,
+// asked once there); the lookup remains for a record that names none - a native's member,
+// a machine's step, a protocol's dispatch, and the rare receiver the extraction cannot type
+// (`counts[0].value()`, whose name only the emitter renames) - and for a call spelled from
+// syntax, which has no record. -1 when nothing is declared.
+fun Emitter.memberDeclaration(
+    call: *AstXmlNode, receiverExpr: *AstXmlNode, calleeText: Str, argCount: Int
+): Int {
+    val record: *IlMethod = this.ilCallRecord(call)
+    if (record != null && record.declAt >= 0) {
+        return record.declAt
+    }
+    return this.findExtensionFn(calleeText, receiverExpr, argCount)
 }
 
 // The declared name of a member call on a ported `Opt`/`Res`: `value()`, `hasValue()`,

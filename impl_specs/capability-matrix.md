@@ -6767,3 +6767,32 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **179/179**, then **179/179 with the walk and the verifier on**, the fixed point, the
   published bootstrap refreshed.
 
+- **Calls from a record, part 2: the declaration a member call spells (step 8 of
+  `impl_specs/linear-form-plan.md`).** The emitter resolved every member call a second
+  time, at each spelling - `findExtensionFn` walked the name's declarations for the first
+  whose receiver unifies with the receiver's type at the call's arity, and `ilSretKey`
+  walked it once more for the ABI. The extractor asks that rule once (`spellingTarget`)
+  and the record carries the answer (`IlMethod.declAt`, an index into the function facts,
+  which the emitter fills from its own `functions` list in order). *It is a second
+  question from `callTarget`:* that one is the declaration the arguments convert against,
+  and it declines an ambiguity; this one only names the C++ the spelling reaches.
+  *Measured with both answers beside each other on every member call* (15,227 spellings,
+  tree and corpus): the conversion target and the emitter's lookup disagreed on 86 - it
+  declines the ambiguity of `toJson`, `splitIter` and the generated `initByValue` that the
+  spelling must still name, and with a single same-named candidate it never looks at the
+  receiver, so a protocol's dispatch (`T.countItems()`) resolved to the one concrete
+  `Crate.countItems` - a finding about the extractor, not this change. The spelling target
+  disagreed on 3. *The record is preferred, not trusted blindly:* a record that names none
+  falls back to the lookup, so the two shapes the extraction cannot see stay spelled as
+  before - `counts[0].value()`, whose name only the emitter renames, and a `ref class`
+  field receiver (`this.id.toString()`). *Numbers:* the lookup still runs on 6,406 of the
+  15,227 spellings, 6,350 of them a native's member (`xs.append(x)`) - the next kind to
+  carry; emission byte-identical (the 42 goldens, and the whole compiler tree under the
+  part-1 compiler and under this one, 111,171 lines); the self-transpile 3,718 against
+  3,699 ms (min of seven alternating runs) - parity. The eighth name-keyed site
+  (`IlConcat.kt`'s reach scan for `fmtStr`/`fmtStrWith`) stays: it is a scan over a
+  declaration's syntax before extraction, so no record exists for it, and `fmtStr` is a
+  prelude function authored code calls as well. Verified: `bun tools/iterate.js --full` -
+  **179/179**, then **179/179 with the walk and the verifier on**, the fixed point, the
+  published bootstrap refreshed.
+

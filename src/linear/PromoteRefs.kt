@@ -351,7 +351,8 @@ fun ilPromoteApply(il: *IlBody, c: Int, at: Int): Unit {
                     IlMethod(
                         method.name + "_v", method.kind, method.argCount, method.staticBase,
                         method.returnType, method.argTypes, method.packageName, method.recvIsValue,
-                        method.symbol, method.writes, method.grows, method.places, method.surface
+                        method.symbol, method.writes, method.grows, method.places, method.surface,
+                        method.declAt
                     )
                 )
                 var called: List<Int> = List<Int>()

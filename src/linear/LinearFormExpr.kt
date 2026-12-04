@@ -372,6 +372,53 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
     return -1
 }
 
+// The declared receiver function a member call *spells*: the emitter's rule
+// (`CgResolve.findExtensionFn`), asked once, here - the first function of the name that is
+// not native, declares a receiver, takes the call's arity and whose receiver unifies with
+// the receiver slot's type, both sides through their `typealias` chains. -1 when none does:
+// a native's member, a machine's generated step, a protocol's dispatch.
+// A second question from `callTarget`, on purpose: that is the declaration the arguments
+// convert against, and it declines an ambiguity; this only names the C++ the spelling
+// reaches, and C++ finishes the choice among same-named overloads.
+fun IlExtractor.spellingTarget(name: Str, slotType: AstXmlNode, argCount: Int): Int {
+    if (this.fn.facts == null) {
+        return -1
+    }
+    val named: *List<Int> = this.fn.facts.functionsByName.getPtr(name)
+    if (named == null) {
+        return -1
+    }
+    val recv: AstXmlNode = semResolveTypeAlias(semPointee(slotType), *this.fn.facts.types)
+    if (xmlIsEmpty(recv)) {
+        return -1
+    }
+    for (index in named) {
+        val fact: *SemFnFact = *this.fn.facts.functions[index]
+        if (fact.isNative || xmlIsEmpty(fact.receiver)) {
+            continue
+        }
+        if (fact.paramCount != argCount) {
+            continue
+        }
+        val pattern: AstXmlNode = semResolveTypeAlias(fact.receiver, *this.fn.facts.types)
+        var matches: Bool = semUnifyType(pattern, recv, fact.templateParams)
+        if (!matches && xmlKind(pattern) == AstNodeCategory.TypeNamed
+            && xmlKind(recv) == AstNodeCategory.TypeNamed
+        ) {
+            // A method declared on a base resolves on a derived receiver.
+            matches = semDerivesFromName(
+                *this.fn.facts.types,
+                xmlAttr(recv, AstNodeAttributeKind.Name),
+                xmlAttr(pattern, AstNodeAttributeKind.Name)
+            )
+        }
+        if (matches) {
+            return index
+        }
+    }
+    return -1
+}
+
 // Whether `e` builds a value of a declared data class - `Box<Int>(3)` by its generic
 // name, `Res(7)` by a bare one - which is what makes `&e` a box to build in place. A
 // container's construction (`List<Int>(n)`) is not one: it is boxed like any value, and

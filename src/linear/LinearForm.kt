@@ -156,7 +156,16 @@ data class IlMethod(
 // What the call is when no declaration answers it (`IlCallSurface`): the wrap over a machine
 // (`x.iterValues()`), an enum conversion, an `Opt`/`Res` arm builder. The rule is
 // `ilCallSurface` (`CallSurface.kt`), asked once at extraction; the emitter reads this.
-    var surface: IlCallSurface
+    var surface: IlCallSurface,
+
+// For a `Method` record, the declared receiver function the call *spells* - the emitter's
+// own lookup (`findExtensionFn`), asked once at extraction (`spellingTarget`): the first
+// function of the name that takes the call's arity and whose receiver unifies with the
+// receiver slot's type. An index into the program's function facts (`SemFacts.functions`),
+// which the emitter fills from its own `functions` list, in order, so it is the same index
+// there. -1 when none does (a native's member, a machine's generated step, a protocol's
+// dispatch) and for every other record kind.
+    var declAt: Int
 )
 
 // One instruction. An operand's meaning is its opcode's operand kind: an index into a table,

@@ -164,6 +164,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     // local's call, not the prelude `Range.step` extension's).
     var target: AstXmlNode = xmlEmptyNode()
     var targetPackage: Str = ""
+    // The declaration's index into the facts, for the record (`IlMethod.declAt`).
+    var targetAt: Int = -1
     if (!staticCall && callName == calleeName
         && (receiverCall || !this.ilCalleeIsCallableLocal(callName))
     ) {
@@ -171,7 +173,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         if (receiverCall) {
             receiverNode = lhs
         }
-        val targetAt: Int = this.callTarget(callee, receiverNode, argNodes, receiverCall)
+        targetAt = this.callTarget(callee, receiverNode, argNodes, receiverCall)
         if (targetAt >= 0) {
             val fact: *SemFnFact = *this.fn.facts.functions[targetAt]
             target = fact.decl
@@ -436,6 +438,17 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         surfaceSlot = recvSlot
     }
     val surface: IlCallSurface = this.callSurface(lhs, surfaceSlot, calleeName, staticCall)
+    // The receiver's type as the emitter spells by it (`IlSlotType`): the slot's, else the
+    // rules' answer for the expression - what the spelling target is looked up against.
+    var spellingType: AstXmlNode = xmlEmptyNode()
+    if (receiverCall) {
+        if (recvSlot >= 0) {
+            spellingType = ilVarType(this.out, recvSlot)
+        }
+        if (xmlIsEmpty(spellingType)) {
+            spellingType = this.exprType(lhs)
+        }
+    }
 
     // The write mask, before the arguments convert: an `Out` position's argument is the
     // place the callee fills, and the conversion hands the place instead of a converted
@@ -550,7 +563,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         operands.append(
             this.methodIndex(
                 calleeName, IlMethodKind.Method, -1, returnType, fullTypes, recvIsValue, "", "",
-                writesMask, ilCallGrows(calleeName, target), placesMask, surface
+                writesMask, ilCallGrows(calleeName, target), placesMask, surface,
+                this.spellingTarget(calleeName, spellingType, args.size())
             )
         )
         operands.append(recvSlot)
@@ -580,7 +594,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
                 this.typeIndex(this.baseText(lhs), this.calleeToType(lhs)),
                 returnType, argTypes, true, "", "",
                 ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target), placesMask,
-                surface
+                surface, -1
             )
         )
         i = 0
@@ -649,7 +663,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         this.methodIndex(
             callName, IlMethodKind.Function, -1, returnType, argTypes, true, targetPackage, nativeSymbol,
             ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask,
-            surface
+            surface, -1
         )
     )
     i = 0

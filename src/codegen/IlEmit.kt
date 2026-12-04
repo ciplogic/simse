@@ -64,8 +64,13 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, op: *IlOp): Str {
         if (xmlKind(callee) == AstNodeCategory.ExprMember) {
             val recv: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
             if (!xmlIsEmpty(recv)) {
-                val argCount: Int = xmlChildren(call, AstNodeKind.Arg).size()
-                val fnIndex: Int = this.findExtensionFn(method.name, recv, argCount)
+                // The declaration the extraction chose for the spelling (`IlMethod.declAt`),
+                // else the lookup - the same rule `CgCall.memberDeclaration` reads.
+                var fnIndex: Int = method.declAt
+                if (fnIndex < 0) {
+                    val argCount: Int = xmlChildren(call, AstNodeKind.Arg).size()
+                    fnIndex = this.findExtensionFn(method.name, recv, argCount)
+                }
                 if (fnIndex >= 0) {
                     val fn: *CgFn = *this.functions[fnIndex]
                     val typeKey: Str = this.qualify(fn.packageName, fn.name)

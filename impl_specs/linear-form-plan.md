@@ -1,8 +1,9 @@
 # The linear form: what to fix next
 
 Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
-(6b was measured and not kept); step 8 is in part 1 of the way (the record and its
-stamp), and its remaining parts and step 9 are next. The typed IL
+(6b was measured and not kept); step 8 is two parts in (the record and its stamp, and
+the declaration a member call spells), and its remaining parts and step 9 are next. The
+typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -19,7 +20,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 179 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.63 MB, 110,992 lines (December 2026, after step 8 part 1; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.63 MB, 111,171 lines (December 2026, after step 8 part 2; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -613,12 +614,36 @@ compiler tree compiled by the step-7b compiler and by this one (110,992 lines). 
 self-transpile reads 3,666 against 3,662 ms (min of seven alternating runs) - parity.
 *One table fewer:* the four arm builders' names were spelled in the checker
 (`expandResOptCtor`) and again in the emitter; they are `semArmBuilder` now, read by the
-rewrite, by the rule and by the spelling. *What is left of this step:* the eighth site,
-`IlConcat.kt`'s reach scan, is not a resolution but a scan over syntax before extraction,
-and names the two stringification builtins; and a declared call is still resolved a
-second time, by name, where it is spelled (`findExtensionFn`, `findNativeExt`,
-`staticCallSymbol`, the package tables) - the record carries a package and a native's
-symbol today, and nothing of the other kinds.
+rewrite, by the rule and by the spelling. *The eighth site stays, and here is why:*
+`IlConcat.kt`'s reach scan is not a resolution. It runs over a declaration's syntax before
+anything is extracted, so there is no record for it to read, and `fmtStr` is a prelude
+function authored code calls too (the `express` examples), not only the shape the parser
+makes; it asks the fusion's own shape by name, and the acceptance is met as written.
+
+*Landed (2026-12-04, part 2) - a member call names the declaration it spells; emission
+byte-identical.* The emitter resolved every member call a second time, at each spelling:
+`findExtensionFn` walked the name's declarations for the first whose receiver unifies with
+the receiver's type at the call's arity. The extractor asks that rule once
+(`spellingTarget`) and the record carries the answer (`IlMethod.declAt`, an index into the
+function facts, which the emitter fills from its own `functions` list in order); the
+member arm and `ilSretKey` read it. *It is a second question from `callTarget`, on
+purpose.* Measured with both answers beside each other on every member call (15,227
+spellings, tree and corpus): the extractor's *conversion* target and the emitter's lookup
+disagreed on 86 - the conversion target declines an ambiguity the spelling must still
+name (`toJson`, `splitIter`, the generated `initByValue`), and with a single same-named
+candidate it never looks at the receiver, so a protocol's dispatch (`T.countItems()`)
+resolved to the one concrete `Crate.countItems`. The spelling target, asked by the
+emitter's own rule, disagreed on 3. *The record is preferred, not trusted blindly:* a
+record that names none falls back to the lookup, which keeps the two shapes the extraction
+cannot see spelled as before - `counts[0].value()`, whose name only the emitter renames
+(`resOptMemberName`), and a `ref class` field receiver (`this.id.toString()`). The 42
+goldens are byte-identical, and so is the whole compiler tree under the part-1 compiler
+and under this one (111,171 lines); the self-transpile reads 3,718 against 3,699 ms (min
+of seven) - parity. *What is left of this step:* the lookup still runs for a record that
+names none - 6,406 of the spellings, 6,350 of them a native's member (`xs.append(x)`),
+which is the next kind to carry; then the machine's step, a protocol's dispatch, a native
+extension (`findNativeExt`), `attachMachineCallArgs` (the same rule against the raw slot
+type), the by-name lanes, and the static initializer, spelled from syntax.
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 
