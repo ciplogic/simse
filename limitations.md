@@ -117,9 +117,12 @@ its item here retires.
   same expression in a function's body is a list literal. A static's initializer is the
   one path spelled from syntax, with no IL, and the literal is not a call - its
   declaration exists so the checker has a signature to read. That path now spells the
-  literal the way the extraction's `Pack` does, `List<Int>{1, 2}`, with the type from the
-  variable's declaration or the call's own argument. `stress/statics-list` pins it. What
-  stays open is the path itself: an initializer gets none of the lowering a body gets
+  literal the way the extraction's `Pack` does, `List<Int>{1, 2}`, typed as the extraction
+  types it - the argument the call wrote, else its first element's type, as in
+  `listOf(10, 20).size()` - and, where the elements' types are nothing the rules can
+  name, from the variable's declaration. `stress/statics-list` pins it. What stays open
+  is the path itself: an initializer gets none of the lowering a body gets - a lambda in
+  one is still `unsupported: a lambda outside a closure construction`
   (`impl_specs/linear-form-plan.md`, step 8, the static initializer).
 
 ## The `native` boundary's own hazards

@@ -965,7 +965,7 @@ fun Emitter.nativeExtension(
 fun Emitter.listLiteralText(
     expected: *AstXmlNode, callee: *AstXmlNode, argNodes: *List<AstXmlNode>
 ): Str {
-    val literal: AstXmlNode = this.listLiteralType(expected, callee)
+    val literal: AstXmlNode = this.listLiteralType(expected, callee, argNodes)
     if (xmlIsEmpty(literal)) {
         return ""
     }
@@ -978,14 +978,26 @@ fun Emitter.listLiteralText(
     return `@literalText{@joined}`
 }
 
-// The `List<T>` a list literal builds when no extraction typed it: the type argument it
-// wrote, else the type the position declares - a file-level static's own - each through
-// its aliases. Empty when neither is a list.
-fun Emitter.listLiteralType(expected: *AstXmlNode, callee: *AstXmlNode): AstXmlNode {
+// The `List<T>` a list literal builds when no extraction typed it - the extraction's own
+// rule (`ilListOfType`), asked with the emitter's inference: the type argument it wrote,
+// else - which the language infers - the type of its first element; and, where the
+// elements' types are nothing the rules can name, the type the position declares, a
+// file-level static's own. Each through its aliases; empty when none is a list.
+fun Emitter.listLiteralType(
+    expected: *AstXmlNode, callee: *AstXmlNode, argNodes: *List<AstXmlNode>
+): AstXmlNode {
     if (xmlKind(callee) == AstNodeCategory.ExprGenericName) {
         val written: List<AstXmlNode> = xmlChildren(callee, AstNodeKind.TypeArg)
         if (written.size() == 1) {
             return this.resolveAlias(semGenericType("List", written))
+        }
+    }
+    if (argNodes.size() > 0) {
+        val element: AstXmlNode = this.inferType(argNodes[0])
+        if (!xmlIsEmpty(element)) {
+            var typeArgs: List<AstXmlNode> = List<AstXmlNode>()
+            typeArgs.append(semReRole(element, AstNodeKind.TypeArg))
+            return this.resolveAlias(semGenericType("List", typeArgs))
         }
     }
     val resolved: AstXmlNode = this.resolveAlias(expected)

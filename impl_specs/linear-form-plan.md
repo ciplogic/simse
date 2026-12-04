@@ -21,7 +21,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 180 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,081 lines (December 2026, after step 8 part 6; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,103 lines (December 2026, after step 8 part 6; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -720,9 +720,13 @@ operators and 772 index reads.
   (2026-12-04, part 6):* `listOf(...)` did not compile at file level - the syntax path
   spelled a call to the literal's native, which is not a call - and that path now spells
   the literal the way the extraction's `Pack` does (`List<Int>{1, 2}`, the type from the
-  variable's declaration or the call's argument); `stress/statics-list` pins it, the
-  compiler tree is byte-identical (it has no such initializer), and the corpus is 180
-  cases. An initializer still gets none of the lowering a body gets.
+  variable's declaration or the call's argument), typed by the extraction's own rule
+  (`ilListOfType`): the argument the call wrote, else its first element - a literal
+  nested in another expression, `listOf(10, 20).size()`, has no declaration to take a type
+  from, and the first cut missed it. `stress/statics-list` pins it; the compiler tree is
+  byte-identical (it has no such initializer), and the corpus is 180 cases. An initializer
+  still gets none of the lowering a body gets: a lambda in one is `unsupported: a lambda
+  outside a closure construction`.
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 

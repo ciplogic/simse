@@ -6881,3 +6881,14 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   tools/iterate.js --full` - **180/180**, then **180/180 with the walk and the verifier
   on**, the fixed point, the published bootstrap refreshed.
 
+- **Calls from a record, part 6, the first cut's gap: a literal nested in an expression.**
+  Part 6 typed the literal from the variable's declaration or the call's argument, so
+  `listOf(10, 20).size()` in a static's initializer - no declaration to take a type from
+  - still came out as the call. The syntax path asks the extraction's own rule now
+  (`ilListOfType`, with the emitter's inference): the argument the call wrote, else its
+  first element's type, and only then the declared type. `stress/statics-list` gained the
+  nested forms (it fails on the part-6 compiler, two C++ errors, and passes); the
+  compiler tree (112,103 lines) and the 42 goldens are byte-identical. Verified: `bun
+  tools/iterate.js --full` - **180/180**, then **180/180 with the walk and the verifier
+  on**, the fixed point, the published bootstrap refreshed.
+
