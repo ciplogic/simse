@@ -1,7 +1,8 @@
 # The linear form: what to fix next
 
-Status: in progress - the decisions are taken (2026-11-27), step 0 is in and step 1 is
-next. The typed IL
+Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
+(6b was measured and not kept); step 8 is next and has a correction waiting under it. The
+typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -530,8 +531,8 @@ frame first; a counter per arm under `--diagnostics codegen` says which arms sti
 each is deleted at zero. The checker's `exprType`/`iteratedType` keep their scope bindings
 and ask `semTypeOfExpr` for every type, so the five proofs stay where they run.
 
-*Landed (2026-12-02, two commits) - with one rule moved into the oracle, and a compile-time
-cost recorded.* **7a, the emitter.** The counters said every arm still fired, so nothing
+*Landed (2026-12-02 and 2026-12-04, two commits) - with one rule moved into the oracle,
+and a compile-time cost recorded.* **7a, the emitter.** The counters said every arm still fired, so nothing
 could be retired one at a time: instead every slot the reconstructors build is stamped
 (`IlSlotType` - each unfolded name, not only a folded one), and `Emitter.inferType` is the
 stamp, then the oracle (`semTypeOfExpr`, over the program's facts). Its 17 arms and
@@ -571,6 +572,27 @@ protocol, static, machine step.
 *Default:* `ilCallNode` is replaced by `ilCallText`, spelled from the record, and the
 name-keyed sites retire one call kind per commit: construction, extension, native, protocol
 (`Opt`/`Res`, `toInt`, `size`), static, machine step.
+
+*Corrected (2026-12-04, before starting) - the count, and two shapes the default did not
+see.* The 50 name-keyed sites are 17, and only 8 are calls: in `CgCall.kt`, `iterValues`
+on a machine (the identity), the two enum conversions (`toInt`, `fromInt`) and the four
+`Opt`/`Res` arm builders (`some`, `none`, `ok`, `err`); in `IlConcat.kt`, the two
+stringification builtins. The other 9 are not call resolution at all - 7 name the bodies
+of the `union class`'s generated methods in `CgEmitType.kt` (a table of generated names,
+which a record cannot replace unless the generator stamps the kind on what it generates),
+and 2 are a type's spelling (`SmallVector`). **Two shapes stand in the default's way.**
+*A static initializer is spelled from syntax, with no IL* (`emitStatics` calls `expr` on
+the initializer directly), so a call in one reaches the emitter unstamped: deleting the
+name tests from `CgCall` breaks `val x: Opt<Int> = Opt<Int>.some(1)` at file level until
+that path goes through the IL or keeps a syntax-only fallback. *And the machine identity
+is not a no-op*: `x.iterValues()` on a machine answers `x`, but as a value the call
+copies it - `var _sm_forN = src.iterValues()` steps a copy and leaves `src` where it was
+- so resolving the identity at extraction (the `getAs` precedent, `IlOpKind.Cast`) would
+make the loop step the caller's own machine. It is a copy that must stay a copy, spelled
+from the record as one. *Revised order:* the record and its stamp first (byte-identical),
+with the emitter reading the stamp where there is one; then one call kind per commit
+among those 8; the static-initializer path last, since it is what keeps a name test
+alive.
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 
