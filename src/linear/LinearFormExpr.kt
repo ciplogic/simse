@@ -221,7 +221,20 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
         }
         candidates.append(index)
     }
-    if (candidates.size() > 1 && member && !xmlIsEmpty(receiver)) {
+    // The receiver narrows the candidates when the name leaves more than one - and, with
+    // one left, when the receiver is a bare type parameter: a protocol's dispatch
+    // (`value.countItems()` on a `T` with `T: Countable`) is no concrete declaration's
+    // call, however few share the name. A declaration made on a type parameter of its own
+    // is still reached; the unification below accepts it.
+    var narrow: Bool = candidates.size() > 1
+    if (candidates.size() == 1 && member && !xmlIsEmpty(receiver)) {
+        val single: AstXmlNode =
+            semResolveTypeAlias(semPointee(this.exprType(receiver)), *this.fn.facts.types)
+        val bare: Bool = xmlKind(single) == AstNodeCategory.TypeNamed
+            && xmlIsTypeParam(xmlAttr(single, AstNodeAttributeKind.Name), this.fn.typeParams)
+        narrow = bare
+    }
+    if (narrow && member && !xmlIsEmpty(receiver)) {
         val receiverType: AstXmlNode = this.exprType(receiver)
         // Both sides through their `typealias` chains: the receiver's, so a generic alias
         // carries its arguments into the target (`Row<Int>`, `Row<T> = List<T>`, is

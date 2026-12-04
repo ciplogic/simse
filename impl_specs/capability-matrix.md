@@ -6847,3 +6847,19 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   on** (the verifier is what an instruction-shape change leans on), the fixed point, the
   published bootstrap refreshed.
 
+- **Calls from a record, part 5: a protocol's dispatch is no concrete declaration (step 8
+  of `impl_specs/linear-form-plan.md`).** A finding of part 2, fixed on its own.
+  `callTarget` - the declaration a call's arguments convert against - checked the
+  receiver only to break a tie between same-named candidates. With one candidate it never
+  looked, so `value.countItems()` on a `T` with `T: Countable` resolved to the one
+  concrete `Crate.countItems`. The C++ was right (the emitter's own lookup refuses a type
+  parameter as a receiver); the extractor's answer was not. The receiver now narrows a
+  single candidate too when it is a bare type parameter of the enclosing body; a
+  declaration made on a type parameter of its own is still reached. *Measured:* the rule
+  applies in exactly three places, all in `stress/protocols` (`countItems` twice,
+  `equalsWith` once), and nowhere in the compiler's tree or the rest of the corpus; the
+  compiler tree (111,928 lines) and that case's C++ are byte-identical under the previous
+  compiler and this one. Verified: `bun tools/iterate.js --full` - **179/179**, then
+  **179/179 with the walk and the verifier on**, the fixed point, the published bootstrap
+  refreshed.
+

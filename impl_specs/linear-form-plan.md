@@ -1,9 +1,10 @@
 # The linear form: what to fix next
 
 Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
-(6b was measured and not kept); step 8 is four parts in (the record and its stamp; the
-declaration a member call spells, declared or native; the operator an operation spells),
-and its remaining parts and step 9 are next. The typed IL
+(6b was measured and not kept); step 8 is five parts in (the record and its stamp; the
+declaration a member call spells, declared or native; the operator an operation spells;
+a protocol's dispatch no longer resolves to a concrete declaration), and its remaining
+parts and step 9 are next. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -20,7 +21,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 179 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.67 MB, 111,898 lines (December 2026, after step 8 part 4; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.67 MB, 111,928 lines (December 2026, after step 8 part 5; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -703,12 +704,16 @@ operators and 772 index reads.
 - `attachMachineCallArgs` asks `findExtensionFnByType` against the *raw* slot type, which
   differs from `declAt` for a pointer-to-machine receiver (no template arguments are
   attached there today), so it cannot read `declAt`.
-- *A finding about the extractor, to fix on its own:* `callTarget` checks the receiver
-  only to break a tie. With a single same-named candidate it never looks, so a protocol's
-  dispatch (`value.countItems()` on a `T` with `T: Countable`) resolves to the one
-  concrete `Crate.countItems` as the declaration the arguments convert against. The
-  emitter spells it right (its own lookup refuses), so nothing is wrong in the C++; the
-  conversion target is.
+- *Fixed (2026-12-04, part 5).* `callTarget` checked the receiver only to break a tie:
+  with a single same-named candidate it never looked, so a protocol's dispatch
+  (`value.countItems()` on a `T` with `T: Countable`) resolved to the one concrete
+  `Crate.countItems` as the declaration the arguments convert against - right in the C++
+  (the emitter's own lookup refuses) and wrong in the record. The receiver now narrows a
+  single candidate too when it is a bare type parameter of the enclosing body: a concrete
+  declaration is dropped, one made on a type parameter of its own is still reached. It
+  applies in exactly three places, all in `stress/protocols` (measured with a probe over
+  the tree and the corpus); the compiler tree and that case's C++ are byte-identical, so
+  only the extractor's answer moved.
 - *The static initializer*, spelled from syntax (`emitStaticInit` calls `expr` on the
   initializer): the path that keeps the by-name chain alive in the emitter. Routing it
   through the IL is the last part, and would close the open limitation that `listOf(...)`

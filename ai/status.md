@@ -143,8 +143,8 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   operand (the operator function's record, or -1 for the built-in), asked once at
   extraction and read by the emitter, which no longer resolves `a + b`, `a == b` or
   `x[i]` at every spelling. Still from syntax: a static initializer, with no IL.
-- The single amalgamated translation unit is 3.67 MB of C++ (111,898 lines, measured
-  December 2026 after step 8's fourth part; 4.07 MB and 118,039 lines the month before -
+- The single amalgamated translation unit is 3.67 MB of C++ (111,928 lines, measured
+  December 2026 after step 8's fifth part; 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.
