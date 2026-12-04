@@ -458,6 +458,155 @@ fun IlExtractor.nativeSpellingTarget(name: Str, slotType: AstXmlNode, argCount: 
     return -1
 }
 
+// Whether a type is `Span<Char>` through its `typealias` chains (`StrView`): the operator
+// a string operand's view reaches.
+fun IlExtractor.charSpanType(typeNode: AstXmlNode): Bool {
+    val resolved: AstXmlNode = semResolveTypeAlias(typeNode, *this.fn.facts.types)
+    if (xmlIsEmpty(resolved) || xmlKind(resolved) != AstNodeCategory.TypeGeneric) {
+        return false
+    }
+    if (xmlAttr(resolved, AstNodeAttributeKind.Name) != "Span") {
+        return false
+    }
+    val args: List<AstXmlNode> = xmlChildren(resolved, AstNodeKind.TypeArg)
+    if (args.size() != 1) {
+        return false
+    }
+    val element: AstXmlNode = semResolveTypeAlias(args[0], *this.fn.facts.types)
+    return xmlKind(element) == AstNodeCategory.TypeNamed
+        && xmlAttr(element, AstNodeAttributeKind.Name) == "Char"
+}
+
+// The declared operator a binary syntax spells, as its record - the emitter's rule
+// (`CgResolve.operatorBinaryFn`), asked once, here: the operator declaration whose
+// receiver takes the left operand, and, for a string operand, the operator declared on
+// `Span<Char>` (a `Str` reads as a view of itself). -1 is the built-in spelling, and so is
+// a comparison against `null`, which keeps its own tests at the spelling too.
+// `left` and `right` are the operands as the instruction carries them (a slot, or a
+// literal's pool index) beside the syntax each came from.
+fun IlExtractor.operatorRecord(
+    op: Str, dst: Int, left: Int, lhs: *AstXmlNode, right: Int, rhs: *AstXmlNode
+): Int {
+    val name: Str = semBinaryOperatorName(op)
+    if (name == "" || xmlKind(lhs) == AstNodeCategory.ExprNullLit
+        || xmlKind(rhs) == AstNodeCategory.ExprNullLit
+        || this.fn.facts == null
+    ) {
+        return -1
+    }
+    val named: *List<Int> = this.fn.facts.functionsByName.getPtr(name)
+    if (named == null) {
+        return -1
+    }
+    // The left operand as the spelling sees it: a slot by its type, a literal by the rules.
+    var literal: Str = ""
+    if (left < 0 && -1 - left < this.out.pool.size()) {
+        literal = this.out.pool[-1 - left]
+    }
+    var leftType: AstXmlNode = xmlEmptyNode()
+    if (left >= 0 && left < this.out.vars.size()) {
+        leftType = ilVarType(this.out, left)
+    }
+    if (xmlIsEmpty(leftType)) {
+        leftType = this.exprType(lhs)
+    }
+    val recv: AstXmlNode = semResolveTypeAlias(semPointee(leftType), *this.fn.facts.types)
+    if (!xmlIsEmpty(recv)) {
+        // The match has to be the operator's own declaration (`operatorFn`).
+        val direct: Int = this.spellingTarget(name, leftType, 1)
+        if (direct >= 0) {
+            val found: *SemFnFact = *this.fn.facts.functions[direct]
+            if (xmlAttr(found.decl, AstNodeAttributeKind.IsOperator) == "true") {
+                var argTypes: List<Int> = List<Int>()
+                argTypes.append(this.operandType(left, lhs))
+                argTypes.append(this.operandType(right, rhs))
+                return this.operatorMethod(name, direct, dst, argTypes)
+            }
+        }
+    }
+    // The view fallback: a string literal is a view already, a `Str` is read as one.
+    val stringy: Bool = (literal.size() > 0 && literal[0] == '\"')
+        || (xmlKind(recv) == AstNodeCategory.TypeNamed
+            && xmlAttr(recv, AstNodeAttributeKind.Name) == "Str")
+    if (!stringy) {
+        return -1
+    }
+    for (index in named) {
+        val fact: *SemFnFact = *this.fn.facts.functions[index]
+        if (fact.isNative || xmlIsEmpty(fact.receiver) || fact.paramCount != 1) {
+            continue
+        }
+        if (xmlAttr(fact.decl, AstNodeAttributeKind.IsOperator) != "true") {
+            continue
+        }
+        if (this.charSpanType(fact.receiver)) {
+            var viewArgs: List<Int> = List<Int>()
+            viewArgs.append(this.operandType(left, lhs))
+            viewArgs.append(this.operandType(right, rhs))
+            return this.operatorMethod(name, index, dst, viewArgs)
+        }
+    }
+    return -1
+}
+
+// The operator's record: a `Method` record of the operator function, the shape a member
+// call's has, so the dump, the verifier and the emitter read one kind of record. It rides
+// a `BinaryOp` as its last operand and no pass reads it as a call.
+// The declared index operator an index syntax spells, as its record (`get` for a read,
+// `set` for a write) - the emitter's rule (`operatorFn`): the first function of the name
+// whose receiver takes the base at the call's arity, which must be the operator's own
+// declaration. -1 for the built-in indexing. `argTypes` are the operands' types, the base
+// first, as a `Method` record spells them.
+fun IlExtractor.indexOperatorRecord(
+    name: Str, base: Int, baseExpr: *AstXmlNode, argCount: Int, argTypes: List<Int>
+): Int {
+    if (this.fn.facts == null) {
+        return -1
+    }
+    var baseType: AstXmlNode = xmlEmptyNode()
+    if (base >= 0 && base < this.out.vars.size()) {
+        baseType = ilVarType(this.out, base)
+    }
+    if (xmlIsEmpty(baseType)) {
+        baseType = this.exprType(baseExpr)
+    }
+    if (xmlIsEmpty(baseType)) {
+        return -1
+    }
+    val at: Int = this.spellingTarget(name, baseType, argCount)
+    if (at < 0) {
+        return -1
+    }
+    val found: *SemFnFact = *this.fn.facts.functions[at]
+    if (xmlAttr(found.decl, AstNodeAttributeKind.IsOperator) != "true") {
+        return -1
+    }
+    return this.operatorMethod(name, at, -1, argTypes)
+}
+
+fun IlExtractor.operatorMethod(
+    name: Str, at: Int, dst: Int, argTypes: List<Int>
+): Int {
+    val fact: *SemFnFact = *this.fn.facts.functions[at]
+    val target: AstXmlNode = fact.decl
+    var recvIsValue: Bool = false
+    if (semReceiverParams(target) == 0) {
+        recvIsValue = true
+    } else {
+        val recvType: AstXmlNode = semExtensionReceiver(target)
+        recvIsValue = !ilIsReceiverRef(recvType)
+    }
+    var returnType: Int = -1
+    if (dst >= 0 && dst < this.out.vars.size()) {
+        returnType = this.out.vars[dst].typeIndex
+    }
+    val writes: Str = ilWritesOf(name, argTypes, this.out, target)
+    return this.methodIndex(
+        name, IlMethodKind.Method, -1, returnType, argTypes, recvIsValue, "", "", writes,
+        ilCallGrows(name, target), "", IlCallSurface.Declared, at, -1
+    )
+}
+
 // Whether `e` builds a value of a declared data class - `Box<Int>(3)` by its generic
 // name, `Res(7)` by a bare one - which is what makes `&e` a box to build in place. A
 // container's construction (`List<Int>(n)`) is not one: it is boxed like any value, and

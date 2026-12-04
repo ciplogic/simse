@@ -411,7 +411,8 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 // expression path knows.
                 val lhsPA: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), 0)
                 val rhsPA: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 3), 0)
-                val foldPA: AstXmlNode = this.ilBinaryNode(lhsPA, compoundBinaryOp(compoundPA), rhsPA)
+                val foldPA: AstXmlNode =
+                    this.ilBinaryNode(lhsPA, compoundBinaryOp(compoundPA), rhsPA, -2)
                 val foldTextPA: Str = this.expr(foldPA, 0, xmlEmptyNode())
                 val dstNamePA: Str = il.vars[dst].name
                 this.ilLine(text, lvl, dstNamePA + " = " + foldTextPA + ";")
@@ -577,7 +578,18 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 // the direct span spelling above already built the target.
                 var setAt: Int = -1
                 if (!spanDirect) {
-                    setAt = this.operatorFn("set", base, 2)
+                    // The operation's operator record (`SetIndex`'s last operand): asked
+                    // once at the extraction; a body from before the operand existed, and a
+                    // call spelled from syntax, take the lookup.
+                    setAt = -2
+                    if (op.operands.size() > 3) {
+                        setAt = this.ilOpOperand(op.operands, 3)
+                    }
+                    if (setAt >= 0) {
+                        setAt = (*il.methods[setAt]).declAt
+                    } else if (setAt == -2) {
+                        setAt = this.operatorFn("set", base, 2)
+                    }
                 }
                 if (setAt >= 0) {
                     val setValue: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), 0)

@@ -693,13 +693,24 @@ fun Emitter.ilBorrowNode(place: *AstXmlNode, depth: Int): AstXmlNode {
     return node
 }
 
-fun Emitter.ilBinaryNode(lhs: *AstXmlNode, op: *Str, rhs: *AstXmlNode): AstXmlNode {
+// `recordAt` is the operation's operator record (`BinaryOp`'s last operand): the record
+// of the operator function the syntax spells, -1 for the built-in spelling, and below -1
+// for a node built where the question was not asked (the compound fold, which the emitter
+// resolves as it always did).
+fun Emitter.ilBinaryNode(
+    lhs: *AstXmlNode, op: *Str, rhs: *AstXmlNode, recordAt: Int
+): AstXmlNode {
     if (xmlIsEmpty(lhs) || xmlIsEmpty(rhs)) {
         return xmlEmptyNode()
     }
     var node: AstXmlNode =
         AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprBinary, ilPosAttrs(), Array<AstXmlNode>())
     node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Op, op))
+    if (recordAt >= -1) {
+        node.attributes.append(
+            AstNodeAttribute(AstNodeAttributeKind.IlCallRecord, ilIntText(recordAt))
+        )
+    }
     xmlAddChild(node, this.renameRole(lhs, AstNodeKind.Lhs))
     xmlAddChild(node, this.renameRole(rhs, AstNodeKind.Rhs))
     return node
@@ -959,7 +970,12 @@ fun Emitter.ilOpValueNode(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int
             }
             val lhs: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), depth)
             val rhs: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 3), depth)
-            return this.ilBinaryNode(lhs, il.pool[opIndex2], rhs)
+            // Not asked (a body from before the operand existed): the lookup decides.
+            var recordAt: Int = -2
+            if (op.operands.size() > 4) {
+                recordAt = this.ilOpOperand(op.operands, 4)
+            }
+            return this.ilBinaryNode(lhs, il.pool[opIndex2], rhs, recordAt)
         }
 
         IlOpKind.UnaryOp -> {
@@ -1010,6 +1026,15 @@ fun Emitter.ilOpValueNode(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int
                     List<AstNodeAttribute>(),
                     Array<AstXmlNode>()
                 )
+            // The operation's operator record (`GetIndex`'s last operand): asked once at
+            // the extraction, read by the spelling. Not asked: the lookup decides.
+            if (op.operands.size() > 3) {
+                node.attributes.append(
+                    AstNodeAttribute(
+                        AstNodeAttributeKind.IlCallRecord, ilIntText(this.ilOpOperand(op.operands, 3))
+                    )
+                )
+            }
             xmlAddChild(node, this.renameRole(base, AstNodeKind.Receiver))
             xmlAddChild(node, this.renameRole(index, AstNodeKind.Index))
             if (kind == IlOpKind.GetIndex) {

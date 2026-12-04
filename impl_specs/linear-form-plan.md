@@ -1,9 +1,9 @@
 # The linear form: what to fix next
 
 Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
-(6b was measured and not kept); step 8 is three parts in (the record and its stamp, and
-the declaration a member call spells, declared or native), and its remaining parts and
-step 9 are next. The typed IL
+(6b was measured and not kept); step 8 is four parts in (the record and its stamp; the
+declaration a member call spells, declared or native; the operator an operation spells),
+and its remaining parts and step 9 are next. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -20,7 +20,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 179 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.63 MB, 111,314 lines (December 2026, after step 8 part 3; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.67 MB, 111,898 lines (December 2026, after step 8 part 4; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -663,17 +663,39 @@ the extraction cannot type; then `attachMachineCallArgs` (the same rule against 
 slot type), the by-name lanes for a receiver whose type is unknown, a call through a type
 name, a plain call's package, and the static initializer, spelled from syntax.
 
-*Sized (2026-12-04, after part 3) - what is left, by what it costs.* The compiler's own
-IL has 19,141 calls, 1,389 constructions, 7,701 binary operators and 772 index reads.
+*Landed (2026-12-04, part 4) - an operation names the operator it spells; emission
+byte-identical.* A `BinaryOp` carried an operator text and nothing else, so the emitter
+resolved `a + b`, `a == b` and `x[i]` again at every spelling (`operatorBinaryFn`,
+`operatorFn`: `findExtensionFn`, then the string-view fallback for a `Str` operand). The
+four operations now carry the answer: `BinaryOp`, `GetIndex`, `SetIndex` and `IndexAddr`
+end with an `Operator` operand - the operator function's record (`plus`, `equals`,
+`compareTo`, `get`, `set`), or -1 for the built-in spelling - on a new operand kind that
+no analysis reads as a slot. The extractor asks the emitter's whole rule once
+(`operatorRecord`, `indexOperatorRecord`), the view fallback included, and the rebuilt
+node carries it under the same stamp a call does; the emitter reads the stamp and does
+not look the operator up again. The verifier checks the operand like any other (the
+always-on structural check is what would catch a pass dropping it), and the dump names
+the operator in its operand column - on the compiler's own IL `equals` on 1,486
+operations, `get` on 371, `set` on 43, `compareTo` on 5 - where `-` is the built-in.
+*Measured before it was trusted, on every spelling:* the record and the lookup disagreed
+nowhere - 13,841 binary spellings (1,835 to a declared operator, 12,006 built-in) and
+2,702 index spellings (332 declared, 2,370 built-in), tree and corpus. So this record is
+trusted where it is stamped, with no fallback; the lookup remains for a node spelled from
+syntax, for the compound fold (`x += y`, which the emitter re-spells as `x + y`), and on
+the error path of an index write. The 42 goldens are byte-identical, and so is the whole
+compiler tree under the part-3 compiler and under this one (111,898 lines). *The
+self-transpile was not measured for this part:* a local model server was using about half
+the machine's CPU at the time; one unloaded sample read 3.79 s against the 3.7 s before.
 
-- *Operators and index reads - the one class left that is resolved twice, and the one the
-  inventory never counted.* A `BinaryOp` carries an operator text and no record, so
-  `operatorBinaryFn` - `findExtensionFn`, then the string-view fallback - runs at each of
-  the 8,473 spellings; an index read does the same for `get`. They are not `calleeText ==`
-  sites, which is why the count of 17 missed them. Carrying them takes an IL shape change
-  (`BinaryOp`'s signature gains a method operand) and the extractor asking the emitter's
-  whole rule, the view fallback included. This is the next piece of the step, and the
-  largest.
+*Sized (2026-12-04, after part 3; operators landed in part 4) - what is left, by what it
+costs.* The compiler's own IL has 19,141 calls, 1,389 constructions, 7,701 binary
+operators and 772 index reads.
+
+- *Operators and index reads* were the one class left that was resolved twice, and the
+  one the inventory never counted: not `calleeText ==` sites, which is why the count of
+  17 missed them. Part 4 carries them (above). One copy of the rule still lives in the
+  extractor: `isOperatorIndex` decides whether an index is a *place* or an operator's
+  value before any slot exists, by its own walk of the same declarations.
 - *Constructions* (1,389) are decided by name tables - `dataClassNames`, `typePackage`,
   the union flag - with no overload to choose; *a static call's symbol* is the first
   native extension of the name on that type (`staticCallSymbol`), a handful of calls.

@@ -130,6 +130,11 @@ fun ilVerifyStructure(il: *IlBody): Str {
                 if (value < 0 || value >= il.labels.size()) {
                     problem = "a label operand out of the table"
                 }
+            } else if (kind == IlOperandKind.Operator) {
+                // -1 is the built-in spelling; anything else names a record.
+                if (value < -1 || value >= il.methods.size()) {
+                    problem = "an operator operand out of the table"
+                }
             }
             if (problem != "") {
                 return `@problem - line @lineText`

@@ -6818,3 +6818,32 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **179/179**, then **179/179 with the walk and the verifier on**, the fixed point, the
   published bootstrap refreshed.
 
+- **Calls from a record, part 4: the operator an operation spells (step 8 of
+  `impl_specs/linear-form-plan.md`).** A `BinaryOp` carried an operator text and nothing
+  else, so the emitter resolved `a + b`, `a == b` and `x[i]` again at every spelling -
+  `operatorBinaryFn` and `operatorFn`, each `findExtensionFn` and then the string-view
+  fallback for a `Str` operand. The class was never in the step's inventory, because it
+  is not a `calleeText ==` site: 8,473 spellings in the compiler's own IL, the largest
+  left. The four operations now carry the answer: `BinaryOp`, `GetIndex`, `SetIndex` and
+  `IndexAddr` end with an `Operator` operand - the operator function's record (`plus`,
+  `equals`, `compareTo`, `get`, `set`), or -1 for the built-in spelling - on a new
+  operand kind that no analysis reads as a slot. The extractor asks the emitter's whole
+  rule once (`operatorRecord`, `indexOperatorRecord`), view fallback included, and the
+  rebuilt node carries it under the stamp a call does. The verifier checks the operand
+  like any other, so a pass that dropped it would fail as `internal:`; the dump names the
+  operator in its operand column (`equals` on 1,486 operations of the compiler's own IL,
+  `get` on 371, `set` on 43, `compareTo` on 5; `-` is the built-in). *Measured before it
+  was trusted, on every spelling:* the record and the lookup disagreed nowhere - 13,841
+  binary spellings (1,835 to a declared operator) and 2,702 index spellings (332
+  declared), tree and corpus - so this record is trusted where it is stamped, with no
+  fallback. The lookup remains for a node spelled from syntax, for the compound fold
+  (`x += y`, re-spelled as `x + y`), and on the error path of an index write; and
+  `isOperatorIndex` still walks the same declarations to decide whether an index is a
+  place. *Numbers:* emission byte-identical (the 42 goldens, and the whole compiler tree
+  under the part-3 compiler and under this one, 111,898 lines). The self-transpile was
+  not measured for this part: a local model server held about half the machine's CPU at
+  the time, and one unloaded sample read 3.79 s against 3.7 s before. Verified: `bun
+  tools/iterate.js --full` - **179/179**, then **179/179 with the walk and the verifier
+  on** (the verifier is what an instruction-shape change leans on), the fixed point, the
+  published bootstrap refreshed.
+

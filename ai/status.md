@@ -138,10 +138,13 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   declarations at every spelling; the native extension a member call spells is on the
   record too (`IlMethod.nativeAt`). A record that names none still falls back to the
   lookups - by the measurement 56 of 15,227 spellings: a native declared inside a class, a
-  machine's step, a protocol's dispatch - and a static initializer is still spelled from
-  syntax, with no IL.
-- The single amalgamated translation unit is 3.63 MB of C++ (111,314 lines, measured
-  December 2026 after step 8's third part; 4.07 MB and 118,039 lines the month before -
+  machine's step, a protocol's dispatch. The operator an operation spells is on the
+  instruction: `BinaryOp`, `GetIndex`, `SetIndex` and `IndexAddr` end with an `Operator`
+  operand (the operator function's record, or -1 for the built-in), asked once at
+  extraction and read by the emitter, which no longer resolves `a + b`, `a == b` or
+  `x[i]` at every spelling. Still from syntax: a static initializer, with no IL.
+- The single amalgamated translation unit is 3.67 MB of C++ (111,898 lines, measured
+  December 2026 after step 8's fourth part; 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.

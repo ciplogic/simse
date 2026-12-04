@@ -509,6 +509,10 @@ fun ilOps3(a: Int, b: Int, c: Int): List<Int> {
     return listOf<Int>(a, b, c)
 }
 
+fun ilOps5(a: Int, b: Int, c: Int, d: Int, e: Int): List<Int> {
+    return listOf<Int>(a, b, c, d, e)
+}
+
 fun ilOps4(a: Int, b: Int, c: Int, d: Int): List<Int> {
     return listOf<Int>(a, b, c, d)
 }

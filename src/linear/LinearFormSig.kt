@@ -25,7 +25,10 @@ fun makeIlSignatures(): List<IlSignature> {
         IlSignature(IlOpKind.SetVar, "Var,Value"),
         // Except `null`, whose spelling comes from the destination's type.
         IlSignature(IlOpKind.SetVar_Null, "Var"),
-        IlSignature(IlOpKind.BinaryOp, "Var,Text,Value,Value"),
+        // The operator's record: what the extraction resolved the syntax to (`plus`,
+        // `equals`, `compareTo` on a type that declares it), -1 for the built-in spelling.
+        // The emitter reads it instead of resolving the operator again at each spelling.
+        IlSignature(IlOpKind.BinaryOp, "Var,Text,Value,Value,Operator"),
         IlSignature(IlOpKind.UnaryOp, "Var,Text,Value"),
         IlSignature(IlOpKind.Cast, "Var,Value"),     // Enum.toInt(): the one cast
         IlSignature(IlOpKind.Box, "Var,Var"),        // &x -> a counted handle
@@ -34,10 +37,11 @@ fun makeIlSignatures(): List<IlSignature> {
         IlSignature(IlOpKind.Store, "Var,Value"),    // *p = v
         IlSignature(IlOpKind.GetField, "Var,Var,Text"),
         IlSignature(IlOpKind.SetField, "Var,Text,Value"),
-        IlSignature(IlOpKind.GetIndex, "Var,Var,Value"),
-        IlSignature(IlOpKind.SetIndex, "Var,Value,Value"),
+        // An index read or write names its operator the same way (`get`, `set`).
+        IlSignature(IlOpKind.GetIndex, "Var,Var,Value,Operator"),
+        IlSignature(IlOpKind.SetIndex, "Var,Value,Value,Operator"),
         IlSignature(IlOpKind.FieldAddr, "Var,Var,Text"),
-        IlSignature(IlOpKind.IndexAddr, "Var,Var,Value"),
+        IlSignature(IlOpKind.IndexAddr, "Var,Var,Value,Operator"),
         IlSignature(IlOpKind.GetStatic, "Var,Text"),
         IlSignature(IlOpKind.GetStaticAddr, "Var,Text"),
         IlSignature(IlOpKind.SetStatic, "Text,Value"),
@@ -430,6 +434,10 @@ fun ilKindOfToken(token: *Str): IlOperandKind {
         "Label" -> {
             return IlOperandKind.Label
         }
+
+        "Operator" -> {
+            return IlOperandKind.Operator
+        }
     }
     return IlOperandKind.None
 }
@@ -716,6 +724,17 @@ fun ilRenderOperand(body: *IlBody, kind: IlOperandKind, value: Int): Str {
 
         IlOperandKind.Method -> {
             if (value < 0 || value >= body.methods.size()) {
+                return "?m" + ilIntText(value)
+            }
+            return body.methods[value].name
+        }
+
+        IlOperandKind.Operator -> {
+            // The built-in spelling, or the operator's record: `a + b` over `Str` is `plus`.
+            if (value < 0) {
+                return "-"
+            }
+            if (value >= body.methods.size()) {
                 return "?m" + ilIntText(value)
             }
             return body.methods[value].name

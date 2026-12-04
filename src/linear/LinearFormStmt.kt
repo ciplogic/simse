@@ -304,11 +304,22 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
         AstNodeCategory.ExprIndex -> {
             // The receiver, the index, then the value: a slot's number is its creation
             // order, and the emission compares the numbering byte for byte.
-            val storeRecv: Int = this.receiverOf(xmlChildPtr(target, AstNodeKind.Receiver))
-            val storeAt: Int = this.operandOf(xmlChildPtr(target, AstNodeKind.Index))
+            val storeBase: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Receiver)
+            val storeIndex: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Index)
+            val storeRecv: Int = this.receiverOf(storeBase)
+            val storeAt: Int = this.operandOf(storeIndex)
             val storeVal: Int = this.operandOf(value)
             this.ilTypeElementStore(xmlChildPtr(target, AstNodeKind.Receiver), value, storeVal)
-            this.emit(IlOpKind.SetIndex, ilOps3(storeRecv, storeAt, storeVal))
+            var storeTypes: List<Int> = List<Int>()
+            storeTypes.append(this.operandType(storeRecv, storeBase))
+            storeTypes.append(this.operandType(storeAt, storeIndex))
+            storeTypes.append(this.operandType(storeVal, value))
+            this.emit(
+                IlOpKind.SetIndex, ilOps4(
+                    storeRecv, storeAt, storeVal,
+                    this.indexOperatorRecord("set", storeRecv, storeBase, 2, storeTypes)
+                )
+            )
             return
         }
 
@@ -412,9 +423,13 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
             // A local slot *is* the place: `i = i + 1` is one instruction.
             val slot: Int = this.varIndex(name)
             if (slot >= 0) {
+                // A compound operation is not one of the binaries an operator declares, so
+                // its record says the built-in; the emitter spells the compound forms itself.
+                val compoundValue: Int = this.operandOf(value)
                 this.emit(
-                    IlOpKind.BinaryOp, ilOps4(
-                        slot, this.poolIndex(op), slot, this.operandOf(value)
+                    IlOpKind.BinaryOp, ilOps5(
+                        slot, this.poolIndex(op), slot, compoundValue,
+                        this.operatorRecord(op, slot, slot, target, compoundValue, value)
                     )
                 )
                 return
@@ -449,11 +464,31 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
 
         AstNodeCategory.ExprIndex -> {
             // The base and the index are evaluated once, into operands the read and the write share.
-            val base: Int = this.receiverOf(xmlChildPtr(target, AstNodeKind.Receiver))
-            val index: Int = this.operandOf(xmlChildPtr(target, AstNodeKind.Index))
+            val indexBase: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Receiver)
+            val indexAt: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Index)
+            val base: Int = this.receiverOf(indexBase)
+            val index: Int = this.operandOf(indexAt)
             val current: Int = this.freshValueSlot(target)
-            this.emit(IlOpKind.GetIndex, ilOps3(current, base, index))
-            this.emit(IlOpKind.SetIndex, ilOps3(base, index, this.fold(current, binOp, value, target)))
+            var readTypes: List<Int> = List<Int>()
+            readTypes.append(this.operandType(base, indexBase))
+            readTypes.append(this.operandType(index, indexAt))
+            this.emit(
+                IlOpKind.GetIndex, ilOps4(
+                    current, base, index,
+                    this.indexOperatorRecord("get", base, indexBase, 1, readTypes)
+                )
+            )
+            val folded: Int = this.fold(current, binOp, value, target)
+            var writeTypes: List<Int> = List<Int>()
+            writeTypes.append(this.operandType(base, indexBase))
+            writeTypes.append(this.operandType(index, indexAt))
+            writeTypes.append(this.out.vars[folded].typeIndex)
+            this.emit(
+                IlOpKind.SetIndex, ilOps4(
+                    base, index, folded,
+                    this.indexOperatorRecord("set", base, indexBase, 2, writeTypes)
+                )
+            )
             return
         }
 
@@ -485,7 +520,13 @@ fun IlExtractor.readStatic(whole: *AstXmlNode, name: Int): Int {
 // `current <op> value`, in a slot of the target's own type.
 fun IlExtractor.fold(current: Int, op: Str, value: *AstXmlNode, whole: *AstXmlNode): Int {
     val slot: Int = this.freshValueSlot(whole)
-    this.emit(IlOpKind.BinaryOp, ilOps4(slot, this.poolIndex(op), current, this.operandOf(value)))
+    val right: Int = this.operandOf(value)
+    this.emit(
+        IlOpKind.BinaryOp, ilOps5(
+            slot, this.poolIndex(op), current, right,
+            this.operatorRecord(op, slot, current, whole, right, value)
+        )
+    )
     return slot
 }
 
@@ -723,10 +764,17 @@ fun IlExtractor.into(slot: Int, e: *AstXmlNode): Unit {
         }
 
         AstNodeCategory.ExprIndex -> {
+            val readBase: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Receiver)
+            val readIndex: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Index)
+            val readRecv: Int = this.receiverOf(readBase)
+            val readAt: Int = this.operandOf(readIndex)
+            var types: List<Int> = List<Int>()
+            types.append(this.operandType(readRecv, readBase))
+            types.append(this.operandType(readAt, readIndex))
             this.emit(
-                IlOpKind.GetIndex, ilOps3(
-                    slot, this.receiverOf(xmlChildPtr(e, AstNodeKind.Receiver)),
-                    this.operandOf(xmlChildPtr(e, AstNodeKind.Index))
+                IlOpKind.GetIndex, ilOps4(
+                    slot, readRecv, readAt,
+                    this.indexOperatorRecord("get", readRecv, readBase, 1, types)
                 )
             )
             return
@@ -742,11 +790,12 @@ fun IlExtractor.into(slot: Int, e: *AstXmlNode): Unit {
                 this.ilTypeNullOperand(lhs, rhs, leftSlot)
                 this.ilTypeNullOperand(rhs, lhs, rightSlot)
             }
+            val left: Int = this.binaryOperand(lhs, rhs, leftSlot)
+            val right: Int = this.binaryOperand(rhs, lhs, rightSlot)
             this.emit(
-                IlOpKind.BinaryOp, ilOps4(
-                    slot, this.poolIndex(opText),
-                    this.binaryOperand(lhs, rhs, leftSlot),
-                    this.binaryOperand(rhs, lhs, rightSlot)
+                IlOpKind.BinaryOp, ilOps5(
+                    slot, this.poolIndex(opText), left, right,
+                    this.operatorRecord(opText, slot, left, lhs, right, rhs)
                 )
             )
             return
@@ -952,7 +1001,13 @@ fun IlExtractor.place(
     if (kind == IlOpKind.FieldAddr) {
         operands.append(this.poolIndex(field))
     } else {
-        operands.append(this.operandOf(indexExpr))
+        val index: Int = this.operandOf(indexExpr)
+        operands.append(index)
+        // The operator a read through this address would spell, asked here as everywhere.
+        var types: List<Int> = List<Int>()
+        types.append(this.operandType(base, baseExpr))
+        types.append(this.operandType(index, indexExpr))
+        operands.append(this.indexOperatorRecord("get", base, baseExpr, 1, types))
     }
     this.emit(kind, operands)
     return slot

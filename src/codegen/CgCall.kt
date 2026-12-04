@@ -124,7 +124,7 @@ fun Emitter.exprInner(e: *AstXmlNode, expected: *AstXmlNode): Str {
             // The index syntax on a type that declares `operator get` (specs/functions.md)
             // is that call: `x[i]` is `get(x, i)`, with the receiver the method convention
             // takes. The built-in shapes below apply when the type declares none.
-            val getAt: Int = this.operatorFn("get", lhs, 1)
+            val getAt: Int = this.indexOperator(e, "get", lhs, 1)
             if (getAt >= 0) {
                 return this.operatorIndexGetText(getAt, lhs, indexNode)
             }
@@ -203,7 +203,7 @@ fun Emitter.exprInner(e: *AstXmlNode, expected: *AstXmlNode): Str {
             if (binaryName != "" && xmlKind(lhs) != AstNodeCategory.ExprNullLit
                 && xmlKind(rhs) != AstNodeCategory.ExprNullLit
             ) {
-                val binaryAt: Int = this.operatorBinaryFn(binaryName, lhs, 1)
+                val binaryAt: Int = this.binaryOperator(e, binaryName, lhs)
                 if (binaryAt >= 0) {
                     return this.operatorBinaryText(binaryAt, op, lhs, rhs)
                 }
@@ -852,13 +852,55 @@ fun Emitter.callSurface(
 }
 
 // The record a rebuilt call node was built from (`IlCallRecord`): null for a node spelled
-// from syntax, which has none.
+// from syntax, which has none - and for a rebuilt binary operation that carries the stamp
+// of "the built-in spelling" (-1), which is not a record.
 fun Emitter.ilCallRecord(call: *AstXmlNode): *IlMethod {
     if (!ilCallIsRecorded(call)) {
         return null
     }
     val stamped: Opt<Int> = xmlAttr(call, AstNodeAttributeKind.IlCallRecord).toInt()
+    if (stamped.value() < 0 || stamped.value() >= ilCallMethods.size()) {
+        return null
+    }
     return *(*ilCallMethods)[stamped.value()]
+}
+
+// The declared operator a binary syntax spells, as its index into `functions`
+// (`operatorBinaryFn`'s rule: the operator declaration whose receiver takes the left
+// operand, else the one a string operand's view reaches). An operation the extraction
+// asked about carries its answer on the rebuilt node (`BinaryOp`'s record operand, the
+// `IlCallRecord` stamp: the operator's record, or -1 for the built-in spelling). The
+// lookup remains for a node spelled from syntax and for the compound fold.
+fun Emitter.binaryOperator(e: *AstXmlNode, binaryName: Str, lhs: *AstXmlNode): Int {
+    if (ilCallMethods != null) {
+        val stamped: Opt<Int> = xmlAttr(e, AstNodeAttributeKind.IlCallRecord).toInt()
+        if (stamped.hasValue()) {
+            // -1 is the built-in spelling: the extraction asked, and nothing is declared.
+            if (stamped.value() < 0) {
+                return -1
+            }
+            return (*ilCallMethods)[stamped.value()].declAt
+        }
+    }
+    return this.operatorBinaryFn(binaryName, lhs, 1)
+}
+
+// The declared index operator an index syntax spells, as its index into `functions`
+// (`operatorFn`'s rule). An operation the extraction asked about carries its answer on
+// the rebuilt node (the index op's record operand, the `IlCallRecord` stamp: the
+// operator's record, or -1 for the built-in indexing). The lookup remains for a node
+// spelled from syntax.
+fun Emitter.indexOperator(e: *AstXmlNode, name: Str, lhs: *AstXmlNode, argCount: Int): Int {
+    if (ilCallMethods != null) {
+        val stamped: Opt<Int> = xmlAttr(e, AstNodeAttributeKind.IlCallRecord).toInt()
+        if (stamped.hasValue()) {
+            if (stamped.value() < 0) {
+                return -1
+            }
+            return (*ilCallMethods)[stamped.value()].declAt
+        }
+    }
+    return this.operatorFn(name, lhs, argCount)
 }
 
 // The declared receiver function a member call spells, as its index into `functions`

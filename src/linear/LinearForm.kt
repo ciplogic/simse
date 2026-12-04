@@ -51,7 +51,12 @@ enum class IlOperandKind {
     Method,
     Label,
     Out,
-    None
+    None,
+
+// A binary operation's declared operator: the method record of the operator function the
+// syntax spells, or -1 when the operation is the built-in one. On `BinaryOp` only, and
+// read by no analysis - it is not a slot.
+    Operator
 }
 
 // The instruction set: one opcode per IL instruction. The order matches
