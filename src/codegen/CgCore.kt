@@ -700,7 +700,9 @@ fun Emitter.fillFacts(facts: *SemFacts): Unit {
         val overloads: *List<CgNativeExt> = this.nativeExtensions.getPtr(extensionName)
         var mapped: List<SemExtFact> = List<SemExtFact>()
         for (*ext in overloads) {
-            mapped.append(SemExtFact(copy(ext.receiver), copy(ext.returnType), ext.typeParams))
+            mapped.append(
+                SemExtFact(copy(ext.receiver), copy(ext.returnType), ext.typeParams, ext.argCount)
+            )
         }
         facts.nativeExtensions.insert(extensionName, mapped)
     }

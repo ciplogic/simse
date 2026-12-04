@@ -701,7 +701,7 @@ fun Analyzer.buildOracleFacts(fnPackages: *Dictionary<Str, List<Str>>): SemFacts
             ) {
                 val ext: SemExtFact = SemExtFact(
                     xmlChild(params[0], AstNodeKind.Type), xmlChild(*overload, AstNodeKind.ReturnType),
-                    xmlTypeParamNames(*overload)
+                    xmlTypeParamNames(*overload), params.size() - 1
                 )
                 val exts: *List<SemExtFact> = facts.nativeExtensions.getPtr(fnName)
                 if (exts != null) {

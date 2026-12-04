@@ -78,7 +78,7 @@ fun IlExtractor.labelIndex(name: *Str): Int {
 fun IlExtractor.methodIndex(
     name: *Str, kind: IlMethodKind, staticBase: Int, returnType: Int,
     argTypes: *List<Int>, recvIsValue: Bool, packageName: Str, symbol: Str, writes: Str,
-    grows: Bool, places: Str, surface: IlCallSurface, declAt: Int
+    grows: Bool, places: Str, surface: IlCallSurface, declAt: Int, nativeAt: Int
 ): Int {
     var key: Str = name + "|" + ilMethodKindText(kind) + "|" + ilIntText(staticBase) + "|" + packageName
     key = key + "|" + symbol
@@ -98,6 +98,9 @@ fun IlExtractor.methodIndex(
     if (declAt >= 0) {
         key = key + "|d:" + ilIntText(declAt)
     }
+    if (nativeAt >= 0) {
+        key = key + "|n:" + ilIntText(nativeAt)
+    }
     val found: *Int = this.methodAt.getPtr(key)
     if (found != null) {
         return * found
@@ -105,7 +108,7 @@ fun IlExtractor.methodIndex(
     this.out.methods.append(
         IlMethod(
             name, kind, argTypes.size(), staticBase, returnType, argTypes, packageName,
-            recvIsValue, symbol, writes, grows, places, surface, declAt
+            recvIsValue, symbol, writes, grows, places, surface, declAt, nativeAt
         )
     )
     this.methodAt.insert(key, this.out.methods.size() - 1)

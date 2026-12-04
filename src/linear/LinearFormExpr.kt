@@ -372,6 +372,25 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
     return -1
 }
 
+// Whether a declaration's receiver pattern takes this receiver type - the emitter's
+// `unifyType`, which the two spelling targets mirror: the rules' unification, and a
+// method declared on a base resolving on a derived receiver (specs/declarations.md).
+fun IlExtractor.receiverTakes(
+    pattern: AstXmlNode, recv: AstXmlNode, typeParams: *List<Str>
+): Bool {
+    if (semUnifyType(pattern, recv, typeParams)) {
+        return true
+    }
+    if (xmlKind(pattern) == AstNodeCategory.TypeNamed && xmlKind(recv) == AstNodeCategory.TypeNamed) {
+        return semDerivesFromName(
+            *this.fn.facts.types,
+            xmlAttr(recv, AstNodeAttributeKind.Name),
+            xmlAttr(pattern, AstNodeAttributeKind.Name)
+        )
+    }
+    return false
+}
+
 // The declared receiver function a member call *spells*: the emitter's rule
 // (`CgResolve.findExtensionFn`), asked once, here - the first function of the name that is
 // not native, declares a receiver, takes the call's arity and whose receiver unifies with
@@ -401,20 +420,40 @@ fun IlExtractor.spellingTarget(name: Str, slotType: AstXmlNode, argCount: Int): 
             continue
         }
         val pattern: AstXmlNode = semResolveTypeAlias(fact.receiver, *this.fn.facts.types)
-        var matches: Bool = semUnifyType(pattern, recv, fact.templateParams)
-        if (!matches && xmlKind(pattern) == AstNodeCategory.TypeNamed
-            && xmlKind(recv) == AstNodeCategory.TypeNamed
-        ) {
-            // A method declared on a base resolves on a derived receiver.
-            matches = semDerivesFromName(
-                *this.fn.facts.types,
-                xmlAttr(recv, AstNodeAttributeKind.Name),
-                xmlAttr(pattern, AstNodeAttributeKind.Name)
-            )
-        }
-        if (matches) {
+        if (this.receiverTakes(pattern, recv, fact.templateParams)) {
             return index
         }
+    }
+    return -1
+}
+
+// The native extension a member call *spells*: the emitter's rule
+// (`CgResolve.findNativeExt`), asked once, here - the first of the name, in the native
+// table's order, that takes the call's arity and whose receiver unifies with the receiver
+// slot's type. An index into the facts' native extensions for the name, which the emitter
+// fills from its own table in order. -1 when none does.
+fun IlExtractor.nativeSpellingTarget(name: Str, slotType: AstXmlNode, argCount: Int): Int {
+    if (this.fn.facts == null) {
+        return -1
+    }
+    val overloads: *List<SemExtFact> = this.fn.facts.nativeExtensions.getPtr(name)
+    if (overloads == null) {
+        return -1
+    }
+    val recv: AstXmlNode = semResolveTypeAlias(semPointee(slotType), *this.fn.facts.types)
+    if (xmlIsEmpty(recv)) {
+        return -1
+    }
+    var i: Int = 0
+    while (i < overloads.size()) {
+        val ext: SemExtFact = (*overloads)[i]
+        if (!xmlIsEmpty(ext.receiver) && ext.argCount == argCount) {
+            val pattern: AstXmlNode = semResolveTypeAlias(ext.receiver, *this.fn.facts.types)
+            if (this.receiverTakes(pattern, recv, *ext.typeParams)) {
+                return i
+            }
+        }
+        i++
     }
     return -1
 }

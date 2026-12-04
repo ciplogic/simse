@@ -931,12 +931,14 @@ fun semMachineReceiverDecl(decl: *AstXmlNode): Bool {
 }
 
 // A `native fun` extension (`this` first parameter): its receiver picks the overload,
-// its return type answers the call.
+// its return type answers the call. `argCount` is the parameters after the receiver, so
+// two overloads of one name resolve by arity too.
 data class SemExtFact(
     var receiver: AstXmlNode,
 
     var returnType: AstXmlNode,
-    var typeParams: List<Str>
+    var typeParams: List<Str>,
+    var argCount: Int
 )
 
 // Everything about the program the inference reads, filled from the emitter's own symbol

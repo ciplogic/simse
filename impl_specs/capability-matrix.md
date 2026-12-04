@@ -6796,3 +6796,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **179/179**, then **179/179 with the walk and the verifier on**, the fixed point, the
   published bootstrap refreshed.
 
+- **Calls from a record, part 3: the native extension a member call spells (step 8 of
+  `impl_specs/linear-form-plan.md`).** The largest share of what still looked a name up
+  was a native's member (`xs.append(x)`, 6,350 spellings): `findNativeExt` walked the
+  name's native overloads for the first that takes the call's arity and whose receiver
+  unifies. The extractor asks that rule once (`nativeSpellingTarget`) - only when no
+  declared function answers, the one case in which the emitter reads on - and
+  `IlMethod.nativeAt` is the answer, an index into the name's native overloads (the
+  emitter's facts fill that list from its own table in order; the fact needed the arity,
+  `SemExtFact.argCount`). A record that names a native extension is known not to name a
+  declared one, so `findExtensionFn` is not asked for it either. *Measured as in part 2:*
+  on every member call the record and `findNativeExt` agreed - 6,348 found in both, 53
+  none in both, 0 apart. The record is preferred, the lookup the fallback. *Numbers:*
+  both lookups now run on 56 of the 15,227 member-call spellings (a native declared
+  inside a class, `List.reserve`; a machine's step; a protocol's dispatch; the three
+  receivers the extraction cannot type); emission byte-identical (the 42 goldens, and the
+  whole compiler tree under the part-2 compiler and under this one, 111,314 lines); the
+  self-transpile 3,726 against 3,724 ms (min of seven alternating runs) - parity. Asked
+  for both rules on every call it read +1.9% on the median, which is why the native rule
+  runs only when no declared function answers. Verified: `bun tools/iterate.js --full` -
+  **179/179**, then **179/179 with the walk and the verifier on**, the fixed point, the
+  published bootstrap refreshed.
+

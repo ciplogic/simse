@@ -1,9 +1,9 @@
 # The linear form: what to fix next
 
 Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
-(6b was measured and not kept); step 8 is two parts in (the record and its stamp, and
-the declaration a member call spells), and its remaining parts and step 9 are next. The
-typed IL
+(6b was measured and not kept); step 8 is three parts in (the record and its stamp, and
+the declaration a member call spells, declared or native), and its remaining parts and
+step 9 are next. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -20,7 +20,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 179 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.63 MB, 111,171 lines (December 2026, after step 8 part 2; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.63 MB, 111,314 lines (December 2026, after step 8 part 3; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -639,11 +639,29 @@ cannot see spelled as before - `counts[0].value()`, whose name only the emitter 
 (`resOptMemberName`), and a `ref class` field receiver (`this.id.toString()`). The 42
 goldens are byte-identical, and so is the whole compiler tree under the part-1 compiler
 and under this one (111,171 lines); the self-transpile reads 3,718 against 3,699 ms (min
-of seven) - parity. *What is left of this step:* the lookup still runs for a record that
-names none - 6,406 of the spellings, 6,350 of them a native's member (`xs.append(x)`),
-which is the next kind to carry; then the machine's step, a protocol's dispatch, a native
-extension (`findNativeExt`), `attachMachineCallArgs` (the same rule against the raw slot
-type), the by-name lanes, and the static initializer, spelled from syntax.
+of seven) - parity.
+
+*Landed (2026-12-04, part 3) - a native extension from the record; emission
+byte-identical.* The largest share of what still looked a name up was a native's member
+(`xs.append(x)`, 6,350 spellings): `findNativeExt` walked the name's native overloads for
+the first that takes the call's arity and whose receiver unifies. The extractor asks that
+rule once too (`nativeSpellingTarget`), and only when no declared function answers - the
+one case in which the emitter reads on; `IlMethod.nativeAt` is the index into the name's
+native overloads, which the emitter's facts fill from its own table in order (the fact
+needed the arity for this: `SemExtFact.argCount`). A record that names a native extension
+is known not to name a declared one, so `findExtensionFn` is not asked. *Measured as
+before:* on every member call the record and `findNativeExt` agreed - 6,348 found in both,
+53 none in both, 0 apart. The record is preferred with the lookup as the fallback, as in
+part 2. The 42 goldens are byte-identical, and so is the whole compiler tree under the
+part-2 compiler and under this one (111,314 lines); the self-transpile reads 3,726 against
+3,724 ms (min of seven) - parity (asked for both rules on every call, it read +1.9% on the
+median; the native rule runs only when no declared function answers). *What is left of
+this step:* both lookups now run only for a record that names neither - 56 of the 15,227
+spellings by the measurement: a native declared *inside* a class (`List.reserve`, spelled
+as a C++ member access), a machine's step, a protocol's dispatch, and the three receivers
+the extraction cannot type; then `attachMachineCallArgs` (the same rule against the raw
+slot type), the by-name lanes for a receiver whose type is unknown, a call through a type
+name, a plain call's package, and the static initializer, spelled from syntax.
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 

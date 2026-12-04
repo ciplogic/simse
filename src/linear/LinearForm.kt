@@ -165,7 +165,14 @@ data class IlMethod(
 // which the emitter fills from its own `functions` list, in order, so it is the same index
 // there. -1 when none does (a native's member, a machine's generated step, a protocol's
 // dispatch) and for every other record kind.
-    var declAt: Int
+    var declAt: Int,
+
+// For a `Method` record, the native extension the call spells - the emitter's own lookup
+// (`findNativeExt`): the first of the name, in the native table's order, that takes the
+// call's arity and whose receiver unifies with the receiver slot's type. An index into the
+// facts' native extensions for the name (`SemFacts.nativeExtensions`), which the emitter
+// fills from its own table, in order. -1 when none does and for every other record kind.
+    var nativeAt: Int
 )
 
 // One instruction. An operand's meaning is its opcode's operand kind: an index into a table,

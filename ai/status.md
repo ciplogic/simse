@@ -135,11 +135,13 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   testing the callee's name; emission is byte-identical and the self-transpile is at
   parity. Its second part is in too: the declaration a member call spells is asked once, at
   extraction (`IlMethod.declAt`), and the emitter reads it instead of walking the name's
-  declarations at every spelling; a record that names none still falls back to the lookup,
-  which today is a native's member (`xs.append(x)`), a machine's step, a protocol's
-  dispatch, and the static initializer - spelled from syntax, with no IL.
-- The single amalgamated translation unit is 3.63 MB of C++ (111,171 lines, measured
-  December 2026 after step 8's second part; 4.07 MB and 118,039 lines the month before -
+  declarations at every spelling; the native extension a member call spells is on the
+  record too (`IlMethod.nativeAt`). A record that names none still falls back to the
+  lookups - by the measurement 56 of 15,227 spellings: a native declared inside a class, a
+  machine's step, a protocol's dispatch - and a static initializer is still spelled from
+  syntax, with no IL.
+- The single amalgamated translation unit is 3.63 MB of C++ (111,314 lines, measured
+  December 2026 after step 8's third part; 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.

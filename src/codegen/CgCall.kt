@@ -640,7 +640,7 @@ fun Emitter.call(e: *AstXmlNode): Str {
                     }
                     return `@qualifyText5(@all)`
                 }
-                val extIndex: Int = this.findNativeExt(calleeText, receiverExpr, args.size())
+                val extIndex: Int = this.nativeExtension(e, receiverExpr, calleeText, args.size())
                 if (extIndex >= 0) {
                     val extensions: *List<CgNativeExt> = this.nativeExtensions.getPtr(calleeText)
                     val ext: *CgNativeExt = *extensions[extIndex]
@@ -872,10 +872,31 @@ fun Emitter.memberDeclaration(
     call: *AstXmlNode, receiverExpr: *AstXmlNode, calleeText: Str, argCount: Int
 ): Int {
     val record: *IlMethod = this.ilCallRecord(call)
-    if (record != null && record.declAt >= 0) {
-        return record.declAt
+    if (record != null) {
+        if (record.declAt >= 0) {
+            return record.declAt
+        }
+        // A native extension is not a declared one: the extraction asked that too.
+        if (record.nativeAt >= 0) {
+            return -1
+        }
     }
     return this.findExtensionFn(calleeText, receiverExpr, argCount)
+}
+
+// The native extension a member call spells, as its index into the name's overloads
+// (`findNativeExt`'s rule: the first that takes the call's arity and whose receiver
+// unifies). A call built from the IL carries the extraction's answer (`IlMethod.nativeAt`,
+// asked once there); the lookup remains for a record that names none and for a call
+// spelled from syntax. -1 when nothing is declared.
+fun Emitter.nativeExtension(
+    call: *AstXmlNode, receiverExpr: *AstXmlNode, calleeText: Str, argCount: Int
+): Int {
+    val record: *IlMethod = this.ilCallRecord(call)
+    if (record != null && record.nativeAt >= 0) {
+        return record.nativeAt
+    }
+    return this.findNativeExt(calleeText, receiverExpr, argCount)
 }
 
 // The declared name of a member call on a ported `Opt`/`Res`: `value()`, `hasValue()`,

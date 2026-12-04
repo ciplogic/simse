@@ -554,6 +554,14 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     }
 
     if (receiverCall) {
+        // What the call spells, asked once (`args.size()` is the arity the rebuilt call
+        // carries): the declared receiver function, and - only when none is declared, the
+        // only case in which the emitter reads on - the native extension.
+        var spellingAt: Int = this.spellingTarget(calleeName, spellingType, args.size())
+        var spellingNativeAt: Int = -1
+        if (spellingAt < 0) {
+            spellingNativeAt = this.nativeSpellingTarget(calleeName, spellingType, args.size())
+        }
         // The mask was computed before the arguments converted; the record now carries it
         // with the argument types the record spells (`fullTypes` - the mask's positions
         // are the same numbering).
@@ -564,7 +572,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             this.methodIndex(
                 calleeName, IlMethodKind.Method, -1, returnType, fullTypes, recvIsValue, "", "",
                 writesMask, ilCallGrows(calleeName, target), placesMask, surface,
-                this.spellingTarget(calleeName, spellingType, args.size())
+                spellingAt, spellingNativeAt
             )
         )
         operands.append(recvSlot)
@@ -594,7 +602,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
                 this.typeIndex(this.baseText(lhs), this.calleeToType(lhs)),
                 returnType, argTypes, true, "", "",
                 ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target), placesMask,
-                surface, -1
+                surface, -1, -1
             )
         )
         i = 0
@@ -663,7 +671,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         this.methodIndex(
             callName, IlMethodKind.Function, -1, returnType, argTypes, true, targetPackage, nativeSymbol,
             ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask,
-            surface, -1
+            surface, -1, -1
         )
     )
     i = 0
