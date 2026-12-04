@@ -904,8 +904,11 @@ fun Emitter.emitIlBodyText(unit: *IlUnit, level: Int): IlText {
     this.closureTypes = this.ilClosureTypeTable(unit)
     val savedStamp: *List<AstXmlNode> = ilStampTypes
     ilStampTypes = *il.typeNodes
+    val savedMethods: *List<IlMethod> = ilCallMethods
+    ilCallMethods = *il.methods
     val result: IlText = this.ilEmitOpsChecked(il, level)
     ilStampTypes = savedStamp
+    ilCallMethods = savedMethods
     this.nameKinds = savedKinds
     this.localTypes = savedTypes
     this.closureTypes = savedClosures
@@ -955,8 +958,11 @@ fun Emitter.emitClosureBodyText(unit: *IlUnit, closure: *IlClosure, level: Int):
     this.curReturnType = closure.returnType
     val savedStamp: *List<AstXmlNode> = ilStampTypes
     ilStampTypes = *body.typeNodes
+    val savedMethods: *List<IlMethod> = ilCallMethods
+    ilCallMethods = *body.methods
     val result: IlText = this.ilEmitOpsChecked(body, level)
     ilStampTypes = savedStamp
+    ilCallMethods = savedMethods
     this.nameKinds = savedKinds
     this.localTypes = savedTypes
     this.selfKind = savedSelfKind

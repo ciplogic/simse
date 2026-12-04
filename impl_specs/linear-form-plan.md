@@ -1,8 +1,8 @@
 # The linear form: what to fix next
 
 Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
-(6b was measured and not kept); step 8 is next and has a correction waiting under it. The
-typed IL
+(6b was measured and not kept); step 8 is in part 1 of the way (the record and its
+stamp), and its remaining parts and step 9 are next. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -19,7 +19,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 179 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.63 MB, 110,730 lines (December 2026, after step 7; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.63 MB, 110,992 lines (December 2026, after step 8 part 1; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -593,6 +593,32 @@ from the record as one. *Revised order:* the record and its stamp first (byte-id
 with the emitter reading the stamp where there is one; then one call kind per commit
 among those 8; the static-initializer path last, since it is what keeps a name test
 alive.
+
+*Landed (2026-12-04, part 1) - the record and its stamp; emission byte-identical.* The
+seven `calleeText ==` tests in `CgCall.kt` are gone. `IlMethod` carries `surface`
+(`IlCallSurface`: `Declared`, or what the call is when no declaration answers it -
+`MachineIdentity`, `EnumToInt`, `EnumFromInt`, `ArmBuilder`), decided once at extraction
+by the one rule (`src/linear/CallSurface.kt`) from the facts the emitter spelled by: the
+receiver slot's type, the receiver as a type name. `ilCallNode` stamps the rebuilt call
+with its record (`AstNodeAttributeKind.IlCallRecord`, the index into the body's
+`methods`), and the emitter reads the stamp; a call spelled from syntax - a static
+initializer, which has no IL - asks the same rule with its own tables, which is the path
+that keeps the rule in the emitter until the last part. *Checked before it was trusted:*
+with the old name rule left beside the stamp on every IL-built call, nowhere did the two
+disagree - on the corpus 90 calls carry a surface other than `Declared` (`iterValues` 22,
+`toInt` 63, `fromInt` 5), on the tree 12, and an arm builder once in a probe (it needs
+`return (Opt<Int>.some(x))`, the shape the checker's rewrite does not visit; the authored
+spellings never reach it). The 42 goldens are byte-identical, and so is the whole
+compiler tree compiled by the step-7b compiler and by this one (110,992 lines). The
+self-transpile reads 3,666 against 3,662 ms (min of seven alternating runs) - parity.
+*One table fewer:* the four arm builders' names were spelled in the checker
+(`expandResOptCtor`) and again in the emitter; they are `semArmBuilder` now, read by the
+rewrite, by the rule and by the spelling. *What is left of this step:* the eighth site,
+`IlConcat.kt`'s reach scan, is not a resolution but a scan over syntax before extraction,
+and names the two stringification builtins; and a declared call is still resolved a
+second time, by name, where it is spelled (`findExtensionFn`, `findNativeExt`,
+`staticCallSymbol`, the package tables) - the record carries a package and a native's
+symbol today, and nothing of the other kinds.
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 

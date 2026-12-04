@@ -72,12 +72,13 @@ fun IlExtractor.labelIndex(name: *Str): Int {
 }
 
 // A method's identity is its name, kind, static base and argument types, so the same name
-// over two receivers is two entries. The write mask, grows mark and out-place positions ride
-// the key: two calls answering the same shape under different facts must not share a record.
+// over two receivers is two entries. The write mask, grows mark, out-place positions and
+// surface ride the key: two calls answering the same shape under different facts must not
+// share a record.
 fun IlExtractor.methodIndex(
     name: *Str, kind: IlMethodKind, staticBase: Int, returnType: Int,
     argTypes: *List<Int>, recvIsValue: Bool, packageName: Str, symbol: Str, writes: Str,
-    grows: Bool, places: Str
+    grows: Bool, places: Str, surface: IlCallSurface
 ): Int {
     var key: Str = name + "|" + ilMethodKindText(kind) + "|" + ilIntText(staticBase) + "|" + packageName
     key = key + "|" + symbol
@@ -91,6 +92,9 @@ fun IlExtractor.methodIndex(
     if (!places.isEmpty()) {
         key = key + "|p:" + places
     }
+    if (surface != IlCallSurface.Declared) {
+        key = key + "|s:" + ilIntText(surface.toInt())
+    }
     val found: *Int = this.methodAt.getPtr(key)
     if (found != null) {
         return * found
@@ -98,7 +102,7 @@ fun IlExtractor.methodIndex(
     this.out.methods.append(
         IlMethod(
             name, kind, argTypes.size(), staticBase, returnType, argTypes, packageName,
-            recvIsValue, symbol, writes, grows, places
+            recvIsValue, symbol, writes, grows, places, surface
         )
     )
     this.methodAt.insert(key, this.out.methods.size() - 1)

@@ -149,6 +149,28 @@ fun unionGeneratedName(methodName: *Str, fields: *List<AstXmlNode>): Bool {
     return false
 }
 
+// The prelude's arm builder a union class's static constructor spelling reaches:
+// `Opt<Int>.some(x)` builds through `simse_optSome`, `Opt<Int>.none()` through
+// `simse_optNone`, `Res<Int>.ok(x)` through `simse_resOk`, `Res<Str>.err(m)` through
+// `simse_resErr` (src/rtl/optres.kt). "" for any other owner and name. The one table of
+// these names: the checker's rewrite below reads it, and so does the surface the
+// extractor records for a spelling the rewrite does not visit (`ilCallSurface`).
+fun semArmBuilder(baseName: *Str, calleeName: *Str): Str {
+    if (baseName == "Opt" && calleeName == "some") {
+        return "simse_optSome"
+    }
+    if (baseName == "Opt" && calleeName == "none") {
+        return "simse_optNone"
+    }
+    if (baseName == "Res" && calleeName == "ok") {
+        return "simse_resOk"
+    }
+    if (baseName == "Res" && calleeName == "err") {
+        return "simse_resErr"
+    }
+    return ""
+}
+
 // The static constructor spellings `Opt<T>.some(v)`, `Opt<T>.none()`, `Res<T>.ok(v)` and
 // `Res<T>.err(m)` (specs/core-types.md) name no declaration: the checker rewrites the call
 // onto the prelude functions that build the arm (`simse_optSome`, ..., src/rtl/optres.kt),
@@ -173,16 +195,7 @@ fun Analyzer.expandResOptCtor(call: *AstXmlNode): Unit {
         return
     }
     val member: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-    var symbol: Str = ""
-    if (owner == "Opt" && member == "some") {
-        symbol = "simse_optSome"
-    } else if (owner == "Opt" && member == "none") {
-        symbol = "simse_optNone"
-    } else if (owner == "Res" && member == "ok") {
-        symbol = "simse_resOk"
-    } else if (owner == "Res" && member == "err") {
-        symbol = "simse_resErr"
-    }
+    val symbol: Str = semArmBuilder(owner, member)
     if (symbol == "") {
         return
     }

@@ -45,6 +45,11 @@ fun Emitter.ilOpOperand(operands: *List<Int>, index: Int): Int {
 // stamp an inlined expression carries: null between bodies.
 var ilStampTypes: *List<AstXmlNode> = null
 
+// The method records of the body being emitted (`IlBody.methods`), for the `IlCallRecord`
+// stamp a rebuilt call carries: what the extraction resolved, read by the spelling instead
+// of a second resolution from the name. Null between bodies.
+var ilCallMethods: *List<IlMethod> = null
+
 fun Emitter.ilPosAttrs(): List<AstNodeAttribute> {
     var attrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
     if (this.ilAtLine > 0) {
@@ -835,6 +840,9 @@ fun Emitter.ilCallNode(il: *IlBody, frame: *IlFrame, op: *IlOp): AstXmlNode {
     if (recvSlot >= 0) {
         this.attachMachineCallArgs(il, op, recvSlot, callee, method.name, op.operands.size() - first)
     }
+    // The record the node was built from, beside it (`IlCallRecord`): the spelling reads
+    // what the extraction resolved.
+    call.attributes.append(AstNodeAttribute(AstNodeAttributeKind.IlCallRecord, ilIntText(methodIndex)))
     xmlAddChild(call, this.renameRole(callee, AstNodeKind.Callee))
     if (closureCall != "") {
         val selfNode: AstXmlNode = this.ilNameNode(method.name)

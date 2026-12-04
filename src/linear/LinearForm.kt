@@ -29,6 +29,17 @@ enum class IlMethodKind {
     Constructor
 }
 
+// What a call is when no declaration answers it. The emitter used to tell each one from
+// the callee's name while spelling the call; the extractor decides once, and the record
+// carries the answer (`IlMethod.surface`). `Declared` is a call a declaration answers.
+enum class IlCallSurface {
+    Declared,
+    MachineIdentity,
+    EnumToInt,
+    EnumFromInt,
+    ArmBuilder
+}
+
 // `Var` is a slot - a destination, or a place read; `Value` is a slot or a constant. `Out`
 // is a call argument the *callee* writes (`IlMethod.writes`): the machine step's out slot,
 // a mutator's receiver. The opcodes say nothing about types; the frame does.
@@ -140,7 +151,12 @@ data class IlMethod(
 // comma-separated, the receiver at 0 for a `Method` record. Carried on the call's method
 // record rather than on the slot so a slot written by an `Out` call (`tryAdvance(&m, &x)`)
 // and later passed as a pointer argument (`f(x)`) is spelled `&x` only at the out call.
-    var places: Str
+    var places: Str,
+
+// What the call is when no declaration answers it (`IlCallSurface`): the wrap over a machine
+// (`x.iterValues()`), an enum conversion, an `Opt`/`Res` arm builder. The rule is
+// `ilCallSurface` (`CallSurface.kt`), asked once at extraction; the emitter reads this.
+    var surface: IlCallSurface
 )
 
 // One instruction. An operand's meaning is its opcode's operand kind: an index into a table,

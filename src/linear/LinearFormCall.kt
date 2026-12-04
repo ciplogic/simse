@@ -428,6 +428,15 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             }
         }
     }
+    // What the call is when no declaration answers it: asked once, here, from the facts the
+    // emitter would have spelled it by (`IlExtractor.callSurface`). The record carries the
+    // answer, and the emitter reads it instead of deciding from the name again.
+    var surfaceSlot: Int = -1
+    if (receiverCall) {
+        surfaceSlot = recvSlot
+    }
+    val surface: IlCallSurface = this.callSurface(lhs, surfaceSlot, calleeName, staticCall)
+
     // The write mask, before the arguments convert: an `Out` position's argument is the
     // place the callee fills, and the conversion hands the place instead of a converted
     // value (impl_specs/linear-form-plan.md, step 3b). Over a machine receiver with one
@@ -541,7 +550,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         operands.append(
             this.methodIndex(
                 calleeName, IlMethodKind.Method, -1, returnType, fullTypes, recvIsValue, "", "",
-                writesMask, ilCallGrows(calleeName, target), placesMask
+                writesMask, ilCallGrows(calleeName, target), placesMask, surface
             )
         )
         operands.append(recvSlot)
@@ -570,7 +579,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
                 calleeName, IlMethodKind.Function,
                 this.typeIndex(this.baseText(lhs), this.calleeToType(lhs)),
                 returnType, argTypes, true, "", "",
-                ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target), placesMask
+                ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target), placesMask,
+                surface
             )
         )
         i = 0
@@ -638,7 +648,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     operands.append(
         this.methodIndex(
             callName, IlMethodKind.Function, -1, returnType, argTypes, true, targetPackage, nativeSymbol,
-            ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask
+            ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask,
+            surface
         )
     )
     i = 0

@@ -6744,3 +6744,26 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   loop green twice); it is a timing-sensitive program, not this change.
 
 
+- **Calls from a record, part 1: the record and its stamp (step 8 of
+  `impl_specs/linear-form-plan.md`).** Seven tests of a callee's name decided in the
+  emitter what a call was when no declaration answered it - `x.iterValues()` on a machine
+  (the identity), `x.toInt()`, `E.fromInt(v)`, the four `Opt`/`Res` arm builders - and
+  the checker spelled the builders' four names a second time (`expandResOptCtor`). The
+  decision is the extractor's now: `IlMethod.surface` (`IlCallSurface`), set once by the
+  one rule (`src/linear/CallSurface.kt`) from the receiver slot's type and the receiver as
+  a type name, and `ilCallNode` stamps the rebuilt call with its record
+  (`AstNodeAttributeKind.IlCallRecord`, an index into the body's `methods`) for the emitter
+  to read. The rule stays in the emitter for one path only - a static initializer is
+  spelled from syntax, with no IL - and that path asks the same function; the builders'
+  names are one table (`semArmBuilder`), read by the checker's rewrite, by the rule and by
+  the spelling. *Measured before it was trusted:* the old name rule left beside the stamp
+  on every IL-built call disagreed nowhere - the corpus carries 90 surfaces other than
+  `Declared` (`iterValues` 22, `toInt` 63, `fromInt` 5), the tree 12, and an arm builder
+  once in a probe (it takes `return (Opt<Int>.some(x))`; the authored spellings are
+  rewritten before extraction) - and the emission is byte-identical: the 42 goldens, and
+  the whole compiler tree under the step-7b compiler and under this one. The
+  self-transpile 3,666 against 3,662 ms (min of seven alternating runs) - parity. The
+  compiler's own C++ is 110,992 lines. Verified: `bun tools/iterate.js --full` -
+  **179/179**, then **179/179 with the walk and the verifier on**, the fixed point, the
+  published bootstrap refreshed.
+

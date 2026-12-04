@@ -491,29 +491,23 @@ fun Emitter.call(e: *AstXmlNode): Str {
             // (`IlExtractor.call`), whose target is the destination's type - the IL names a
             // callee and never spells a signature, so the type argument cannot reach here.
 
+            // What the call is when no declaration answers it: the record's answer for a
+            // call built from the IL (`IlCallRecord`), and for one spelled from syntax - a
+            // static initializer, which has no IL - the same rule (`ilCallSurface`), asked
+            // here with the emitter's tables.
+            val surface: IlCallSurface = this.callSurface(e, receiverExpr, calleeText)
             // `x.iterValues()` on a machine *is* `x` - the wrap a `for` puts around what it
             // iterates; `..T` is not spellable, so the identity is the backend's
             // (impl_specs/for.md).
-            if (calleeText == "iterValues") {
-                val identityRecv: AstXmlNode = this.pointee(this.inferType(receiverExpr))
-                if (!xmlIsEmpty(identityRecv) && xmlKind(identityRecv) == AstNodeCategory.TypeYield) {
-                    return this.expr(receiverExpr, 0, xmlEmptyNode())
-                }
+            if (surface == IlCallSurface.MachineIdentity) {
+                return this.expr(receiverExpr, 0, xmlEmptyNode())
             }
-
             // Enum conversions: `x.toInt()` and `Enum.fromInt(v)`.
-            if (calleeText == "toInt") {
-                val enumReceiver: AstXmlNode = this.pointee(this.inferType(receiverExpr))
-                if (!xmlIsEmpty(enumReceiver) && xmlKind(enumReceiver) == AstNodeCategory.TypeNamed
-                    && this.enumNames.has(xmlAttr(enumReceiver, AstNodeAttributeKind.Name))
-                ) {
-                    val exprText5: Str = this.expr(receiverExpr, 12, xmlEmptyNode())
-                    return `static_cast<Int>(@exprText5)`
-                }
+            if (surface == IlCallSurface.EnumToInt) {
+                val exprText5: Str = this.expr(receiverExpr, 12, xmlEmptyNode())
+                return `static_cast<Int>(@exprText5)`
             }
-            if (calleeText == "fromInt" && xmlKind(receiverExpr) == AstNodeCategory.ExprName
-                && this.enumNames.has(xmlAttr(receiverExpr, AstNodeAttributeKind.Name))
-            ) {
+            if (surface == IlCallSurface.EnumFromInt) {
                 val enumName: Str = xmlAttr(receiverExpr, AstNodeAttributeKind.Name)
                 val qualifyText7: Str = this.qualify(this.typePackage(enumName), `simse_@(enumName)_fromInt`)
                 val cgJoinText9: Str = cgJoin(args, ", ")
@@ -538,28 +532,14 @@ fun Emitter.call(e: *AstXmlNode): Str {
                 // checker's `return (...)` block hid from `expandResOptCtor`: build through
                 // the prelude's arm builders, exactly as the rewritten call would
                 // (src/rtl/optres.kt).
-                val ownerDecl: *AstXmlNode = this.types.getPtr(genericName)
-                if (ownerDecl != null
-                    && xmlAttr(*ownerDecl, AstNodeAttributeKind.IsUnionClass) == "true"
-                ) {
-                    var factory: Str = ""
-                    if (genericName == "Opt" && calleeText == "some") {
-                        factory = "simse_optSome"
-                    } else if (genericName == "Opt" && calleeText == "none") {
-                        factory = "simse_optNone"
-                    } else if (genericName == "Res" && calleeText == "ok") {
-                        factory = "simse_resOk"
-                    } else if (genericName == "Res" && calleeText == "err") {
-                        factory = "simse_resErr"
-                    }
-                    if (factory != "") {
-                        this.referencedNames.insert(factory, true)
-                        val factoryArgs: Str = this.typeArgsString(
-                            genericName, xmlChildren(receiverExpr, AstNodeKind.TypeArg)
-                        )
-                        val cgJoinFactory: Str = cgJoin(args, ", ")
-                        return `@factory<@factoryArgs>(@cgJoinFactory)`
-                    }
+                if (surface == IlCallSurface.ArmBuilder) {
+                    val factory: Str = semArmBuilder(genericName, calleeText)
+                    this.referencedNames.insert(factory, true)
+                    val factoryArgs: Str = this.typeArgsString(
+                        genericName, xmlChildren(receiverExpr, AstNodeKind.TypeArg)
+                    )
+                    val cgJoinFactory: Str = cgJoin(args, ", ")
+                    return `@factory<@factoryArgs>(@cgJoinFactory)`
                 }
                 val qualifyText4: Str = this.qualify(this.typePackage(genericName), genericName)
                 val typeArgsStringText4: Str =
@@ -806,6 +786,66 @@ fun Emitter.unionConstructionUnsupported(name: *Str, e: *AstXmlNode): Bool {
     }
     this.fail(e, "unsupported: construct a union class in a 'var'/'val' declaration ('var x = U(...)') or as 'return (value)'")
     return true
+}
+
+// Whether a call node was built from the IL: `ilCallNode` stamps the record's index
+// (`IlCallRecord`) and the body's records are installed for the spelling. A call spelled
+// from syntax - a file-level static's initializer, which has no IL - carries no stamp.
+fun ilCallIsRecorded(call: *AstXmlNode): Bool {
+    if (ilCallMethods == null) {
+        return false
+    }
+    return xmlAttr(call, AstNodeAttributeKind.IlCallRecord).toInt().hasValue()
+}
+
+// The surface the call's record names (`IlMethod.surface`): what the extraction decided
+// this call is when no declaration answers it.
+fun Emitter.ilCallSurface(call: *AstXmlNode): IlCallSurface {
+    val stamped: Opt<Int> = xmlAttr(call, AstNodeAttributeKind.IlCallRecord).toInt()
+    if (ilCallMethods == null || !stamped.hasValue()
+        || stamped.value() < 0 || stamped.value() >= ilCallMethods.size()
+    ) {
+        return IlCallSurface.Declared
+    }
+    val method: IlMethod = (*ilCallMethods)[stamped.value()]
+    return method.surface
+}
+
+// The same rule from syntax, with the emitter's tables: the receiver's type as its own
+// inference names it, and the receiver itself when it is a type name.
+fun Emitter.callSurfaceFromSyntax(receiverExpr: *AstXmlNode, calleeText: Str): IlCallSurface {
+    val pointeeType: AstXmlNode = this.pointee(this.inferType(receiverExpr))
+    val receiverIsMachine: Bool = !xmlIsEmpty(pointeeType)
+        && xmlKind(pointeeType) == AstNodeCategory.TypeYield
+    val receiverIsEnum: Bool = !xmlIsEmpty(pointeeType) && xmlKind(pointeeType) == AstNodeCategory.TypeNamed
+        && this.enumNames.has(xmlAttr(pointeeType, AstNodeAttributeKind.Name))
+    var baseName: Str = ""
+    if (xmlKind(receiverExpr) == AstNodeCategory.ExprName
+        || xmlKind(receiverExpr) == AstNodeCategory.ExprGenericName
+    ) {
+        baseName = xmlAttr(receiverExpr, AstNodeAttributeKind.Name)
+    }
+    val baseIsEnum: Bool = xmlKind(receiverExpr) == AstNodeCategory.ExprName
+        && this.enumNames.has(baseName)
+    val ownerDecl: *AstXmlNode = this.types.getPtr(baseName)
+    val baseIsUnion: Bool = xmlKind(receiverExpr) == AstNodeCategory.ExprGenericName
+        && ownerDecl != null && xmlAttr(*ownerDecl, AstNodeAttributeKind.IsUnionClass) == "true"
+    return ilCallSurface(
+        calleeText, baseName, receiverIsMachine, receiverIsEnum, baseIsEnum, baseIsUnion
+    )
+}
+
+// What a call on a member is when no declaration answers it: the record's answer for a
+// call built from the IL, and for one spelled from syntax the rule asked here
+// (`impl_specs/linear-form-plan.md`, step 8). The name is read after `resOptMemberName`,
+// as the resolution below reads it.
+fun Emitter.callSurface(
+    call: *AstXmlNode, receiverExpr: *AstXmlNode, calleeText: Str
+): IlCallSurface {
+    if (ilCallIsRecorded(call)) {
+        return this.ilCallSurface(call)
+    }
+    return this.callSurfaceFromSyntax(receiverExpr, calleeText)
 }
 
 // The declared name of a member call on a ported `Opt`/`Res`: `value()`, `hasValue()`,
