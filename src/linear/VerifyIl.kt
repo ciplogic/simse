@@ -80,11 +80,10 @@ fun ilVerifyStructure(il: *IlBody): Str {
     while (i < il.ops.size()) {
         val op: IlOp = *il.ops[i]
         val lineText: Str = ilLineOf(il, i)
-        val signature: Opt<IlSignature> = ilSignature(op.kind)
-        if (!signature.hasValue()) {
+        val tokens: *List<Str> = ilOpcodeTokens(op.kind)
+        if (tokens == null) {
             return `an op with no signature - line @lineText`
         }
-        val tokens: List<Str> = ilOperandTokens(signature.value())
         var repeats: Bool = false
         if (tokens.size() > 0) {
             repeats = ilTokenRepeats(tokens[tokens.size() - 1])

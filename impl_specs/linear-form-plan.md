@@ -21,7 +21,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 180 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,103 lines (December 2026, after step 8 part 6; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,093 lines (December 2026, after the signature tokens were split once; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -684,9 +684,29 @@ nowhere - 13,841 binary spellings (1,835 to a declared operator, 12,006 built-in
 trusted where it is stamped, with no fallback; the lookup remains for a node spelled from
 syntax, for the compound fold (`x += y`, which the emitter re-spells as `x + y`), and on
 the error path of an index write. The 42 goldens are byte-identical, and so is the whole
-compiler tree under the part-3 compiler and under this one (111,898 lines). *The
-self-transpile was not measured for this part:* a local model server was using about half
-the machine's CPU at the time; one unloaded sample read 3.79 s against the 3.7 s before.
+compiler tree under the part-3 compiler and under this one (111,898 lines). The
+self-transpile was not measured when this landed (a local model server held the machine);
+measured after, it cost about 1% - the note below says where that went.
+
+*Measured (2026-12-05) - what part 4's 1% was; the signature tokens are split once.* On a
+quiet machine the self-transpile read 4,036 against 3,999 ms (mean of fifteen alternating
+runs; the minimum 4,001 against 3,946), and a layout perturbation of the same source moved
+it 0.14%, so the 1% was work. Timers in both compilers, on the same input: the operator
+resolution costs what the emitter's lookup used to - so moving it was a wash, and a memo of
+it, built and measured, recovered nothing and was dropped - while the concat fusion read
+1.21 times and the structural check 1.12. Neither asks about operators. Both ask
+`ilOperandKind` for every operand of every instruction, and it split the opcode's signature
+string on every question - a token list built character by character - so a `BinaryOp`
+with a fifth operand asked a fifth time and split a longer spec each time. (`ReusePure`
+had grown a private copy of this cache, with a comment saying why.) The tokens are one
+table now (`ilOperandTokenTable`: a row per opcode, split once beside the signature
+table), read by `ilOperandKind`, the structural check and the dump; the private copy is
+gone, and so is a split the dump printer made and never read. Emission is byte-identical
+(the tree under the previous compiler and this one, 112,093 lines, and the 42 goldens);
+the self-transpile read 8,127 against 7,875 ms, **-3.1%**, in fifteen alternating runs on
+a loaded machine (a local model server held about half of it) - 1.9% under the part-3
+compiler. One cost of the fifth operand is left as it is: `List<T>` is `SmallVector<T, 4>`,
+so a five-operand instruction allocates when it is built and when a pass copies it.
 
 *Sized (2026-12-04, after part 3; operators landed in part 4) - what is left, by what it
 costs.* The compiler's own IL has 19,141 calls, 1,389 constructions, 7,701 binary

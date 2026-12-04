@@ -277,6 +277,12 @@ data class IlSignature(
 
 var ilSignatureTable: List<IlSignature> = makeIlSignatures()
 
+// Each signature's operand tokens, split once - the row is the opcode's, as the table's
+// is. `ilOperandKind` split the spec on every question, and a pass asks it about every
+// operand of every instruction: the fusion's use count and the structural check spent
+// most of their time building those strings.
+var ilOperandTokenTable: List<List<Str>> = makeIlOperandTokens()
+
 // One body into instructions. The frame comes from `IlFunction`; the tables are filled in
 // first-touch order, and every instruction carries the line of its statement.
 data class IlExtractor(

@@ -141,28 +141,6 @@ fun ilReuseKey(callee: *Str, arg: Int): Str {
     return `@callee:@arg`
 }
 
-// The signature tokens per opcode, built once: `ilOperandKind` re-splits the signature string
-// on every call, which a pass asking about every operand of every instruction cannot afford.
-var ilReuseTokenAt: Dictionary<Int, List<Str>> = Dictionary<Int, List<Str>>()
-
-fun ilReuseOperandKind(op: *IlOp, index: Int): IlOperandKind {
-    // The opcode as a local first: `op.kind.toInt()` compares/addresses a member of a pointer
-    // (`ilOpKindText` reads `kind.toInt()` the same way).
-    val kind: IlOpKind = op.kind
-    val key: Int = kind.toInt()
-    var tokens: *List<Str> = ilReuseTokenAt.getPtr(key)
-    if (tokens == null) {
-        val signature: Opt<IlSignature> = ilSignature(kind)
-        var built: List<Str> = List<Str>()
-        if (signature.hasValue()) {
-            built = ilOperandTokens(signature.value())
-        }
-        ilReuseTokenAt.insert(key, built)
-        tokens = ilReuseTokenAt.getPtr(key)
-    }
-    return ilOperandKindAt(tokens, index)
-}
-
 // Whether the body calls a reusable callee at all: the cheap gate in front of the pass - most
 // bodies have no such call, and the scans below are not free.
 fun ilReuseHasCall(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
@@ -308,7 +286,7 @@ fun ilReusePure(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
         var j: Int = 0
         while (j < op.operands.size()) {
             var value: Int = op.operands[j]
-            val kind: IlOperandKind = ilReuseOperandKind(op, j)
+            val kind: IlOperandKind = ilOperandKind(op, j)
             if (kind == IlOperandKind.Var || kind == IlOperandKind.Value) {
                 val target: *Int = replaced.getPtr(value)
                 if (target != null) {

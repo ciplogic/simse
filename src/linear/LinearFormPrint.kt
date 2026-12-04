@@ -374,13 +374,6 @@ fun printIlBody(body: *IlBody): Str {
     i = 0
     while (i < body.ops.size()) {
         val op: IlOp = body.ops[i]
-        val signature: Opt<IlSignature> = ilSignature(op.kind)
-        var tokens: List<Str> = List<Str>()
-        if (signature.hasValue()) {
-            val found: IlSignature = signature.value()
-            tokens = ilOperandTokens(found)
-        }
-
         var rendered: List<Str> = List<Str>()
         var j: Int = 0
         while (j < op.operands.size()) {

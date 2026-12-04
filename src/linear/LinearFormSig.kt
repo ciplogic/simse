@@ -400,6 +400,17 @@ fun ilOperandTokens(signature: *IlSignature): List<Str> {
     return tokens
 }
 
+// The whole table's tokens, one row per opcode (`ilOperandTokenTable`).
+fun makeIlOperandTokens(): List<List<Str>> {
+    var all: List<List<Str>> = List<List<Str>>()
+    var i: Int = 0
+    while (i < ilSignatureTable.size()) {
+        all.append(ilOperandTokens(*ilSignatureTable[i]))
+        i++
+    }
+    return all
+}
+
 fun ilTokenRepeats(token: *Str): Bool {
     return token.size() > 3 && token[token.size() - 1] == '.'
             && token[token.size() - 2] == '.' && token[token.size() - 3] == '.'
@@ -456,14 +467,26 @@ fun ilOperandKindAt(tokens: *List<Str>, index: Int): IlOperandKind {
     return IlOperandKind.None
 }
 
-// What operand `index` of `op` is, from the signature table.
+// An opcode's operand tokens - its row of `ilOperandTokenTable` - or null for an opcode
+// the table has no signature for.
+fun ilOpcodeTokens(kind: IlOpKind): *List<Str> {
+    val at: Int = kind.toInt()
+    if (at < 0 || at >= ilOperandTokenTable.size()) {
+        return null
+    }
+    return *ilOperandTokenTable[at]
+}
+
+// What operand `index` of `op` is, from the signature table: the opcode's tokens, split
+// once.
 fun ilOperandKind(op: *IlOp, index: Int): IlOperandKind {
-    val signature: Opt<IlSignature> = ilSignature(op.kind)
-    if (!signature.hasValue()) {
+    // The opcode as a local first: `op.kind.toInt()` compares/addresses a member of a pointer
+    // (`ilOpKindText` reads `kind.toInt()` the same way).
+    val kind: IlOpKind = op.kind
+    val tokens: *List<Str> = ilOpcodeTokens(kind)
+    if (tokens == null) {
         return IlOperandKind.None
     }
-    val found: IlSignature = signature.value()
-    val tokens: List<Str> = ilOperandTokens(found)
     return ilOperandKindAt(tokens, index)
 }
 

@@ -143,8 +143,13 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   operand (the operator function's record, or -1 for the built-in), asked once at
   extraction and read by the emitter, which no longer resolves `a + b`, `a == b` or
   `x[i]` at every spelling. Still from syntax: a static initializer, with no IL.
-- The single amalgamated translation unit is 3.67 MB of C++ (112,103 lines, measured
-  December 2026 after step 8's sixth part; 4.07 MB and 118,039 lines the month before -
+- An opcode's operand tokens are split once (`ilOperandTokenTable`): `ilOperandKind` split
+  the signature string on every question, and the passes ask it about every operand of
+  every instruction. Found while timing the operator record above, which cost about 1% for
+  that reason and none of its own; the fix reads 3.1% faster on the self-transpile
+  (measured on a loaded machine).
+- The single amalgamated translation unit is 3.67 MB of C++ (112,093 lines, measured
+  December 2026 after step 8's sixth part and the signature-token table; 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.

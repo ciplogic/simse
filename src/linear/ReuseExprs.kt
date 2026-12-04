@@ -166,7 +166,7 @@ fun ilReuseExprKey(op: *IlOp, lastWrite: *List<Int>): Str {
     var j: Int = 1
     while (j < op.operands.size()) {
         val operand: Int = op.operands[j]
-        val operandKind: IlOperandKind = ilReuseOperandKind(op, j)
+        val operandKind: IlOperandKind = ilOperandKind(op, j)
         val isSlot: Bool = (operandKind == IlOperandKind.Var || operandKind == IlOperandKind.Value)
                 && operand >= 0 && operand < lastWrite.size()
         if (isSlot) {
@@ -297,7 +297,7 @@ fun ilReuseExprs(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
             var j: Int = 0
             while (j < op.operands.size()) {
                 var value: Int = op.operands[j]
-                val operandKind: IlOperandKind = ilReuseOperandKind(op, j)
+                val operandKind: IlOperandKind = ilOperandKind(op, j)
                 if (operandKind == IlOperandKind.Var || operandKind == IlOperandKind.Value) {
                     val target: *Int = replace.getPtr(value)
                     if (target != null) {

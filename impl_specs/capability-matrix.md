@@ -6892,3 +6892,26 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   tools/iterate.js --full` - **180/180**, then **180/180 with the walk and the verifier
   on**, the fixed point, the published bootstrap refreshed.
 
+- **An opcode's operand tokens are split once: the passes read a table (the cost of
+  "calls from a record, part 4").** Step 8 part 4 was not timed when it landed; timed
+  after on a quiet machine it cost about 1% of the self-transpile (4,036 against 3,999 ms,
+  mean of fifteen alternating runs; a layout perturbation of the same source moved 0.14%,
+  so it was work). Timers in both compilers on the same input found it: the operator
+  resolution costs what the emitter's lookup used to (25 against 21 - a wash; a memo of
+  the resolution was built, measured at nothing and dropped), while the concat fusion
+  read 1.21 times and the structural check 1.12 - neither asks about operators. Both ask
+  `ilOperandKind` for every operand of every instruction, and it split the opcode's
+  signature string on every question, a token list built character by character; a
+  `BinaryOp` with a fifth operand asked a fifth time and split a longer spec each time.
+  The tokens are one table now (`ilOperandTokenTable`, a row per opcode, built once
+  beside the signature table), read by `ilOperandKind`, the structural check and the dump;
+  `ReusePure`'s private copy of the same cache is gone, and so is a split the dump printer
+  made and never read. One cost of the fifth operand is left as it is: `List<T>` is
+  `SmallVector<T, 4>`, so a five-operand instruction allocates when it is built and when
+  a pass copies it. *Numbers:* emission byte-identical (the tree under the previous
+  compiler and this one, 112,093 lines, and the 42 goldens); the self-transpile read 8,127
+  against 7,875 ms, **-3.1%**, in fifteen alternating runs on a loaded machine (about half
+  of it held by a local model server) - 1.9% under the part-3 compiler. Verified: `bun
+  tools/iterate.js --full` - **180/180**, then **180/180 with the walk and the verifier
+  on**, the fixed point, the published bootstrap refreshed.
+

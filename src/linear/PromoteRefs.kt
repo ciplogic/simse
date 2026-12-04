@@ -500,7 +500,7 @@ fun ilPromoteRefs(il: *IlBody, facts: *SemFacts, fresh: *Dictionary<Str, Bool>):
             }
             val writes: Bool = ilWritesDestination(op.kind)
             for ((operand, j) in op.operands) {
-                val operandKind: IlOperandKind = ilReuseOperandKind(op, j)
+                val operandKind: IlOperandKind = ilOperandKind(op, j)
                 if ((operandKind == IlOperandKind.Var || operandKind == IlOperandKind.Value)
                     && operand >= 0 && operand < slots
                 ) {
