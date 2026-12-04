@@ -21,7 +21,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 180 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,093 lines (December 2026, after the signature tokens were split once; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,096 lines (December 2026, after the structural check was made lazy; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -708,6 +708,25 @@ a loaded machine (a local model server held about half of it) - 1.9% under the p
 compiler. One cost of the fifth operand is left as it is: `List<T>` is `SmallVector<T, 4>`,
 so a five-operand instruction allocates when it is built and when a pass copies it.
 
+*Measured (2026-12-05, the structural check) - and what the wall time cannot say.* The
+check had the same habits in its own loop: a copied `IlOp` (which allocates for a
+five-operand instruction), and a formatted line and a formatted opcode per instruction,
+all for a finding that almost never comes. It reads the op through its pointer now and
+spells nothing until it has a finding; the messages are unchanged, checked against the
+previous check on 1,167 corrupted bodies (twelve corruptions, cycling by body - every
+finding path but "an op with no signature", which no opcode reaches). *Timers, both
+compilers on the same input, alternating runs:* the fusion 93 against 20 ms, the
+structural check 44 against 9, emission 620 against 475, the five phases together 1,399
+against 1,144. *The wall time, though, cannot settle a change this size:* fix 1's binary
+read 3,961 ms and this one 4,079 (ten alternating runs each), and the same two sources
+with two functions moved within one file - the same code, another layout - read 3,949 and
+3,918. The best layout of this tree is 0.8% under the best of fix 1's, as its timers say;
+the binary it builds as written is 3% slower than the previous commit's, by layout alone.
+So every wall number in this file - the parities, "costs 2.9%", part 4's 1% - is inside
+that spread unless the timers behind it say otherwise, and a change under a few per cent
+is settled by the timers now (the last section says how). Source is not reordered to buy
+a layout: one build per layout is not evidence.
+
 *Sized (2026-12-04, after part 3; operators landed in part 4) - what is left, by what it
 costs.* The compiler's own IL has 19,141 calls, 1,389 constructions, 7,701 binary
 operators and 772 index reads.
@@ -830,6 +849,13 @@ grep -c 'var [A-Za-z_0-9]*: ?' build/self.txt                         # 0
   with exactly one write and one read.
 - **Diagnostics** (section 6): thirteen small programs with one mistake each; the five that
   transpile cleanly are the finding.
+- **A compile-time change**: not by the wall time of one build per side. Two layouts of
+  the same source read 3,961 and 3,949 ms, and 4,079 and 3,918 (2026-12-05; two functions
+  moved within one file, the same code), so a few per cent is placement, not work. Time
+  the phases: timers around `emitBodyAt`'s five (the extraction, the concat fusion, the
+  reference promotion, the pure-call reuse, the spelling) in both compilers, alternating
+  runs on one input. Their ratios hold where the machine is loaded; means do not - a
+  local model server doubles every number.
 - **Equivalence of a rewrite**: the same tree transpiled by two compilers, the decision
   traces compared as sets per file and reason - **with `--for-walk`**, and with the walk's
   own cases in mind - and the bench rows interleaved, both compilers, at the harness's flags

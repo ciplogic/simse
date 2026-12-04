@@ -65,7 +65,7 @@ fun ilVerifyStructure(il: *IlBody): Str {
     var labels: List<Bool> = List<Bool>(il.labels.size(), false)
     var i: Int = 0
     while (i < il.ops.size()) {
-        val op: IlOp = *il.ops[i]
+        val op: *IlOp = *il.ops[i]
         if (op.kind == IlOpKind.Label) {
             val label: Int = ilOperandAt(op.operands, 0)
             if (label < 0 || label >= il.labels.size()) {
@@ -78,10 +78,16 @@ fun ilVerifyStructure(il: *IlBody): Str {
     }
     i = 0
     while (i < il.ops.size()) {
-        val op: IlOp = *il.ops[i]
-        val lineText: Str = ilLineOf(il, i)
-        val tokens: *List<Str> = ilOpcodeTokens(op.kind)
+        // The op is read through its pointer, and nothing is spelled until there is a
+        // finding: the check runs on every body, and a copied `IlOp` with a formatted line
+        // and opcode per instruction was most of what it cost.
+        val op: *IlOp = *il.ops[i]
+        // The opcode as a local first: `op.kind.toInt()` compares/addresses a member of a
+        // pointer (`ilOpKindText` reads `kind.toInt()` the same way).
+        val opKind: IlOpKind = op.kind
+        val tokens: *List<Str> = ilOpcodeTokens(opKind)
         if (tokens == null) {
+            val lineText: Str = ilLineOf(il, i)
             return `an op with no signature - line @lineText`
         }
         var repeats: Bool = false
@@ -92,18 +98,18 @@ fun ilVerifyStructure(il: *IlBody): Str {
         if (repeats) {
             least = tokens.size() - 1
         }
-        val kindText: Str = ilOpKindText(op.kind)
+        var problem: Str = ""
         if (op.operands.size() < least) {
-            return `an '@kindText' with too few operands - line @lineText`
-        }
-        if (!repeats && op.operands.size() > tokens.size()) {
-            return `an '@kindText' with too many operands - line @lineText`
+            val kindText: Str = ilOpKindText(opKind)
+            problem = `an '@kindText' with too few operands`
+        } else if (!repeats && op.operands.size() > tokens.size()) {
+            val kindText: Str = ilOpKindText(opKind)
+            problem = `an '@kindText' with too many operands`
         }
         var j: Int = 0
-        while (j < op.operands.size()) {
+        while (problem == "" && j < op.operands.size()) {
             val kind: IlOperandKind = ilOperandKindAt(tokens, j)
             val value: Int = op.operands[j]
-            var problem: Str = ""
             if (kind == IlOperandKind.Var) {
                 if (value < 0 || value >= il.vars.size()) {
                     problem = "a slot operand out of the frame"
@@ -135,18 +141,17 @@ fun ilVerifyStructure(il: *IlBody): Str {
                     problem = "an operator operand out of the table"
                 }
             }
-            if (problem != "") {
-                return `@problem - line @lineText`
-            }
-            if (kind == IlOperandKind.Label && op.kind != IlOpKind.Label && !labels[value]) {
+            if (problem == "" && kind == IlOperandKind.Label
+                && op.kind != IlOpKind.Label && !labels[value]
+            ) {
                 val target: Str = il.labels[value]
-                return `a jump to '@target', which the body never defines - line @lineText`
+                problem = `a jump to '@target', which the body never defines`
             }
             j++
         }
         // A call's argument count against its method record: the record counts the
         // receiver as its first argument, and the op carries it first among its slots.
-        if (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid) {
+        if (problem == "" && (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid)) {
             var methodAt: Int = 0
             var first: Int = 1
             if (op.kind == IlOpKind.Call) {
@@ -155,15 +160,19 @@ fun ilVerifyStructure(il: *IlBody): Str {
             }
             val at: Int = ilOperandAt(op.operands, methodAt)
             if (at >= 0 && at < il.methods.size()) {
-                val method: IlMethod = il.methods[at]
+                val method: *IlMethod = *il.methods[at]
                 val given: Int = op.operands.size() - first
                 if (given != method.argCount) {
                     val name: Str = method.name
                     val wantText: Str = method.argCount.toString()
                     val givenText: Str = given.toString()
-                    return `a call of '@name' with @givenText argument(s) where its record says @wantText - line @lineText`
+                    problem = `a call of '@name' with @givenText argument(s) where its record says @wantText`
                 }
             }
+        }
+        if (problem != "") {
+            val lineText: Str = ilLineOf(il, i)
+            return `@problem - line @lineText`
         }
         i++
     }

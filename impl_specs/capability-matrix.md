@@ -6915,3 +6915,29 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   tools/iterate.js --full` - **180/180**, then **180/180 with the walk and the verifier
   on**, the fixed point, the published bootstrap refreshed.
 
+- **The structural check spells nothing until it finds something - and the wall time
+  cannot say whether that helped.** The second half of what step 8 part 4 exposed:
+  `ilVerifyStructure` runs on every body, always on, and per instruction it copied the
+  `IlOp` (a heap allocation for five operands, `List<T>` being `SmallVector<T, 4>`),
+  formatted the source line and formatted the opcode's name - for a finding that almost
+  never comes. It reads the op through its pointer now, collects one `problem` per
+  instruction and spells the line where it returns. The messages are unchanged, checked
+  against the previous check on 1,167 corrupted bodies (a temporary hook: twelve
+  corruptions, cycling by body; every finding path but "an op with no signature", which
+  no opcode reaches) - the same message on every one, and the same C++. *Timers, both
+  compilers on one input, alternating runs (with the signature-token table before it):*
+  the fusion 93 -> 20 ms, the structural check 44 -> 9, emission 620 -> 475, the five IL
+  phases 1,399 -> 1,144. *The finding that matters more:* the wall time of one build per
+  side does not measure a change this size. Fix 1's binary read 3,961 ms and this one
+  4,079 (ten alternating runs each); the same two sources with two functions moved within
+  one file - the same code, another layout - read 3,949 and 3,918. Best layout against
+  best, this tree is 0.8% under fix 1's, as its timers say; the binary it builds as
+  written is 3% slower than the previous commit's, by placement alone. Source is not
+  reordered to buy a layout (one build per layout is not evidence); what follows from it
+  is that every "parity" and "costs N%" wall number in these entries sits inside that
+  spread unless timers back it, and that a profile-guided build is the real fix.
+  *Numbers:* emission byte-identical (the tree under the previous compiler and this one,
+  112,096 lines, and the 42 goldens). Verified: `bun tools/iterate.js --full` -
+  **180/180**, then **180/180 with the walk and the verifier on**, the fixed point, the
+  published bootstrap refreshed.
+

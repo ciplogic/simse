@@ -148,8 +148,16 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   every instruction. Found while timing the operator record above, which cost about 1% for
   that reason and none of its own; the fix reads 3.1% faster on the self-transpile
   (measured on a loaded machine).
-- The single amalgamated translation unit is 3.67 MB of C++ (112,093 lines, measured
-  December 2026 after step 8's sixth part and the signature-token table; 4.07 MB and 118,039 lines the month before -
+- The structural check reads an op through its pointer and spells nothing until it has a
+  finding (it formatted a line and an opcode per instruction, and copied the instruction):
+  44 to 9 ms in the phase timers.
+- The self-transpile's *wall* time moves about 4% between two layouts of the same source
+  (two functions moved within one file) - more than most changes. A single build per side
+  cannot settle a change under a few per cent; time the IL's phases in both compilers
+  instead (`impl_specs/linear-form-plan.md`, "Re-taking the measurements").
+- The single amalgamated translation unit is 3.67 MB of C++ (112,096 lines, measured
+  December 2026 after step 8's sixth part, the signature-token table and the structural
+  check's lazy spelling; 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.
