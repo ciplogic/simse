@@ -82,10 +82,7 @@ fun ilVerifyStructure(il: *IlBody): Str {
         // finding: the check runs on every body, and a copied `IlOp` with a formatted line
         // and opcode per instruction was most of what it cost.
         val op: *IlOp = *il.ops[i]
-        // The opcode as a local first: `op.kind.toInt()` compares/addresses a member of a
-        // pointer (`ilOpKindText` reads `kind.toInt()` the same way).
-        val opKind: IlOpKind = op.kind
-        val tokens: *List<Str> = ilOpcodeTokens(opKind)
+        val tokens: *List<Str> = ilOpcodeTokens(op.kind)
         if (tokens == null) {
             val lineText: Str = ilLineOf(il, i)
             return `an op with no signature - line @lineText`
@@ -100,10 +97,10 @@ fun ilVerifyStructure(il: *IlBody): Str {
         }
         var problem: Str = ""
         if (op.operands.size() < least) {
-            val kindText: Str = ilOpKindText(opKind)
+            val kindText: Str = ilOpKindText(op.kind)
             problem = `an '@kindText' with too few operands`
         } else if (!repeats && op.operands.size() > tokens.size()) {
-            val kindText: Str = ilOpKindText(opKind)
+            val kindText: Str = ilOpKindText(op.kind)
             problem = `an '@kindText' with too many operands`
         }
         var j: Int = 0

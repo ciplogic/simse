@@ -6965,3 +6965,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **180/180**, then **180/180 with the walk and the verifier on**, the fixed point, the
   published bootstrap refreshed.
 
+- **An enum's `toInt()` on any receiver: the conversion reads the value, not its
+  address.** Found with `--diagnostics time` (a file-level enum's `.toInt()` failed in
+  C++), and it was general: the conversion compiled only when its receiver was a plain
+  local or a parameter. A declared member function takes `self` by pointer, so the
+  extraction lowers a receiver that is a place - a field, an element, a file-level
+  static - to its address (`receiverOf`), and `toInt()` inherited that receiver though
+  it has no declaration and no `self`: `static_cast<Int>(simse_addressOf(b.c))`,
+  `static_cast<Int>(&g)`, C++ error `C2440`. The corpus worked around it
+  (`stress/minui-dispatch`: "the kind as a local first"), and so did the compiler's own
+  sources, in six places. The extraction asks `receiverIsValue` before it produces the
+  receiver: an enum's `toInt()` reads the value (`GetField`, `GetStatic`, `GetIndex`),
+  and the emitter's arm receives a value. The workarounds are retired from the sources -
+  the compiler now uses the shapes that failed, which is its own test - and
+  `stress/enum-toint` pins the language: a static, a member, a member through a pointer,
+  a nested member, a list element, a call's result, a static's initializer. *Numbers:* on
+  the whole compiler tree the previous compiler and this one differ in ten lines, every
+  one a `static_cast<Int>(&x)` that became `static_cast<Int>(x)` (and the previous one
+  cannot compile this tree, so the fix is built first and the retirement with it); the 42
+  goldens are byte-identical; the corpus is 181 cases. Verified: `bun tools/iterate.js
+  --full` - **181/181**, then **181/181 with the walk and the verifier on**, the fixed
+  point, the published bootstrap refreshed.
+

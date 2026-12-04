@@ -27,7 +27,7 @@ fun ilCallSurface(
         return IlCallSurface.MachineIdentity
     }
     // Enum conversions: `x.toInt()` and `Enum.fromInt(v)`.
-    if (receiverIsEnum && calleeName == "toInt") {
+    if (ilEnumToInt(calleeName, receiverIsEnum)) {
         return IlCallSurface.EnumToInt
     }
     if (baseIsEnum && calleeName == "fromInt") {
@@ -40,6 +40,27 @@ fun ilCallSurface(
         return IlCallSurface.ArmBuilder
     }
     return IlCallSurface.Declared
+}
+
+// `x.toInt()` on an enum: a cast, with no declaration behind it.
+fun ilEnumToInt(calleeName: *Str, receiverIsEnum: Bool): Bool {
+    return receiverIsEnum && calleeName == "toInt"
+}
+
+// Whether a member call reads its receiver as a *value*. A declared member function takes
+// `self` by pointer, so a receiver that is a place - a field, an element, a file-level
+// static - is lowered to its address (`receiverOf`). The enum conversion has no `self`: it
+// casts the value, and the address of an enum field cast to `Int` is not C++. Asked here,
+// before the receiver is produced, from the receiver's own type; `callSurface` answers for
+// the record once the slot exists.
+fun IlExtractor.receiverIsValue(calleeName: Str, lhs: *AstXmlNode): Bool {
+    if (this.fn.facts == null) {
+        return false
+    }
+    val receiverType: AstXmlNode = semPointee(this.exprType(lhs))
+    val receiverIsEnum: Bool = xmlKind(receiverType) == AstNodeCategory.TypeNamed
+        && this.fn.facts.enumNames.has(xmlAttr(receiverType, AstNodeAttributeKind.Name))
+    return ilEnumToInt(calleeName, receiverIsEnum)
 }
 
 // The surface of the call being extracted, from the facts the emitter would have spelled it

@@ -52,7 +52,11 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     var receiverCall: Bool = member && !staticCall
     var recvSlot: Int = -1
     if (receiverCall) {
-        recvSlot = this.receiverOf(lhs)
+        if (this.receiverIsValue(calleeName, lhs)) {
+            recvSlot = this.valueOf(lhs)
+        } else {
+            recvSlot = this.receiverOf(lhs)
+        }
     }
 
     // A call through a closure-typed *field* of the machine this body advances

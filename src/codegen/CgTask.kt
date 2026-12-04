@@ -394,9 +394,7 @@ fun cgEmptyStepMicros(): List<Int64> {
 // The emission begins: the first step starts, nothing is banked.
 fun cgStepStart(): Unit {
     if (diagOn("time")) {
-        // The step as a local first: a global enum's `toInt()` casts its address.
-        val first: CgStep = CgStep.Collect
-        cgStepNow = first
+        cgStepNow = CgStep.Collect
         cgStepMarkedAt = nowMicros()
     }
 }
@@ -415,9 +413,7 @@ fun cgStepBank(): Unit {
         return
     }
     val now: Int64 = nowMicros()
-    // The step as a local first: a global enum's `toInt()` casts its address.
-    val current: CgStep = cgStepNow
-    val at: Int = current.toInt()
+    val at: Int = cgStepNow.toInt()
     cgStepMicros[at] = cgStepMicros[at] + (now - cgStepMarkedAt)
     cgStepMarkedAt = now
 }

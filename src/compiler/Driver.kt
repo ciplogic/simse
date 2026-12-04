@@ -97,9 +97,7 @@ fun driverStageNext(stage: DriverStage): Unit {
     if (!diagOn("time")) {
         return
     }
-    // The stage as a local first: a global enum's `toInt()` casts its address.
-    val current: DriverStage = driverStageNow
-    val at: Int = current.toInt()
+    val at: Int = driverStageNow.toInt()
     driverStageMicros[at] = driverStageMicros[at] + (nowMicros() - driverStageMarkedAt)
     driverStageNow = stage
     driverStageMarkedAt = nowMicros()
@@ -110,9 +108,7 @@ fun driverStageBank(): Unit {
     if (!diagOn("time")) {
         return
     }
-    // The stage as a local first: a global enum's `toInt()` casts its address.
-    val current: DriverStage = driverStageNow
-    val at: Int = current.toInt()
+    val at: Int = driverStageNow.toInt()
     driverStageMicros[at] = driverStageMicros[at] + (nowMicros() - driverStageMarkedAt)
 }
 

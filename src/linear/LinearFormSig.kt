@@ -480,10 +480,7 @@ fun ilOpcodeTokens(kind: IlOpKind): *List<Str> {
 // What operand `index` of `op` is, from the signature table: the opcode's tokens, split
 // once.
 fun ilOperandKind(op: *IlOp, index: Int): IlOperandKind {
-    // The opcode as a local first: `op.kind.toInt()` compares/addresses a member of a pointer
-    // (`ilOpKindText` reads `kind.toInt()` the same way).
-    val kind: IlOpKind = op.kind
-    val tokens: *List<Str> = ilOpcodeTokens(kind)
+    val tokens: *List<Str> = ilOpcodeTokens(op.kind)
     if (tokens == null) {
         return IlOperandKind.None
     }

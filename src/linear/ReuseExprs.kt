@@ -160,9 +160,7 @@ fun ilReuseRegionDrop(firstDst: *Dictionary<Str, Int>, firstAt: *Dictionary<Str,
 // key; anything else (a text, a type, a method, a literal) is a constant and part of the key as
 // itself. `lastWrite` is the frame's "last writer of each slot" list, by slot.
 fun ilReuseExprKey(op: *IlOp, lastWrite: *List<Int>): Str {
-    // The opcode as a local first: `op.kind.toInt()` addresses a member of a pointer.
-    val kind: IlOpKind = op.kind
-    var key: Str = kind.toInt().toString()
+    var key: Str = op.kind.toInt().toString()
     var j: Int = 1
     while (j < op.operands.size()) {
         val operand: Int = op.operands[j]

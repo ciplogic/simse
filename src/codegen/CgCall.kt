@@ -518,7 +518,9 @@ fun Emitter.call(e: *AstXmlNode, expected: *AstXmlNode): Str {
             if (surface == IlCallSurface.MachineIdentity) {
                 return this.expr(receiverExpr, 0, xmlEmptyNode())
             }
-            // Enum conversions: `x.toInt()` and `Enum.fromInt(v)`.
+            // Enum conversions: `x.toInt()` and `Enum.fromInt(v)`. The receiver is the enum's
+            // *value*: the extraction reads one as that (`receiverIsValue`), where a declared
+            // member function's arrives as its address.
             if (surface == IlCallSurface.EnumToInt) {
                 val exprText5: Str = this.expr(receiverExpr, 12, xmlEmptyNode())
                 return `static_cast<Int>(@exprText5)`

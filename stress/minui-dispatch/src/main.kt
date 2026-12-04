@@ -42,9 +42,7 @@ fun hitText(f: *Frame, h: Hit): Str {
 }
 
 fun eventText(e: UiEvent): Str {
-    // The kind and the button as locals first: `e.kind.toInt()` addresses a member of a pointer,
-    // which is bad C++ (the compiler's own sources name the same trap in
-    // src/linear/ReuseExprs.kt). Scalars reached through a pointer are read into a local.
+    // Read once: the kind decides the arms below and is printed by both.
     val kind: UiEventKind = e.kind
     var buttons: Str = ""
     if (kind == UiEventKind.MouseDown || kind == UiEventKind.MouseUp) {

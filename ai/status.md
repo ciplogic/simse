@@ -160,9 +160,13 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (about 4.0 s): the body pass is 2.9 s, and inside it the *finishing* of the lowered
   syntax (`linFinishForEmission`) is 1.33 s - a third of the compile, more than the whole
   IL after it (0.85 s).
-- The single amalgamated translation unit is 3.69 MB of C++ (112,659 lines, measured
+- An enum's `toInt()` reads its receiver as a value, on any receiver. It used to compile
+  only when the receiver was a plain local or a parameter: a file-level variable, a member
+  or an element was emitted as a cast of the *address* (C++ `C2440`), and the compiler's
+  own sources bound a local first. `stress/enum-toint` pins it; the workarounds are gone.
+- The single amalgamated translation unit is 3.70 MB of C++ (112,705 lines, measured
   December 2026 after step 8's sixth part, the signature-token table, the structural
-  check's lazy spelling and the `time` topic; 4.07 MB and 118,039 lines the month before -
+  check's lazy spelling, the `time` topic and the enum conversion's fix; 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.
