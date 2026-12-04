@@ -346,6 +346,13 @@ fun linIsSlotName(name: Str): Bool {
 // until none has work left, then the block folding runs and the loop starts over. Folding
 // is what lets the next round see a flatter body.
 fun linLowerForEmission(body: *List<AstXmlNode>): List<AstXmlNode> {
+    diagStageStart()
+    val lowered: List<AstXmlNode> = linLowerForEmissionInner(body)
+    diagStageEnd(CompileStage.Lower)
+    return lowered
+}
+
+fun linLowerForEmissionInner(body: *List<AstXmlNode>): List<AstXmlNode> {
     var current: List<AstXmlNode> = body
     var canChange: Bool = true
     var guard: Int = 0

@@ -16,6 +16,12 @@
 // - `lowering`- the linear stages per body: the statement head after each one;
 // - `il`      - the extracted IL per body, op counts after the fusion and the reuse;
 // - `codegen` - the emitter's phases: sections, reached names, task/prototype/body passes.
+// - `time`    - one line at the end, in milliseconds: the compile's stages (reading and
+//               parsing, generators, the rewrites before the analysis, analysis, emission),
+//               the emission's steps (collection, tables, types, statics, prototypes,
+//               initializers, bodies, generators), a body's stages (lowering, type
+//               inference, finishing, extraction, concat fusion, reference promotion,
+//               pure-call reuse, spelling) and the rest of the body pass.
 //
 // Convention: `diagTrace(topic, text)` prints nothing unless the topic is on, but its
 // arguments are built eagerly - so anything past a constant goes behind
@@ -72,4 +78,75 @@ fun diagTrace(topic: Str, text: Str): Unit {
     if (diagOn(topic)) {
         eprintln(`[diagnostics:@topic] @text`)
     }
+}
+
+// The `time` topic's first table: the stages of a body, in the order it meets them - the
+// linear lowering, the type inference and the finishing on the syntax; then the IL's
+// extraction, its three passes and the spelling. The three on the syntax are timed where
+// they are defined (`linLowerForEmission`, `semInferTypes`, `linFinishForEmission`), so
+// every caller's is counted: a function, its fresh-handle twin, a destructor, a machine's
+// method, a task. The emitter's steps are `CgStep` (src/codegen/CgTask.kt) and the
+// compile's stages `DriverStage` (src/compiler/Driver.kt).
+enum class CompileStage {
+    Lower,
+    Infer,
+    Finish,
+    Extract,
+    Fuse,
+    Promote,
+    Reuse,
+    Emit
+}
+
+var diagStageMarkedAt: Int64 = 0
+var diagStageMicros: List<Int64> = diagEmptyStageMicros()
+
+fun diagEmptyStageMicros(): List<Int64> {
+    val zero: Int64 = 0
+    var totals: List<Int64> = List<Int64>()
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    return totals
+}
+
+// A stage begins: the mark. Nothing is read unless the topic is on.
+fun diagStageStart(): Unit {
+    if (diagOn("time")) {
+        diagStageMarkedAt = nowMicros()
+    }
+}
+
+// A stage ends: what elapsed since the mark is banked under it.
+fun diagStageEnd(stage: CompileStage): Unit {
+    if (diagOn("time")) {
+        val at: Int = stage.toInt()
+        diagStageMicros[at] = diagStageMicros[at] + (nowMicros() - diagStageMarkedAt)
+    }
+}
+
+// The eight totals' sum.
+fun diagStageTotal(): Int64 {
+    return diagStageMicros[0] + diagStageMicros[1] + diagStageMicros[2] + diagStageMicros[3]
+        + diagStageMicros[4] + diagStageMicros[5] + diagStageMicros[6] + diagStageMicros[7]
+}
+
+// The eight in milliseconds and their sum: what the `time` topic prints for a body.
+fun diagStageReport(): Str {
+    val total: Int64 = diagStageTotal()
+    val lowerText: Str = (diagStageMicros[0] / 1000).toString()
+    val inferText: Str = (diagStageMicros[1] / 1000).toString()
+    val finishText: Str = (diagStageMicros[2] / 1000).toString()
+    val extractText: Str = (diagStageMicros[3] / 1000).toString()
+    val fuseText: Str = (diagStageMicros[4] / 1000).toString()
+    val promoteText: Str = (diagStageMicros[5] / 1000).toString()
+    val reuseText: Str = (diagStageMicros[6] / 1000).toString()
+    val emitText: Str = (diagStageMicros[7] / 1000).toString()
+    val totalText: Str = (total / 1000).toString()
+    return `a body's stages in ms: lowering=@lowerText, type inference=@inferText, finishing=@finishText, extraction=@extractText, concat fusion=@fuseText, reference promotion=@promoteText, pure-call reuse=@reuseText, spelling=@emitText - together @totalText`
 }

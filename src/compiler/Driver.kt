@@ -64,6 +64,77 @@ fun driverAppendDecls(target: *AstXmlNode, source: *AstXmlNode): Unit {
 
 // The scanner error is prefixed with the file name; the raw token list goes to `parseModule`,
 // which drops the trivia the grammar never sees.
+// The compile's stages for the `time` topic (Diagnostics.kt), banked as each next one
+// starts. The wall time of a whole build cannot settle a small change - it moves by a few
+// per cent between two layouts of the same source - but which stage grew can be read from
+// two compilers on one input.
+enum class DriverStage {
+    Read,
+    Generate,
+    Rewrite,
+    Analyze,
+    Emit
+}
+
+// Marked when the process's globals initialize, so argument reading lands in `Read`.
+var driverStageNow: DriverStage = DriverStage.Read
+var driverStageMarkedAt: Int64 = nowMicros()
+var driverStageMicros: List<Int64> = driverEmptyStageMicros()
+
+fun driverEmptyStageMicros(): List<Int64> {
+    val zero: Int64 = 0
+    var totals: List<Int64> = List<Int64>()
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    return totals
+}
+
+// The stage under way is banked, and `stage` begins. Nothing is read unless the topic is on.
+fun driverStageNext(stage: DriverStage): Unit {
+    if (!diagOn("time")) {
+        return
+    }
+    // The stage as a local first: a global enum's `toInt()` casts its address.
+    val current: DriverStage = driverStageNow
+    val at: Int = current.toInt()
+    driverStageMicros[at] = driverStageMicros[at] + (nowMicros() - driverStageMarkedAt)
+    driverStageNow = stage
+    driverStageMarkedAt = nowMicros()
+}
+
+// The last stage, banked where the report is written.
+fun driverStageBank(): Unit {
+    if (!diagOn("time")) {
+        return
+    }
+    // The stage as a local first: a global enum's `toInt()` casts its address.
+    val current: DriverStage = driverStageNow
+    val at: Int = current.toInt()
+    driverStageMicros[at] = driverStageMicros[at] + (nowMicros() - driverStageMarkedAt)
+}
+
+// The body pass's own total (`CgStep.Bodies`), for the rest a body's stages do not cover.
+fun driverBodiesMicros(): Int64 {
+    return cgStepMicros[6]
+}
+
+// One line: the stages, the emission's steps, a body's stages, and the rest of the body pass.
+fun driverStageReport(): Str {
+    val readText: Str = (driverStageMicros[0] / 1000).toString()
+    val generateText: Str = (driverStageMicros[1] / 1000).toString()
+    val rewriteText: Str = (driverStageMicros[2] / 1000).toString()
+    val analyzeText: Str = (driverStageMicros[3] / 1000).toString()
+    val emitText: Str = (driverStageMicros[4] / 1000).toString()
+    val stepsText: Str = cgStepReport()
+    val stageText: Str = diagStageReport()
+    // What the body pass spends outside a body's stages: closures, signatures, twins.
+    val restText: Str = ((driverBodiesMicros() - diagStageTotal()) / 1000).toString()
+    return `stages in ms: reading and parsing=@readText, generators=@generateText, rewrites before the analysis=@rewriteText, analysis=@analyzeText, emission=@emitText | @stepsText | @stageText; the rest of the body pass=@restText`
+}
+
 fun driverParseFile(fileName: *Str): Res<AstXmlNode> {
     return driverParseSource(readFile(fileName), fileName)
 }
@@ -438,6 +509,7 @@ fun main(args: List<Str>): Int {
     if (preludeExplicit) {
         resolvedPrelude = preludePath
     }
+    driverStageNext(DriverStage.Read)
     var preludeFiles: List<Str> = List<Str>()
     if (resolvedPrelude != "") {
         if (pathIsDirectory(resolvedPrelude)) {
@@ -509,6 +581,8 @@ fun main(args: List<Str>): Int {
         }
     }
 
+    driverStageNext(DriverStage.Generate)
+
     // The generators' state (`src/compiler/SourceGen.kt`), filled here because the reparse
     // pass below and the emitter's much later pass both read it.
     sourceGenBegin(preludeNames, preludeModules, fileNames, modules, resources, compilerResources)
@@ -557,6 +631,8 @@ fun main(args: List<Str>): Int {
         modules.append(parsedSuite.Value)
         sourceGenAddModule("<generated>/tests.kt", parsedSuite.Value)
     }
+
+    driverStageNext(DriverStage.Rewrite)
 
     // `--showAsync`: the coloring the machine lowering will act on (src/sema/Async.kt). It
     // runs *before* sema so the dump is available while the lowering is still being built: a
@@ -683,6 +759,7 @@ fun main(args: List<Str>): Int {
         val semaDiag: Str = semaInputs.size().toString()
         diagTrace("sema", `analyzing @semaDiag module(s)`)
     }
+    driverStageNext(DriverStage.Analyze)
     val diagnostics: List<Str> = analyze(semaInputs)
     if (diagOn("sema")) {
         val diagsDiag: Str = diagnostics.size().toString()
@@ -705,6 +782,7 @@ fun main(args: List<Str>): Int {
         g++
     }
 
+    driverStageNext(DriverStage.Emit)
     val emitted: Res<Str> = emitProgram(cgInputs, resourceStored)
     if (!emitted.isOk()) {
         eprintln(diagRender(emitted.Error))
@@ -740,6 +818,10 @@ fun main(args: List<Str>): Int {
         val bytesDiag: Str = emitted.Value.size().toString()
         val elapsedDiag: Str = ((nowMicros() - driverStartedAt) / 1000).toString()
         diagTrace("driver", `wrote @output (@bytesDiag bytes) in @elapsedDiag ms`)
+    }
+    if (diagOn("time")) {
+        driverStageBank()
+        diagTrace("time", driverStageReport())
     }
     return 0
 }

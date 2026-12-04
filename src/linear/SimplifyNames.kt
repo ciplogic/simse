@@ -444,6 +444,13 @@ fun linFoldElementBinding(block: *AstXmlNode, itemName: Str): Str {
 // parameters, `self`); `signature` is the body's emitted identity, the key its use-def cache
 // box lives under (`UseDefs.kt`).
 fun linFinishForEmission(body: *List<AstXmlNode>, reserved: *List<Str>, signature: *Str): List<AstXmlNode> {
+    diagStageStart()
+    val finished: List<AstXmlNode> = linFinishForEmissionInner(body, reserved, signature)
+    diagStageEnd(CompileStage.Finish)
+    return finished
+}
+
+fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>, signature: *Str): List<AstXmlNode> {
     var current: List<AstXmlNode> = linRenameShadowed(body, reserved)
     linMergeForElements(*current)
     val useDefs: &LinUseDefs = linUseDefsFor(signature)

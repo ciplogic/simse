@@ -359,11 +359,92 @@ fun Emitter.emitAsyncMain(fn: *CgFn, className: *Str, task: *TskTask): Unit {
     this.referencedNames.insert("simse_tasksFinish", true)
 }
 
+// The emission's steps for the `time` topic, banked as each next one starts (`run()` marks
+// them; Driver.kt has the compile's stages and LinearForm.kt the IL's phases inside
+// `Bodies`).
+enum class CgStep {
+    Collect,
+    Tables,
+    Types,
+    Statics,
+    Prototypes,
+    Initializers,
+    Bodies,
+    Generators
+}
+
+var cgStepNow: CgStep = CgStep.Collect
+var cgStepMarkedAt: Int64 = 0
+var cgStepMicros: List<Int64> = cgEmptyStepMicros()
+
+fun cgEmptyStepMicros(): List<Int64> {
+    val zero: Int64 = 0
+    var totals: List<Int64> = List<Int64>()
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    totals.append(zero)
+    return totals
+}
+
+// The emission begins: the first step starts, nothing is banked.
+fun cgStepStart(): Unit {
+    if (diagOn("time")) {
+        // The step as a local first: a global enum's `toInt()` casts its address.
+        val first: CgStep = CgStep.Collect
+        cgStepNow = first
+        cgStepMarkedAt = nowMicros()
+    }
+}
+
+// The step under way is banked, and `step` begins. Nothing is read unless the topic is on.
+fun cgStepNext(step: CgStep): Unit {
+    if (!diagOn("time")) {
+        return
+    }
+    cgStepBank()
+    cgStepNow = step
+}
+
+fun cgStepBank(): Unit {
+    if (!diagOn("time")) {
+        return
+    }
+    val now: Int64 = nowMicros()
+    // The step as a local first: a global enum's `toInt()` casts its address.
+    val current: CgStep = cgStepNow
+    val at: Int = current.toInt()
+    cgStepMicros[at] = cgStepMicros[at] + (now - cgStepMarkedAt)
+    cgStepMarkedAt = now
+}
+
+// The eight steps in milliseconds and their sum: what the `time` topic prints between the
+// compile's stages and the IL's phases.
+fun cgStepReport(): Str {
+    val total: Int64 = cgStepMicros[0] + cgStepMicros[1] + cgStepMicros[2] + cgStepMicros[3]
+        + cgStepMicros[4] + cgStepMicros[5] + cgStepMicros[6] + cgStepMicros[7]
+    val collectText: Str = (cgStepMicros[0] / 1000).toString()
+    val tablesText: Str = (cgStepMicros[1] / 1000).toString()
+    val typesText: Str = (cgStepMicros[2] / 1000).toString()
+    val staticsText: Str = (cgStepMicros[3] / 1000).toString()
+    val prototypesText: Str = (cgStepMicros[4] / 1000).toString()
+    val initializersText: Str = (cgStepMicros[5] / 1000).toString()
+    val bodiesText: Str = (cgStepMicros[6] / 1000).toString()
+    val generatorsText: Str = (cgStepMicros[7] / 1000).toString()
+    val totalText: Str = (total / 1000).toString()
+    return `emission's steps in ms: collection=@collectText, tables=@tablesText, types=@typesText, statics=@staticsText, prototypes=@prototypesText, initializers=@initializersText, bodies=@bodiesText, generators and rendering=@generatorsText - together @totalText`
+}
+
 fun Emitter.run(): Res<Str> {
     if (diagOn("codegen")) {
         val inputsDiag: Str = this.inputs.size().toString()
         diagTrace("codegen", `emitting @inputsDiag input module(s)`)
     }
+    cgStepStart()
     this.collect()
     // The facts the semantic oracle reads (sema/TypeInfer.kt), one value per program:
     // built right after collection so both reachability and emission share one oracle
@@ -403,6 +484,7 @@ fun Emitter.run(): Res<Str> {
         foldGlobalScanBodies(*input.module)
     }
     linConstGlobalsBuild()
+    cgStepNext(CgStep.Tables)
     // The assembly phases, in order (impl_specs/generators.md): includes, support,
     // profile, types, strings, resources, forward, statics, prototypes, closures, init,
     // bodies. `support` and `forward` are not begun here because a generator writes them,
@@ -424,6 +506,7 @@ fun Emitter.run(): Res<Str> {
     }
     this.sections.begin("resources")
     this.emitResourceTable()
+    cgStepNext(CgStep.Types)
     val emittedTypes: Dictionary<Str, Bool> = this.computeEmittedTypes()
     this.sections.begin("types")
     this.emitForwardTypes(emittedTypes)
@@ -434,6 +517,7 @@ fun Emitter.run(): Res<Str> {
     if (this.failed) {
         return Res<Str>.err(this.error)
     }
+    cgStepNext(CgStep.Statics)
     this.sections.begin("statics")
     this.emitStatics()
     if (this.failed) {
@@ -443,6 +527,7 @@ fun Emitter.run(): Res<Str> {
         val typesDiag: Str = emittedTypes.size().toString()
         diagTrace("codegen", `@typesDiag type(s) emitted`)
     }
+    cgStepNext(CgStep.Prototypes)
     this.sections.begin("prototypes")
     this.emitFunctions(true, facts)
     if (this.failed) {
@@ -452,11 +537,13 @@ fun Emitter.run(): Res<Str> {
     if (this.failed) {
         return Res<Str>.err(this.error)
     }
+    cgStepNext(CgStep.Initializers)
     this.sections.begin("init")
     this.emitStaticInit()
     if (this.failed) {
         return Res<Str>.err(this.error)
     }
+    cgStepNext(CgStep.Bodies)
     this.sections.begin("bodies")
     if (diagOn("codegen")) {
         val fnsDiag: Str = this.functions.size().toString()
@@ -470,6 +557,7 @@ fun Emitter.run(): Res<Str> {
     if (this.failed) {
         return Res<Str>.err(this.error)
     }
+    cgStepNext(CgStep.Generators)
     this.emitProfileNames()
     // The generators last (impl_specs/generators.md): their text goes into named sections,
     // so when this runs does not decide where it renders, and the reachability rule sees
@@ -484,6 +572,7 @@ fun Emitter.run(): Res<Str> {
     }
     val rendered: Str = this.sections.render()
     cgSemFacts = savedFacts
+    cgStepBank()
     if (diagOn("codegen")) {
         val linesDiag: Str = rendered.size().toString()
         diagTrace("codegen", `amalgamation: @linesDiag bytes`)

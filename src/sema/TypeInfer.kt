@@ -1017,6 +1017,16 @@ fun semInferTypes(
     body: *List<AstXmlNode>, facts: *SemFacts, ctx: *SemBody,
     inferred: *Dictionary<Str, AstXmlNode>
 ): List<AstXmlNode> {
+    diagStageStart()
+    val lowered: List<AstXmlNode> = semInferTypesInner(body, facts, ctx, inferred)
+    diagStageEnd(CompileStage.Infer)
+    return lowered
+}
+
+fun semInferTypesInner(
+    body: *List<AstXmlNode>, facts: *SemFacts, ctx: *SemBody,
+    inferred: *Dictionary<Str, AstXmlNode>
+): List<AstXmlNode> {
     val infer: SemInfer = SemInfer(
         facts, ctx, List<Dictionary<Str, AstXmlNode>>(), Dictionary<Str, AstXmlNode>(), *semNoScope
     )

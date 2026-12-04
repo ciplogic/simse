@@ -6941,3 +6941,27 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **180/180**, then **180/180 with the walk and the verifier on**, the fixed point, the
   published bootstrap refreshed.
 
+- **`--diagnostics time`: where a compile's time goes, in one line.** The two fixes
+  above could not be judged by the wall time of a build, so the timers became a topic:
+  the compile's stages (reading and parsing, generators, the rewrites before the
+  analysis, analysis, emission), the emission's steps (collection, tables, types,
+  statics, prototypes, initializers, bodies, generators), a body's stages (lowering, type
+  inference, finishing, then the IL's extraction, concat fusion, reference promotion,
+  pure-call reuse, spelling) and what the body pass spends outside them. The three
+  stages on the syntax are timed where they are defined, so every caller's is counted (a
+  function, its fresh-handle twin, a destructor, a machine's method, a task); off, the
+  path is one test per stage, and the emitted C++ does not change with the flag.
+  *First reading, the self-transpile on a quiet machine (about 4.0 s):* emission 3,039 ms,
+  of which the body pass is 2,905 - and inside it **`linFinishForEmission` is 1,329 ms**,
+  a third of the compile: the shadow renaming, the use-def cache and its rewrite loop
+  over the lowered syntax (`src/linear/SimplifyNames.kt`), more than the entire IL after
+  it (extraction 436, fusion 14, promotion 11, reuse 25, spelling 361 - 847 together).
+  The lowering before it is 564 and the type inference 94. On the way, a language
+  defect: an enum's `.toInt()` on anything but a plain local or parameter is emitted as a
+  cast of its *address* - a file-level variable, a member, a list element all fail in C++
+  (`C2440`; reproduced in `build/probes/enumtoint`, and fixed in the next commit).
+  *Numbers:* emission byte-identical (the tree under the previous compiler and this one,
+  112,659 lines, and the 42 goldens). Verified: `bun tools/iterate.js --full` -
+  **180/180**, then **180/180 with the walk and the verifier on**, the fixed point, the
+  published bootstrap refreshed.
+

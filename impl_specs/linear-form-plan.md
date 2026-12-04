@@ -21,7 +21,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 180 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,096 lines (December 2026, after the structural check was made lazy; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.69 MB, 112,659 lines (December 2026, after the `time` topic; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -724,8 +724,21 @@ with two functions moved within one file - the same code, another layout - read 
 the binary it builds as written is 3% slower than the previous commit's, by layout alone.
 So every wall number in this file - the parities, "costs 2.9%", part 4's 1% - is inside
 that spread unless the timers behind it say otherwise, and a change under a few per cent
-is settled by the timers now (the last section says how). Source is not reordered to buy
-a layout: one build per layout is not evidence.
+is settled by the timers now (`--diagnostics time`, below, and the last section). Source
+is not reordered to buy a layout: one build per layout is not evidence.
+
+*Where the self-transpile's time goes (2026-12-05; `--diagnostics time`, a quiet machine,
+about 4.0 s).* The compile's stages: reading and parsing 276 ms, generators 24, the
+rewrites before the analysis 292, the analysis 357, the emission 3,039. The emission's
+steps: collection 106, tables 0, types 2, statics 0, prototypes 18, initializers 0, the
+body pass 2,905, generators and rendering 2. A body's stages: lowering 564, type inference
+94, **finishing 1,329**, extraction 436, concat fusion 14, reference promotion 11,
+pure-call reuse 25, spelling 361 - and 68 outside them (closures, signatures, twins).
+So the body pass is three quarters of the compile, and inside it `linFinishForEmission`
+- the shadow renaming, the use-def cache and its rewrite loop over the lowered syntax
+(`src/linear/SimplifyNames.kt`) - is a third of the whole, more than the entire IL after
+it (847 ms). This plan has been working on the smaller part of that pass; what the
+finishing spends its second and a third on is the next measurement to take.
 
 *Sized (2026-12-04, after part 3; operators landed in part 4) - what is left, by what it
 costs.* The compiler's own IL has 19,141 calls, 1,389 constructions, 7,701 binary
@@ -852,10 +865,13 @@ grep -c 'var [A-Za-z_0-9]*: ?' build/self.txt                         # 0
 - **A compile-time change**: not by the wall time of one build per side. Two layouts of
   the same source read 3,961 and 3,949 ms, and 4,079 and 3,918 (2026-12-05; two functions
   moved within one file, the same code), so a few per cent is placement, not work. Time
-  the phases: timers around `emitBodyAt`'s five (the extraction, the concat fusion, the
-  reference promotion, the pure-call reuse, the spelling) in both compilers, alternating
-  runs on one input. Their ratios hold where the machine is loaded; means do not - a
-  local model server doubles every number.
+  the stages instead - `--diagnostics time` prints the compile's stages, the emission's
+  steps and a body's stages (the lowering, the inference and the finishing on the syntax,
+  then the extraction, the concat fusion, the reference promotion, the pure-call reuse
+  and the spelling) - with both compilers on one input,
+  alternating runs; for a compiler from before the topic existed, the same timers patched
+  in. Their ratios hold where the machine is
+  loaded; means do not - a local model server doubles every number.
 - **Equivalence of a rewrite**: the same tree transpiled by two compilers, the decision
   traces compared as sets per file and reason - **with `--for-walk`**, and with the walk's
   own cases in mind - and the bench rows interleaved, both compilers, at the harness's flags

@@ -524,26 +524,36 @@ fun Emitter.ilFuseConcatUnit(unit: *IlUnit): Unit {
 // A body is emitted from its instruction list - the IL is the *only* codegen
 // (impl_specs/linear-il.md). One it cannot spell is an extractor bug, so it fails.
 fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, level: Int, measure: Bool): Unit {
+    diagStageStart()
     val unit: IlUnit = ilExtractUnit(info, body, file)
+    diagStageEnd(CompileStage.Extract)
     // The pass checks (`--verify-il`, src/linear/VerifyIl.kt): the form's own findings are
     // taken as extracted, and each pass answers for any it adds.
     var baseline: List<List<Str>> = List<List<Str>>()
     if (ilVerify()) {
         baseline = ilVerifyBaseline(*unit)
     }
+    diagStageStart()
     this.ilFuseConcatUnit(unit)
+    diagStageEnd(CompileStage.Fuse)
     if (ilVerify()) {
         ilVerifyStage(*unit, *baseline, "the concat fusion")
     }
+    diagStageStart()
     ilPromoteRefsUnit(unit, info.facts, *this.freshHandles)
+    diagStageEnd(CompileStage.Promote)
     if (ilVerify()) {
         ilVerifyStage(*unit, *baseline, "the reference promotion")
     }
+    diagStageStart()
     ilReuseUnit(unit, *this.pureCallees)
+    diagStageEnd(CompileStage.Reuse)
     if (ilVerify()) {
         ilVerifyStage(*unit, *baseline, "the pure-call reuse")
     }
+    diagStageStart()
     val emitted: IlText = this.emitIlBodyText(unit, level)
+    diagStageEnd(CompileStage.Emit)
     if (!emitted.ok) {
         val infoSymbolText: Str = info.symbol
         val emittedReasonText: Str = emitted.reason

@@ -96,7 +96,14 @@ it with the source.
 
 `--diagnostics <topics>` is the one flag for tracing the compiler through its stages: a
 comma-separated topic list - `driver`, `parse`, `gen`, `borrow`, `escape`, `sema`,
-`async`, `lowering`, `il`, `codegen`, or `all` - prints per-stage lines on stderr. The
+`async`, `lowering`, `il`, `codegen`, `time`, or `all` - prints per-stage lines on stderr.
+`time` prints one line at the end, in milliseconds: the compile's stages (reading and
+parsing, generators, the rewrites before the analysis, analysis, emission), the
+emission's steps (collection, tables, types, statics, prototypes, initializers, bodies,
+generators), a body's stages (lowering, type inference, finishing, then the IL's
+extraction, concat fusion, reference promotion, pure-call reuse, spelling) and what the
+body pass spends outside them. It is the way to time a compile-time change, since the whole
+build's wall time moves by a few per cent between two layouts of the same source. The
 `sema` topic names every rewrite (which `for` was span-converted, promoted,
 place-promoted, span-hoisted, walked or refused and why); `borrow`/`escape` bridge to
 what `--showBorrow`/`--showEscape` report; `lowering` prints each body's statement head
