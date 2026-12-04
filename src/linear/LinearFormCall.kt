@@ -439,7 +439,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         writesMask = ilWritesOf(calleeName, List<Int>(), this.out, target)
         if (recvSlot >= 0 && argNodes.size() == 1
             && (xmlKind(this.exprType(lhs)) == AstNodeCategory.TypeYield
-                || xmlKind(semPointeeOf(ilVarType(this.out, recvSlot))) == AstNodeCategory.TypeYield
+                || xmlKind(semPointee(ilVarType(this.out, recvSlot))) == AstNodeCategory.TypeYield
                 || (!xmlIsEmpty(this.fn.selfDecl)
                     && xmlKind(lhs) == AstNodeCategory.ExprName
                     && xmlAttr(lhs, AstNodeAttributeKind.Name) == "this"))

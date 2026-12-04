@@ -228,7 +228,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
         // `List<Int>`), and the declaration's own, so an extension declared on the alias
         // still matches once the receiver is resolved (`StrView.startsWith` against a
         // `Span<Char>`).
-        val recv: AstXmlNode = semResolveTypeAlias(semPointeeOf(receiverType), *this.fn.facts.types)
+        val recv: AstXmlNode = semResolveTypeAlias(semPointee(receiverType), *this.fn.facts.types)
         var matching: List<Int> = List<Int>()
         for (index in candidates) {
             val fact: *SemFnFact = *this.fn.facts.functions[index]
@@ -272,7 +272,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
             val pattern: AstXmlNode = semResolveTypeAlias(this.receiverPattern(fact), *this.fn.facts.types)
             var recvOk: Bool = !xmlIsEmpty(argType) && !xmlIsEmpty(pattern)
             if (recvOk) {
-                val recv: AstXmlNode = semResolveTypeAlias(semPointeeOf(argType), *this.fn.facts.types)
+                val recv: AstXmlNode = semResolveTypeAlias(semPointee(argType), *this.fn.facts.types)
                 recvOk = !xmlIsEmpty(recv) && semUnifyType(pattern, recv, fact.templateParams)
             }
             accepts = recvOk
@@ -320,7 +320,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
                 val pattern: AstXmlNode = semResolveTypeAlias(this.receiverPattern(fact), *this.fn.facts.types)
                 unify = !xmlIsEmpty(argType) && !xmlIsEmpty(pattern)
                 if (unify) {
-                    val recv: AstXmlNode = semResolveTypeAlias(semPointeeOf(argType), *this.fn.facts.types)
+                    val recv: AstXmlNode = semResolveTypeAlias(semPointee(argType), *this.fn.facts.types)
                     unify = !xmlIsEmpty(recv) && semUnifyType(pattern, recv, fact.templateParams)
                 }
             }
@@ -347,7 +347,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
                 // parameter's handle before unifying.
                 unify = semUnifyType(*paramType, argType, fact.templateParams)
                 if (!unify) {
-                    val paramPointee: AstXmlNode = semPointeeOf(paramType)
+                    val paramPointee: AstXmlNode = semPointee(paramType)
                     if (!xmlIsEmpty(paramPointee)) {
                         unify = semUnifyType(paramPointee, argType, fact.templateParams)
                     }
@@ -635,14 +635,14 @@ fun IlExtractor.convertArgument(
     if (xmlIsEmpty(actual)) {
         return this.operandOf(arg)
     }
-    val given: AstXmlNode = semPointeeOf(actual)
+    val given: AstXmlNode = semPointee(actual)
     if (xmlIsEmpty(given)) {
         return this.operandOf(arg)
     }
     val havePointer: Bool = xmlKind(actual) == AstNodeCategory.TypePointer
     val haveShared: Bool = !havePointer && ilIsHandleType(actual)
     val haveValue: Bool = !havePointer && !haveShared
-    val wanted: AstXmlNode = semPointeeOf(param)
+    val wanted: AstXmlNode = semPointee(param)
     if (xmlIsEmpty(wanted)) {
         return this.operandOf(arg)
     }

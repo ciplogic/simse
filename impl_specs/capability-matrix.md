@@ -6706,4 +6706,41 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `tryAdvance(self, out)` and eliminates the intermediate `self->current` copy, so no row
   moved; reverted per D1 ("measured before kept").
 
+- **One type oracle: `SemInfer.infer` (step 7 of `impl_specs/linear-form-plan.md`, two
+  commits).** Not one of the 17 expression kinds was typed by a single implementation: the
+  type pass, the checker and the emitter each carried the rules. **7a - the emitter.** The
+  plan's default was to delete the arms of `Emitter.inferType` as their counters reached
+  zero; every one still fired, so the frame answers instead: each slot node the
+  reconstructors build carries its `IlSlotType` stamp, and `inferType` is that stamp, then
+  `semTypeOfExpr` over the program's facts. The 17 arms, `functionReturn` and
+  `memberCallReturn` are deleted - on the compiler's tree 75,545 questions read the stamp
+  and 58,841 asked the oracle. Three goldens moved (`objects`, `type-alias-generic`,
+  `unions`, five hunks): the oracle substitutes a generic field's type and sees through a
+  generic alias, which the emitter's copy could not, so five more single-use temporaries
+  fold. **7b - the checker.** `exprType` and `iteratedType` name the kinds each question
+  asks about and delegate (`oracleType`: the checker's scopes as the oracle's frame,
+  flattened once per scope change). Eight helpers that were a second copy of the call,
+  member and literal rules went with them (314 lines), `unionArgType`'s literal arms, and
+  `semPointeeOf`, which was `semPointee` under another name (20 call sites). **Two things
+  the first cut taught.** A rule had lived only in the checker - a container's wrap,
+  `xs.iterValues()` as the machine over its span's element - because the checker asks
+  before `spanForAt` rewrites the receiver to a span; it is the oracle's now
+  (`semWrapElement`). And the facts the checker hands the oracle have to be the emitter's:
+  with no package on a function the machine it builds has no class to spell (the self-build
+  refused `ilDecideTypedFolds`), and a native extension has to be among the extensions.
+  *Equivalence* (`build/probes/sematrace.mjs`, the decision traces as sets): on the corpus
+  one case differs, `json-read` - two bindings in `modules/jsonnode` are now promoted to
+  a place (`node`, `text`: the oracle types an element the checker's own rules could not,
+  and the read-only proof passes), and three refusals name the gate that decides them; on
+  the tree the same two and two in `src/lex/Scanner.kt`. No `spanFor`, `promoteFor`,
+  `forWalk` or `hoistSpan` decision moved; the 42 goldens are byte-identical, and the 16
+  bench rows' C++ differs only in its path comments. *Numbers:* the compiler's own C++
+  112,127 to 110,730 lines (3.63 MB); the self-transpile 3,622 against 3,726 ms (min of
+  seven alternating runs), **+2.9%** - the checker's questions now go through overload
+  resolution; 6.2% before the frame was cached. Verified: `bun tools/iterate.js --full` -
+  **179/179**, then **179/179 with the walk and the verifier on**, and both fixed points;
+  the published bootstrap refreshed. One `task-lifetime` run under the 16-wide harness
+  printed another number once and never again (8 of 8 right on either compiler, then the
+  loop green twice); it is a timing-sensitive program, not this change.
+
 

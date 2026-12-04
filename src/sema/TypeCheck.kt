@@ -134,8 +134,8 @@ fun semArgumentReaches(
     if (tcTypeMentionsAny(param, scopeParams) || tcTypeMentionsAny(actual, scopeParams)) {
         return true
     }
-    val wanted: AstXmlNode = semPointeeOf(param)
-    val given: AstXmlNode = semPointeeOf(actual)
+    val wanted: AstXmlNode = semPointee(param)
+    val given: AstXmlNode = semPointee(actual)
     if (xmlIsEmpty(wanted) || xmlIsEmpty(given)) {
         return true
     }

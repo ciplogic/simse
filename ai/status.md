@@ -124,8 +124,13 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   directly instead of `self->current`) was built, verified (179/179), and measured on P-core
   interleaved benchmarks: no row moved (`particles` `0.995`, `push` `1.010`, `sum` `1.010`
   over 7 reps; MSVC already inlines `advance` into `tryAdvance`), so it was reverted per D1.
-- The single amalgamated translation unit is 3.67 MB of C++ (112,127 lines, measured
-  December 2026 after step 6; 4.07 MB and 118,039 lines the month before - and
+  Steps 7a and 7b are in: `SemInfer.infer` is the one type oracle. The emitter's copy of the
+  17 expression rules is gone (`Emitter.inferType` reads a slot's `IlSlotType` stamp, then
+  asks the oracle), and the checker's `exprType`/`iteratedType` only say which kinds they ask
+  about. A container's wrap (`xs.iterValues()`) is the oracle's rule now, where only the
+  checker had it; the self-transpile costs 2.9% more for it.
+- The single amalgamated translation unit is 3.63 MB of C++ (110,730 lines, measured
+  December 2026 after step 7; 4.07 MB and 118,039 lines the month before - and
   ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.

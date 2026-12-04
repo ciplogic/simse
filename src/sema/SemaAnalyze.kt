@@ -1205,7 +1205,7 @@ fun Analyzer.checkHandleArgument(callee: *Str, function: *AstXmlNode, index: Int
     if (xmlIsEmpty(actual) || xmlKind(actual) != AstNodeCategory.TypePointer) {
         return
     }
-    val pointee: AstXmlNode = semPointeeOf(param)
+    val pointee: AstXmlNode = semPointee(param)
     var pointeeText: Str = "T"
     if (!xmlIsEmpty(pointee)) {
         pointeeText = semaTypeText(pointee)

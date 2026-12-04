@@ -473,7 +473,7 @@ fun Emitter.operatorParamIsPointer(fn: *CgFn, argExpr: *AstXmlNode): Bool {
     ) {
         return false
     }
-    return semUnifyType(semPointeeOf(paramType), semPointeeOf(argType), xmlTypeParamNames(fn.decl))
+    return semUnifyType(semPointee(paramType), semPointee(argType), xmlTypeParamNames(fn.decl))
 }
 
 // Index into `nativeExtensions[name]` of a matching receiver, or -1.

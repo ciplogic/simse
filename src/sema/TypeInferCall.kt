@@ -36,7 +36,7 @@ fun semFnArgUnifies(fn: *SemFnFact, argTypes: List<AstXmlNode>): Bool {
             return false
         }
         if (!semUnifyType(*paramType, argType, *fn.templateParams)) {
-            val pointee: AstXmlNode = semPointeeOf(paramType)
+            val pointee: AstXmlNode = semPointee(paramType)
             if (xmlIsEmpty(pointee) || !semUnifyType(pointee, argType, *fn.templateParams)) {
                 return false
             }
@@ -439,6 +439,29 @@ fun SemInfer.operatorBinaryReturn(name: *Str, lhsExpr: *AstXmlNode, rhsExpr: *As
     return xmlEmptyNode()
 }
 
+// The element of the view a container iterates: `Str` holds `Char`, and `Span<T>`,
+// `List<T>` and `Array<T>` - the types a `for` borrows into a span (`spanConversion`) -
+// hold `T`. Empty for any other type: it declares no wrap. `outer` is the receiver's type
+// with its handles and aliases already resolved.
+fun semWrapElement(outer: AstXmlNode): AstXmlNode {
+    val kind: AstNodeCategory = xmlKind(outer)
+    if (kind != AstNodeCategory.TypeNamed && kind != AstNodeCategory.TypeGeneric) {
+        return xmlEmptyNode()
+    }
+    val name: Str = xmlAttr(outer, AstNodeAttributeKind.Name)
+    if (name == "Str") {
+        return semNamedType("Char")
+    }
+    if (name != "Span" && name != "List" && name != "Array") {
+        return xmlEmptyNode()
+    }
+    val args: List<AstXmlNode> = xmlChildren(outer, AstNodeKind.TypeArg)
+    if (args.size() == 1) {
+        return semReRole(args[0], AstNodeKind.Type)
+    }
+    return xmlEmptyNode()
+}
+
 fun SemInfer.memberReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): AstXmlNode {
     val receiverType: AstXmlNode = this.infer(xmlChildPtr(callee, AstNodeKind.Receiver))
     val recv: AstXmlNode = this.resolveAlias(semPointee(receiverType))
@@ -520,6 +543,22 @@ fun SemInfer.memberReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): Ast
         // is not spellable, so no function could take one.
         if (calleeText == "iterValues") {
             return receiverType
+        }
+    }
+    // A container's wrap (`impl_specs/for.md`): `xs.iterValues()` on a type a `for` borrows
+    // into a span is the machine over that view's element - the one iterator machine a
+    // program carries. No declaration says so (the checker rewrites the receiver to the
+    // view, `Analyzer.spanForAt`, and the type pass then meets `Span<T>.iterValues`), but
+    // the checker asks the question *before* that rewrite, so the rule is the oracle's
+    // (`semWrapElement`) and the checker reads it from here.
+    if (calleeText == "iterValues" || calleeText == "iter") {
+        val element: AstXmlNode = semWrapElement(recv)
+        if (!xmlIsEmpty(element)) {
+            if (calleeText == "iter") {
+                // `iter` hands out the element's *place*, so the machine yields `..*T`.
+                return semMachineOfElement(semPointerOf(element))
+            }
+            return semMachineOfElement(element)
         }
     }
     if (xmlKind(recv) == AstNodeCategory.TypeGeneric) {

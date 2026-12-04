@@ -56,7 +56,7 @@ fun Emitter.cgNeedsReadThrough(e: *AstXmlNode, expected: *AstXmlNode): Bool {
     if (xmlIsEmpty(have) || !ilIsHandleType(have)) {
         return false
     }
-    val pointee: AstXmlNode = semPointeeOf(have)
+    val pointee: AstXmlNode = semPointee(have)
     if (xmlIsEmpty(pointee)) {
         return false
     }

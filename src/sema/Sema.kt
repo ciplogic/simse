@@ -335,7 +335,17 @@ data class Analyzer(
 // The class a method body is analyzed inside, so `this.field` has a type: the `for` rewrite
 // resolves an iterated *field* (`this.functions`) like any other receiver. Empty outside a
 // data class's methods.
-    var classType: AstXmlNode
+    var classType: AstXmlNode,
+
+// The program facts the type oracle reads (`semTypeOfExpr`), built by `buildVisible` from
+// the same visible types and functions the checker resolves against - one per file, since
+// that is what `buildVisible` rebuilds (`impl_specs/linear-form-plan.md`, step 7).
+    var oracleFacts: SemFacts,
+
+// The checker's scopes flattened into the oracle's frame, kept between questions: rebuilt
+// only after a scope moved or a binding was declared (`oracleType`).
+    var oracleNames: Dictionary<Str, AstXmlNode>,
+    var oracleNamesStale: Bool
 ) {
 }
 
@@ -357,7 +367,10 @@ fun newAnalyzer(inputs: *List<SemaInput>): Analyzer {
         List<List<Str>>(),
         0,
         List<Str>(),
-        xmlEmptyNode()
+        xmlEmptyNode(),
+        semNewFacts(),
+        Dictionary<Str, AstXmlNode>(),
+        true
     )
 }
 

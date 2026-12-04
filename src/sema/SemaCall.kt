@@ -255,219 +255,6 @@ fun semaPacksCall(overload: *AstXmlNode, argCount: Int): Bool {
     return semIsPackTarget(xmlChildPtr(params[params.size() - 1], AstNodeKind.Type))
 }
 
-// The declared return type of a plain call `f(args)`: the arity-matching overload's,
-// with the type parameters bound - explicitly from the callee's type arguments when it
-// names some (`optOf<Int>(...)`), otherwise shallowly from the arguments' own types
-// (`listOf(xs)` binds `T` to the element - and so does a trailing pack, `listOf(a, b)`,
-// from its elements). A type parameter nothing bound answers empty, exactly what the
-// checker saw before calls resolved.
-fun Analyzer.semaPlainCallReturn(call: *AstXmlNode): AstXmlNode {
-    val callee: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
-    val generic: Bool = xmlKind(callee) == AstNodeCategory.ExprGenericName
-    if (xmlKind(callee) != AstNodeCategory.ExprName && !generic) {
-        return xmlEmptyNode()
-    }
-    val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-    if (this.lookupValue(name).hasValue()) {
-        return xmlEmptyNode() // shadowed by a local/param: not a function call
-    }
-    val overloads: *List<AstXmlNode> = this.functions.getPtr(name)
-    if (overloads == null) {
-        return xmlEmptyNode()
-    }
-    val argCount: Int = xmlCount(call, AstNodeKind.Arg)
-    var typeArgCount: Int = 0
-    if (generic) {
-        typeArgCount = xmlCount(callee, AstNodeKind.TypeArg)
-    }
-    val args: List<AstXmlNode> = xmlChildren(call, AstNodeKind.Arg)
-    // Every arity match, before any one is chosen: a name several packages declare with
-    // the same parameter count (`xmlIntAttr` over `*AstXmlNode` and over `*XmlNode`) is
-    // resolved by the arguments' own types - the same rule the IL's call resolution
-    // applies (`LinearFormExpr.callTarget`) - so the type the checker reports is the type
-    // of the declaration the emitted call names. No unique unifier answers empty, exactly
-    // what an unresolved call answered before.
-    var matched: List<AstXmlNode> = List<AstXmlNode>()
-    for (*overload in overloads) {
-        if (generic && xmlCount(overload, AstNodeKind.TypeParam) != typeArgCount) {
-            continue
-        }
-        if (xmlCount(overload, AstNodeKind.Param) == argCount) {
-            matched.append(overload)
-        }
-    }
-    // A trailing pack (`listOf("a", "b")`) is a candidate only when no exact-arity
-    // overload exists - the resolution rule `callTarget` applies - and its candidates
-    // answer in declaration order, with no disambiguation: their argument and parameter
-    // counts differ, so a per-position unifier has nothing to compare.
-    var packed: Bool = false
-    if (matched.size() == 0 && !generic) {
-        for (*overload in overloads) {
-            if (semaPacksCall(overload, argCount)) {
-                matched.append(overload)
-                packed = true
-            }
-        }
-    }
-    if (matched.size() > 1 && !packed) {
-        var unified: List<AstXmlNode> = List<AstXmlNode>()
-        for (*overload in matched) {
-            if (this.semaOverloadUnifies(overload, args, argCount)) {
-                unified.append(overload)
-            }
-        }
-        // Only a *unique* proven unifier overrides the first match: *none* means the
-        // arguments' own types are unknown here, and the first match stays - the answer
-        // the C++ compiler re-checks when it deduces what the call feeds. *Several*
-        // unifiers are typeable exactly when every one answers the same type (the rule
-        // `functionReturn` applies): two declarations of one signature - a
-        // `@SmGen("kt")` bodyless declaration beside the generated implementation -
-        // name the same shape, while `xmlSkipMisc`'s cursor-`Res`/parser-`Unit` pair
-        // does not.
-        if (unified.size() == 1) {
-            matched = unified
-        } else if (unified.size() > 1) {
-            var agreed: AstXmlNode = xmlEmptyNode()
-            var all: Bool = true
-            for (*overload in unified) {
-                val answer: AstXmlNode = this.semaOverloadReturnType(overload, generic, callee, argCount, args)
-                if (xmlIsEmpty(answer)) {
-                    all = false
-                    break
-                }
-                if (xmlIsEmpty(agreed)) {
-                    agreed = answer
-                } else if (semaTypeText(agreed) != semaTypeText(answer)) {
-                    all = false
-                    break
-                }
-            }
-            if (all && !xmlIsEmpty(agreed)) {
-                return agreed
-            }
-            return xmlEmptyNode()
-        }
-    }
-    if (matched.size() > 0) {
-        // The first match decides, the resolution's own rule.
-        return this.semaOverloadReturnType(matched[0], generic, callee, argCount, args)
-    }
-    return xmlEmptyNode()
-}
-
-// One overload's answer for `semaPlainCallReturn`: its declared return with the type
-// parameters bound - explicitly from the callee's type arguments, otherwise shallowly
-// from the arguments' own types. Empty when a parameter stays unbound.
-fun Analyzer.semaOverloadReturnType(
-    overload: *AstXmlNode, generic: Bool, callee: *AstXmlNode, argCount: Int, args: List<AstXmlNode>
-): AstXmlNode {
-    val typeParams: List<Str> = xmlTypeParamNames(overload)
-    var bindings: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-    if (generic) {
-        val typeArgs: List<AstXmlNode> = xmlChildren(callee, AstNodeKind.TypeArg)
-        var t: Int = 0
-        while (t < typeParams.size() && t < typeArgs.size()) {
-            bindings.insert(typeParams[t], typeArgs[t])
-            t++
-        }
-    } else if (typeParams.size() > 0) {
-        // Infer from the arguments: a parameter whose type names a type parameter
-        // binds it to the argument's type, when the argument's type is known.
-        val declParams: List<AstXmlNode> = xmlChildren(overload, AstNodeKind.Param)
-        // A trailing pack's arguments from the last parameter's position on are the
-        // elements of the list that parameter takes; their common type binds the list's
-        // element parameter - the rule the type pass applies (`semBindCallArgs`). The
-        // loop below then pairs only the leading arguments with their parameters.
-        if (semaPacksCall(overload, argCount) && argCount > declParams.size()) {
-            var element: AstXmlNode = xmlEmptyNode()
-            var agree: Bool = true
-            var e: Int = declParams.size() - 1
-            while (e < argCount) {
-                val one: AstXmlNode = this.unionArgType(args[e])
-                if (xmlIsEmpty(one)
-                    || (!xmlIsEmpty(element) && semaTypeText(element) != semaTypeText(one))
-                ) {
-                    agree = false
-                    break
-                }
-                element = one
-                e++
-            }
-            if (agree) {
-                val listType: AstXmlNode = semPointee(xmlChild(declParams[declParams.size() - 1], AstNodeKind.Type))
-                semBindTypes(xmlChild(listType, AstNodeKind.TypeArg), element, typeParams, bindings)
-            }
-        }
-        var a: Int = 0
-        while (a < argCount && a < declParams.size()) {
-            val paramType: *AstXmlNode = xmlChildPtr(declParams[a], AstNodeKind.Type)
-            val argType: AstXmlNode = this.unionArgType(args[a])
-            if (!xmlIsEmpty(argType)) {
-                semBindTypes(paramType, argType, typeParams, bindings)
-            }
-            a++
-        }
-    }
-    val ret: AstXmlNode = semSubstitute(xmlChildPtr(overload, AstNodeKind.ReturnType), bindings, typeParams)
-    if (xmlIsEmpty(ret)) {
-        return xmlEmptyNode() // Unit: absence, like every unresolved type here
-    }
-    if (!semTypeParamsAllBound(ret, typeParams, bindings)) {
-        return xmlEmptyNode()
-    }
-    return ret
-}
-
-// Whether every argument's type unifies with `overload`'s parameter at its position (a
-// pointer parameter accepts an argument of its pointee - the borrow conversion the call
-// applies): the test that picks one declaration among several of the same arity, the rule
-// the IL's call resolution already applies. An argument whose type the rules cannot name
-// disqualifies the overload rather than proving it, so an unknown never picks a winner.
-fun Analyzer.semaOverloadUnifies(overload: *AstXmlNode, args: List<AstXmlNode>, argCount: Int): Bool {
-    val params: List<AstXmlNode> = xmlChildren(overload, AstNodeKind.Param)
-    val typeParams: List<Str> = xmlTypeParamNames(overload)
-    var a: Int = 0
-    while (a < argCount && a < params.size()) {
-        val paramType: *AstXmlNode = xmlChildPtr(params[a], AstNodeKind.Type)
-        if (xmlIsEmpty(paramType)) {
-            return false
-        }
-        val argType: AstXmlNode = this.unionArgType(args[a])
-        if (xmlIsEmpty(argType)) {
-            return false
-        }
-        if (!semUnifyType(*paramType, argType, *typeParams)) {
-            val paramPointee: AstXmlNode = semPointeeOf(paramType)
-            if (xmlIsEmpty(paramPointee) || !semUnifyType(paramPointee, argType, *typeParams)) {
-                return false
-            }
-        }
-        a++
-    }
-    return true
-}
-
-// Whether every type parameter `ret` mentions is bound: a `List<T>` with a `T` nothing
-// bound is not a type the caller can name.
-fun semTypeParamsAllBound(ret: *AstXmlNode, typeParams: *List<Str>, bindings: *Dictionary<Str, AstXmlNode>): Bool {
-    if (xmlIsEmpty(ret)) {
-        return true
-    }
-    val kind: AstNodeCategory = xmlKind(ret)
-    if (kind == AstNodeCategory.TypeNamed || kind == AstNodeCategory.TypeGeneric) {
-        val name: Str = xmlAttr(ret, AstNodeAttributeKind.Name)
-        if (xmlIsTypeParam(name, typeParams) && !bindings.has(name)) {
-            return false
-        }
-    }
-    for (*child in ret.Children) {
-        if (!semTypeParamsAllBound(child, typeParams, bindings)) {
-            return false
-        }
-    }
-    return true
-}
-
 // A `union class` construction (`specs/declarations.md`): at most one value, chosen by its
 // type, because only one arm can be live. Zero arguments construct `None`; one argument
 // must match a field's type - the call is then routed through that field's generated
@@ -537,20 +324,12 @@ fun Analyzer.checkUnionConstruction(
 // to read.
 fun Analyzer.unionArgType(arg: *AstXmlNode): AstXmlNode {
     val kind: AstNodeCategory = xmlKind(arg)
-    if (kind == AstNodeCategory.ExprIntLit) {
-        if (semIsInt64Literal(xmlAttr(arg, AstNodeAttributeKind.Text))) {
-            return semNamedType("Int64")
-        }
-        return semNamedType("Int")
-    }
-    if (kind == AstNodeCategory.ExprFloatLit) {
-        return semNamedType("Float64")
-    }
-    if (kind == AstNodeCategory.ExprBoolLit) {
-        return semNamedType("Bool")
-    }
-    if (kind == AstNodeCategory.ExprStrLit) {
-        return semNamedType("Str")
+    // A literal is the oracle's rule (a wide integer is an `Int64`, ...): asked here
+    // because `exprType` does not take the numeric and boolean kinds.
+    if (kind == AstNodeCategory.ExprIntLit || kind == AstNodeCategory.ExprFloatLit
+        || kind == AstNodeCategory.ExprBoolLit || kind == AstNodeCategory.ExprStrLit
+    ) {
+        return this.oracleType(arg)
     }
     if (kind == AstNodeCategory.ExprCall) {
         // A scalar conversion names its result: `Int64(x)` is an Int64 whatever `x`
@@ -629,114 +408,64 @@ fun semaSameType(a: *AstXmlNode, b: *AstXmlNode): Bool {
 
 // The receiver's type when the checker tracks it (a local/parameter, a literal, a field
 // read, a member call, or the machine a wrap builds); empty when unknown.
+//
+// Which expression kinds the checker asks about is its own question; no rule for a kind
+// lives here. Each is typed by the one oracle, `SemInfer.infer` (`oracleType`,
+// impl_specs/linear-form-plan.md, step 7), against the checker's own scopes.
 fun Analyzer.exprType(expr: *AstXmlNode): AstXmlNode {
-    if (xmlKind(expr) == AstNodeCategory.ExprName) {
-        val binding: Opt<ValueBinding> = this.lookupValue(xmlAttr(expr, AstNodeAttributeKind.Name))
-        if (binding.hasValue()) {
-            return binding.value().type
-        }
-        return xmlEmptyNode()
-    }
-    // A literal's type is its spelling; an unannotated `val s = "x"` is a `Str`, and the
-    // `for` rewrite needs it to see the string through `spanOfStr`.
-    if (xmlKind(expr) == AstNodeCategory.ExprStrLit) {
-        return semNamedType("Str")
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprCharLit) {
-        return semNamedType("Char")
-    }
-    // `*x` is the address of a value and the read-through of a pointer (`specs/memory-model.md`),
-    // so the operand's type decides which: through a handle it is the pointee, otherwise a
-    // pointer to the value. The checker needs it to type a `*p` argument (`checkProtocolCall`).
-    if (xmlKind(expr) == AstNodeCategory.ExprDeref) {
-        val operand: *AstXmlNode = xmlChildPtr(expr, AstNodeKind.Operand)
-        val inner: AstXmlNode = this.exprType(operand)
-        if (xmlIsEmpty(inner)) {
-            return xmlEmptyNode()
-        }
-        if (semaIsHandleType(inner)) {
-            return semPointeeOf(inner)
-        }
-        return semPointerOf(inner)
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprRef) {
-        val operand: *AstXmlNode = xmlChildPtr(expr, AstNodeKind.Operand)
-        val inner: AstXmlNode = this.exprType(operand)
-        if (xmlIsEmpty(inner)) {
-            return xmlEmptyNode()
-        }
-        return semReferenceOf(inner)
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprMember) {
-        // A field read (`this.functions`, `box.items`) or a machine's element
-        // (`_sm_for1.current`): the base carries the type both are read through.
-        val base: AstXmlNode = this.exprType(xmlChildPtr(expr, AstNodeKind.Receiver))
-        if (xmlIsEmpty(base)) {
-            return xmlEmptyNode()
-        }
-        val member: Str = xmlAttr(expr, AstNodeAttributeKind.Name)
-        if (xmlKind(base) == AstNodeCategory.TypeYield && member == "current") {
-            return this.semaYieldElement(base)
-        }
-        return this.semaFieldType(base, member)
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprCall) {
-        val callee: *AstXmlNode = xmlChildPtr(expr, AstNodeKind.Callee)
-        if (xmlKind(callee) == AstNodeCategory.ExprGenericName) {
-            var built: AstXmlNode = AstXmlNode(
-                AstNodeKind.Type,
-                AstNodeCategory.TypeGeneric,
-                List<AstNodeAttribute>(),
-                Array<AstXmlNode>()
-            )
-            built.attributes.append(
-                AstNodeAttribute(
-                    AstNodeAttributeKind.Name,
-                    xmlAttr(callee, AstNodeAttributeKind.Name)
-                )
-            )
-            val args: List<AstXmlNode> = xmlChildren(callee, AstNodeKind.TypeArg)
-            xmlAddChildren(built, args)
-            return built
-        }
-        if (xmlKind(callee) == AstNodeCategory.ExprMember) {
-            // A member call (`xs.toArray()`, `c.iter()`): the declared extension's return
-            // type, or the machine a wrap builds. Naming the wrap's machine is what lets a
-            // loop variable (`_sm_forN.current`) and every field read through it carry the
-            // element type - the chain the `for` rewrite follows.
-            return this.semaMemberCall(expr)
-        }
-        if (xmlKind(callee) == AstNodeCategory.ExprName) {
-            // A construction (`Rack(...)`) builds a value of the name it calls.
-            val builtName: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-            if (this.types.has(builtName)) {
-                return semNamedType(builtName)
-            }
-            // A plain call answers the arity-matching overload's declared return type,
-            // type parameters bound - what a union construction's arm match and a `for`
-            // over a call's result both need (`Xml.descendants(name)` used to be a type
-            // the checker could not see through).
-            return this.semaPlainCallReturn(expr)
-        }
-        return xmlEmptyNode()
+    val kind: AstNodeCategory = xmlKind(expr)
+    if (kind == AstNodeCategory.ExprName
+        || kind == AstNodeCategory.ExprStrLit
+        || kind == AstNodeCategory.ExprCharLit
+        || kind == AstNodeCategory.ExprDeref
+        || kind == AstNodeCategory.ExprRef
+        || kind == AstNodeCategory.ExprMember
+        || kind == AstNodeCategory.ExprCall
+    ) {
+        return this.oracleType(expr)
     }
     return xmlEmptyNode()
 }
 
-// The declared type of the field `member` on a base of type `base`, when both are known.
-// The field may be inherited: the walk follows the base chain, so a derived value reads a
-// base's field like its own.
-fun Analyzer.semaFieldType(base: AstXmlNode, member: Str): AstXmlNode {
-    val outer: AstXmlNode = this.semaReceiverOuter(base)
-    val kind: AstNodeCategory = xmlKind(outer)
-    if (kind != AstNodeCategory.TypeNamed && kind != AstNodeCategory.TypeGeneric) {
-        return xmlEmptyNode()
+// One expression's type from the single oracle (`semTypeOfExpr`): the checker's scopes,
+// outermost first so an inner binding wins, are its frame - `this` included, as the
+// binding the checker declared for it. The frame is flattened once per scope change, not
+// per question (`oracleNames`). The facts are the file's (`buildOracleFacts`).
+fun Analyzer.oracleType(expr: *AstXmlNode): AstXmlNode {
+    if (this.oracleNamesStale) {
+        this.oracleNames = Dictionary<Str, AstXmlNode>()
+        var i: Int = 0
+        while (i < this.scopes.size()) {
+            val scope: *Dictionary<Str, ValueBinding> = *this.scopes[i]
+            val keys: List<Str> = scope.keys()
+            for (key in keys) {
+                val bound: Opt<ValueBinding> = scope.get(key)
+                if (bound.hasValue()) {
+                    this.oracleNames.insert(key, bound.value().type)
+                }
+            }
+            i++
+        }
+        this.oracleNamesStale = false
     }
-    val decl: *AstXmlNode = this.types.getPtr(xmlAttr(outer, AstNodeAttributeKind.Name))
-    if (decl == null || decl.name != AstNodeKind.DataClass) {
-        return xmlEmptyNode()
+    // `this`: the binding's type where the checker gave it one.
+    var selfType: AstXmlNode = xmlEmptyNode()
+    val thisBinding: Opt<ValueBinding> = this.lookupValue("this")
+    if (thisBinding.hasValue()) {
+        selfType = thisBinding.value().type
     }
-    return xmlChild(semFindField(*this.types, *decl, member), AstNodeKind.Type)
+    // The type parameters in scope (the class's, the function's).
+    var typeParams: List<Str> = List<Str>()
+    for (*typeScope in this.typeScopes) {
+        for (visible in *typeScope) {
+            typeParams.append(visible)
+        }
+    }
+    val ctx: SemBody = SemBody(
+        xmlEmptyNode(), typeParams, selfType, xmlEmptyNode(),
+        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
+    )
+    return semTypeOfExpr(expr, *this.oracleFacts, *ctx, *this.oracleNames)
 }
 
 // The element a machine hands out: the `Inner` of its `..T`, as a value type.
@@ -746,29 +475,6 @@ fun Analyzer.semaYieldElement(machine: AstXmlNode): AstXmlNode {
         return xmlEmptyNode()
     }
     return semReRole(inner, AstNodeKind.Type)
-}
-
-// The element a container's span iterates, or empty when the container has no span view:
-// `List<T>`/`Array<T>`/`Span<T>` hold `T`, `Str` holds `Char` (`spanConversion`). A `StrView`
-// is `Span<Char>` through its alias, so it lands on the `Span` arm.
-fun Analyzer.semaSpanElement(containerType: AstXmlNode): AstXmlNode {
-    val outer: AstXmlNode = this.semaReceiverOuter(containerType)
-    val kind: AstNodeCategory = xmlKind(outer)
-    if (kind != AstNodeCategory.TypeNamed && kind != AstNodeCategory.TypeGeneric) {
-        return xmlEmptyNode()
-    }
-    val name: Str = xmlAttr(outer, AstNodeAttributeKind.Name)
-    if (name == "Str") {
-        return semNamedType("Char")
-    }
-    if (name != "Span" && this.spanConversion(containerType) == "") {
-        return xmlEmptyNode()
-    }
-    val args: List<AstXmlNode> = xmlChildren(outer, AstNodeKind.TypeArg)
-    if (args.size() == 1) {
-        return semReRole(args[0], AstNodeKind.Type)
-    }
-    return xmlEmptyNode()
 }
 
 // The receiver a function declares, whichever spelling: the `fun T.f()` receiver child, or
@@ -781,59 +487,6 @@ fun semaReceiverPattern(fn: *AstXmlNode): AstXmlNode {
     return semExtensionReceiver(fn)
 }
 
-// The result type of a member call (`recv.name(...)`), when the receiver's type and the
-// declaration are known: the declared function's return type with the receiver's type
-// parameters substituted. A wrap (`iterValues`/`iter`) answers with the machine it builds:
-// the container's element through its span, a machine itself (identity), or the declared wrap.
-// Empty when the checker cannot name it; the rewrite stays silent then.
-fun Analyzer.semaMemberCall(call: *AstXmlNode): AstXmlNode {
-    val callee: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
-    if (xmlKind(callee) != AstNodeCategory.ExprMember) {
-        return xmlEmptyNode()
-    }
-    val receiverType: AstXmlNode = this.iteratedType(xmlChildPtr(callee, AstNodeKind.Receiver))
-    if (xmlIsEmpty(receiverType)) {
-        return xmlEmptyNode()
-    }
-    val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-    if (name == "iterValues" || name == "iter") {
-        if (xmlKind(receiverType) == AstNodeCategory.TypeYield) {
-            return receiverType
-        }
-        val element: AstXmlNode = this.semaSpanElement(receiverType)
-        if (!xmlIsEmpty(element)) {
-            // `iter` hands out the element's *place*, so the machine yields `..*T`.
-            if (name == "iter") {
-                return semMachineOfElement(semPointerOf(element))
-            }
-            return semMachineOfElement(element)
-        }
-    }
-    val overloads: *List<AstXmlNode> = this.functions.getPtr(name)
-    if (overloads == null) {
-        return xmlEmptyNode()
-    }
-    for (*candidate in overloads) {
-        val pattern: AstXmlNode = semaReceiverPattern(candidate)
-        if (xmlIsEmpty(pattern)) {
-            continue
-        }
-        val params: List<Str> = xmlTypeParamNames(candidate)
-        if (!this.semaReceiverNameMatches(pattern, receiverType, params)) {
-            continue
-        }
-        var bindings: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-        if (!semBindTypes(pattern, receiverType, params, bindings)) {
-            continue
-        }
-        val ret: AstXmlNode = semSubstitute(xmlChildPtr(candidate, AstNodeKind.ReturnType), bindings, params)
-        if (!xmlIsEmpty(ret)) {
-            return ret
-        }
-    }
-    return xmlEmptyNode()
-}
-
 // A `..element` node for the checker's own bindings. The C++ class is named by
 // `semMachineType` at the call site; the checker only needs the element type.
 fun semMachineOfElement(element: AstXmlNode): AstXmlNode {
@@ -841,15 +494,6 @@ fun semMachineOfElement(element: AstXmlNode): AstXmlNode {
         AstNodeKind.Type, AstNodeCategory.TypeYield, List<AstNodeAttribute>(), Array<AstXmlNode>()
     )
     xmlAddChild(node, semReRole(element, AstNodeKind.Inner))
-    return node
-}
-
-// A `&pointee` node for the checker's own bindings (`&x` boxes a copy).
-fun semReferenceOf(pointee: AstXmlNode): AstXmlNode {
-    var node: AstXmlNode = AstXmlNode(
-        AstNodeKind.Type, AstNodeCategory.TypeReference, List<AstNodeAttribute>(), Array<AstXmlNode>()
-    )
-    xmlAddChild(node, semReRole(pointee, AstNodeKind.Inner))
     return node
 }
 
@@ -1200,7 +844,7 @@ fun Analyzer.forWalkAt(container: *AstXmlNode, stmts: *List<AstXmlNode>, index: 
     }
 
     // The element the walk hands out, from the machine the wrap builds - `E`.
-    val machine: AstXmlNode = this.semaMemberCall(init)
+    val machine: AstXmlNode = this.oracleType(init)
     if (xmlKind(machine) != AstNodeCategory.TypeYield) {
         return this.semaWalkRefuse("machine-type-unknown", machineName, machineDecl)
     }
@@ -1825,117 +1469,28 @@ fun Analyzer.semaReceiverNameMatches(pattern: *AstXmlNode, actual: *AstXmlNode, 
     return false
 }
 
-// The type a `for` iterates, for the shapes the checker can name: a tracked binding (with
-// `this`), a literal written in the header (`0 until n`, `for (ch in "abc")`), a field read
-// (`this.functions`, `box.items`), an indexed element (`lists[0]`), a member call
-// (`xs.toArray()`), a type construction, or a declared function's return type. Unknown
+// The type of what a `for` iterates: a name, a handle read through explicitly, a literal,
+// a field read (`this.functions`, `box.items`), an indexed element (`lists[0]`), a member
+// call (`xs.toArray()`), a type construction, or a declared function's return type. Unknown
 // stays silent.
+//
+// Like `exprType`, the kinds are the checker's question and the answer is the oracle's:
+// the literal, index and plain-call kinds are the ones this question adds
+// (`impl_specs/linear-form-plan.md`, step 7).
 fun Analyzer.iteratedType(expr: *AstXmlNode): AstXmlNode {
-    if (xmlKind(expr) == AstNodeCategory.ExprName) {
-        return this.exprType(expr)
+    val kind: AstNodeCategory = xmlKind(expr)
+    if (kind == AstNodeCategory.ExprName
+        || kind == AstNodeCategory.ExprDeref
+        || kind == AstNodeCategory.ExprRef
+        || kind == AstNodeCategory.ExprIntLit
+        || kind == AstNodeCategory.ExprStrLit
+        || kind == AstNodeCategory.ExprMember
+        || kind == AstNodeCategory.ExprIndex
+        || kind == AstNodeCategory.ExprCall
+    ) {
+        return this.oracleType(expr)
     }
-    // A handle read through explicitly (`(*p).split(",")` - the one spelling the `ExprName`
-    // arm above does not cover): the pointee is what is iterated, and `exprType`'s own
-    // deref/ref arms state that rule. Without this arm the `for` machinery's inference
-    // (`spanForAt`, `checkForIterable`, `promoteForAt`) saw no type, silently skipped the
-    // span rewrite *and* the not-iterable diagnostic, and the emitted machine stayed a
-    // member `iterValues()` the C++ cannot compile - a transpile-clean miscompile
-    // (`stress/for-deref-receiver` pins it).
-    if (xmlKind(expr) == AstNodeCategory.ExprDeref || xmlKind(expr) == AstNodeCategory.ExprRef) {
-        return this.exprType(expr)
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprIntLit) {
-        // A literal receiver (`0 until n` is `0.until(n)`, the parser's sugar for the range
-        // extension): its type is its spelling, the `unionArgType` convention.
-        if (semIsInt64Literal(xmlAttr(expr, AstNodeAttributeKind.Text))) {
-            return semNamedType("Int64")
-        }
-        return semNamedType("Int")
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprStrLit) {
-        // A string literal receiver (`for (ch in "abc")`): its type is its spelling, the
-        // `ExprIntLit` arm's rule. Without this arm the span rewrite silently skipped, and
-        // the emitted machine stayed a member `iterValues()` on a literal whose out slot
-        // no rule could type - `internal: the slot '_sm_item1' has neither a type nor an
-        // initializer`, on a program nothing is wrong with (`stress/for-string-literal`).
-        return semNamedType("Str")
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprMember) {
-        // A field read: the field's declared type, reached through the base's.
-        val base: AstXmlNode = this.iteratedType(xmlChildPtr(expr, AstNodeKind.Receiver))
-        return this.semaFieldType(base, xmlAttr(expr, AstNodeAttributeKind.Name))
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprIndex) {
-        // The element of the indexed container (`lists[0]` is what `lists` holds).
-        val base: AstXmlNode = this.iteratedType(xmlChildPtr(expr, AstNodeKind.Receiver))
-        val outer: AstXmlNode = this.semaReceiverOuter(base)
-        if (xmlKind(outer) == AstNodeCategory.TypeGeneric) {
-            val args: List<AstXmlNode> = xmlChildren(outer, AstNodeKind.TypeArg)
-            if (args.size() == 1) {
-                return args[0]
-            }
-        }
-        return xmlEmptyNode()
-    }
-    if (xmlKind(expr) != AstNodeCategory.ExprCall) {
-        return xmlEmptyNode()
-    }
-    val callee: *AstXmlNode = xmlChildPtr(expr, AstNodeKind.Callee)
-    if (xmlKind(callee) == AstNodeCategory.ExprMember) {
-        // A member call (`xs.toArray()`, `words.keys()`): the declared return type,
-        // resolved through the receiver (`exprType`).
-        return this.exprType(expr)
-    }
-    var name: Str = ""
-    if (xmlKind(callee) == AstNodeCategory.ExprGenericName) {
-        name = xmlAttr(callee, AstNodeAttributeKind.Name)
-        // `List<Int>()` builds a value of the name it calls; `f<Int>(x)` calls f.
-        if (this.types.has(name)) {
-            return this.exprType(expr)
-        }
-    } else if (xmlKind(callee) == AstNodeCategory.ExprName) {
-        name = xmlAttr(callee, AstNodeAttributeKind.Name)
-    } else {
-        return xmlEmptyNode()
-    }
-    val overloads: *List<AstXmlNode> = this.functions.getPtr(name)
-    if (overloads == null) {
-        return xmlEmptyNode()
-    }
-    var known: AstXmlNode = xmlEmptyNode()
-    for (*overload in overloads) {
-        val declared: *AstXmlNode = xmlChildPtr(overload, AstNodeKind.ReturnType)
-        if (!xmlIsEmpty(declared)) {
-            if (xmlKind(declared) == AstNodeCategory.TypeYield) {
-                return declared
-            }
-            if (xmlIsEmpty(known)) {
-                known = declared
-            }
-        }
-        // A generic callee's declared return names its own type parameters (`spanOf(xs)`
-        // is `Span<T>` until the call's arguments bind them): bind from the argument
-        // types and substitute, the way call inference answers a call's type. Without it
-        // the machine a `for` builds over the span carries the raw `T`, and the element -
-        // with it the promotion's deep-element test - reads as the parameter.
-        val params: List<Str> = xmlTypeParamNames(*overload)
-        if (params.size() == 0 || xmlIsEmpty(declared)) {
-            continue
-        }
-        var argTypes: List<AstXmlNode> = List<AstXmlNode>()
-        for (*arg in xmlChildren(expr, AstNodeKind.Arg)) {
-            argTypes.append(this.exprType(arg))
-        }
-        var bindings: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-        semBindCallArgs(*overload, xmlEmptyNode(), *argTypes, *params, *bindings)
-        if (bindings.size() > 0) {
-            val substituted: AstXmlNode = semSubstitute(declared, *bindings, *params)
-            if (!xmlIsEmpty(substituted)) {
-                return substituted
-            }
-        }
-    }
-    return known
+    return xmlEmptyNode()
 }
 
 // Reports an arity mismatch only when a receiver-compatible extension exists but no
@@ -2359,12 +1914,11 @@ fun Analyzer.semaSpanBinding(
     var init: AstXmlNode = semaSpanBuffer(root, conversion, line, column, "")
     var spanType: AstXmlNode = this.exprType(*init)
     if (xmlIsEmpty(spanType)) {
-        // A value-rooted conversion (`spanOf(vals)` over a `List<Int>` name) does not
-        // unify its `T` through the inferred borrow for `exprType`'s plain-call return;
-        // the span's own element answer names the type directly (`Span<E>`, `E` the
-        // container's - a raw type parameter inside a generic body is in scope where the
-        // binding lives).
-        val element: AstXmlNode = this.semaSpanElement(rootType)
+        // The oracle binds a value-rooted conversion's `T` from its argument, so this is
+        // the rare shape it cannot name; the span's own element answer names the type
+        // directly (`Span<E>`, `E` the container's - a raw type parameter inside a generic
+        // body is in scope where the binding lives).
+        val element: AstXmlNode = semWrapElement(this.semaReceiverOuter(rootType))
         if (!xmlIsEmpty(element)) {
             var genericAttrs: List<AstNodeAttribute> = semaWalkPos(line, column)
             genericAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, "Span"))

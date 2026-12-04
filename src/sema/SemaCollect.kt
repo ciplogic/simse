@@ -607,6 +607,7 @@ fun Analyzer.validateImports(module: *AstXmlNode): Unit {
 fun Analyzer.buildVisible(module: *AstXmlNode): Unit {
     this.types = Dictionary<Str, AstXmlNode>()
     this.functions = Dictionary<Str, List<AstXmlNode>>()
+    var fnPackages: Dictionary<Str, List<Str>> = Dictionary<Str, List<Str>>()
     var packages: List<Str> = List<Str>()
     packages.append(this.packageOf(module))
     val imports: List<AstXmlNode> = xmlChildren(module, AstNodeKind.Import)
@@ -633,6 +634,16 @@ fun Analyzer.buildVisible(module: *AstXmlNode): Unit {
                     }
                     if (xmlKind(decl) == AstNodeCategory.Function) {
                         this.appendVisibleFunction(name, decl)
+                        // Its package, beside the overload it was appended as: a machine's
+                        // class is qualified by the package of the function that builds it.
+                        val pkgs: *List<Str> = fnPackages.getPtr(name)
+                        if (pkgs != null) {
+                            pkgs.append(pkg)
+                        } else {
+                            var withPkg: List<Str> = List<Str>()
+                            withPkg.append(pkg)
+                            fnPackages.insert(name, withPkg)
+                        }
                     } else if (xmlKind(decl) == AstNodeCategory.Var) {
                         this.declareValue(
                             name, xmlAttr(decl, AstNodeAttributeKind.IsVar) == "true", true,
@@ -645,14 +656,84 @@ fun Analyzer.buildVisible(module: *AstXmlNode): Unit {
             }
         }
     }
+    // The oracle's facts, from the tables just built (a file's statics are scope values
+    // above, so `oracleType` reads them from the scopes and `SemFacts.statics` stays empty).
+    this.oracleFacts = this.buildOracleFacts(*fnPackages)
+}
+
+// The one type oracle's view of what this file can see (`semTypeOfExpr`): its visible types
+// (enums marked as such) and functions, in the checker's own resolution order.
+// `fnPackages` names each overload's package, beside `functions`' own lists.
+fun Analyzer.buildOracleFacts(fnPackages: *Dictionary<Str, List<Str>>): SemFacts {
+    val facts: SemFacts = semNewFacts()
+    val typeNames: List<Str> = this.types.keys()
+    for (typeName in typeNames) {
+        val decl: *AstXmlNode = this.types.getPtr(typeName)
+        facts.types.insert(typeName, *decl)
+        if (decl.name == AstNodeKind.Enum) {
+            facts.enumNames.insert(typeName, true)
+        }
+    }
+    val fnNames: List<Str> = this.functions.keys()
+    for (fnName in fnNames) {
+        val overloads: *List<AstXmlNode> = this.functions.getPtr(fnName)
+        val pkgNames: *List<Str> = fnPackages.getPtr(fnName)
+        var overloadAt: Int = 0
+        for (*overload in overloads) {
+            val index: Int = facts.functions.size()
+            var pkgName: Str = ""
+            if (pkgNames != null && overloadAt < pkgNames.size()) {
+                pkgName = pkgNames[overloadAt]
+            }
+            overloadAt++
+            facts.functions.append(
+                semFnFact(
+                    overload, xmlChildPtr(overload, AstNodeKind.Receiver), xmlTypeParamNames(*overload),
+                    *fnName, pkgName, xmlAttr(overload, AstNodeAttributeKind.IsNative) == "true", ""
+                )
+            )
+            // A `native fun` extension (its receiver an explicit `this` first parameter) is
+            // also a native extension's fact, the form the oracle resolves a member call
+            // against after the declared functions (`Emitter.fillFacts` does the same).
+            val params: List<AstXmlNode> = xmlChildren(*overload, AstNodeKind.Param)
+            if (xmlAttr(overload, AstNodeAttributeKind.IsNative) == "true" && params.size() > 0
+                && xmlAttr(params[0], AstNodeAttributeKind.Name) == "this"
+            ) {
+                val ext: SemExtFact = SemExtFact(
+                    xmlChild(params[0], AstNodeKind.Type), xmlChild(*overload, AstNodeKind.ReturnType),
+                    xmlTypeParamNames(*overload)
+                )
+                val exts: *List<SemExtFact> = facts.nativeExtensions.getPtr(fnName)
+                if (exts != null) {
+                    exts.append(ext)
+                } else {
+                    var withExt: List<SemExtFact> = List<SemExtFact>()
+                    withExt.append(ext)
+                    facts.nativeExtensions.insert(fnName, withExt)
+                }
+            }
+            // The name index beside the list (`SemFacts.functionsByName`).
+            val named: *List<Int> = facts.functionsByName.getPtr(fnName)
+            if (named != null) {
+                named.append(index)
+            } else {
+                var fresh: List<Int> = List<Int>()
+                fresh.append(index)
+                facts.functionsByName.insert(fnName, fresh)
+            }
+        }
+    }
+    return facts
 }
 
 fun Analyzer.pushScope(): Unit {
     this.scopes.append(Dictionary<Str, ValueBinding>())
+    this.oracleNamesStale = true
 }
 
 fun Analyzer.popScope(): Unit {
     this.scopes.removeAt(this.scopes.size() - 1)
+    this.oracleNamesStale = true
 }
 
 fun Analyzer.pushTypeScope(): Unit {
@@ -675,6 +756,7 @@ fun Analyzer.declareValue(name: *Str, isMutable: Bool, checkAssign: Bool, type: 
         return
     }
     this.scopes[this.scopes.size() - 1].insert(name, ValueBinding(isMutable, checkAssign, type))
+    this.oracleNamesStale = true
 }
 
 fun Analyzer.lookupValue(name: *Str): Opt<ValueBinding> {

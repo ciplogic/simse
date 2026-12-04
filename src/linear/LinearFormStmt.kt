@@ -247,7 +247,7 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
                     if (paramKind == AstNodeCategory.TypePointer
                         || paramKind == AstNodeCategory.TypeReference
                     ) {
-                        val pointee: AstXmlNode = semPointeeOf(paramType)
+                        val pointee: AstXmlNode = semPointee(paramType)
                         val valueType: AstXmlNode = this.exprType(value)
                         if (!xmlIsEmpty(pointee) && !xmlIsEmpty(valueType)
                             && ilTypeText(pointee) == ilTypeText(valueType)
@@ -529,8 +529,8 @@ fun IlExtractor.binaryOperand(me: *AstXmlNode, other: *AstXmlNode, slot: Int): I
     if (xmlIsEmpty(theirs)) {
         return slot
     }
-    val pointee: AstXmlNode = semPointeeOf(mine)
-    val otherValue: AstXmlNode = semPointeeOf(theirs)
+    val pointee: AstXmlNode = semPointee(mine)
+    val otherValue: AstXmlNode = semPointee(theirs)
     if (xmlIsEmpty(pointee) || xmlIsEmpty(otherValue)
         || ilTypeText(pointee) != ilTypeText(otherValue)
     ) {
@@ -996,7 +996,7 @@ fun IlExtractor.tcCheckMemberRead(lhs: *AstXmlNode, member: *Str, at: *AstXmlNod
         return
     }
     val recvText: Str = semaTypeText(receiverType)
-    val outer: AstXmlNode = semPointeeOf(semResolveTypeAlias(receiverType, *this.fn.facts.types))
+    val outer: AstXmlNode = semPointee(semResolveTypeAlias(receiverType, *this.fn.facts.types))
     val kind: AstNodeCategory = xmlKind(outer)
     if (kind != AstNodeCategory.TypeNamed && kind != AstNodeCategory.TypeGeneric) {
         return
@@ -1047,7 +1047,7 @@ fun IlExtractor.tcCheckMemberCall(lhs: *AstXmlNode, calleeName: *Str, at: *AstXm
         return
     }
     val recvText: Str = semaTypeText(receiverType)
-    val outer: AstXmlNode = semPointeeOf(semResolveTypeAlias(receiverType, *this.fn.facts.types))
+    val outer: AstXmlNode = semPointee(semResolveTypeAlias(receiverType, *this.fn.facts.types))
     val kind: AstNodeCategory = xmlKind(outer)
     if (kind != AstNodeCategory.TypeNamed && kind != AstNodeCategory.TypeGeneric) {
         return

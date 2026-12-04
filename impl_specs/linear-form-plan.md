@@ -18,7 +18,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 179 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.67 MB, 112,127 lines (December 2026, after step 6; 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.63 MB, 110,730 lines (December 2026, after step 7; 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -529,6 +529,34 @@ no `?`. The emitter's reconstructed nodes carry their slot and `inferType` answe
 frame first; a counter per arm under `--diagnostics codegen` says which arms still fire, and
 each is deleted at zero. The checker's `exprType`/`iteratedType` keep their scope bindings
 and ask `semTypeOfExpr` for every type, so the five proofs stay where they run.
+
+*Landed (2026-12-02, two commits) - with one rule moved into the oracle, and a compile-time
+cost recorded.* **7a, the emitter.** The counters said every arm still fired, so nothing
+could be retired one at a time: instead every slot the reconstructors build is stamped
+(`IlSlotType` - each unfolded name, not only a folded one), and `Emitter.inferType` is the
+stamp, then the oracle (`semTypeOfExpr`, over the program's facts). Its 17 arms and
+`functionReturn`/`memberCallReturn` are deleted: on the compiler's tree 75,545 questions
+read the stamp and 58,841 asked the oracle. Three goldens moved - the oracle substitutes a
+generic field and sees through a generic alias where the emitter's copy could not, so five
+more single-use temporaries fold. **7b, the checker.** `exprType` and `iteratedType` are
+the kinds each question asks about, and nothing else: each is typed by the oracle against
+the checker's own scopes (`oracleType`, the frame flattened once per scope change). Eight
+helpers that were a second copy of the call, member and literal rules are deleted (314
+lines), `unionArgType`'s literal arms too, and `semPointeeOf` - it was `semPointee`.
+*One rule had lived only in the checker* - a container's wrap, `xs.iterValues()` as the
+machine over its span's element - because the checker asks before `spanForAt` rewrites the
+receiver; it is the oracle's now (`semWrapElement`). *The facts the checker hands the
+oracle had to be the emitter's*: each function's package (a machine's class is qualified by
+it - the self-build refused `ilDecideTypedFolds` until it was) and a native extension as an
+extension. *Equivalence, by the recipe below:* on the corpus the decision sets differ in
+one case - `json-read`, where two bindings in `jsonnode.kt` are now promoted to a place
+(`node`, `text`) and three refusals name the gate that decides them; on the tree the same,
+plus two in `Scanner.kt`. No `spanFor`, `promoteFor`, `forWalk` or `hoistSpan` decision
+moved; the 42 goldens are byte-identical, and the 16 bench rows' C++ differs only in its
+path comments. *The cost is the checker's questions going through overload resolution:*
+the self-transpile reads 3,622 against 3,726 ms (min of seven alternating runs), **+2.9%**
+- 6.2% before the frame was cached. The compiler's own C++ is 110,730 lines (3.63 MB).
+The record is `impl_specs/capability-matrix.md`.
 
 ### 8. Calls are spelled from a record (L)
 

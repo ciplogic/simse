@@ -231,11 +231,6 @@ fun semPointee(typeNode: *AstXmlNode): AstXmlNode {
     return current
 }
 
-// The node form of `semPointee`.
-fun semPointeeOf(typeNode: *AstXmlNode): AstXmlNode {
-    return semPointee(typeNode)
-}
-
 // The `List<T>` a *type* names, through handles and the `PList<T>` alias; empty when not
 // a list. The *argument* side of the packing rule (`specs/functions.md`).
 fun semListTypeOf(typeNode: *AstXmlNode): AstXmlNode {
