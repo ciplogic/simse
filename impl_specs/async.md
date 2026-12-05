@@ -508,11 +508,15 @@ case; then the socket leaves and the server.
   (`chain: 307`, `genlater: 101 102 103`, from the source). On the previous compiler it is
   `C3646`. **The count came first:** 23 task fields of machine type in the corpus, all in
   `stress/yield-for`, each already after its machine, and none in the tree - so no golden moved
-  and the tree's bytes are main's compiler's own. **Still refused, by C++, and the next right
-  program:** a linq call on a machine the task *holds* (`val m = ptrGen(ys)`, a suspension,
-  `m.toList()`): the receiver reaches the call a pointer deep (`_SmIter = M*`, `C2664`), while
-  in a plain function the same call builds. A `for` over the field is what a task has always
-  been able to do, and is how the case reads its machines. (`.toList()` on a `..Int` machine is
+  and the tree's bytes are main's compiler's own. **The linq call on the field, closed by the
+  next commit.** With the order right, `val m = ptrGen(ys)`, a suspension, `m.toList()` was
+  refused one step later (`C2664`): the receiver slot is the field's *address*, typed `M*`;
+  `ilCallNode` reads through it for the argument, and `attachMachineCallArgs` attached that
+  same slot's type as the call's `_SmIter` argument - the pointer, where the template takes
+  the class. It reads through as `ilCallNode` does now, and the call is
+  `ns1_toList<Int, M>(simse_addressOf((*simse_addressOf(this->_sm_f2))))` - the class, on the
+  argument as before (`stress/task-machine`'s `held` and `slotLinq`; in a plain function the
+  same call always built). (`.toList()` on a `..Int` machine is
   a wrong program, whatever holds it - the linq methods are declared for `Yieldable<*T>` - and
   is the "resolves to nothing" report of step 12's next commit.)
 

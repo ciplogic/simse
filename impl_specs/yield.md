@@ -309,7 +309,10 @@ Two rules make it express:
   spells its template arguments, because C++ deduces neither the function's own parameters
   (they live in the machine's class, or in a callable argument) nor the machine's class:
   `ilCallNode` attaches them to the callee from what the type pass made - the result type's
-  arguments in order, then the receiver's machine type (`attachMachineCallArgs`) - and the
+  arguments in order, then the receiver's machine type (`attachMachineCallArgs`), read through
+  a pointer when the slot is the machine's address (a field reached through `this`: a task's,
+  or `this` in a machine-receiver function - it was attached as the pointer, `_SmIter = M*`,
+  `C2664`) - and the
   linear pass skips its own C++-deducibility check for such a call
   (`semMachineReceiverDecl`). A lambda argument's *result* binds the pattern's return
   parameter (`select`'s `U`), which is why `SemInfer.infer` types a lambda with its body's

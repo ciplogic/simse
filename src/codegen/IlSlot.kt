@@ -910,9 +910,18 @@ fun Emitter.ilSlotTypeNode(il: *IlBody, slot: Int): AstXmlNode {
 fun Emitter.attachMachineCallArgs(
     il: *IlBody, op: *IlOp, recvSlot: Int, callee: *AstXmlNode, name: *Str, argCount: Int
 ): Unit {
-    val recvType: AstXmlNode = this.ilSlotTypeNode(il, recvSlot)
+    var recvType: AstXmlNode = this.ilSlotTypeNode(il, recvSlot)
     if (xmlIsEmpty(recvType) || !this.machineReceiverFnNames.has(*name)) {
         return
+    }
+    // A machine behind a pointer - a field reached through `this` (a task's), or `this` in a
+    // machine-receiver function: the slot is typed the machine's address, and `ilCallNode`
+    // reads it through to address the machine for the call. The class is what the template
+    // takes, not the pointer to it.
+    if (xmlKind(recvType) == AstNodeCategory.TypePointer
+        && xmlKind(xmlChildPtr(recvType, AstNodeKind.Inner)) == AstNodeCategory.TypeYield
+    ) {
+        recvType = xmlChild(recvType, AstNodeKind.Inner)
     }
     val fnIndex: Int = this.findExtensionFnByType(name, recvType, argCount)
     if (fnIndex < 0) {

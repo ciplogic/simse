@@ -244,9 +244,11 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   structs its fields name by value now - it waits for the function that makes the machine, and
   a chain orders itself (`impl_specs/async.md`, "A machine in a task"). The count came first:
   nothing in the tree, 23 task fields in the corpus and each already after its machine, so no
-  golden moved and neither did the tree's bytes (`stress/task-machine`). The next right
-  program showed behind it: a linq call on a machine the task *holds* (`m.toList()`) reaches
-  the call a pointer deep (`C2664`); a `for` over the field is what a task can do today.
+  golden moved and neither did the tree's bytes (`stress/task-machine`). The right program
+  behind it closed with the second commit: a linq call on a machine the task *holds*
+  (`m.toList()`) attached the receiver slot's type - the field's *address*, `M*` - as the
+  call's `_SmIter` argument, where the template takes the class (`C2664`);
+  `attachMachineCallArgs` reads through the pointer now, as `ilCallNode` does for the argument.
 - What is left of the plan is ordered (`impl_specs/linear-form-plan.md`, "The order of work",
   2026-12-05), and it began with two miscompiles that were on record and not rejected; both
   are closed, step 10's two commits, and the right program that did not build after them,
@@ -260,9 +262,8 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   argument, made where its statement is, and the loop is right under it. What is left: the
   refusals the C++ compiler gives in the compiler's place - two wrong programs, and two right
   ones found on the way, a machine kept in a local of a `suspend fun` (closed, step 12's first
-  commit) and a container handed to a spawned task - then the right program that showed behind
-  the first, a linq call on a machine a task holds; then the finishing's loop, the static
-  initializer, and `SpanOf`.
+  two commits, with the linq call on it) and a container handed to a spawned task - then the
+  finishing's loop, the static initializer, and `SpanOf`.
 - The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
   4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
   a body's first, the eight passes find one thing. A loop where a stage runs again only when
@@ -270,8 +271,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   16% faster; measured, not landed. Its cost is not the copying - a body's statement list
   costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
   of eight passes that find something in under 3% of bodies.
-- The single amalgamated translation unit is 3.82 MB of C++ (116,720 lines, measured
-  December 2026 after step 12's first commit, the struct order; 3.82 MB and 116,417 lines
+- The single amalgamated translation unit is 3.82 MB of C++ (116,736 lines, measured
+  December 2026 after step 12's first two commits; 116,720 after its first, the struct order;
+  3.82 MB and 116,417 lines
   after step 11; 3.80 MB and 116,019 lines after step 10's two commits, 1,072 of
   them the returned view's walk; 3.77 MB and 114,947 lines after its first; 3.75 MB and
   114,233 lines before either, after

@@ -97,7 +97,6 @@ program a user would try to write:
 | A boxed machine | `val m = &gen(xs)` then `m.advance()` does not compile: `advance` is declared for the machine, not for its box; `for (v in m)` refuses it | hold the machine itself (`val m = gen(xs)`) |
 | A `suspend fun` returning a view | `return spanOf(listOf(1, 2))` is refused at the `return`: the caller takes the result and then releases the task, so a view of the task's own storage would be dead on arrival | return the owner (`List<Int>`), or view the caller's storage through a pointer parameter (`spanOf(*xs)`) |
 | A linq call on a value-yielding machine | `early(xs).toList()`, with `fun early(xs: List<Int>): ..Int`, does not compile: the linq methods are declared for `Yieldable<*T>`, a machine that yields through a pointer, so on a `..Int` machine `toList` resolves to nothing and C++ refuses what is emitted | declare the generator `..*T` and yield the element's address (`yield *x`); a `for` takes either machine |
-| A linq call on a machine a task holds | `val m = ptrGen(ys)` in a `suspend fun`, then `m.toList()` after a suspension, does not compile (`C2664`): the receiver reaches the call a pointer deep (`_SmIter = M*`); in a plain function the same call builds | iterate with `for`, or collect in a plain function and hand the task the list |
 | Ownership and borrowing | `&x` on a local boxes a *copy*, so a handle does not alias the local; `&T` cycles are not collected | borrow with `*x` (a raw pointer) when you mean "the original"; break cycles by nulling a handle |
 
 ## What is missing

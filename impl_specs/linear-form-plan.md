@@ -9,8 +9,8 @@ level). What is left is ordered under "The order of work" (2026-12-05) - steps 1
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
 beside it; a task's returned view is refused at the `return`), with the right program that
 did not build, closed by step 11 (a container argument to a `suspend fun`), and with the next,
-step 12's first commit (a machine in a task: a struct goes after the structs its fields name
-by value). The typed IL
+step 12's first two commits (a machine in a task: a struct goes after the structs its fields
+name by value; and a linq call on one the task holds). The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -27,7 +27,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 193 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.82 MB, 116,720 lines (December 2026, after step 12's first commit; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.82 MB, 116,736 lines (December 2026, after step 12's first two commits; 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -232,7 +232,7 @@ enforced. Every default a step took is written under it.
 1. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
    wrong compiler, with a report no reader can use - and, found on the way, three right ones,
    first by the rule below: a machine kept in a local of a `suspend fun` (closed, the first
-   commit - and it showed the third: a linq call on a machine the task holds), and a container
+   two commits - the second the linq call on it that the first showed), and a container
    handed to a *spawned* task. With them, a pack to a `suspend fun`, which is the compiler's
    report today and wants a list kept in a field.
 2. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
@@ -822,7 +822,9 @@ operators and 772 index reads.
   Lookups, not resolutions; cheap to move onto the record, and little to gain.
 - `attachMachineCallArgs` asks `findExtensionFnByType` against the *raw* slot type, which
   differs from `declAt` for a pointer-to-machine receiver (no template arguments are
-  attached there today), so it cannot read `declAt`.
+  attached there today), so it cannot read `declAt`. *Corrected (2026-12-05, step 12):* for a
+  pointer-to-machine receiver arguments *were* attached - the pointer itself, as `_SmIter`
+  (`C2664`); the slot type is read through the pointer now, as `ilCallNode` reads it.
 - *Fixed (2026-12-04, part 5).* `callTarget` checked the receiver only to break a tie:
   with a single same-named candidate it never looked, so a protocol's dispatch
   (`value.countItems()` on a `T` with `T: Countable`) resolved to the one concrete
@@ -1296,6 +1298,30 @@ linq methods are declared for `Yieldable<*T>`, a machine that yields through a p
 is that item's report to make; a generator declared `..*T` and yielding `*x` takes linq calls
 today.
 
+*The first move, a reading (2026-12-05).* The receiver of a member call is a slot, typed as
+the slot is (`ilSlotTypeNode`). A field reached through `this` is the field's *address*, so the
+slot is typed a pointer to the machine, `M*`. `ilCallNode` knows the shape and reads through it
+for the argument - "a machine behind a pointer (`this` in a machine-receiver function): the
+call wants the machine itself" - which is the
+`simse_addressOf((*simse_addressOf(this->_sm_f2)))` of the emission. `attachMachineCallArgs`,
+a few functions below, attaches that same slot's type as the call's `_SmIter` argument
+without reading through it: `M*`, where the template takes the class, `M`. *Default:* it reads
+through as `ilCallNode` does. No program that compiled can have met it - the argument is
+spelled explicitly, so a concrete machine behind a pointer was `C2664` - and nothing moves.
+
+*Landed (2026-12-05), step 12's second commit.* `attachMachineCallArgs` reads the slot type
+through a pointer whose pointee is a machine, as `ilCallNode` does - the condition is its own.
+*Pinned:* `stress/task-machine`'s `held` (`val m = ptrGen(ys)`, a suspension, `m.toList()`:
+`held: 4`) and `slotLinq` (the machine a module's function made, in a lowering's slot:
+`slotLinq: 3`); on the previous compiler `C2664`. *Read in the emitted C++:*
+`ns1_toList<Int, ns2_ptrGen_yieldable>(simse_addressOf((*simse_addressOf(this->_sm_f2))))` -
+the class for `_SmIter`, on the argument as before. *Numbers:* the corpus **193**, no golden
+moved; the tree byte-identical under both compilers (116,736 lines, 4.01 MB). *Verified:*
+`./build.bat --release`; `bun tools/stress.js` - 193/193; the corpus again with `--for-walk
+--verify-il` - 193/193. *The bootstrap, for both commits:* 116,720 lines after the first
+(`simse_bootstrap` 9695731; the fixed point held both ways), 116,736 after the second, each
+refreshed where it landed.
+
 **A container handed to a spawned task - found by step 11's reading (2026-12-05), the second
 right program.** `tasksSpawn(sizeOfTask(s))`, with `suspend fun sizeOf(text: Str)`: the
 factory call is spelled by the program, so it is no suspension of the task rewrite's, and
@@ -1314,7 +1340,7 @@ field of the caller (`stress/diagnostic-task-pack` pins the report; the record i
 
 *Accept:* the two wrong programs are refused by the compiler, with the reports above, each
 pinned by a diagnostic case; the three right ones build and answer what their sources say
-(the first does: `stress/task-machine`); `stress/linq`, `stress/machines` and every task case
+(the first two do: `stress/task-machine`); `stress/linq`, `stress/machines` and every task case
 unchanged; the 42 goldens byte-identical, and no struct of the tree moved.
 
 *Risk:* a name that reaches the arm today and is not on the list - a program that compiled

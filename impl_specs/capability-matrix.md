@@ -7280,3 +7280,22 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `./build.bat --release`, `bun tools/stress.js` - **193/193**, then **193/193 with
   the walk and the verifier on**; no golden moved; the tree byte-identical under both
   compilers.
+
+- **A linq call on a machine a task holds builds (step 12's second commit of the linear-form
+  plan).** With a machine in a task's field building, `val m = ptrGen(ys)`, a suspension,
+  `m.toList()` was refused one step later, by C++ (`C2664`): the receiver slot is the
+  field's *address*, typed `M*`; `ilCallNode` reads through it for the call's argument ("a
+  machine behind a pointer"), and `attachMachineCallArgs` attached that same slot's type as
+  the call's `_SmIter` argument - the pointer, where the template takes the class. In a plain
+  function the same call always built (the local's slot is typed the machine itself). *The
+  first move was a reading*, which also corrected the plan's own step 8 note that "no template
+  arguments are attached" for a pointer-to-machine receiver: they were attached, wrongly.
+  *The rule* (`src/codegen/IlSlot.kt`): `attachMachineCallArgs` reads the slot type through a
+  pointer whose pointee is a machine - `ilCallNode`'s own condition - and nothing else. *Read
+  in the emitted C++:* `ns1_toList<Int, ns2_ptrGen_yieldable>(simse_addressOf((*
+  simse_addressOf(this->_sm_f2))))` - the class for `_SmIter`, on the argument as before.
+  *Numbers:* `stress/task-machine` gained `held: 4` and `slotLinq: 3` (the machine a module's
+  function made, in a lowering's slot); the corpus **193**, no golden moved; the tree
+  byte-identical under both compilers; the amalgamation 116,736 lines. Verified:
+  `./build.bat --release`, `bun tools/stress.js` - **193/193**, then **193/193 with the walk
+  and the verifier on**.

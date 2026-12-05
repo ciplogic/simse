@@ -14,6 +14,11 @@ package taskmachine
 // impl_specs/async.md): it waits for the function that makes the machine, and is written
 // once that one has been. A program whose structs already stand in that order is emitted
 // exactly as it stood.
+//
+// A linq call on a machine the task holds was the next hole, and is two parts below: the
+// receiver is the field's address, and the call's `_SmIter` argument took the pointer for the
+// machine's class (`attachMachineCallArgs` reads through it now, as the call's argument
+// always did).
 
 suspend fun one(): Int {
     return 1
@@ -100,6 +105,30 @@ fun overMachine(xs: List<Int>): ..Int {
     }
 }
 
+// A machine that yields through a pointer, which is what the linq methods are declared for
+// (`Yieldable<*T>`): a linq call on a machine the task holds in a field. The receiver reaches
+// the call as the field's address - a pointer to the machine - and the call used to take that
+// pointer for the machine's class (`_SmIter = M*`, `C2664`).
+fun ptrGen(xs: List<Int>): ..*Int {
+    for (x in xs) {
+        yield *x
+    }
+}
+
+suspend fun held(): Int {
+    val ys: List<Int> = listOf(1, 2, 3)
+    val m = ptrGen(ys)
+    val n: Int = one()
+    return m.toList().size() + n
+}
+
+// The same through a lowering's slot: the receiver is the machine a module's function made.
+suspend fun slotLinq(text: *Str): Int {
+    val parts: List<StrView> = text.splitIter('\n').toList()
+    val n: Int = one()
+    return parts.size() + n
+}
+
 fun main(): Int {
     val a: Str = "alpha\nbeta"
     val b: Str = "a\nb\nc"
@@ -108,6 +137,8 @@ fun main(): Int {
     println("declared: " + declared(*b).toString())
     println("ordered: " + ordered().toString())
     println("chain: " + chain().toString())
+    println("held: " + held().toString())
+    println("slotLinq: " + slotLinq(*a).toString())
     val xs: List<Int> = listOf(1, 2, 3)
     var out: Str = "genlater:"
     for (v in overMachine(xs)) {
