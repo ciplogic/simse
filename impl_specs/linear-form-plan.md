@@ -740,6 +740,35 @@ So the body pass is three quarters of the compile, and inside it `linFinishForEm
 it (847 ms). This plan has been working on the smaller part of that pass; what the
 finishing spends its second and a third on is the next measurement to take.
 
+*Measured (2026-12-05, the finishing) - what the second and the third are spent on.* Timers
+around each stage of `linFinishForEmissionInner` (`src/linear/SimplifyNames.kt`) and around
+each pass of `linOptimizeBody` (`src/optimizations/Optimize.kt`), one build, `--root src
+--root modules`, 2,056 bodies; a throwaway instrumentation, restored after the reading. The
+finishing's 1,383 ms: **the linear optimizer 752** (54%), the block flattening 270 (20%),
+the peephole 140 (10%), the shadow renaming 106 (8%), the hoisting 99 (7%). Its loop ran
+4,545 rounds. Round 1 for every body; round 2 for 1,975 - as many as had a declaration to
+hoist in round 1, and the loop is kept alive by that one-time event (hoisting changes
+again in no body); in round 2 what changes is the peephole in 512 bodies and the optimizer
+in 2; round 3 (514 bodies) changes nothing. Rounds 2 and 3 cost 421 ms of the loop's 1,262
+and buy those 514 changes. Inside the optimizer: 8 passes over 6,105 rounds - 48,840 pass
+runs, 2,426 of which find anything (5%). `foldAll` is the dearest (234 ms, 119 hits in 6,105
+runs), then `mergeLocals` (192 ms, 1,329 hits), `deadLocals` (103 ms, 32 hits), `foldConst`
+(99 ms, 28), `deadStores` (68 ms, 32), `foldBranch` (29 ms, 28); `threadJumps`,
+`foldLabels` and the use-def walks (6,058 of them) cost 74 ms together. Each round also
+rebuilds the statement list four times - the hoisting, the peephole's two passes, the
+flattening (which copies every statement) - over 45,196 statements coming in: 207,000
+visits by the hoisting, 242,000 by the peephole, 239,000 by the flattening, 280,000 by the
+optimizer. So the finishing is not one dear pass: it is four stages and eight passes run
+again and again to almost no effect, on lists rebuilt from scratch each time. What that
+suggests, in order of what it can save: a stage runs again only when something upstream of
+it moved (the loop's rounds 2 and 3 are the bound - 421 ms - and the needed part of them
+is small); a pass asks of each statement the one question that lets it skip the walk
+(`foldAll` costs 38 µs a run and finds something 119 times in 6,105); and the lists share
+nodes instead of copying them. A `--profile` call tree of the same compile was taken and
+not read (`impl_specs/profiling.md`). *The numbers are one build on a machine that was
+loaded, and are ratios rather than times:* a second run of the same binary read the
+finishing 1,307 against 1,391.
+
 *Sized (2026-12-04, after part 3; operators landed in part 4) - what is left, by what it
 costs.* The compiler's own IL has 19,141 calls, 1,389 constructions, 7,701 binary
 operators and 772 index reads.
@@ -894,3 +923,18 @@ grep -c 'var [A-Za-z_0-9]*: ?' build/self.txt                         # 0
   traces compared as sets per file and reason - **with `--for-walk`**, and with the walk's
   own cases in mind - and the bench rows interleaved, both compilers, at the harness's flags
   (`bench/run.js` names them; its Simse rows alone are what a compiler change can move).
+- **A behavior check across the effort** (2026-12-05, after the correctness review): every
+  corpus case transpiled, compiled and run by two compilers - the published bootstrap of
+  the day before the plan (`03abdb0`, built with `bun build.js --fast --cpp <file> --exe
+  <exe>`) and the tree's - and the two answers compared, by a throwaway script that
+  classifies each difference (a rejection by both, a C++ failure, a run; then the stdout
+  and the exit). 184 cases, twice - the default configuration and `--for-walk`: 113 and 112
+  run identically under both. Of the 71 and 72 that differ, 50 are rejected by both with
+  the same report, and the rest all move one way: three cases the old compiler miscompiled
+  on cases written after it (`for-walk`, `ranges` under the walk, `yield-span`), six it
+  could not compile or transpile (`enum-toint`, `global-ptr-list`, `statics-list`,
+  `for-string-literal`, `short-circuit-value`, `yield-for`), seven type mistakes that
+  reached C++ and are the compiler's own reports now, and six reports that moved to their
+  statement. No case that ran before fails now, and nothing accepted before is rejected
+  now. It checks the corpus and nothing else: 184 small programs, each with an expectation
+  computed by hand.
