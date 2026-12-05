@@ -65,7 +65,8 @@ the type its field needs), in `linear::lowerYield` (`src/linear/Yield.kt`):
 1. **The fields** are `branch`, `current`, the receiver of an extension function, then the
    parameters and every local the body declares - except the lowering's own storage
    (`isSlotName`), which is per-statement and re-initialised on every entry, so it stays a
-   local of the method.
+   local of the method, *unless it has to be a field after all* (the next section: a field
+   holds its address, or it is live across a suspension).
 2. **The dispatcher** is a chain of conditional jumps: `if (branch == -1) goto LYend;` then
    `if (branch == n) goto LYn;` for every yield. Branch `0` falls through, so it is the start.
    There is no `switch`: a `when` is already an `if`/`else` chain by this stage.
@@ -92,6 +93,73 @@ the type its field needs), in `linear::lowerYield` (`src/linear/Yield.kt`):
    node itself, which is what this walk used to do, and a block's contents were invisible to
    the machinery. `stress/yield-block` pins the construction crossing a yield (emission
    golden).
+
+### The slots that become fields: two reasons
+
+The exception in step 1 holds while a slot is one statement's temporary. Two things break
+that, and both went wrong quietly for as long as the rewrites have existed - this one and the
+task lowering that mirrors it (`impl_specs/async.md`). The corpus never met either, because
+every `yield` and every suspension sat in a `while`, whose index is a declared local.
+
+**A slot a field holds the address of.** A `for`'s iterator is a declared local
+(`_sm_for<n>`), so a field, and it keeps the *address* of what it iterates - a span machine is
+made over the span `spanOf(src)` left in a slot - and reads it on every resume, after the step
+that made the span has returned. `for (x in xs) { yield x }` over `[true, false]` answered
+`true, true`; a list made in the loop's header gave garbage; the indexed form crashed; and the
+task lowering answered 29890 for `total(4) = 6`. Nothing in the body's own code reads that
+span, which is why liveness cannot find it.
+
+So a slot is a field when a field holds its address (`yldHeldSlots`, one rule for both
+rewrites), and - a span being made from the list it views - when a field holds the address of
+what *it* was made from, all the way down:
+
+```
+_sm_expr1 = List<Int>{10, 20, 30};     the list owns the storage       a field
+_sm_expr2 = spanOf(_sm_expr1);         the span views it               a field
+_sm_base3 = _sm_expr2.iterValues();    keeps `&_sm_expr2`
+_sm_for4  = _sm_base3;                 a declared local: a field
+```
+
+A copy (`_sm_for4 = _sm_base3`) holds what the value held, not the value's own address, so
+the copy's source is *followed* - its definitions are read as the copy's - and not kept:
+`_sm_base3` stays a local. An address is recognised without asking what the callee does with
+it: the receiver of a member call, and an argument that is a name or `&name`, the two
+spellings that reach a `*T` parameter (a bare `Int` name is addressed into a `*Int` parameter
+too, which is why a scalar is not exempt). That keeps a little more than is needed - the
+`Int` count that `slice` takes by value is a field of `Str.splitIter`'s machine now - and
+never less. The exact answer is each argument's conversion on the call record
+(`impl_specs/linear-form-plan.md`, step 8), which these rewrites run too early to read.
+
+The iterator's address is taken into the instance that is stepped, because a machine is
+stepped in place from its first entry: `for` copies the source before the first step, and the
+body's initialization runs on the copy. A started machine is not copied under a name, since
+`..T` cannot be written in a declaration.
+
+**A slot that is live across a suspension.** The step returns at a suspension and re-enters
+after it, so a slot written before it and read after it on some path is not there any more.
+Under `--for-walk` the prelude turns a range `for` into an index loop that leaves exactly
+that:
+
+```
+L1:;  _sm_expr1 = self->to;  ...  _sm_expr1 = i;  i++;  add = one();   <- suspends
+LT1:; sum = sum + _sm_expr1 * add;                                   <- reads it
+```
+
+`suspend fun total(n: Int)` with that loop answered 512 for 6 - found by the commit loop's
+second pass, which runs the corpus with the walk on, after the first pass had passed. And it
+is not only loops: a plain temporary made before a suspension and read after it
+(`pairOf(g(7), one())`, `one()` the suspending call) read a dead frame too. `yldLiveSlots`
+is liveness over the statement list, the labels for the jumps: what each statement reads
+before it writes on some path from it on, and a slot live *into* a resume point is a field.
+
+In both rules a slot the type pass could not type stays the local it was: there is no field
+to make of it.
+
+`stress/yield-for` pins twelve shapes in both configurations of the loop - a list the caller
+owns, a list made in the header, a range, the indexed form, two loops, a suspension in some
+of the iterations, a loop in a loop, a machine, a loop that completes before the yield, a
+value short-circuit as the yielded value (`stress/short-circuit-value`), and the task
+lowering's two - and fails on the previous compiler at its first line.
 
 ## A lambda as a machine field
 
@@ -219,9 +287,13 @@ ns1_everyOther_yieldable ns1_everyOther(Int n) {
 }
 ```
 
-A longer life is the language's `&T`: `&everyOther(10)` boxes a copy
-(`std::make_shared<...>`), and the box is what is advanced. The parameters and the locals are
-fields, so nothing about the machine points into the frame that built it.
+A longer life would be the language's `&T` - `&everyOther(10)` boxes a copy
+(`std::make_shared<...>`) - but nothing steps the box today: `advance` is declared for the
+machine's pointer and not for a pointer to its box (`val m = &gen(xs); m.advance()` is a C++
+`C2665` from the emitted file), and `for (v in m)` refuses the box as `&?`. A machine is held
+as itself (`val m = gen(xs)`) and advanced as that, which is all the corpus does. The
+parameters and the locals are fields, so nothing about the machine points into the frame that
+built it.
 
 ## Status
 
@@ -273,5 +345,13 @@ hoisted like a `return`'s (`ExpressionLowering.kt`'s `StmtYield` case).
 - Not supported (reported, not left to the C++ compiler):
   - a local that the type pass could not spell (a field needs a type, and the pass says so
     instead of guessing) - which is what a machine local is, so a machine **cannot live
-    across a yield**, and a `for` inside a yielding body is diagnosed with that;
+    across a yield**. A `for` inside a yielding body *can*: its iterator has a class to spell
+    and is a field, and so are the iterable it points into and anything of it live across the
+    yield ("The slots that become fields"). The report above is what is left - a `for` whose
+    iterator has no type;
   - a receiver written as a `this:` parameter (a `this` cannot be a field).
+- Known, and left to the C++ compiler for now - each a rejected program, not a wrong one:
+  - a boxed machine cannot be stepped ("What the caller gets");
+  - a generator whose body `for`s over a generator *declared after it*: the outer machine's
+    struct names the inner machine's class before the emitter has defined it (`C3646` on the
+    field, from the emitted file). Declared the other way round it runs.

@@ -1,0 +1,12 @@
+overList: true false 
+overTemp: 10 20 30 
+overRange: 0 1 2 
+indexed: 0:a 1:b 
+twoLoops: 1 2 10 20 
+whenBig: 2 3 
+nested: 11 12 21 22 
+overMachine: 101 102 103 
+sumThen: 6 
+flags: true true false false 
+total: 6
+totalOf: 6

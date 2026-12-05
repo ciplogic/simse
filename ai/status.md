@@ -40,8 +40,11 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
 
 - **`object` declarations** (file-level statics are done; `specs/statics.md`,
   `impl_specs/statics.md`). This is what the RTL needs to move per-type statics out of C++.
-- **Async task machinery**: `suspend` is parsed and colored, but a suspending body is not yet
-  lowered to a task (`impl_specs/async.md`).
+- **Async task machinery's edges**: a `suspend fun` is lowered to a task and runs on the loop
+  (`stress/suspend`, `stress/tasks`); not yet: a container argument by value (it is handed to
+  the factory by value where the factory declares a pointer - take it by pointer), a
+  suspension in a condition, an extension receiver and a `this` parameter
+  (`impl_specs/async.md`, "Known restrictions").
 - **`Dictionary` iteration** (a `for` over `d.keys()` works today); `for` is over
   `List`/`Array`/`Span`/machines/ranges today.
 - **Reference captures, explicit capture lists, `unsafe`/raw-pointer escape rules.**
@@ -176,10 +179,25 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   pins the shape and what it is for - an operand the operator skips is never evaluated. The
   compiler's own tree never held the shape, which is how it went unnoticed: one operand
   that is not plain rebuilt the statement for another reason.
-- The single amalgamated translation unit is 3.71 MB of C++ (113,015 lines, measured
+- A `for` around a suspension compiles, in a generator and in a task. The yield and task
+  rewrites make every declared local a field of the machine, and used to leave the lowering's
+  temporaries as locals of the step; a `for`'s iterable is not one statement's temporary - the
+  iterator field holds its address, and under `--for-walk` the element is a temporary live
+  across the suspension. So `for (x in xs) { yield x }` answered the first element for every
+  one, `suspend fun total(n: Int)` looping over a range answered 29890 for 6, and a plain
+  temporary made before a suspension and read after it was lost. Two rules, shared by both
+  rewrites (`yldHeldSlots`, `yldLiveSlots`): a slot is a field when a field holds its address -
+  through what the field was made from, since a span views the list that owns the storage - and
+  when it is live into a resume point. `stress/yield-for` pins twelve shapes in both
+  configurations of the loop; the previous compiler crashes on its first line. The address
+  rule is coarse on purpose (a bare scalar name is addressed into a `*T` parameter too), which
+  costs two `Int` fields in prelude machines and is what the call record's per-argument
+  conversion will settle (`impl_specs/linear-form-plan.md`, step 8).
+- The single amalgamated translation unit is 3.74 MB of C++ (114,188 lines, measured
   December 2026 after step 8's sixth part, the signature-token table, the structural
-  check's lazy spelling, the `time` topic, the enum conversion's fix and the lowering's
-  settling guard; 3.70 MB and 112,705 lines before the guard, 4.07 MB and 118,039 lines the month before -
+  check's lazy spelling, the `time` topic, the enum conversion's fix, the lowering's
+  settling guard and the two slot-to-field rules; 3.70 MB and 112,705 lines before the last
+  two, 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.

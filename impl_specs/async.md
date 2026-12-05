@@ -387,8 +387,7 @@ external reference to it inside that call.
 
 **Where it hooks:** `linLowerYield` is called from the pipeline in `src/linear/Linear.kt`; this
 lowering goes after it, keyed on the coloring table (`src/sema/Async.kt`), and refuses a body
-that also yields - a `for` machine is a local and cannot live across a suspension, which is the
-restriction already recorded above. The emitter gains `emitTask` beside `emitMachine`, and the
+that also yields (the last of the restrictions below). The emitter gains `emitTask` beside `emitMachine`, and the
 suspension is spelled with instruction forms that already exist (`Call`, `GetField`, `Assign`,
 `IfTrue`, `Return`) - the one thing the IL does not have today is a `Return` out of a `void` resume
 entry, which is the shape the machine's own method already emits.
@@ -404,9 +403,26 @@ case; then the socket leaves and the server.
 
 ## Known restrictions to diagnose, not to miscompile
 
-- **A `for`/`yield` machine inside a suspending body.** A machine is a local, and a local cannot
-  live across a suspension (the same reason a machine cannot cross a `yield` —
-  `impl_specs/yield.md`). Either the machine becomes a field or the construct is reported.
+- **A `for` inside a suspending body** is not a restriction any more, and was a miscompile:
+  the iterator was a field and kept the address of a span left in a local of `run()`, so
+  `suspend fun total(n: Int): Int { for (i in 0 until n) { ... one() ... } }` answered 29890
+  for 6 (512 under `--for-walk`, whose index loop leaves a slot *live* across the suspension
+  instead). Both rewrites now share the rule that makes the iterable, and anything else of the
+  body that has to cross a suspension, a field (`yldHeldSlots` and `yldLiveSlots`,
+  `impl_specs/yield.md`, "The slots that become fields"); `stress/yield-for` pins it beside
+  the `yield` shapes. A plain temporary made before a suspension and read after it
+  (`pairOf(g(7), one())`) was lost the same way, and is kept the same way. Still refused: a
+  body that both yields and suspends.
+- **A container argument to a `suspend fun`.** The call is spelled through the factory
+  (`<f>Task`), which takes the function's parameters - a container by pointer - but the call
+  node is built after the body's type pass, so nothing converts the argument: it is passed by
+  value and C++ refuses (`C2664`; `suspend fun sizeOf(text: Str)` called as `sizeOf(s)`). A
+  scalar parameter is fine. Workaround: take the container by pointer
+  (`suspend fun totalOf(xs: *List<Int>)`, called `totalOf(*xs)` - `stress/yield-for`).
+- **A suspension in a condition** (`while (i + one() <= n)`, `if (one() + i > 2)`) is
+  rejected, with a report that points into the prelude instead of the condition
+  (`src/rtl:199:31: unsupported type 'T'`). Workaround: bind the call to a local first
+  (`val o: Int = one()`).
 - **An indirect call** that could reach a suspension (above).
 - **A task in a value position** is not a restriction any more: with `suspend` a modifier rather
   than `Async<T>` a type, there is no type to write in a parameter, a field or a local - the

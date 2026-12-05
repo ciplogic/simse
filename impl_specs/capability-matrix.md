@@ -7029,3 +7029,51 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   tools/iterate.js --full` - **182/182**, then **182/182 with the walk and the verifier
   on**, the fixed point, the published bootstrap refreshed.
 
+- **A `for` around a suspension compiles: a lowering's slot is a field when a field holds
+  its address, or when it lives across the suspension.** The yield rewrite and the task
+  rewrite make every declared local a field of the machine, and left the lowering's
+  `_sm_expr<n>` slots as locals of the step, on the assumption that a slot is one statement's
+  temporary. A `for` is not one, and nothing said so: a `for` over a container or a range with
+  a `yield` or a suspending call inside was miscompiled - `for (x in xs) { yield x }` over
+  `[true, false]` answered `true, true`, a list made in the loop's header gave garbage, the
+  indexed form crashed, `suspend fun total(n: Int)` with `for (i in 0 until n) { ... one()
+  ... }` answered 29890 for 6 - and the report `impl_specs/yield.md` promised for it ("a `for`
+  over a machine cannot cross a yield") had stopped firing when the iterator classes got a
+  type to spell. *Found* while pinning the value short-circuit (the previous entry): a
+  generator in that case printed four `true`s, and came out of it. *Before the fix was
+  written*, eleven shapes were transpiled, compiled and run against what their source says:
+  seven wrong or a crash; right - a loop that completes before the yield, the `while` form, a
+  declared `Span` as the iterable, a `for` over a machine. *Two causes, found one at a time.*
+  (1) The iterator is a declared local, so a field, and it holds the *address* of the iterable
+  - the span `spanOf(src)` left in a slot - reading it on every resume after the step that
+  made it returned. Nothing in the body's own code reads that span, so it is an address
+  question and not a liveness one. `yldHeldSlots`: a slot is a field when a field holds its
+  address, through what the field was made from (a span views the list that owns the storage);
+  a copy is *followed*, not kept, so the `for` template's copy temporaries stay locals.
+  (2) The commit loop's second pass - the corpus with the walk and the verifier on - then
+  failed the new case where the first pass had passed it: under the walk the range `for` is an
+  index loop whose element sits in a slot *live across* the suspension (`total` answered
+  512). `yldLiveSlots` is liveness over the statement list, and a slot live into a resume
+  point is a field. It is not only loops: `pairOf(g(7), one())` read a dead frame too
+  (487743281 for 701). *What the corpus taught.* The first cut failed `stress/spawn` with
+  "the local '_sm_expr1' has no type to make a field of" - a handle passed by value, which the
+  address rule keeps because it asks nothing about the callee - so a slot the type pass could
+  not type stays the local it was. And one golden moved (`stress/yieldable-receiver`): the
+  `Int` count that `slice` takes by value is a field of `Str.splitIter`'s machine now, read
+  and re-pinned. A scalar is not exempt from the address rule, because a bare `Int` name is
+  addressed into a `*Int` parameter (`inc(x)` changes `x`); the exact answer is each
+  argument's conversion on the call record (step 8), which these rewrites run too early to
+  read. *Numbers:* `stress/yield-for` pins twelve shapes - ten of a `yield`, two of a
+  `suspend`, by range and by list pointer - in both configurations of the loop, every line
+  computed by hand; the previous compiler crashes on its first. On the compiler's whole tree
+  the previous compiler and this one differ in those 38 lines, no others. The other 41
+  goldens are byte-identical; the corpus is **183** cases. *Found on the way - four
+  rejections, all older, none a wrong answer, each with its workaround in
+  `impl_specs/async.md` and `docs/state-of-the-field.md`:* a container argument to a
+  `suspend fun` is handed to the factory by value where it declares a pointer (`C2664`; a
+  pointer parameter works, and the case uses it); a suspension in a condition is rejected
+  with a report that points into the prelude; a boxed machine cannot be stepped; a generator
+  over a generator declared after it names a class the emitter has not defined yet. Verified:
+  `bun tools/iterate.js --full` - **183/183**, then **183/183 with the walk and the verifier
+  on**, the fixed point, the published bootstrap refreshed.
+

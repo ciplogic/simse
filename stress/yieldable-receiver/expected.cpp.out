@@ -935,12 +935,13 @@ struct ns2_Str_splitIter_yieldable_StrView {
     Span<Char> rest{};
     Int found{};
     Span<Char> head{};
+    Int _sm_expr5{};
 };
 
 Bool advance(ns2_Str_splitIter_yieldable_StrView* self) {
-    Span<Char> _sm_base9, _sm_base13, _sm_base17, _sm_base22, _sm_base25;
-    Span<Char>* _sm_base15, * _sm_base21, * _sm_expr3;
-    Int _sm_base20, _sm_expr1, _sm_expr5, _sm_expr9;
+    Span<Char> _sm_base9, _sm_base13, _sm_base18, _sm_base24, _sm_base27;
+    Span<Char>* _sm_base15, * _sm_base23, * _sm_expr3;
+    Int _sm_base22, _sm_expr1, _sm_expr9;
     Bool _sm_expr2;
     if (self->branch == -1) goto LYend;
     if (self->branch == 1) goto LY1;
@@ -967,18 +968,18 @@ Bool advance(ns2_Str_splitIter_yieldable_StrView* self) {
     L3:;
     _sm_base15 = simse_addressOf(self->source);
     _sm_expr1 = size(_sm_base15);
-    _sm_expr5 = _sm_expr1 - self->pos;
-    _sm_base17 = slice(_sm_base15, self->pos, _sm_expr5);
-    self->rest = _sm_base17;
-    _sm_base21 = simse_addressOf(self->rest);
-    _sm_base22 = self->separator;
-    _sm_base20 = findView(_sm_base21, _sm_base22);
-    self->found = _sm_base20;
+    self->_sm_expr5 = _sm_expr1 - self->pos;
+    _sm_base18 = slice(_sm_base15, self->pos, self->_sm_expr5);
+    self->rest = _sm_base18;
+    _sm_base23 = simse_addressOf(self->rest);
+    _sm_base24 = self->separator;
+    _sm_base22 = findView(_sm_base23, _sm_base24);
+    self->found = _sm_base22;
     _sm_expr2 = self->found < 0;
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    _sm_expr3 = _sm_base21;
+    _sm_expr3 = _sm_base23;
     self->current = _sm_expr3;
     self->branch = 2;
     return true;
@@ -986,8 +987,8 @@ Bool advance(ns2_Str_splitIter_yieldable_StrView* self) {
     self->branch = -1;
     return false;
     L6:;
-    _sm_base25 = slice((simse_addressOf(self->rest)), 0, self->found);
-    self->head = _sm_base25;
+    _sm_base27 = slice((simse_addressOf(self->rest)), 0, self->found);
+    self->head = _sm_base27;
     _sm_expr1 = self->pos + self->found;
     _sm_expr9 = size((simse_addressOf(self->separator)));
     self->pos = _sm_expr1 + _sm_expr9;
@@ -1020,11 +1021,12 @@ struct ns2_Str_splitIter_yieldable_Char {
     Int pos{};
     Int end{};
     Span<Char> part{};
+    Int _sm_expr4{};
 };
 
 Bool advance(ns2_Str_splitIter_yieldable_Char* self) {
-    Span<Char> _sm_base7, _sm_base22;
-    Int _sm_base10, _sm_expr4;
+    Span<Char> _sm_base7, _sm_base23;
+    Int _sm_base10;
     Bool _sm_expr1;
     Char _sm_expr2;
     Span<Char>* _sm_expr6;
@@ -1051,9 +1053,9 @@ Bool advance(ns2_Str_splitIter_yieldable_Char* self) {
     self->end = self->end + 1;
     goto L3;
     L4:;
-    _sm_expr4 = self->end - self->pos;
-    _sm_base22 = slice((simse_addressOf(self->source)), self->pos, _sm_expr4);
-    self->part = _sm_base22;
+    self->_sm_expr4 = self->end - self->pos;
+    _sm_base23 = slice((simse_addressOf(self->source)), self->pos, self->_sm_expr4);
+    self->part = _sm_base23;
     _sm_expr1 = self->end >= self->len;
     if (_sm_expr1) goto L7;
     goto L8;

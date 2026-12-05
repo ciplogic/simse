@@ -224,6 +224,77 @@ data class TskMachinery(
             this.addField(name, *typeNode)
         }
         this.collectLocals(body, 0)
+        if (!this.error.isEmpty()) {
+            return
+        }
+        this.collectHeldSlots(body)
+    }
+
+    // The lowering's slots a field holds the address of (`yldHeldSlots`), and those live across
+    // a suspension (`yldLiveSlots`): fields too, each with the type the type pass gave its
+    // declaration - what lets a `for` over a container or a range sit around a suspension. A
+    // suspension's arguments are the child task's fields, so they are read as held outright.
+    // A slot the pass could not type stays the local it was (the handle a factory answers is
+    // one): there is no field to make of it.
+    fun collectHeldSlots(body: List<AstXmlNode>): Unit {
+        var retained: List<AstXmlNode> = List<AstXmlNode>()
+        this.suspensionCalls(body, retained, 0)
+        val live: List<Str> = yldLiveSlots(body, this.asyncNames)
+        var held: List<Str> = yldHeldSlots(body, this.fieldOrder, retained)
+        for (name in live) {
+            yldAddName(held, name)
+        }
+        if (held.size() == 0) {
+            return
+        }
+        var types: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
+        yldDeclaredTypes(body, types, 0)
+        for (name in held) {
+            val declared: *AstXmlNode = types.getPtr(name)
+            if (declared == null) {
+                continue
+            }
+            this.addField(name, *declared)
+        }
+    }
+
+    // Every call the rewrite turns into a suspension, in statement order.
+    fun suspensionCalls(stmts: *List<AstXmlNode>, out: *List<AstXmlNode>, depth: Int): Unit {
+        if (depth > 128) {
+            return
+        }
+        for (*stmt in stmts) {
+            val kind: AstNodeCategory = xmlKind(stmt)
+            when (kind) {
+                AstNodeCategory.StmtVarDecl -> {
+                    this.noteSuspension(xmlChildPtr(stmt, AstNodeKind.Init), out)
+                }
+
+                AstNodeCategory.StmtAssign -> {
+                    this.noteSuspension(xmlChildPtr(stmt, AstNodeKind.Value), out)
+                }
+
+                AstNodeCategory.StmtExprStmt -> {
+                    this.noteSuspension(xmlChildPtr(stmt, AstNodeKind.Expr), out)
+                }
+
+                AstNodeCategory.StmtReturn -> {
+                    this.noteSuspension(xmlChildPtr(stmt, AstNodeKind.Value), out)
+                }
+
+                else -> {
+                }
+            }
+            this.suspensionCalls(tskContainerStmts(stmt, AstNodeKind.Body), out, depth + 1)
+            this.suspensionCalls(tskContainerStmts(stmt, AstNodeKind.Then), out, depth + 1)
+            this.suspensionCalls(tskContainerStmts(stmt, AstNodeKind.Else), out, depth + 1)
+        }
+    }
+
+    fun noteSuspension(node: *AstXmlNode, out: *List<AstXmlNode>): Unit {
+        if (tskIsSuspension(node, this.asyncNames)) {
+            out.append(node)
+        }
     }
 
     // A guard on the walk's own depth. The statement tree is a tree, so this can only fire if
@@ -241,10 +312,10 @@ data class TskMachinery(
             }
             if (xmlKind(stmt) == AstNodeCategory.StmtVarDecl) {
                 val name: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
-                // The lowering's own temporaries (`_sm_expr<n>`) stay *locals*: the extractor
-                // reuses those names (`MergeLocals`), so turning one into a field would merge two
-                // unrelated values. A suspension binds a field of its own and copies into the
-                // local at the resume label, which keeps the reuse safe.
+                // The lowering's own temporaries (`_sm_expr<n>`) stay *locals* while they are one
+                // statement's temporary; those a field holds the address of are added as fields
+                // after this walk (`collectHeldSlots`). What a suspension binds is a field of
+                // its own, made when that statement is lowered.
                 if (!linIsSlotName(name)) {
                     val typeNode: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Type)
                     if (xmlIsEmpty(typeNode)) {

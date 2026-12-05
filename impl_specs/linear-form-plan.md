@@ -19,9 +19,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 182 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 183 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.71 MB, 113,015 lines (December 2026, after the enum conversion's fix and the lowering's settling guard; 3.70 MB and 112,705 lines before the guard, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.74 MB, 114,188 lines (December 2026, after the enum conversion's fix, the lowering's settling guard and the two slot-to-field rules; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -779,6 +779,14 @@ operators and 772 index reads.
   byte-identical (it has no such initializer), and the corpus is 180 cases. An initializer
   still gets none of the lowering a body gets: a lambda in one is `unsupported: a lambda
   outside a closure construction`.
+- *A consumer waiting on each argument's conversion* (`yldAddressedSlots`,
+  `src/linear/Yield.kt`): the yield and task rewrites decide which lowering slots become
+  fields of the machine, and read an address off a call's shape - the receiver of a member
+  call, an argument that is a name or `&name` - because they run on the lowered syntax,
+  before the extraction resolves the call. A bare `Int` name is addressed into a `*Int`
+  parameter too, so nothing less would do: the rule keeps the `Int` count that `slice` takes
+  by value, as a field of `Str.splitIter`'s machine. The conversion on the record would tell
+  it (`impl_specs/yield.md`, "The slots that become fields").
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 

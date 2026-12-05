@@ -92,6 +92,10 @@ program a user would try to write:
 | Error messages | position, source line and caret; a type mistake (an argument, an initializer, an assignment, a return, a member) is the compiler's own error at its line | `--no-check-types` turns the assignability comparison off |
 | Confusing overloads | a lambda argument that fits both a plain `T` and a callable parameter of the same-named declarations is reported instead of silently picking the plain one | pass the instantiation explicitly (`pick<Int>(...)`) |
 | Vocabulary | no `foreach` over a container (only `for` over a machine), no `when` pattern labels, no default parameter values, no capture-by-reference, no `Set`, no `map`/`filter` | `while` + `Span`, explicit code, `List` helpers; interpolation is `@name` in a backtick string or `$name`/`${expr}` in a quoted one |
+| A container argument to a `suspend fun` | `suspend fun sizeOf(text: Str)` called as `sizeOf(s)` does not compile: the task factory is handed the argument by value where it declares a pointer (`C2664`); a scalar argument is fine | take the container by pointer (`xs: *List<Int>`, called `f(*xs)`) |
+| A suspension in a condition | `while (i + one() <= n)`, with `one` a `suspend fun`, is rejected - with a report that points into the prelude rather than at the condition | bind the call to a local first (`val o: Int = one()`) |
+| A boxed machine | `val m = &gen(xs)` then `m.advance()` does not compile: `advance` is declared for the machine, not for its box; `for (v in m)` refuses it | hold the machine itself (`val m = gen(xs)`) |
+| A generator over a later generator | `outer` iterating `inner(xs)`, with `inner` declared below `outer`: a C++ error from the emitted file (the outer machine's struct names the inner class before it exists) | declare the inner generator first |
 | Ownership and borrowing | `&x` on a local boxes a *copy*, so a handle does not alias the local; `&T` cycles are not collected | borrow with `*x` (a raw pointer) when you mean "the original"; break cycles by nulling a handle |
 
 ## What is missing

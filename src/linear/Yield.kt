@@ -172,6 +172,472 @@ fun yldExprStmt(expr: AstXmlNode): AstXmlNode {
     return node
 }
 
+// The name a place is rooted at - `x`, `x.y`, `x[i]`, `(*x).y` - or "" when the expression is
+// not a place (`f(x)`, `a + b`, a literal).
+fun yldRootName(e: *AstXmlNode): Str {
+    var node: *AstXmlNode = e
+    var guard: Int = 0
+    while (guard < 64) {
+        guard++
+        val kind: AstNodeCategory = xmlKind(node)
+        when (kind) {
+            AstNodeCategory.ExprName -> {
+                return xmlAttr(node, AstNodeAttributeKind.Name)
+            }
+
+            AstNodeCategory.ExprMember, AstNodeCategory.ExprIndex -> {
+                node = xmlChildPtr(node, AstNodeKind.Receiver)
+            }
+
+            AstNodeCategory.ExprDeref -> {
+                node = xmlChildPtr(node, AstNodeKind.Operand)
+            }
+
+            else -> {
+                return ""
+            }
+        }
+    }
+    return ""
+}
+
+// The lowering's slots (`_sm_expr<n>`) whose address `e` hands to a call: the receiver of a
+// member call, and an argument that is a name or `&name` - the two spellings that reach a `*T`
+// parameter - or that `&` boxes. A lambda is not entered: its captures are fields already.
+// This asks nothing about what the callee does with the address, so it keeps a little more
+// than is strictly needed (the `Int` count `slice` takes by value) and never less.
+fun yldAddressedSlots(e: *AstXmlNode, out: *List<Str>): Unit {
+    if (xmlIsEmpty(e)) {
+        return
+    }
+    val kind: AstNodeCategory = xmlKind(e)
+    when (kind) {
+        AstNodeCategory.ExprLambda -> {
+            return
+        }
+
+        AstNodeCategory.ExprRef -> {
+            yldNoteSlot(yldRootName(xmlChildPtr(e, AstNodeKind.Operand)), out)
+        }
+
+        AstNodeCategory.ExprCall -> {
+            val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
+            if (xmlKind(callee) == AstNodeCategory.ExprMember) {
+                yldNoteSlot(yldRootName(xmlChildPtr(callee, AstNodeKind.Receiver)), out)
+            }
+            for (*arg in xmlChildren(e, AstNodeKind.Arg)) {
+                val argKind: AstNodeCategory = xmlKind(arg)
+                if (argKind == AstNodeCategory.ExprName || argKind == AstNodeCategory.ExprRef) {
+                    yldNoteSlot(yldRootName(arg), out)
+                }
+            }
+        }
+    }
+    for (*child in e.Children) {
+        yldAddressedSlots(child, out)
+    }
+}
+
+// `name` joins `out` when it is a slot not already there.
+fun yldNoteSlot(name: Str, out: *List<Str>): Unit {
+    if (!linIsSlotName(name)) {
+        return
+    }
+    for (known in out) {
+        if (known == name) {
+            return
+        }
+    }
+    out.append(name)
+}
+
+// Whether `names` has `name`.
+fun yldHasName(names: List<Str>, name: Str): Bool {
+    for (known in names) {
+        if (known == name) {
+            return true
+        }
+    }
+    return false
+}
+
+// One definition of a name: what its declaration was initialized with, or what an assignment
+// to it (or to a part of it) stored. `target` is the place's root name.
+data class YldDefinition(
+    var target: Str,
+
+    var value: AstXmlNode
+)
+
+// Every definition in the body, statements in order and blocks unfolded. The depth guard is
+// the task lowering's (`TskMachinery.collectLocals`): a body nested past it is a cycle.
+fun yldDefinitions(stmts: *List<AstXmlNode>, out: *List<YldDefinition>, depth: Int): Unit {
+    if (depth > 128) {
+        return
+    }
+    for (*stmt in stmts) {
+        val kind: AstNodeCategory = xmlKind(stmt)
+        when (kind) {
+            AstNodeCategory.StmtVarDecl -> {
+                val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
+                if (!xmlIsEmpty(init)) {
+                    out.append(
+                        YldDefinition(xmlAttr(stmt, AstNodeAttributeKind.Name), xmlChild(stmt, AstNodeKind.Init))
+                    )
+                }
+            }
+
+            AstNodeCategory.StmtAssign -> {
+                val target: Str = yldRootName(xmlChildPtr(stmt, AstNodeKind.Target))
+                if (target != "") {
+                    out.append(YldDefinition(target, xmlChild(stmt, AstNodeKind.Value)))
+                }
+            }
+
+            else -> {
+                yldDefinitions(yldContainerStmts(stmt, AstNodeKind.Body), out, depth + 1)
+            }
+        }
+    }
+}
+
+// Every declared type in the body by name - the lowering's slots included, since the type pass
+// typed their declarations.
+fun yldDeclaredTypes(stmts: *List<AstXmlNode>, out: *Dictionary<Str, AstXmlNode>, depth: Int): Unit {
+    if (depth > 128) {
+        return
+    }
+    for (*stmt in stmts) {
+        if (xmlKind(stmt) == AstNodeCategory.StmtVarDecl) {
+            val declared: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Type)
+            if (!xmlIsEmpty(declared)) {
+                out.insert(xmlAttr(stmt, AstNodeAttributeKind.Name), xmlChild(stmt, AstNodeKind.Type))
+            }
+        }
+        yldDeclaredTypes(yldContainerStmts(stmt, AstNodeKind.Body), out, depth + 1)
+    }
+}
+
+// `name` joins `out` when it is not already there.
+fun yldAddName(names: *List<Str>, name: Str): Unit {
+    for (known in names) {
+        if (known == name) {
+            return
+        }
+    }
+    names.append(name)
+}
+
+fun yldSameNames(a: List<Str>, b: List<Str>): Bool {
+    if (a.size() != b.size()) {
+        return false
+    }
+    for (name in a) {
+        if (!yldHasName(b, name)) {
+            return false
+        }
+    }
+    return true
+}
+
+// Every statement of a body in one sequence, blocks unfolded: the list the liveness reads.
+fun yldFlattenStmts(stmts: *List<AstXmlNode>, out: *List<AstXmlNode>, depth: Int): Unit {
+    if (depth > 128) {
+        return
+    }
+    for (*stmt in stmts) {
+        if (xmlKind(stmt) == AstNodeCategory.StmtBlock) {
+            yldFlattenStmts(yldContainerStmts(stmt, AstNodeKind.Body), out, depth + 1)
+        } else {
+            out.append(stmt)
+        }
+    }
+}
+
+// The slot a statement writes *as a whole*, which is what makes its earlier values dead: a
+// declaration with an initializer, or an assignment to the bare name. A write into a part of
+// it (`x.f = e`, `x[i] = e`) leaves the rest standing, so it reads the slot instead
+// (`yldReadSlots`) - as does `&x` handed to a callee that fills it, which is the safe side to
+// be wrong on: a write taken for a read keeps a slot a field, and the reverse loses a value.
+fun yldWholeWrite(stmt: *AstXmlNode): Str {
+    val kind: AstNodeCategory = xmlKind(stmt)
+    when (kind) {
+        AstNodeCategory.StmtVarDecl -> {
+            if (!xmlIsEmpty(xmlChildPtr(stmt, AstNodeKind.Init))) {
+                return xmlAttr(stmt, AstNodeAttributeKind.Name)
+            }
+            return ""
+        }
+
+        AstNodeCategory.StmtAssign -> {
+            val target: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Target)
+            if (xmlKind(target) == AstNodeCategory.ExprName) {
+                return xmlAttr(target, AstNodeAttributeKind.Name)
+            }
+            return ""
+        }
+    }
+    return ""
+}
+
+// Every slot an expression reads, a lambda's body aside (its frame is its own).
+fun yldExprReads(e: *AstXmlNode, out: *List<Str>): Unit {
+    if (xmlIsEmpty(e) || xmlKind(e) == AstNodeCategory.ExprLambda) {
+        return
+    }
+    if (xmlKind(e) == AstNodeCategory.ExprName) {
+        yldNoteSlot(xmlAttr(e, AstNodeAttributeKind.Name), out)
+    }
+    for (*child in e.Children) {
+        yldExprReads(child, out)
+    }
+}
+
+// Every slot a statement reads.
+fun yldReadSlots(stmt: *AstXmlNode, out: *List<Str>): Unit {
+    val kind: AstNodeCategory = xmlKind(stmt)
+    when (kind) {
+        AstNodeCategory.StmtVarDecl -> {
+            yldExprReads(xmlChildPtr(stmt, AstNodeKind.Init), out)
+        }
+
+        AstNodeCategory.StmtAssign -> {
+            yldExprReads(xmlChildPtr(stmt, AstNodeKind.Value), out)
+            if (yldWholeWrite(stmt) == "") {
+                yldExprReads(xmlChildPtr(stmt, AstNodeKind.Target), out)
+            }
+        }
+
+        AstNodeCategory.StmtIfTrue, AstNodeCategory.StmtIfFalse -> {
+            yldExprReads(xmlChildPtr(stmt, AstNodeKind.Cond), out)
+        }
+
+        AstNodeCategory.StmtReturn, AstNodeCategory.StmtYield -> {
+            yldExprReads(xmlChildPtr(stmt, AstNodeKind.Value), out)
+        }
+
+        AstNodeCategory.StmtExprStmt -> {
+            yldExprReads(xmlChildPtr(stmt, AstNodeKind.Expr), out)
+        }
+    }
+}
+
+// Whether a statement suspends: a `yield`, or - when `asyncNames` is the coloring's table - a
+// call to a function that does. The rewrite returns from each, and re-enters after it.
+fun yldSuspends(stmt: *AstXmlNode, asyncNames: *Dictionary<Str, AstXmlNode>): Bool {
+    val kind: AstNodeCategory = xmlKind(stmt)
+    when (kind) {
+        AstNodeCategory.StmtYield -> {
+            return true
+        }
+
+        AstNodeCategory.StmtVarDecl -> {
+            return tskIsSuspension(xmlChildPtr(stmt, AstNodeKind.Init), asyncNames)
+        }
+
+        AstNodeCategory.StmtAssign -> {
+            return tskIsSuspension(xmlChildPtr(stmt, AstNodeKind.Value), asyncNames)
+        }
+
+        AstNodeCategory.StmtExprStmt -> {
+            return tskIsSuspension(xmlChildPtr(stmt, AstNodeKind.Expr), asyncNames)
+        }
+
+        AstNodeCategory.StmtReturn -> {
+            return tskIsSuspension(xmlChildPtr(stmt, AstNodeKind.Value), asyncNames)
+        }
+    }
+    return false
+}
+
+// Where control can go from the statement at `at`: the label a jump names, the statement after
+// it, both for a conditional jump - and nothing from one that returns or suspends.
+fun yldSuccessors(
+    stmts: *List<AstXmlNode>, at: Int, labels: *Dictionary<Str, Int>,
+    asyncNames: *Dictionary<Str, AstXmlNode>, out: *List<Int>
+): Unit {
+    val stmt: *AstXmlNode = *stmts[at]
+    val kind: AstNodeCategory = xmlKind(stmt)
+    if (yldSuspends(stmt, asyncNames) || kind == AstNodeCategory.StmtReturn) {
+        return
+    }
+    if (kind == AstNodeCategory.StmtGoto || kind == AstNodeCategory.StmtIfTrue
+        || kind == AstNodeCategory.StmtIfFalse
+    ) {
+        val name: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
+        if (labels.has(name)) {
+            out.append(*labels.getPtr(name))
+        }
+        if (kind == AstNodeCategory.StmtGoto) {
+            return
+        }
+    }
+    if (at + 1 < stmts.size()) {
+        out.append(at + 1)
+    }
+}
+
+// The slots that are *live across a suspension*: written before it and read after the resume
+// on some path, so the step that returns at the suspension is not the step that reads them
+// (`yldHeldSlots` is the other reason a slot is a field). The rewrite re-enters at the
+// statement after the suspending one, so a slot read before it is written on some path from
+// there has to be in the instance. The `for` walk (`--for-walk`) leaves exactly that in a body:
+//
+//     L1:;  _sm_expr1 = self->to;  ...  _sm_expr1 = i;  i++;  add = one();   <- suspends
+//     LT1:; sum = sum + _sm_expr1 * add;                                   <- reads it
+//
+// `suspend fun total(n: Int)` with that loop answered 512 for 6.
+//
+// This is liveness over the statement list, the labels for the jumps: what each statement
+// reads before it writes, on some path from it on, swept backwards until nothing changes.
+fun yldLiveSlots(body: *List<AstXmlNode>, asyncNames: *Dictionary<Str, AstXmlNode>): List<Str> {
+    var stmts: List<AstXmlNode> = List<AstXmlNode>()
+    yldFlattenStmts(body, stmts, 0)
+    val count: Int = stmts.size()
+    var labels: Dictionary<Str, Int> = Dictionary<Str, Int>()
+    var i: Int = 0
+    while (i < count) {
+        if (xmlKind(stmts[i]) == AstNodeCategory.StmtLabel) {
+            labels.insert(xmlAttr(stmts[i], AstNodeAttributeKind.Name), i)
+        }
+        i++
+    }
+    var live: List<List<Str>> = List<List<Str>>(count)
+    var changed: Bool = true
+    // A sweep carries what it learns along every fall-through and forward jump, and across one
+    // back edge, so the list settles within as many sweeps as it has back edges - fewer than
+    // it has statements. One still changing past that is not a list this walk understands,
+    // and it answers for every slot the body reads: too many fields, never a lost value.
+    var guard: Int = 0
+    while (changed && guard <= count + 1) {
+        guard++
+        changed = false
+        i = count - 1
+        while (i >= 0) {
+            var next: List<Str> = List<Str>()
+            var succs: List<Int> = List<Int>()
+            yldSuccessors(stmts, i, labels, asyncNames, succs)
+            for (at in succs) {
+                for (name in live[at]) {
+                    yldAddName(next, name)
+                }
+            }
+            val write: Str = yldWholeWrite(stmts[i])
+            var fresh: List<Str> = List<Str>()
+            yldReadSlots(stmts[i], fresh)
+            for (name in next) {
+                if (name != write) {
+                    yldAddName(fresh, name)
+                }
+            }
+            if (!yldSameNames(fresh, live[i])) {
+                live[i] = fresh
+                changed = true
+            }
+            i--
+        }
+    }
+    var out: List<Str> = List<Str>()
+    if (changed) {
+        i = 0
+        while (i < count) {
+            yldReadSlots(stmts[i], out)
+            i++
+        }
+        return out
+    }
+    i = 0
+    while (i < count) {
+        if (yldSuspends(stmts[i], asyncNames) && i + 1 < count) {
+            for (name in live[i + 1]) {
+                yldAddName(out, name)
+            }
+        }
+        i++
+    }
+    return out
+}
+
+// The slots a field holds the address of - one of the two reasons a slot is a field
+// (`yldLiveSlots` has the other).
+//
+// Both rewrites (`Yield.kt`, `Task.kt`) make every declared local a field of the machine - it
+// has to live in the instance, across the suspension - and leave the lowering's `_sm_expr<n>`
+// slots as locals of the step, which holds while a slot is one statement's temporary, made
+// again wherever it is read. A `for` is not that. Its iterator is a declared local, so a field,
+// and it holds the *address* of what it iterates - `src.iterValues()` keeps the span that
+// `spanOf(src)` left in a slot - and reads it on every resume, after the step that made the
+// span has returned. `for (x in xs) { yield x }` stepped a dead stack slot, and answered the
+// first element for every one of them. Nothing in the body's own code reads that span, which
+// is why liveness alone cannot find it.
+//
+// So a slot is a field when a field holds its address - and, a span being itself made from the
+// list it views, when a field holds the address of *its* ingredients, all the way down:
+//
+//     _sm_expr1 = List<Int>{10, 20, 30};     the list owns the storage       a field
+//     _sm_expr2 = spanOf(_sm_expr1);         the span views it               a field
+//     _sm_base3 = _sm_expr2.iterValues();    keeps `&_sm_expr2`
+//     _sm_for4  = _sm_base3;                 a declared local: a field
+//
+// A copy (`_sm_for4 = _sm_base3`) holds what the value held, not the value's own address, so
+// the copy's source is *followed* - its definitions are read as the copy's - and not kept.
+// `fieldNames` are the names already decided to be fields; `retained` the expressions whose
+// addressed slots a field will hold outright (a task's suspension calls: their arguments
+// become the child's).
+fun yldHeldSlots(body: *List<AstXmlNode>, fieldNames: List<Str>, retained: *List<AstXmlNode>): List<Str> {
+    var definitions: List<YldDefinition> = List<YldDefinition>()
+    yldDefinitions(body, definitions, 0)
+    var held: List<Str> = List<Str>()
+    // Whose definitions have been read: the fields, the slots held, and the copies followed.
+    var read: List<Str> = List<Str>()
+    // The queue of names still to read; names join it as they are found.
+    var pending: List<Str> = List<Str>()
+    for (name in fieldNames) {
+        pending.append(name)
+    }
+    for (*expr in retained) {
+        var addressed: List<Str> = List<Str>()
+        yldAddressedSlots(expr, addressed)
+        for (slot in addressed) {
+            if (!yldHasName(held, slot)) {
+                held.append(slot)
+            }
+            pending.append(slot)
+        }
+    }
+    var next: Int = 0
+    while (next < pending.size()) {
+        val name: Str = pending[next]
+        next++
+        if (yldHasName(read, name)) {
+            continue
+        }
+        read.append(name)
+        for (*definition in definitions) {
+            if (definition.target != name) {
+                continue
+            }
+            val value: *AstXmlNode = *definition.value
+            val source: Str = yldRootName(value)
+            if (source != "") {
+                // A copy of it, or of a part of it (`f.g`, `a[i]`, `*p`): the source is
+                // followed, not kept.
+                pending.append(source)
+                continue
+            }
+            var addressed: List<Str> = List<Str>()
+            yldAddressedSlots(value, addressed)
+            for (slot in addressed) {
+                if (!yldHasName(held, slot)) {
+                    held.append(slot)
+                }
+                pending.append(slot)
+            }
+        }
+    }
+    return held
+}
+
 // The name of the marker a `yield` lowers to before its machine mechanics replace it
 // (`YldMachinery.method`).
 fun yldSuspendPointName(): Str {
@@ -420,6 +886,9 @@ data class YldMachinery(
     var valueTypeText: Str,
     var fieldTypes: Dictionary<Str, AstXmlNode>,
     var fieldOrder: List<Str>,
+    // The fields as the body spells them - `fieldOrder` carries the machine's renames
+    // (`yldFieldName`), and the body has not been rewritten yet.
+    var fieldSources: List<Str>,
     var yields: Int,
     var error: Str
 ) {
@@ -462,6 +931,7 @@ data class YldMachinery(
         if (!xmlIsEmpty(receiver)) {
             this.fieldTypes.insert(yldReceiverField(), ilReceiverTypeNode(receiver))
             this.fieldOrder.append(yldReceiverField())
+            this.fieldSources.append(yldReceiverField())
         }
 
         val params: List<AstXmlNode> = xmlChildren(this.decl, AstNodeKind.Param)
@@ -486,11 +956,13 @@ data class YldMachinery(
             }
             this.fieldTypes.insert(yldFieldName(name), typeNode)
             this.fieldOrder.append(yldFieldName(name))
+            this.fieldSources.append(name)
         }
         this.collectLocals(body)
         if (!this.error.isEmpty()) {
             return
         }
+        this.collectHeldSlots(body)
         for (fieldName in this.fieldOrder) {
             val fieldType: *AstXmlNode = this.fieldTypes.getPtr(fieldName)
             yielded.fields.append(YldField(fieldName, *fieldType))
@@ -525,11 +997,40 @@ data class YldMachinery(
                     }
                     this.fieldTypes.insert(yldFieldName(name), typeNode)
                     this.fieldOrder.append(yldFieldName(name))
+                    this.fieldSources.append(name)
                 }
             }
             this.collectLocals(yldContainerStmts(stmt, AstNodeKind.Body))
             this.collectLocals(yldContainerStmts(stmt, AstNodeKind.Then))
             this.collectLocals(yldContainerStmts(stmt, AstNodeKind.Else))
+        }
+    }
+
+    // The lowering's slots a field holds the address of (`yldHeldSlots`), and those live across
+    // a yield (`yldLiveSlots`): fields too, each with the type the type pass gave its
+    // declaration. A slot the pass could not type stays the local it was: there is no field to
+    // make of it.
+    fun collectHeldSlots(body: List<AstXmlNode>): Unit {
+        var retained: List<AstXmlNode> = List<AstXmlNode>()
+        // Only a `yield` suspends here: a body that yields cannot also await.
+        var asyncNames: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
+        val live: List<Str> = yldLiveSlots(body, asyncNames)
+        var held: List<Str> = yldHeldSlots(body, this.fieldSources, retained)
+        for (name in live) {
+            yldAddName(held, name)
+        }
+        if (held.size() == 0) {
+            return
+        }
+        var types: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
+        yldDeclaredTypes(body, types, 0)
+        for (name in held) {
+            val declared: *AstXmlNode = types.getPtr(name)
+            if (declared == null) {
+                continue
+            }
+            this.fieldTypes.insert(yldFieldName(name), *declared)
+            this.fieldOrder.append(yldFieldName(name))
         }
     }
 
@@ -611,7 +1112,10 @@ data class YldMachinery(
                 val name: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
                 val declared: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Type)
                 val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
-                if (linIsSlotName(name)) {
+                // A slot stays a local unless it had to be made a field (`collectHeldSlots`: a
+                // field holds its address, or it lives across a yield); then it is a field
+                // like any other, read and written as `this.<name>`.
+                if (linIsSlotName(name) && !this.fieldTypes.has(yldFieldName(name))) {
                     // The lowering's storage stays a local: per-statement, re-initialised on
                     // every entry.
                     var children: List<AstXmlNode> = List<AstXmlNode>()
@@ -767,7 +1271,7 @@ fun linLowerYield(
 ): Yielded {
     var machinery: YldMachinery = YldMachinery(
         decl, elementType, valueTypeText,
-        Dictionary<Str, AstXmlNode>(), List<Str>(), 0, ""
+        Dictionary<Str, AstXmlNode>(), List<Str>(), List<Str>(), 0, ""
     )
     return machinery.run(linearBody)
 }
