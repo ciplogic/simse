@@ -195,7 +195,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   configurations of the loop; the previous compiler crashes on its first line. The address
   rule is coarse on purpose (a bare scalar name is addressed into a `*T` parameter too), which
   costs two `Int` fields in prelude machines and is what the call record's per-argument
-  conversion will settle (`impl_specs/linear-form-plan.md`, step 8).
+  conversion will settle (`impl_specs/linear-form-plan.md`, step 8). The liveness walk
+  reads the target of a compound assignment too - a hole nothing reached, found by the
+  correctness review and counted shut (`impl_specs/yield.md`).
 - A view yielded out of a temporary is kept. A `yield` stores its value into the machine's
   `current`, and the address rule read only the stores the *body* makes - so `yield
   spanOf(listOf(i, i + 10))` left the list in a local of the step, and the consumer crashed,
@@ -206,7 +208,7 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   yielded from a *literal*, whose storage is the IL's and is made after the rewrite; and a
   `suspend fun` returning a view of its own storage, which the caller releases before it
   reads. A body that both yields and awaits is still refused, and its report says why now.
-- The single amalgamated translation unit is 3.75 MB of C++ (114,229 lines, measured
+- The single amalgamated translation unit is 3.75 MB of C++ (114,233 lines, measured
   December 2026 after step 8's sixth part, the signature-token table, the structural
   check's lazy spelling, the `time` topic, the enum conversion's two fixes, the lowering's
   settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before the last

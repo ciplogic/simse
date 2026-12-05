@@ -151,6 +151,15 @@ is not only loops: a plain temporary made before a suspension and read after it
 (`pairOf(g(7), one())`, `one()` the suspending call) read a dead frame too. `yldLiveSlots`
 is liveness over the statement list, the labels for the jumps: what each statement reads
 before it writes on some path from it on, and a slot live *into* a resume point is a field.
+A compound assignment (`x += e`, `i++` - one statement in the parser) reads what it writes,
+and the walk reads that read too. That one the correctness review found, and nothing
+reaches it as the tree stands - counted, with a print in the new branch, over the
+compiler's own tree and the whole corpus in both configurations: no compound assignment
+takes a slot for its target (164 take a declared local, in the corpus alone), and a
+declared local is a field whatever the walk says. It would have been a silent miscompile
+the day a pass folded `x = x + e` into `x += e` on one. The test is the extraction's own
+(`isCompoundAssignOp`), since the lowering writes an assignment with no `Op` at all
+(`linAssign`) and that one is plain.
 
 **The store the rewrite makes itself.** Both rules read the stores the body makes, and one
 store is made after them: a `yield`'s value goes to the machine's `current`. Nothing seeded

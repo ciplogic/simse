@@ -371,10 +371,12 @@ fun yldFlattenStmts(stmts: *List<AstXmlNode>, out: *List<AstXmlNode>, depth: Int
 }
 
 // The slot a statement writes *as a whole*, which is what makes its earlier values dead: a
-// declaration with an initializer, or an assignment to the bare name. A write into a part of
-// it (`x.f = e`, `x[i] = e`) leaves the rest standing, so it reads the slot instead
-// (`yldReadSlots`) - as does `&x` handed to a callee that fills it, which is the safe side to
-// be wrong on: a write taken for a read keeps a slot a field, and the reverse loses a value.
+// declaration with an initializer, or an assignment to the bare name - a compound one
+// included (`x += e`, `i++`: the parser's one statement for both), which reads the slot as
+// well (`yldReadSlots`). A write into a part of it (`x.f = e`, `x[i] = e`) leaves the rest
+// standing, so it reads the slot instead - as does `&x` handed to a callee that fills it,
+// which is the safe side to be wrong on: a write taken for a read keeps a slot a field, and
+// the reverse loses a value.
 fun yldWholeWrite(stmt: *AstXmlNode): Str {
     val kind: AstNodeCategory = xmlKind(stmt)
     when (kind) {
@@ -419,7 +421,11 @@ fun yldReadSlots(stmt: *AstXmlNode, out: *List<Str>): Unit {
 
         AstNodeCategory.StmtAssign -> {
             yldExprReads(xmlChildPtr(stmt, AstNodeKind.Value), out)
-            if (yldWholeWrite(stmt) == "") {
+            // A write into a part of the target reads it - and so does a compound assignment
+            // (`x += e`, `i++`), whose read of the target is its own. The predicate is the
+            // extraction's (`isCompoundAssignOp`): the lowering writes an assignment with no
+            // `Op` at all, and that one is plain.
+            if (yldWholeWrite(stmt) == "" || isCompoundAssignOp(xmlAttr(stmt, AstNodeAttributeKind.Op))) {
                 yldExprReads(xmlChildPtr(stmt, AstNodeKind.Target), out)
             }
         }

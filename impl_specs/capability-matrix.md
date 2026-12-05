@@ -7125,3 +7125,21 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   compiler's whole tree the two compilers emit the same bytes. Verified: `bun
   tools/iterate.js --full` - **184/184**, then **184/184 with the walk and the verifier
   on**, the fixed point, the published bootstrap refreshed.
+
+- **The liveness rule reads a compound assignment's target.** The second reviewer's
+  finding on the two slot-to-field rules (three entries above), latent: `yldWholeWrite`
+  names the target of any assignment as a whole write, and `yldReadSlots` then did not
+  read it - but `x += e` and `i++` (one statement in the parser) read what they write, so
+  a slot written before a suspension and read only by a compound assignment after it
+  would have stayed a local. *Counted, not assumed - and the first count was wrong.*
+  A print in the new branch keyed on `Op != "="` reported four hits in
+  `stress/yield-for`: the assignments the short-circuit lowering writes with no `Op` at
+  all (`linAssign`), which the extraction's own predicate (`isCompoundAssignOp`) calls
+  plain. With that predicate: no compound assignment takes a slot for its target
+  anywhere - the compiler's own tree and all 184 cases, in both configurations - while
+  the same print with the slot restriction lifted fires 164 times in the corpus, all on
+  declared locals. So the hole is unreachable as the tree stands, and closed before
+  something reaches it. The walk reads the target of a compound assignment now; the
+  compiler's own emission is byte-identical under both compilers. Verified: `bun
+  tools/iterate.js --full` - **184/184**, then **184/184 with the walk and the verifier
+  on**, the fixed point, the published bootstrap refreshed.
