@@ -523,6 +523,12 @@ fun Emitter.call(e: *AstXmlNode, expected: *AstXmlNode): Str {
             // member function's arrives as its address.
             if (surface == IlCallSurface.EnumToInt) {
                 val exprText5: Str = this.expr(receiverExpr, 12, xmlEmptyNode())
+                // Through a pointer to the enum (`p.toInt()`, `p: *Color`): the receiver is
+                // the pointer, and the value is what it points at - a pointer does not cast
+                // to `Int` (C2440).
+                if (xmlKind(this.inferType(receiverExpr)) == AstNodeCategory.TypePointer) {
+                    return `static_cast<Int>(*(@exprText5))`
+                }
                 return `static_cast<Int>(@exprText5)`
             }
             if (surface == IlCallSurface.EnumFromInt) {

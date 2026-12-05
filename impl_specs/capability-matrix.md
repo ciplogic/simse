@@ -7109,3 +7109,19 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   consumer, an await to the scheduler). Verified: `bun tools/iterate.js --full` -
   **184/184**, then **184/184 with the walk and the verifier on**, the fixed point, the
   published bootstrap refreshed.
+
+- **An enum's `toInt()` reads through a pointer to the enum too.** Found by the
+  correctness review of the five commits above (a second reviewer, reading each against
+  its own claim). "On any receiver" had one receiver left out: a pointer to the enum
+  itself. `receiverIsValue` reads the enum through the pointer (`semPointee`) and takes the
+  value path, and the value of `p: *Color` is the pointer - `static_cast<Int>(p)`, C++
+  error `C2440`, as before that commit and since. `p.c.toInt()` compiled; `p.toInt()` did
+  not. The emitter's arm reads the receiver's own type now: through a pointer, the value
+  is what it points at - on the IL path and on the syntax path alike, since a static's
+  initializer is spelled from syntax. *Numbers:* `stress/enum-toint` pins four shapes more
+  - a pointer to a member, a pointer into a span (`atPtr`), a pointer a function answers,
+  and a static's initializer through a pointer - seventeen lines computed by hand; the
+  previous compiler fails the case in C++. The corpus is **184** cases, and on the
+  compiler's whole tree the two compilers emit the same bytes. Verified: `bun
+  tools/iterate.js --full` - **184/184**, then **184/184 with the walk and the verifier
+  on**, the fixed point, the published bootstrap refreshed.

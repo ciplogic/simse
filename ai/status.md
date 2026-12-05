@@ -167,6 +167,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   only when the receiver was a plain local or a parameter: a file-level variable, a member
   or an element was emitted as a cast of the *address* (C++ `C2440`), and the compiler's
   own sources bound a local first. `stress/enum-toint` pins it; the workarounds are gone.
+  A pointer to the enum itself as the receiver (`p.toInt()`, `p: *Color`) was the shape
+  left out - a cast of the pointer, `C2440` again - and reads what it points at now
+  (found by the correctness review).
 - The lowering settles, or says which body does not. A `&&`/`||` in a *value* position
   over plain operands (`c = a || b`, `return x || y`, `val d = a && b`) hung the compiler
   since the expression lowering was written (2026-10-02): the pass bound the chain to one
@@ -203,9 +206,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   yielded from a *literal*, whose storage is the IL's and is made after the rewrite; and a
   `suspend fun` returning a view of its own storage, which the caller releases before it
   reads. A body that both yields and awaits is still refused, and its report says why now.
-- The single amalgamated translation unit is 3.74 MB of C++ (114,213 lines, measured
+- The single amalgamated translation unit is 3.75 MB of C++ (114,229 lines, measured
   December 2026 after step 8's sixth part, the signature-token table, the structural
-  check's lazy spelling, the `time` topic, the enum conversion's fix, the lowering's
+  check's lazy spelling, the `time` topic, the enum conversion's two fixes, the lowering's
   settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before the last
   two, 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
