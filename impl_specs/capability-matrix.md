@@ -7250,3 +7250,33 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   tree emitting the same bytes under both compilers; the amalgamation 116,417 lines. Verified:
   `./build.bat --release`, `bun tools/stress.js` - **192/192**, then **192/192 with the walk
   and the verifier on**.
+
+- **A machine in a `suspend fun` builds, and so does a generator over one declared after it
+  (step 12's first commit of the linear-form plan).** A task keeps a machine as a field by
+  value - one declared in a local, one a `for` iterates, one a lowering's slot a call reads by
+  address - and the machine's class was written where *its* function stands on the prototype
+  pass. A task declared before the generator it held named a class C++ had not seen (`C3646`,
+  from the emitted file, no report of the compiler's, and no way out in the source when the
+  machine was a module's); so did a generator declared before the one it looped over, the
+  field page's own row. *The first move was the count*, as the plan asks of a repair that
+  could move goldens: read from the emitted C++, the tree (its own roots) has 143 structs, 13
+  machines and no task; the corpus has 34 task structs and 23 task fields of machine type,
+  all in `stress/yield-for` and each already after its machine; no file has a by-value field
+  naming a later struct, and a stable dependency order prints every one as it stands. So the
+  repair moved no golden and no byte of the tree. *The rule* (`Emitter.structWaits`,
+  `src/codegen/CgEmitFn.kt`): a struct goes after the structs its fields name by value - on the
+  prototype pass one whose machine a later function writes waits, is written once that
+  function has been, and again while one written is what another waits for (`chain` for
+  `outer`, `outer` for `inner`). What still waits at the pass's end names a machine the pass
+  never writes, and is written there for C++ to refuse by name as it would have: nothing can
+  come out wrong that compiles. One rule serves both structs, which the count's probes added:
+  the sibling was the same hole. *Read in the emitted C++:* against the previous compiler's
+  file, three struct entries moved and nothing else. *Found by the case's first cut, and
+  recorded as the next right program:* a linq call on a machine the task *holds* reaches the
+  call a pointer deep (`_SmIter = M*`, `C2664`); the case reads its machines with a `for`
+  instead, and `.toList()` on a `..Int` machine is the "resolves to nothing" report of the
+  step's next item, not a right program. *Numbers:* `stress/task-machine` new; the corpus
+  **193**; the amalgamation 116,720 lines; the `prototypes` step 18 to 22 ms against 19 to 23.
+  Verified: `./build.bat --release`, `bun tools/stress.js` - **193/193**, then **193/193 with
+  the walk and the verifier on**; no golden moved; the tree byte-identical under both
+  compilers.

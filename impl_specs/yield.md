@@ -400,10 +400,13 @@ hoisted like a `return`'s (`ExpressionLowering.kt`'s `StmtYield` case).
     iterator has no type;
   - a receiver written as a `this:` parameter (a `this` cannot be a field).
 - Known, and left to the C++ compiler for now - each a rejected program, not a wrong one:
-  - a boxed machine cannot be stepped ("What the caller gets");
-  - a generator whose body `for`s over a generator *declared after it*: the outer machine's
-    struct names the inner machine's class before the emitter has defined it (`C3646` on the
-    field, from the emitted file). Declared the other way round it runs.
+  - a boxed machine cannot be stepped ("What the caller gets").
+- A machine's struct goes after the machines its fields hold by value ("The slots that become
+  fields", the rule the task's struct follows too - `impl_specs/async.md`, "A machine in a
+  task"): a generator whose body `for`s over a generator *declared after it* builds and runs
+  now (`stress/task-machine`'s `overMachine`). It was `C3646` on the field, from the emitted
+  file - the outer machine's struct named the inner machine's class before the emitter had
+  defined it - with no report of the compiler's.
 - A view yielded from a literal is kept ("The slots that become fields", **A literal**): the
   rewrite binds the literal to a declared local before it collects the fields. It was known
   and not rejected - the program compiled and the consumer read a dead frame.

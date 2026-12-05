@@ -165,6 +165,17 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
         return
     }
     if (prototypeOnly) {
+        // The struct's fields hold machines by value, so it is written after the functions
+        // that make them (`structWaits`) - which may be later in the pass.
+        var waits: Bool = false
+        for (*field in task.fields) {
+            if (this.holdsUnwrittenMachine(field.typeNode)) {
+                waits = true
+            }
+        }
+        if (this.structWaits(className, waits)) {
+            return
+        }
         this.sourceComment(decl)
         this.line(0, `struct @className : simse_tasks::Task {`)
         for (*field in task.fields) {

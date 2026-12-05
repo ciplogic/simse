@@ -17,19 +17,155 @@ import resources
 
 
 fun Emitter.emitFunctions(prototypeOnly: Bool, facts: *SemFacts): Unit {
-    for (*fn in this.functions) {
+    if (prototypeOnly) {
+        // The pass's struct order (`structWaits`): the machine classes, by name.
+        this.collectMachineClasses()
+    }
+    var i: Int = 0
+    while (i < this.functions.size()) {
         // A prelude body is emitted only when the program reaches it
         // (`reachesPreludeBody`), so it costs a program only what it uses.
+        val fn: *CgFn = *this.functions[i]
         if (fn.prelude && !this.reachesPreludeBody(fn)) {
+            i++
             continue
         }
         this.curFile = fn.file
         this.curPrelude = fn.prelude
+        this.structAt = i
+        i++
         this.emitFunction(fn, prototypeOnly, facts)
         if (this.failed) {
             return
         }
+        if (prototypeOnly) {
+            // A struct that waited for a machine just written goes next.
+            this.emitWaitingStructs(facts)
+            if (this.failed) {
+                return
+            }
+        }
     }
+    if (prototypeOnly) {
+        // What waits still names a machine this pass never writes. Written here, in function
+        // order, as it stands: C++ refuses it by name, as it would have at its own place.
+        this.structsFinal = true
+        while (this.waitingStructs.size() > 0) {
+            this.emitWaitingStruct(0, facts)
+            if (this.failed) {
+                return
+            }
+        }
+    }
+}
+
+// The machine classes the prototype pass writes (`yieldClassName`), by name: what a
+// struct's fields are read against (`holdsUnwrittenMachine`).
+fun Emitter.collectMachineClasses(): Unit {
+    var i: Int = 0
+    while (i < this.functions.size()) {
+        val fn: *CgFn = *this.functions[i]
+        if (!fn.isNative && semMachineYielder(fn.decl)) {
+            this.machineClasses.insert(this.yieldClassName(fn), true)
+        }
+        i++
+    }
+}
+
+// The C++ class of the machine a yielding function lowers to: its own name, prefixed with
+// the receiver's outer type for an extension (`machineName`), qualified by the package, and
+// with the suffix that tells same-named declarations apart (`semMachineParamSuffix`). For a
+// generic function the class is a template, and this is its name without the parameters.
+fun Emitter.yieldClassName(fn: *CgFn): Str {
+    return this.qualify(fn.packageName, this.machineName(fn.decl)) + "_yieldable" + fn.machineSuffix
+}
+
+// Whether a struct's field type names, by value, a machine class this pass writes and has
+// not written yet - through an argument too (`List<..Int>` holds it). Through a pointer or
+// a reference nothing below has to be complete. A class no function of the pass writes is
+// not this order's to place.
+fun Emitter.holdsUnwrittenMachine(typeNode: *AstXmlNode): Bool {
+    if (xmlIsEmpty(typeNode)) {
+        return false
+    }
+    val kind: AstNodeCategory = xmlKind(typeNode)
+    if (kind == AstNodeCategory.TypePointer || kind == AstNodeCategory.TypeReference) {
+        return false
+    }
+    if (kind == AstNodeCategory.TypeYield) {
+        val className: Str =
+            this.qualify(xmlAttr(typeNode, AstNodeAttributeKind.Package), xmlAttr(typeNode, AstNodeAttributeKind.Name))
+        if (this.machineClasses.has(className) && !this.emittedYieldables.has(className)) {
+            return true
+        }
+    }
+    for (*child in typeNode.Children) {
+        if (this.holdsUnwrittenMachine(child)) {
+            return true
+        }
+    }
+    return false
+}
+
+// Called where a struct is about to be written on the prototype pass, with whether any of
+// its fields holds an unwritten machine (`holdsUnwrittenMachine`). True - and the function
+// has joined the waiting list - when it waits: the struct goes after that machine, and is
+// written by `emitWaitingStructs` once the function that makes the machine has been written.
+// A machine written already does not wait, so a program whose structs stand in their
+// dependencies' order is emitted exactly as it stands. At the pass's end nothing waits.
+fun Emitter.structWaits(className: *Str, waits: Bool): Bool {
+    if (!waits || this.structsFinal) {
+        return false
+    }
+    this.structWaiting = true
+    var known: Bool = false
+    for (at in this.waitingStructs) {
+        if (at == this.structAt) {
+            known = true
+        }
+    }
+    if (!known) {
+        this.waitingStructs.append(this.structAt)
+    }
+    if (diagOn("codegen")) {
+        diagTrace("codegen", `struct @className waits for a machine a later function writes`)
+    }
+    return true
+}
+
+// After each function of the prototype pass: the structs that waited, in function order,
+// and again while one is written - it may be the machine another waits for.
+fun Emitter.emitWaitingStructs(facts: *SemFacts) {
+    var wrote: Bool = true
+    while (wrote) {
+        wrote = false
+        var i: Int = 0
+        while (i < this.waitingStructs.size() && !this.failed) {
+            if (this.emitWaitingStruct(i, facts)) {
+                wrote = true
+            } else {
+                i++
+            }
+        }
+    }
+}
+
+// Writes the `i`-th waiting function - lowered anew, as a task is on each pass. True when
+// its struct was written and it left the list; false when it asked to wait again, in its
+// place.
+fun Emitter.emitWaitingStruct(i: Int, facts: *SemFacts): Bool {
+    val at: Int = this.waitingStructs[i]
+    val fn: *CgFn = *this.functions[at]
+    this.curFile = fn.file
+    this.curPrelude = fn.prelude
+    this.structAt = at
+    this.structWaiting = false
+    this.emitFunction(fn, true, facts)
+    if (this.failed || this.structWaiting) {
+        return false
+    }
+    this.waitingStructs.removeAt(i)
+    return true
 }
 
 fun Emitter.beginScope(fn: *CgFn, selfK: NameKind, selfTypePtr: *AstXmlNode): Unit {
@@ -291,7 +427,7 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
     // (impl_specs/yield.md): the emitted return type is the machine's class, not `..T`;
     // for a generic function the class is a template, so its name carries the parameters.
     val yielding: Bool = !xmlIsEmpty(returnNode) && xmlKind(returnNode) == AstNodeCategory.TypeYield
-    val yieldClass: Str = this.qualify(fn.packageName, this.machineName(decl)) + "_yieldable" + fn.machineSuffix
+    val yieldClass: Str = this.yieldClassName(fn)
     var yieldType: Str = yieldClass
     if (yielding && tmplParams.size() > 0) {
         val cgJoinText: Str = cgJoin(tmplParams, ", ")

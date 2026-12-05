@@ -396,7 +396,19 @@ data class Emitter(
 // saves and restores `failed`/`error` around the emit, so a refusal that fired inside it
 // travels here, and `emitBodyAt` - which would otherwise re-fail at the declaration -
 // reads it. Empty when none.
-    var ilRefusalError: Str
+    var ilRefusalError: Str,
+
+// The prototype pass's struct order (`emitFunctions`, `structWaits`): a struct names by
+// value the machine classes its fields hold, and C++ wants each defined first. A struct
+// whose machine a *later* function writes waits for it. The waiting functions' indices, in
+// function order; the machine classes the pass writes, by name; the function being written;
+// whether its struct asked to wait; and whether the pass is writing its remainder, when
+// nothing more comes and what is left is written as it stands.
+    var waitingStructs: List<Int>,
+    var machineClasses: Dictionary<Str, Bool>,
+    var structAt: Int,
+    var structWaiting: Bool,
+    var structsFinal: Bool
 ) {
 }
 
@@ -460,7 +472,12 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         Dictionary<Str, Str>(),
         0,
         0,
-        ""
+        "",
+        List<Int>(),
+        Dictionary<Str, Bool>(),
+        0,
+        false,
+        false
     )
 }
 

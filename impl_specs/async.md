@@ -351,6 +351,15 @@ resume entry where `advance()` was); the parameters and every local that lives a
 in the shared header; one child-handle field per suspension; and a pending-children count in a body
 that fans out.
 
+**Where the class is written.** On the prototype pass, at its function's place - and a field
+whose type is a machine names the class of *another* function, a generator's, which C++ wants
+defined first. So a struct goes after the structs its fields name by value (`Emitter.structWaits`,
+`src/codegen/CgEmitFn.kt`): one whose machine a *later* function writes waits, and is written
+once that function has been. A machine follows the same rule for the machines it holds, so one
+rule serves a task declared before the generator it holds and a generator declared before the
+one it loops over ("A machine in a task", below). A program whose structs stand in that order
+already is emitted exactly as it stood.
+
 **A suspension** (`val x = f(args)`, `f` async):
 
 ```cpp
@@ -474,6 +483,38 @@ case; then the socket leaves and the server.
   (`impl_specs/const-params.md`). A callee that *writes* its parameter was refused its own
   assignment (`cannot assign to val 'text'`): the fold had made it a `val`. The fold declines
   a parameter the body writes now, and the literal is the callee's copy like any other.
+- **A machine in a task** is not a restriction any more, and the repair was emission's. A task
+  keeps a machine as a field by value - one declared in a local (`val m =
+  text.splitIter('\n')`), one a `for` iterates, one a lowering's slot a call reads by address
+  - and a machine's class is written where *its* function stands on the prototype pass. A task
+  declared before the generator it holds named a class C++ had not seen (`C3646`, from the
+  emitted file, with no report of the compiler's), with no way out in the source when the
+  machine was a module's.
+
+  **The rule** (`Emitter.structWaits`, "Where the class is written"): a struct goes after the
+  structs its fields name by value. One whose machine a later function writes waits - the
+  function joins a list - and is written once the function that makes the machine has been,
+  lowered anew as a task is on each pass, and again while one written is what another waits
+  for: `chain` waits for `outer`, `outer` for `inner`, and the emitted order is `inner`,
+  `outer`, `chain_task`. A machine follows the same rule for the machines it holds, which was
+  the field page's "a generator over a later generator". What waits at the pass's end names a
+  machine the pass never writes; it is written there, in function order, for C++ to refuse by
+  name as it would have. So nothing can come out wrong that compiles: either the struct
+  follows its machines, or C++ says which it does not.
+
+  **Pinned:** `stress/task-machine` - a module's machine in a `for`'s slot, one declared in a
+  local and read before and after a suspension, one declared before its task (the order as it
+  stood), the chain above, and a generator declared before the one it loops over
+  (`chain: 307`, `genlater: 101 102 103`, from the source). On the previous compiler it is
+  `C3646`. **The count came first:** 23 task fields of machine type in the corpus, all in
+  `stress/yield-for`, each already after its machine, and none in the tree - so no golden moved
+  and the tree's bytes are main's compiler's own. **Still refused, by C++, and the next right
+  program:** a linq call on a machine the task *holds* (`val m = ptrGen(ys)`, a suspension,
+  `m.toList()`): the receiver reaches the call a pointer deep (`_SmIter = M*`, `C2664`), while
+  in a plain function the same call builds. A `for` over the field is what a task has always
+  been able to do, and is how the case reads its machines. (`.toList()` on a `..Int` machine is
+  a wrong program, whatever holds it - the linq methods are declared for `Yieldable<*T>` - and
+  is the "resolves to nothing" report of step 12's next commit.)
 
   `stress/task-argument` pins it, in both configurations, and did not build before: a `Str`
   and a `List<Int>` read from a declared local, a call's result, a suspending caller's own

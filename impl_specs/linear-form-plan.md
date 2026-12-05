@@ -7,8 +7,10 @@ a protocol's dispatch no longer resolves to a concrete declaration; a list liter
 level). What is left is ordered under "The order of work" (2026-12-05) - steps 12 to 14, then
 9. It began with the two miscompiles that were on record and not rejected, both closed by
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
-beside it; a task's returned view is refused at the `return`), and with the right program that
-did not build, closed by step 11 (a container argument to a `suspend fun`). The typed IL
+beside it; a task's returned view is refused at the `return`), with the right program that
+did not build, closed by step 11 (a container argument to a `suspend fun`), and with the next,
+step 12's first commit (a machine in a task: a struct goes after the structs its fields name
+by value). The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -23,9 +25,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 192 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 193 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.82 MB, 116,417 lines (December 2026, after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.82 MB, 116,720 lines (December 2026, after step 12's first commit; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -228,8 +230,9 @@ enforced. Every default a step took is written under it.
 9 - steps 10 and 11 are in:
 
 1. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
-   wrong compiler, with a report no reader can use - and, found on the way, two right ones,
-   first by the rule below: a machine kept in a local of a `suspend fun`, and a container
+   wrong compiler, with a report no reader can use - and, found on the way, three right ones,
+   first by the rule below: a machine kept in a local of a `suspend fun` (closed, the first
+   commit - and it showed the third: a linq call on a machine the task holds), and a container
    handed to a *spawned* task. With them, a pack to a `suspend fun`, which is the compiler's
    report today and wants a list kept in a field.
 2. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
@@ -1168,9 +1171,8 @@ factory would have to take) - both recorded under step 12. *Verified:* `./build.
 `bun tools/stress.js` - 192/192; the corpus again with `--for-walk --verify-il` - 192/192; no
 golden moved - no program the change alters could build before; and the compiler's whole tree
 emits the same bytes under `main`'s compiler and this one, with the walk as
-without. *The bootstrap:* the amalgamation is 116,417 (3.82 MB) lines, and the file is refreshed
-where the commit lands, as step 10's was (`simse_bootstrap` 1668df7, 116,019 lines; the fixed
-point held both ways).
+without. *The bootstrap:* the amalgamation is 116,417 (3.82 MB) lines; it was refreshed where
+the commit landed, as step 10's was (`simse_bootstrap` 09f1f67; the fixed point held both ways).
 
 *Risk:* a repair that builds and is wrong. Any patch that gives the factory the address of
 what the call passes now compiles and miscompiles, and nothing in the corpus would say so.
@@ -1193,7 +1195,12 @@ hands out a `..Bool` machine: `toList` is declared on `Yieldable<*T>` alone
 for a machine receiver whose callee resolves to nothing *is* the generated surface
 (`src/codegen/CgCall.kt`: `xmlKind(receiver) == AstNodeCategory.TypeYield && declared < 0`).
 The arm never looks at the name; no arguments mean the step, so it writes `ys =
-advance(&_sm_expr2);` and C++ refuses (`C2679`: a `Bool` where a list is expected).
+advance(&_sm_expr2);` and C++ refuses (`C2679`: a `Bool` where a list is expected). The same
+shape from a program's own generator (found 2026-12-05, on `main`'s compiler):
+`fun early(xs: List<Int>): ..Int`, then `early(xs).toList()` - `T=Bool` in what C++ deduces,
+`C2672` - for the same reason: a generator the program declares yields by value, and the linq
+methods are declared for `Yieldable<*T>`, a machine that yields through a pointer. Declared
+`..*Int` and yielding `*x`, it takes the call.
 
 *Default:* the arm is for the surface's own names and nothing else. Its first move is a
 count - a print in the arm, over the tree and the corpus in both configurations - of the
@@ -1236,6 +1243,59 @@ struct goes after the machines its fields name - and it moves goldens, so its fi
 count: the task fields whose type is a machine, over the tree and the corpus, and the goldens
 that would move.
 
+*The first move, the count (2026-12-05)* - read from the emitted C++ of the tree and of the
+123 emissions of the corpus (a throwaway scan of `build/probe12/count.mjs`: every top-level
+struct, its by-value fields, and a stable dependency order over them). *The tree* (the
+compiler's own roots, `tools/roots.mjs`): 143 structs, 13 of them machines and none a task;
+no field of any names a later struct by value.
+*The corpus:* 34 task structs; 23 task fields of machine type, all in `stress/yield-for` (a
+`for` over generators in a suspending `main`), each naming a machine written *before* its
+task. No file has a field that names a later struct - it would not compile - and the
+dependency order prints every one of them as it stands. So the repair moves no golden and not
+a byte of the tree: the only emissions it changes are the ones C++ refuses today, and the
+default holds. Two things the probes added beside the count. The sibling is the same hole:
+`overMachine` declared before the `inner` it loops over is `ns1_inner_yieldable _sm_for1{};`
+before the class (`C3646`, and `C2065` in the `advance` body written under the struct), so one
+rule serves both - *a struct goes after the structs its fields name by value*, a task's or a
+machine's. And a lambda kept across a suspension never reaches emission: the compiler refuses
+it, readably (`suspend: the local 'f' has no type to make a field of`), which is another
+question's - the yield rewrite stamps a lambda's class for a machine (`yldStampClosures`), and
+the task rewrite has no such stamp.
+
+*Landed (2026-12-05), step 12's first commit.* The rule lives in the prototypes pass
+(`Emitter.structWaits`, `src/codegen/CgEmitFn.kt`): each function writes its struct where it
+stands - a task's, or a machine's with the methods under it - and one whose machine a *later*
+function writes waits. The function joins a list and is written once the function that makes
+the machine has been, lowered anew as a task is on each pass, and again while one written is
+what another waits for: `chain` for `outer`, `outer` for `inner`, the emitted order `inner`,
+`outer`, `chain_task`. What waits at the pass's end names a machine the pass never writes; it
+is written there, in function order, for C++ to refuse by name as it would have. Nothing can
+come out wrong that compiles: either the struct follows its machines, or C++ says which it
+does not. *Pinned:* `stress/task-machine` - a module's machine in a `for`'s slot, one declared
+in a local and read before and after a suspension, one declared before its task (the order as
+it stood), the chain, and a generator declared before the one it loops over; `chain: 307`,
+`genlater: 101 102 103`, from the source, and `C3646` on the previous compiler. *Read in the
+emitted C++:* the diff against that compiler's file is three struct entries moved, and nothing
+else. *Numbers:* the corpus **193**, no golden moved; the tree byte-identical under both
+compilers (116,720 lines, 4.01 MB); the `prototypes` step 18 to 22 ms against 19 to 23, of an
+emission of 3.3 s. *Verified:* `./build.bat --release`; `bun tools/stress.js` - 193/193; the
+corpus again with `--for-walk --verify-il` - 193/193.
+
+**And the next right program, found by the case's first cut - it read its machines with
+`.toList()`.** With the order repaired, a linq call on a machine the task *holds* is refused
+one step later, by C++: `val m = ptrGen(ys)`, a suspension, `m.toList()` gives
+`ns1_toList<Int, M*>(simse_addressOf((*simse_addressOf(this->_sm_f2))))` - the receiver's class
+arrives at the call a pointer deep, where the template wants the class (`C2664`) - and in a
+plain function the same call builds (`ns1_toList<Int, M>(simse_addressOf(m))`). *Default:* the
+receiver's slot type is read through the field's address, and what the call attaches
+(`attachMachineCallArgs`) is that pointer; its first move is a reading of how the slot's type
+is stamped for a `this->` field. First by the order's rule after the spawn shape. *And what is
+not a right program:* `toList()` on a `..Int` machine (`fun early(xs): ..Int`, then
+`early(xs).toList()`, on `main`'s compiler too) is the "resolves to nothing" shape below - the
+linq methods are declared for `Yieldable<*T>`, a machine that yields through a pointer - and
+is that item's report to make; a generator declared `..*T` and yielding `*x` takes linq calls
+today.
+
 **A container handed to a spawned task - found by step 11's reading (2026-12-05), the second
 right program.** `tasksSpawn(sizeOfTask(s))`, with `suspend fun sizeOf(text: Str)`: the
 factory call is spelled by the program, so it is no suspension of the task rewrite's, and
@@ -1253,9 +1313,9 @@ field of the caller (`stress/diagnostic-task-pack` pins the report; the record i
 11).
 
 *Accept:* the two wrong programs are refused by the compiler, with the reports above, each
-pinned by a diagnostic case; the two right ones build and answer what their sources say;
-`stress/linq`, `stress/machines` and every task case unchanged; the tree and the 42 goldens
-byte-identical.
+pinned by a diagnostic case; the three right ones build and answer what their sources say
+(the first does: `stress/task-machine`); `stress/linq`, `stress/machines` and every task case
+unchanged; the 42 goldens byte-identical, and no struct of the tree moved.
 
 *Risk:* a name that reaches the arm today and is not on the list - a program that compiled
 yesterday. The count comes first for that reason. A name that is neither declared nor the

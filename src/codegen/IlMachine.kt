@@ -111,7 +111,6 @@ fun Emitter.emitYieldable(
     // A machine is emitted once: the prototype pass writes the class and the factory's
     // declaration, the definition pass only fills the factory in.
     if (!this.emittedYieldables.has(className)) {
-        this.emittedYieldables.insert(className, true)
         // The linear body first: `yield` is a *lowering* and trades on the control flow
         // being labels and gotos (impl_specs/yield.md).
         val fnNameDiag: Str = fn.name
@@ -160,6 +159,18 @@ fun Emitter.emitYieldable(
             this.fail(decl, machine.error)
             return
         }
+        // The machine's fields hold machines by value, so its struct is written after the
+        // functions that make them (`structWaits`) - which may be later in the pass.
+        var waits: Bool = false
+        for (*field in machine.fields) {
+            if (this.holdsUnwrittenMachine(field.typeNode)) {
+                waits = true
+            }
+        }
+        if (this.structWaits(className, waits)) {
+            return
+        }
+        this.emittedYieldables.insert(className, true)
         this.emitMachine(fn, decl, className, elementType, machine, facts, inferred)
         if (this.failed) {
             return

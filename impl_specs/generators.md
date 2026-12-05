@@ -158,7 +158,7 @@ The predefined sections are the emitter's assembly *phases*. The order keeps the
 | `forward` | generated *declarations*, so they land before every type and body. The emitter writes nothing into it itself |
 | `types` | the forward type declarations and the type definitions |
 | `statics` | file-level static storage |
-| `prototypes` | every function's prototype |
+| `prototypes` | every function's prototype - and, where a task's or a machine's function stands, its struct: after the machine classes its fields hold by value (`structWaits`; a struct whose machine a later function writes waits for it) |
 | `closures` | the lambda data classes and their free invoke methods (`emitClosureClasses`, after the prototypes so an invoke body may call the program's functions) |
 | `init` | the generated static-initialization pass |
 | `bodies` | every function body, and a generated *definition* |
