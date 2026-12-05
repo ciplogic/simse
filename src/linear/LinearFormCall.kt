@@ -1130,7 +1130,9 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
     // result keeps a single expression a statement instead of making it the return value.
     val unitResult: Bool = !xmlIsEmpty(callable)
         && semReturnsNothing(xmlChildPtr(callable, AstNodeKind.ReturnType))
-    var lowered: List<AstXmlNode> = ilLambdaLower(bodyList, unitResult)
+    // The lambda's name for a lowering report: its closure class, and the body it sits in.
+    val ownerText: Str = this.fn.symbol
+    var lowered: List<AstXmlNode> = ilLambdaLower(bodyList, unitResult, `the lambda @symbol in @ownerText`)
     val lambdaSemantics: SemBody = SemBody(
         xmlEmptyNode(), this.fn.typeParams, ilNamedTypeNode(symbol), xmlEmptyNode(),
         paramNames, paramTypes, info.captureTypes

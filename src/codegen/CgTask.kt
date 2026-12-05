@@ -238,7 +238,8 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
         )
         return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "")
     }
-    var lowered: List<AstXmlNode> = linLowerForEmission(xmlChildren(body, AstNodeKind.Stmt))
+    var lowered: List<AstXmlNode> =
+        linLowerForEmission(xmlChildren(body, AstNodeKind.Stmt), cgLowerWhere(fn, fn.name))
     val semantics: SemBody = SemBody(
         decl, fn.templateParams, xmlEmptyNode(), xmlEmptyNode(),
         List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()

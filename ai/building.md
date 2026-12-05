@@ -101,13 +101,15 @@ comma-separated topic list - `driver`, `parse`, `gen`, `borrow`, `escape`, `sema
 parsing, generators, the rewrites before the analysis, analysis, emission), the
 emission's steps (collection, tables, types, statics, prototypes, initializers, bodies,
 generators), a body's stages (lowering, type inference, finishing, then the IL's
-extraction, concat fusion, reference promotion, pure-call reuse, spelling) and what the
-body pass spends outside them. It is the way to time a compile-time change, since the whole
+extraction, concat fusion, reference promotion, pure-call reuse, spelling), what the
+body pass spends outside them, and how many rounds the lowering's stages took over how
+many bodies. It is the way to time a compile-time change, since the whole
 build's wall time moves by a few per cent between two layouts of the same source. The
 `sema` topic names every rewrite (which `for` was span-converted, promoted,
 place-promoted, span-hoisted, walked or refused and why); `borrow`/`escape` bridge to
 what `--showBorrow`/`--showEscape` report; `lowering` prints each body's statement head
-after every linear stage; `il` counts and dumps the extracted IL; `codegen` follows the
+after every linear stage, and how many rounds the stages took over that body; `il`
+counts and dumps the extracted IL; `codegen` follows the
 emitter's sections. `--showBorrow`/`--showEscape` stay the standalone per-decision views.
 Trace text is built only when the topic is on (`diagOn` guards) - the flag-off path pays
 nothing.

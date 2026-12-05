@@ -115,7 +115,9 @@ fun Emitter.emitYieldable(
         // The linear body first: `yield` is a *lowering* and trades on the control flow
         // being labels and gotos (impl_specs/yield.md).
         var lowered: List<AstXmlNode> =
-            linLowerForEmission(xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt))
+            linLowerForEmission(
+                xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fn.name)
+            )
         val semantics: SemBody = SemBody(
             decl, fn.templateParams, selfTypePtr, xmlEmptyNode(),
             List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()

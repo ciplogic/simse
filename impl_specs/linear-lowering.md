@@ -315,9 +315,22 @@ while (canChange) {
 `linLowerForEmission` (`src/linear/Linear.kt`) is that loop, and it is what the
 emitter calls per body. Every stage returns the body *and* whether it changed
 anything (`LinLowered`), which is what the loop tests: a stage that made no change
-has to say so, or the round would never end. Progress is monotone - no stage adds a
-statement - so the loop terminates on its own; the guard in the code bounds a bug,
-not the work.
+has to say so, or the round would never end.
+
+The loop ends on its own only while that answer is honest, and it was not always. The
+value short-circuit below, over operands that are all plain names or literals, bound the
+chain to a slot and a guard jump and then handed the statement back as it stood - the
+temporaries were dropped - while still answering "changed", so every round found the same
+body to do the same work to: the compiler hung on `c = a || b`. It had since the file's
+first commit in this repository (2026-10-02), so no compiler it published could compile
+the shape; one operand that is not plain rebuilt the statement for another reason, which
+is what let the compiler build itself. Both loops are bounded now, and a bound reached
+fails the transpile instead: `internal: the lowering of N body(ies) did not settle`,
+naming each body's function, its file, and the stage that kept answering. With the fix
+removed and the bound left in, the report comes in 0.16 s. `stress/short-circuit-value`
+pins the shape - the plain chains in an assignment, a declaration, a `return`, a lambda
+and a generic, and the property the lowering is for: an operand the operator skips is
+never evaluated.
 
 That is the first half. The declarations the lowering introduced have no type yet, and
 the folding cannot spell `auto x;`, so the pipeline has a second half, and

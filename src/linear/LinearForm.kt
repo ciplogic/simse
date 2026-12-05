@@ -343,8 +343,9 @@ fun ilSplitParams(text: Str): List<Str> {
 // extractor could keep would leave the closure without its result). A lambda the expected
 // callable types as answering `Unit` keeps its single expression as a *statement*: a
 // `return <void call>` is not a value the emitter can declare (`isUnitValue` sees the
-// print/println shape, not an arbitrary void member call).
-fun ilLambdaLower(body: *List<AstXmlNode>, unitResult: Bool): List<AstXmlNode> {
+// print/println shape, not an arbitrary void member call). `where` names the lambda for the
+// report of a body that does not settle (`linUnsettled`).
+fun ilLambdaLower(body: *List<AstXmlNode>, unitResult: Bool, where: *Str): List<AstXmlNode> {
     var out: List<AstXmlNode> = List<AstXmlNode>()
     var tail: Int = -1
     if (!unitResult && body.size() > 0) {
@@ -372,12 +373,12 @@ fun ilLambdaLower(body: *List<AstXmlNode>, unitResult: Bool): List<AstXmlNode> {
             i++
         }
         out.append(ret)
-        return linLowerForEmission(out)
+        return linLowerForEmission(out, where)
     }
     for (stmt in body) {
         out.append(stmt)
     }
-    return linLowerForEmission(out)
+    return linLowerForEmission(out, where)
 }
 
 // The type node of a frame slot, or empty when the extractor could not name it.

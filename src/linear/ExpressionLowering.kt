@@ -134,7 +134,8 @@ data class ExprFlattener(
     var changed: Bool,
     // Set when the statement being walked had something rebuilt under it; an untouched
     // statement is passed on as it is, so the pass does not rebuild every child
-    // (`exprReplaceRole`).
+    // (`exprReplaceRole`). Whatever adds to a statement's `temps` sets it too, or the
+    // temporaries go with the statement.
     var touched: Bool
 ) {
     fun freshTemp(): Str {
@@ -201,6 +202,11 @@ data class ExprFlattener(
         }
         temps.append(linLabel(end, line, column))
         this.changed = true
+        // The statement is rebuilt around the temporaries. A chain of plain names used to
+        // leave `touched` clear - no operand had rebuilt anything - so its statement came
+        // back as it stood, the temporaries were dropped, and the pass answered "changed"
+        // over the same body every round: the lowering never settled.
+        this.touched = true
         return this.roleName(e.name, name, line, column)
     }
 

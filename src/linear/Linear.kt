@@ -344,38 +344,127 @@ fun linIsSlotName(name: Str): Bool {
 
 // The whole linear form of one function-like body, ready to emit: the stages run in a loop
 // until none has work left, then the block folding runs and the loop starts over. Folding
-// is what lets the next round see a flatter body.
-fun linLowerForEmission(body: *List<AstXmlNode>): List<AstXmlNode> {
+// is what lets the next round see a flatter body. `where` is the body's name in its file,
+// for the report of a body that does not settle (`linUnsettled`).
+fun linLowerForEmission(body: *List<AstXmlNode>, where: *Str): List<AstXmlNode> {
     diagStageStart()
-    val lowered: List<AstXmlNode> = linLowerForEmissionInner(body)
+    val lowered: List<AstXmlNode> = linLowerForEmissionInner(body, where)
     diagStageEnd(CompileStage.Lower)
     return lowered
 }
 
-fun linLowerForEmissionInner(body: *List<AstXmlNode>): List<AstXmlNode> {
+// One entry per body whose lowering did not settle, for the driver to fail with `internal:`
+// (`Driver.kt`): which body it is and which stage kept answering "changed". The stages
+// loop until a whole round changes nothing, so a stage that answers "changed" over a body
+// that stays as it is would loop forever: the loops are bounded instead, and a bound reached
+// is recorded here.
+var linUnsettled: List<Str> = List<Str>()
+
+// The first entries of `linUnsettled`, as many as one line carries.
+fun linUnsettledReport(): Str {
+    var out: Str = ""
+    var i: Int = 0
+    while (i < linUnsettled.size() && i < 3) {
+        if (i > 0) {
+            out = out + "; "
+        }
+        out = out + linUnsettled[i]
+        i++
+    }
+    if (linUnsettled.size() > 3) {
+        val more: Int = linUnsettled.size() - 3
+        out = out + "; and " + more.toString() + " more"
+    }
+    return out
+}
+
+// The body (`where`, as its caller named it) and its first statement's line, with what kept
+// it going: a line alone finds nothing in a program of many files.
+fun linUnsettledAt(body: *List<AstXmlNode>, where: *Str, stages: Str): Str {
+    var line: Int = 0
+    if (body.size() > 0) {
+        line = xmlLine(*body[0])
+    }
+    val lineText: Str = line.toString()
+    return `@where, line @lineText (@stages)`
+}
+
+// The lowering's rounds: the last body's (`--diagnostics lowering`) and every body's
+// (`--diagnostics time`). A round is one turn of the three stages; the block folding starts
+// them over when it changed something.
+var linLowerLastRounds: Int = 0
+var linLowerLastSettled: Bool = true
+var linLowerRounds: Int = 0
+var linLowerBodies: Int = 0
+var linLowerFolds: Int = 0
+
+fun linLowerRoundsReport(): Str {
+    val roundsText: Str = linLowerRounds.toString()
+    val bodiesText: Str = linLowerBodies.toString()
+    val foldsText: Str = linLowerFolds.toString()
+    return `the lowering's rounds: @roundsText over @bodiesText bodies, @foldsText of them after the block folding`
+}
+
+fun linLowerForEmissionInner(body: *List<AstXmlNode>, where: *Str): List<AstXmlNode> {
     var current: List<AstXmlNode> = body
     var canChange: Bool = true
     var guard: Int = 0
-    // A round only removes statements, so the loop terminates; the guard bounds a bug, not
-    // the work.
+    var rounds: Int = 0
+    var folds: Int = 0
+    // Empty while both loops ended on their own; a bound reached says which it was.
+    var unsettled: Str = ""
+    // The last round's answers, kept for a body that does not settle.
+    var lowerChanged: Bool = false
+    var simplifyChanged: Bool = false
+    var exprsChanged: Bool = false
+    // The loops end on their own only while every stage answers honestly: one that reports
+    // "changed" over a body it left as it was keeps the rounds going forever (the value
+    // short-circuit of plain operands did - `ExpressionLowering.kt`). The bounds turn that
+    // into a report (`linUnsettled`) instead of a hang, and name the stage.
     while (canChange && guard < 256) {
         guard++
         var canExtract: Bool = true
-        while (canExtract) {
+        var inner: Int = 0
+        while (canExtract && inner < 256) {
+            inner++
+            rounds++
             canExtract = false
             val lowered: LinLowered = linLowerBody(current)
             current = lowered.body
+            lowerChanged = lowered.changed
             canExtract = canExtract || lowered.changed
             val simplified: LinLowered = linSimplifyBody(current)
             current = simplified.body
+            simplifyChanged = simplified.changed
             canExtract = canExtract || simplified.changed
             val extracted: LinLowered = linLowerExprs(current)
             current = extracted.body
+            exprsChanged = extracted.changed
             canExtract = canExtract || extracted.changed
+        }
+        if (canExtract) {
+            unsettled = "the stages, 256 rounds on: lower=" + lowerChanged.toString()
+                + ", simplify=" + simplifyChanged.toString() + ", expressions="
+                + exprsChanged.toString()
+            break
         }
         val flattened: LinLowered = linFlattenBlocks(current)
         current = flattened.body
         canChange = flattened.changed
+        if (canChange) {
+            folds++
+        }
     }
+    if (unsettled == "" && canChange) {
+        unsettled = "the block folding, 256 times"
+    }
+    linLowerLastRounds = rounds
+    linLowerLastSettled = unsettled == ""
+    if (unsettled != "") {
+        linUnsettled.append(linUnsettledAt(body, where, unsettled))
+    }
+    linLowerRounds = linLowerRounds + rounds
+    linLowerFolds = linLowerFolds + folds
+    linLowerBodies++
     return current
 }

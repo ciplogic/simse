@@ -6987,3 +6987,45 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   --full` - **181/181**, then **181/181 with the walk and the verifier on**, the fixed
   point, the published bootstrap refreshed.
 
+- **The lowering settles, or says which body does not: a value short-circuit of plain
+  operands hung the compiler.** `c = a || b` - a `&&`/`||` in a value position whose
+  operands are all plain names or literals - made the compiler loop forever, and had since
+  the file's first commit (2026-10-02), so no compiler the repository published could
+  compile the shape. The expression lowering (`ExpressionLowering.lowerShortCircuit`) bound
+  the chain to one slot and a guard jump, appended those statements to the statement's
+  temporaries, and then handed the statement back *as it stood*: a statement is rebuilt
+  only when something under it was rebuilt (`touched`), and a plain operand rebuilds
+  nothing. The temporaries were dropped, and the pass still answered "changed" over the
+  body it had left alone, so every round found the same body and did the same work to it.
+  The inner loop had no bound. It went unnoticed because the compiler's own tree never
+  holds the shape: one operand that is not plain - a comparison, a call, a member -
+  rebuilds the statement for another reason. *The fix is one line:* the lowering marks the
+  statement touched, because the statement is rebuilt around the temporaries. *And the
+  class of bug is a report now.* Both loops are bounded, and a bound reached fails the
+  transpile with `internal: the lowering of N body(ies) did not settle`, naming each
+  body's function, its file and the stage that kept answering - every caller of
+  `linLowerForEmission` names its body (`cgLowerWhere`; a lambda is its closure class in
+  its enclosing function; a line on its own finds nothing in a program of many files).
+  Checked by building the fix out again with the bound left in: the report comes in 0.16 s
+  where the compiler hung. `--diagnostics time` gained the rounds (5,754 over 2,025 bodies
+  on the compiler's own tree, 1,825 of them after the block folding), and the `lowering`
+  trace says per body how many it took. *What the shape lowers to had never been checked,
+  since it had never compiled:* the neighbours were probed by transpiling, compiling and
+  running each - an assignment, a declaration, a `return`, an expression body, a lambda,
+  a generic, a condition, a call's argument, a member and an element as the target, a chain
+  of five, two operators nested, and a hit counter proving that an operand the operator
+  skips is never evaluated - and each prints what its source says.
+  `stress/short-circuit-value` pins 32 lines of that, every one computed by hand from the
+  source (the previous compiler hangs on the file). *Found on the way, both older than
+  this change and not fixed by it:* a `for` over a container inside a generator
+  (`for (x in xs) { yield x }`) yields the first element for every element - the loop's
+  iterator became a field of the machine, but the span it steps through by pointer is a
+  local of the step, dead after the first suspension - where `impl_specs/yield.md` says a
+  `for` inside a yielding body is diagnosed; and a member call on a machine that is a
+  call's result (`flags(xs).toList()`) is spelled as the machine's step. *Numbers:* the 42
+  goldens are byte-identical, and so is the compiler's own tree under the previous
+  compiler and under this one (113,015 lines, 3.71 MB - 310 lines over the previous
+  bootstrap, the guard and its report); the corpus is **182** cases. Verified: `bun
+  tools/iterate.js --full` - **182/182**, then **182/182 with the walk and the verifier
+  on**, the fixed point, the published bootstrap refreshed.
+

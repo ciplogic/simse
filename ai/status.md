@@ -164,9 +164,22 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   only when the receiver was a plain local or a parameter: a file-level variable, a member
   or an element was emitted as a cast of the *address* (C++ `C2440`), and the compiler's
   own sources bound a local first. `stress/enum-toint` pins it; the workarounds are gone.
-- The single amalgamated translation unit is 3.70 MB of C++ (112,705 lines, measured
+- The lowering settles, or says which body does not. A `&&`/`||` in a *value* position
+  over plain operands (`c = a || b`, `return x || y`, `val d = a && b`) hung the compiler
+  since the expression lowering was written (2026-10-02): the pass bound the chain to one
+  slot and a guard jump, handed the statement back as it stood - the temporaries dropped -
+  and still answered "changed", so every round redid the same work. The statement is
+  rebuilt around them now, both of the lowering's loops are bounded, and a body that does
+  not settle fails the transpile with `internal:`, naming its function, its file and the
+  stage that kept answering (0.16 s where it used to hang). `--diagnostics time` reports
+  the rounds: 5,754 over 2,025 bodies on the compiler's own tree. `stress/short-circuit-value`
+  pins the shape and what it is for - an operand the operator skips is never evaluated. The
+  compiler's own tree never held the shape, which is how it went unnoticed: one operand
+  that is not plain rebuilt the statement for another reason.
+- The single amalgamated translation unit is 3.71 MB of C++ (113,015 lines, measured
   December 2026 after step 8's sixth part, the signature-token table, the structural
-  check's lazy spelling, the `time` topic and the enum conversion's fix; 4.07 MB and 118,039 lines the month before -
+  check's lazy spelling, the `time` topic, the enum conversion's fix and the lowering's
+  settling guard; 3.70 MB and 112,705 lines before the guard, 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 
 `docs/state-of-the-field.md` lists the rough edges a *program author* hits, with workarounds.

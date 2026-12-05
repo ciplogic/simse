@@ -58,6 +58,15 @@ data class CgFn(
     var machineSuffix: Str
 )
 
+// A body's name in its file, for the report of a lowering that does not settle
+// (`linUnsettled`, src/linear/Linear.kt): a line on its own finds nothing in a program of
+// many files. The caller spells the name, since one declaration lowers as more than one
+// body - a fresh-handle twin, a destructor.
+fun cgLowerWhere(fn: *CgFn, name: *Str): Str {
+    val fileText: Str = fn.file
+    return `@name in @fileText`
+}
+
 // A `native fun` declaration to emit once at the top (and call by symbol).
 data class CgNativeDecl(
     var decl: AstXmlNode,

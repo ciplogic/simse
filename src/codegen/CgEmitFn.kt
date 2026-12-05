@@ -440,10 +440,15 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
     val fnNameDiag: Str = fn.name
     diagTrace("codegen", `fn @fnNameDiag: emitting, body stages begin`)
     var lowered: List<AstXmlNode> =
-        linLowerForEmission(xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt))
+        linLowerForEmission(xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag))
     if (diagOn("lowering")) {
         val headLowerDiag: Str = cgDiagStmts(lowered)
-        diagTrace("lowering", `fn @fnNameDiag after linLowerForEmission @headLowerDiag`)
+        val roundsDiag: Str = linLowerLastRounds.toString()
+        var settledDiag: Str = ""
+        if (!linLowerLastSettled) {
+            settledDiag = ", which did not settle"
+        }
+        diagTrace("lowering", `fn @fnNameDiag after linLowerForEmission, @roundsDiag round(s)@settledDiag: @headLowerDiag`)
     }
     val semantics: SemBody = SemBody(
         decl, fn.templateParams, selfTypePtr, xmlEmptyNode(),
@@ -534,7 +539,7 @@ fun Emitter.emitFreshTwin(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, protot
     this.curReturnType = *returnNode
     this.curTwinOut = "_sm_out"
     var lowered: List<AstXmlNode> =
-        linLowerForEmission(xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt))
+        linLowerForEmission(xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, twinName))
     val semantics: SemBody = SemBody(
         decl, fn.templateParams, xmlEmptyNode(), xmlEmptyNode(),
         List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
@@ -767,7 +772,9 @@ fun Emitter.emitUninit(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototype
     this.curReturnType = xmlEmptyNode()
 
     var lowered: List<AstXmlNode> =
-        linLowerForEmission(xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt))
+        linLowerForEmission(
+            xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, "~" + className)
+        )
     val semantics: SemBody = SemBody(
         decl, fn.templateParams, fn.receiver, xmlEmptyNode(),
         List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
