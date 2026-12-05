@@ -229,14 +229,14 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
             decl,
             "suspend: a body-less `suspend` declaration has no lowering yet (the leaves arrive with the file and socket steps)"
         )
-        return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "")
+        return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode())
     }
     if (linHasYield(xmlChildren(body, AstNodeKind.Stmt))) {
         this.fail(
             decl,
             "suspend: a body that both yields and awaits is not supported (a `yield` returns to the consumer, an await to the scheduler: one body cannot be lowered as both)"
         )
-        return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "")
+        return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode())
     }
     val fnNameDiag: Str = fn.name
     var lowered: List<AstXmlNode> =
@@ -278,9 +278,14 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
     if (hasValue) {
         resultType = * returnNode
     }
-    val task: TskTask = linLowerAsync(decl, resultType, hasValue, *this.asyncFns, finalBody, facts)
+    val task: TskTask = linLowerAsync(decl, resultType, hasValue, *this.asyncFns, finalBody, facts, *semantics)
     if (!task.error.isEmpty()) {
-        this.fail(decl, task.error)
+        if (xmlIsEmpty(task.errorAt)) {
+            this.fail(decl, task.error)
+        } else {
+            // A report the rewrite points at a statement of the body (a `return`): there.
+            this.fail(*task.errorAt, task.error)
+        }
         return task
     }
     task.inferred = inferred

@@ -1,0 +1,1 @@
+main.kt:13:5: error: suspend: the returned view looks into the task's own storage, which is released before the caller reads the result

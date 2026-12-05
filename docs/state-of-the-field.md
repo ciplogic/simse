@@ -96,7 +96,8 @@ program a user would try to write:
 | A suspension in a condition | `while (i + one() <= n)`, with `one` a `suspend fun`, is rejected - with a report that points into the prelude rather than at the condition | bind the call to a local first (`val o: Int = one()`) |
 | A boxed machine | `val m = &gen(xs)` then `m.advance()` does not compile: `advance` is declared for the machine, not for its box; `for (v in m)` refuses it | hold the machine itself (`val m = gen(xs)`) |
 | A generator over a later generator | `outer` iterating `inner(xs)`, with `inner` declared below `outer`: a C++ error from the emitted file (the outer machine's struct names the inner class before it exists) | declare the inner generator first |
-| A `suspend fun` returning a view | `return spanOf(listOf(1, 2))` answers garbage: the caller takes the result and then releases the task, so a view of the task's own storage is dead on arrival | return the owner (`List<Int>`), or view the caller's storage through a pointer parameter (`spanOf(*xs)`) |
+| A `suspend fun` returning a view | `return spanOf(listOf(1, 2))` is refused at the `return`: the caller takes the result and then releases the task, so a view of the task's own storage would be dead on arrival | return the owner (`List<Int>`), or view the caller's storage through a pointer parameter (`spanOf(*xs)`) |
+| A machine in a `suspend fun` | `val m = text.splitIter('\n')` in a `suspend fun` does not build (`C3646`): the task's struct is emitted before the machine's, so a field names a class that does not exist yet | collect the values into a `List` in a plain function, and hand the task the list (`*List<StrView>`) |
 | Ownership and borrowing | `&x` on a local boxes a *copy*, so a handle does not alias the local; `&T` cycles are not collected | borrow with `*x` (a raw pointer) when you mean "the original"; break cycles by nulling a handle |
 
 ## What is missing

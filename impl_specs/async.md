@@ -440,14 +440,71 @@ case; then the socket leaves and the server.
   rejected, with a report that points into the prelude instead of the condition
   (`src/rtl:199:31: unsupported type 'T'`). Workaround: bind the call to a local first
   (`val o: Int = one()`).
-- **A `suspend fun` that returns a view of its own storage.** `return spanOf(listOf(n, n +
-  1))`, or a span of any of the task's locals, is not a wrong slot: the caller copies the
-  result out of the task and then releases the task (`<f>_smResult(handle)`, then
-  `simse_tasksReleaseHandle`), so the view is dead on arrival whatever the task kept its
-  storage in - `suspend fun view(n: Int): Span<Int>` answering `spanOf(listOf(n, n + 1))`
-  read `1, 1` for `7, 8`. It is the borrow rule (`src/rtl/Span.kt`: the list must outlive the
-  span), and nothing diagnoses it. Workaround: return the owner (`List<Int>`), or view the
-  caller's storage through a pointer parameter (`spanOf(*xs)`).
+- **A `suspend fun` that returns a view of its own storage** is refused, and was a miscompile:
+  `return spanOf(listOf(n, n + 1))`, or a span of any of the task's locals, is not a wrong
+  slot. The caller copies the result out of the task and then releases the task
+  (`<f>_smResult(handle)`, then `simse_tasksReleaseHandle`), so the view is dead on arrival
+  whatever the task kept its storage in - `suspend fun view(n: Int): Span<Int>` answering
+  `spanOf(listOf(n, n + 1))` read `1, 1` for `7, 8`. It is the borrow rule (`src/rtl/Span.kt`:
+  the list must outlive the span), and no slot rule can keep it. So it is the compiler's
+  report, at the `return`, naming the rule and the two ways out; before it the program
+  compiled. Five shapes are pinned, each a folder of its own: a list made in the `return`
+  (`stress/diagnostic-task-view`), a list the task declares (`-local`), a literal
+  (`-literal` - the text is a copy the task holds), a view stored into a list of views
+  through a method (`-stored`), and one handed to a callee by value (`-by-value`).
+
+  **The rule** (`TskMachinery.returnedViewsOwn`, `src/linear/Task.kt`). *A view* is the
+  declared return type through its aliases (`Span<T>`, `StrView`) - never a callee's name; a
+  task that does not answer one is not asked. *The task's own storage* is the storage of every
+  name the body declares - its locals, its lowering slots (locals of `run()`) - and of a
+  parameter it holds by value, which is the task's copy. The caller's storage is reached
+  through an indirection: a pointer parameter, directly or through a copy of the pointer, or a
+  view handed in. A static is the program's. A parameter is read as the borrow rewrite left it
+  - one the body only reads has been a pointer since before the type pass.
+
+  Every value is read by the type the type pass gives it (`semTypeOfExpr`: the pass's answer
+  for one expression, under the body's names). A value that *holds* an indirection - a view, a
+  pointer, a counted reference, read out of a name or out of a part of one - reaches storage of
+  its own: where it points is asked of the name's definitions, so a list of views of the
+  caller's list can hand one of them back. Anything else is stored where the place it was read
+  from is, and a callee *reading through* it - the receiver of a member call, an argument at a
+  pointer parameter (by the callee's declaration, `yldArgumentAddressed`) - is lent that
+  storage. A call is read by what it may view: its receiver, its arguments at pointer
+  positions, and by value the views and the indirections it is handed, which it may hand back;
+  a construction takes every argument by value. A definition is an initializer or an
+  assignment. What else the body stores into a name is read once, before the rewrite: a method
+  called on it with arguments stores what those arguments are - `parts.append(spanOf(*ys))` is
+  refused, `parts.append(v)` of the caller's view is not; a callee it is handed to by address
+  any other way may store anything; and so may a method of a class the program declares, which
+  sees its own object. What the walk cannot read is reported, never passed: a refusal is the
+  status quo's wrong answer turned into a report.
+
+  `stress/task-view` is the control, nine shapes that build and answer what their source says:
+  the owner returned; `spanOf(xs)` on a pointer parameter, directly; the same held in a field
+  of the task across a suspension and sliced; through a copy of the pointer; a view handed in
+  and handed back; a view of a static; a view built in the `return` itself
+  (`spanOf(xs).slice(1)`); one out of a list of views of the caller's list that the task made;
+  and one out of a data class the task made from it. All nine answer the same under the
+  previous compiler, and the last three are shapes a coarser first cut of the rule refused -
+  it read every local of the task as its storage whole. Beyond the cases, thirty-seven
+  throwaway shapes were transpiled,
+  compiled and run before and after (2026-12-05): seventeen that read a dead frame are refused
+  at their `return`, thirteen that were right build and answer what they did, and seven are
+  another question's (below, and step 11's argument). By the sources, no task in the
+  compiler's tree, in the examples or in the benchmarks answers a view, so the refusal moves
+  no program but its own cases.
+
+  **What it does not read.** A view *inside* what a task returns - `Opt<Span<Int>>`, a data
+  class with a view for a field - is not asked: the declared return type is not a view, and
+  those programs read the dead frame they read before. A plain function is the same hole
+  (`fun f(): Span<Int>` returning a view of its own local), which says it is the borrow rule's,
+  in every function - recorded here, not closed. And the walk is conservative where a callee
+  makes the views: a method called on a local of the task is read as lending it that local's
+  storage, whatever its result looks into. Hand the task a pointer and build from it instead
+  (`return spanOfStr(text).slice(0, n)`).
+
+  Workaround, which is what the report says: return the owner (`List<Int>`, a `Str`), or view
+  the caller's storage through a pointer parameter (`spanOf(*xs)`).
 - **An indirect call** that could reach a suspension (above).
 - **A task in a value position** is not a restriction any more: with `suspend` a modifier rather
   than `Async<T>` a type, there is no type to write in a parameter, a field or a local - the

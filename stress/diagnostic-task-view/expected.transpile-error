@@ -1,0 +1,1 @@
+main.kt:10:5: error: suspend: the returned view looks into the task's own storage, which is released before the caller reads the result; return the owner instead (a `List<T>`, a `Str`), or view the caller's storage through a pointer parameter (`spanOf(*xs)`)

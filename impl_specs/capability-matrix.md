@@ -7185,3 +7185,40 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   branch (a second session held the main checkout and the sibling checkout), and the fixed
   point is checked both ways after the refresh there. Until then `bun tools/bootstrap.js`
   reports the published file stale, as it is.
+
+- **A `suspend fun` does not return a view of its own storage (step 10 of the linear-form
+  plan, its second commit).** `return spanOf(listOf(n, n + 1))` compiled, and the caller read
+  `1 1` for `7 8`: it takes the result out of the task and then releases the task, so a view
+  of the task's storage is dead on arrival whatever field kept it. On record as known and not
+  rejected; the compiler's report now, at the `return`, naming the two ways out. *The rule
+  reads every value by the type the type pass gives it* (`semTypeOfExpr`, one expression under
+  the body's names): a value holding an indirection - a view, a pointer, a handle, read out of
+  a name or out of a part of one - reaches storage of its own, and where it points is asked of
+  the name's definitions; anything else is where the place is, and a callee reading through
+  it is lent that storage. *Corrected before it was built:* the first cut read every local of
+  the task as its storage whole, and a probe found it refusing a right program - `val box =
+  Box(spanOf(xs)); return box.view`, `xs` a pointer parameter, `1 2` on the previous compiler -
+  the natural "split the caller's text, return one piece". The typed rule reads what the first
+  cut could not, too: a view handed to a callee by value (which read a dead frame under the
+  first cut), a store into a name through a method with arguments (by those arguments), a
+  callee the name is handed to by address, and a method of a class the program declares. With
+  it two repairs to the signature test (`yldArgumentAddressed`): a call's result at a pack
+  position is taken by address, not copied, and arguments packed beyond the parameter are by
+  value. *Measured:* thirty-seven throwaway shapes, each transpiled, compiled and run under
+  the previous compiler and this one - seventeen that read a dead frame are refused at their
+  `return`, thirteen that were right build and answer what they did, seven are another
+  question's. *The seven, recorded:* a view *inside* what a task returns (`Opt<Span<Int>>`, a
+  data class's field) is not read - the declared return type is not a view - and nor is a
+  plain function's, which is the borrow rule's hole in every function (`impl_specs/async.md`);
+  a `for` over a generator cannot be written in a `suspend fun`; and **a machine kept in a
+  local of a `suspend fun` does not build** (`C3646`: the field is typed, and every task's
+  struct is emitted before every machine's) - a right program, found here and recorded for
+  step 12. *Pinned:* `stress/diagnostic-task-view`, `-local`, `-literal`, `-stored` and
+  `-by-value`, each a program that transpiled on the previous compiler; `stress/task-view`
+  nine shapes, all answering the same under the previous compiler. *Numbers:* the corpus
+  **190**, no golden moved; the compiler's whole tree emitting the same bytes under both
+  compilers, with the walk as without; the amalgamation 116,019 lines, 1,072 of them this
+  walk's. Verified: `./build.bat --release`, `bun tools/stress.js` - **190/190**, then
+  **190/190 with the walk and the verifier on**. The published bootstrap moves as with any
+  change to the compiler's source; it is refreshed where the commits land, as the entry above
+  says of the first commit's.

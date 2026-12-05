@@ -845,7 +845,12 @@ fun yldLiteralType(e: *AstXmlNode): Str {
 // a pointer, or nothing declares the name and nothing says it does not. It asks nothing
 // about what the callee does with the address - the rule `yldAddressedSlots` follows, which
 // keeps more than is needed and never less.
-fun yldArgumentAddressed(facts: *SemFacts, callee: *AstXmlNode, at: Int): Bool {
+//
+// `packs` says the call packs its trailing arguments into the callee's last parameter. When
+// it does not - exactly that parameter's one argument, a list already (`spanOf(xs)`, the
+// frame's own rule, `packStart`) - the argument is taken as the parameter spells it. What a
+// call passes *beyond* that parameter it has packed, whatever `packs` says.
+fun yldArgumentAddressed(facts: *SemFacts, callee: *AstXmlNode, at: Int, packs: Bool): Bool {
     if (facts == null) {
         return true
     }
@@ -873,8 +878,10 @@ fun yldArgumentAddressed(facts: *SemFacts, callee: *AstXmlNode, at: Int): Bool {
         val position: Int = at + offset
         if (fact.packTarget && position >= params.size() - 1) {
             // What a pack takes is copied into a list of this body, by value.
-            found = true
-            continue
+            if (packs || position >= params.size()) {
+                found = true
+                continue
+            }
         }
         if (position >= params.size()) {
             continue
@@ -974,7 +981,8 @@ data class YldBinder(
             var child: AstXmlNode = childNode
             val role: AstNodeKind = childNode.name
             if (call && role == AstNodeKind.Arg) {
-                if (yldLiteralType(childNode) != "" && yldArgumentAddressed(this.facts, callee, at)) {
+                // A literal is never a list, so a call with one at a pack position packs.
+                if (yldLiteralType(childNode) != "" && yldArgumentAddressed(this.facts, callee, at, true)) {
                     child = this.bind(childNode, stmt, ahead)
                 } else {
                     child = this.expr(childNode, stmt, ahead)

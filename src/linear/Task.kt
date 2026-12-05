@@ -38,7 +38,10 @@ data class TskTask(
 // The frame the expression pass proved for the body (`semInferTypes`), filled by the emitter
 // before the body is written - a machine's methods carry theirs the same way.
     var inferred: Dictionary<Str, AstXmlNode>,
-    var error: Str
+    var error: Str,
+// The statement `error` points at, when it is one (a `return` that hands out a view of the
+// task's own storage); empty for a report that belongs to the declaration.
+    var errorAt: AstXmlNode
 ) {
     // The member a field is emitted as (see `TskField`: by id, never the source name), by the
     // field's source name (the factory fills parameters, the accessor and `main` read `result`).
@@ -136,6 +139,37 @@ fun tskFactoryHandleType(init: *AstXmlNode, asyncNames: *Dictionary<Str, AstXmlN
     return ilPointerNode(yldNamedType("Unit"))
 }
 
+// A *view*: `Span<T>`, or a `typealias` reaching one (`StrView`), through the program's types.
+fun tskIsViewType(typeNode: *AstXmlNode, facts: *SemFacts): Bool {
+    if (xmlIsEmpty(typeNode)) {
+        return false
+    }
+    if (facts == null) {
+        return semaIsSpanType(typeNode)
+    }
+    val resolved: AstXmlNode = semResolveTypeAlias(typeNode, *facts.types)
+    return semaIsSpanType(resolved)
+}
+
+// Whether a type holds an indirection - a pointer, a counted reference, a view: what a value of
+// it reaches is not storage of its own.
+fun tskTypeHoldsIndirection(typeNode: *AstXmlNode, facts: *SemFacts): Bool {
+    if (xmlIsEmpty(typeNode)) {
+        return false
+    }
+    val kind: AstNodeCategory = xmlKind(typeNode)
+    if (kind == AstNodeCategory.TypePointer || kind == AstNodeCategory.TypeReference) {
+        return true
+    }
+    return tskIsViewType(typeNode, facts)
+}
+
+// The report for a `return` that hands out a view of the task's own storage: the rule, and the
+// two ways out.
+fun tskReturnedViewMessage(): Str {
+    return "suspend: the returned view looks into the task's own storage, which is released before the caller reads the result; return the owner instead (a `List<T>`, a `Str`), or view the caller's storage through a pointer parameter (`spanOf(*xs)`)"
+}
+
 // The name a call's callee spells, or "" when it is not a plain name (a member/indirect call is
 // not a suspension this lowering can express).
 fun tskCallName(call: *AstXmlNode): Str {
@@ -169,12 +203,32 @@ data class TskMachinery(
     var nextField: Int,
     var suspensions: Int,
     var facts: *SemFacts,
-    var error: Str
+    // The body as the type pass sees it (`semTypeOfExpr`): the context a value's type is asked in.
+    var body: *SemBody,
+    // The returned view (`returnedViewsOwn`): whether the task answers a view at all; the
+    // body's definitions, declared types and stores, read once before the rewrite moves
+    // anything; and the names one `return` has read, cleared at each.
+    var returnsView: Bool,
+    var viewDefinitions: List<YldDefinition>,
+    var viewTypes: Dictionary<Str, AstXmlNode>,
+    var viewSeen: List<Str>,
+    var viewStores: List<YldDefinition>,
+    var viewHandedOver: List<Str>,
+    var error: Str,
+    var errorAt: AstXmlNode
 ) {
 
     fun fail(message: Str): Unit {
         if (this.error.isEmpty()) {
             this.error = message
+        }
+    }
+
+    // The same, pointing at the statement the report is about.
+    fun failAt(node: *AstXmlNode, message: Str): Unit {
+        if (this.error.isEmpty()) {
+            this.error = message
+            this.errorAt = *node
         }
     }
 
@@ -197,7 +251,7 @@ data class TskMachinery(
     }
 
     fun run(body: *List<AstXmlNode>): TskTask {
-        val task: TskTask = TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "")
+        val task: TskTask = TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode())
         // A literal a call takes by address is a declared local before the fields are
         // collected, so it is a field (`yldBindAddressedLiterals`): a view of it that a field
         // holds is read after the resume, when a local of the step that made it is gone.
@@ -206,11 +260,21 @@ data class TskMachinery(
         this.collectFields(body)
         if (!this.error.isEmpty()) {
             task.error = this.error
+            task.errorAt = this.errorAt
             return task
+        }
+        // A task that answers a view has every `return` read back to the storage it views
+        // (`returnedViewsOwn`), on the body as it stands before the rewrite.
+        this.returnsView = this.hasValue && tskIsViewType(this.returnType, this.facts)
+        if (this.returnsView) {
+            yldDefinitions(body, this.viewDefinitions, 0)
+            yldDeclaredTypes(body, this.viewTypes, 0)
+            this.collectViewStores(body)
         }
         task.body = this.method(body)
         if (!this.error.isEmpty()) {
             task.error = this.error
+            task.errorAt = this.errorAt
             return task
         }
         for (fieldName in this.fieldOrder) {
@@ -225,18 +289,442 @@ data class TskMachinery(
         return task
     }
 
+    // ---- The returned view ----
+    //
+    // The caller copies a task's result out of the task and then releases the task
+    // (`<f>_smResult(handle)`, then `tasksReleaseHandle`), so a view of the task's own storage
+    // is dead on arrival whatever field the task kept it in (`impl_specs/async.md`, "Known
+    // restrictions"). No slot rule can keep it, so a `return` that hands one out is reported,
+    // at the `return` (`returnedViewsOwn`, called from `statements`).
+    //
+    // "A view" is the declared return type through its aliases (`tskIsViewType`), never a
+    // callee's name; a task that does not answer one is not asked. "The task's own storage" is
+    // the storage of every name the body declares - its locals, its lowering slots (locals of
+    // `run()`) - and of a parameter it holds by value, which is the task's copy. The caller's
+    // storage is reached through an indirection: a pointer parameter, directly or through a
+    // copy of the pointer, or a view handed in. A static is the program's. A parameter is read
+    // as the borrow rewrite left it: one the body only reads has been a pointer since before
+    // the type pass.
+    //
+    // Every value is read by the type the type pass gives it (`typeOf`: the pass's own answer
+    // for one expression). A value that *holds* an indirection - a view, a pointer, a counted
+    // reference, read out of a name or out of a part of one - reaches storage of its own: where
+    // it points is asked of the name's definitions (`copiesCallerStorage`), so a list of views
+    // of the caller's text can hand one of them back. Anything else is stored where the place
+    // it was read from is (`storageIsOwn`), and a callee *reading through* it - the receiver of
+    // a member call, an argument at a pointer parameter - is lent that storage.
+    //
+    // A call is read by what it may view: its receiver, its arguments at pointer positions (by
+    // the callee's declaration, `yldArgumentAddressed`), and by value the views and the
+    // indirections it is handed, which it may hand back. A definition is an initializer or an
+    // assignment. What else the body stores into a name is read once, before the rewrite
+    // (`collectViewStores`): a method called on it with arguments stores what those arguments
+    // are (`viewStores`), and a callee it is handed to by address any other way may store
+    // anything (`viewHandedOver`). What the walk cannot read is reported, never passed.
+
+    fun isParam(name: Str): Bool {
+        for (*param in xmlChildren(this.decl, AstNodeKind.Param)) {
+            if (xmlAttr(param, AstNodeAttributeKind.Name) == name) {
+                return true
+            }
+        }
+        return false
+    }
+
+    // The type a name was declared with: a parameter's own, else the one the type pass
+    // spelled for the body's declaration of it; empty for a name the body does not declare.
+    fun declaredTypeOf(name: Str): AstXmlNode {
+        for (*param in xmlChildren(this.decl, AstNodeKind.Param)) {
+            if (xmlAttr(param, AstNodeAttributeKind.Name) == name) {
+                return xmlChild(param, AstNodeKind.Type)
+            }
+        }
+        val declared: *AstXmlNode = this.viewTypes.getPtr(name)
+        if (declared == null) {
+            return xmlEmptyNode()
+        }
+        return *declared
+    }
+
+    // The type the type pass gives `expr` in this body, or empty when it names none.
+    fun typeOf(expr: *AstXmlNode): AstXmlNode {
+        if (this.body == null || this.facts == null || xmlIsEmpty(expr)) {
+            return xmlEmptyNode()
+        }
+        return semTypeOfExpr(expr, this.facts, this.body, *this.viewTypes)
+    }
+
+    // Whether a name holds an indirection, by what it was declared with.
+    fun holdsIndirection(name: Str): Bool {
+        return tskTypeHoldsIndirection(this.declaredTypeOf(name), this.facts)
+    }
+
+    // Whether the value of `expr` holds an indirection: by the type the pass gives it, for a
+    // name it could not type here by what the name was declared with, else no. So a value the
+    // pass cannot type is read as storage of the place it came from - the side that reports.
+    fun holdsIndirectionValue(expr: *AstXmlNode): Bool {
+        val typed: AstXmlNode = this.typeOf(expr)
+        if (!xmlIsEmpty(typed)) {
+            return tskTypeHoldsIndirection(*typed, this.facts)
+        }
+        if (xmlKind(expr) == AstNodeCategory.ExprName) {
+            val name: Str = xmlAttr(expr, AstNodeAttributeKind.Name)
+            if (this.viewTypes.has(name)) {
+                return this.holdsIndirection(name)
+            }
+        }
+        return false
+    }
+
+    // Whether a type is a class the program declares: its methods reach its own storage, so
+    // what they store into it does not come through their arguments.
+    fun isUserClass(typeNode: *AstXmlNode): Bool {
+        if (this.facts == null || xmlIsEmpty(typeNode)) {
+            return false
+        }
+        val resolved: AstXmlNode = semResolveTypeAlias(typeNode, *this.facts.types)
+        val kind: AstNodeCategory = xmlKind(resolved)
+        if (kind != AstNodeCategory.TypeNamed && kind != AstNodeCategory.TypeGeneric) {
+            return false
+        }
+        return this.facts.types.has(xmlAttr(resolved, AstNodeAttributeKind.Name))
+    }
+
+    // A callee's receiver that is a type, not storage: `Span<Int>.of(x)`, an enum's name.
+    fun isTypeReceiver(receiver: *AstXmlNode): Bool {
+        val kind: AstNodeCategory = xmlKind(receiver)
+        if (kind == AstNodeCategory.ExprGenericName) {
+            return true
+        }
+        if (kind != AstNodeCategory.ExprName || this.facts == null) {
+            return false
+        }
+        val name: Str = xmlAttr(receiver, AstNodeAttributeKind.Name)
+        return this.facts.types.has(name) || this.facts.enumNames.has(name)
+    }
+
+    // Whether the storage of `name` is the task's to lose: a name the body declares, or a
+    // parameter it holds by value, that holds no indirection of its own. A pointer, a view or
+    // a handle kept in a name reaches elsewhere; a static is the program's.
+    fun isOwnStorage(name: Str): Bool {
+        if (name == "" || this.holdsIndirection(name)) {
+            return false
+        }
+        return this.viewTypes.has(name) || this.isParam(name)
+    }
+
+    // Whether `name` is a place of this task: declared in its body (of any type), or a
+    // parameter it holds by value.
+    fun isTaskPlace(name: Str): Bool {
+        return this.viewTypes.has(name) || (this.isParam(name) && !this.holdsIndirection(name))
+    }
+
+    // Whether what a `return` hands out views the task's own storage.
+    fun returnedViewsOwn(value: *AstXmlNode, depth: Int): Bool {
+        if (depth > 64) {
+            return true
+        }
+        val root: Str = yldRootName(value)
+        if (root == "") {
+            return this.constructionViewsOwn(value, depth)
+        }
+        if (xmlKind(value) == AstNodeCategory.ExprName) {
+            return !this.copiesCallerStorage(root, depth)
+        }
+        return this.readOutOfPlaceViewsOwn(value, root, depth)
+    }
+
+    // Whether a value read out of a place rooted at `root` - a part of it (`parts[i]`,
+    // `box.view`), or `*x` - is storage the task loses. A view or a pointer so read reaches
+    // where it was pointed. `*x` reads through `x` when `x` is a pointer or a handle; anything
+    // else is where the place is.
+    fun readOutOfPlaceViewsOwn(expr: *AstXmlNode, root: Str, depth: Int): Bool {
+        if (depth > 64) {
+            return true
+        }
+        var value: *AstXmlNode = expr
+        if (xmlKind(value) == AstNodeCategory.ExprDeref) {
+            value = xmlChildPtr(value, AstNodeKind.Operand)
+        }
+        if (this.holdsIndirectionValue(value)) {
+            return !this.copiesCallerStorage(root, depth)
+        }
+        return this.storageIsOwn(root, depth)
+    }
+
+    // Whether a value copied out of `name` may be handed out: the caller's own when `name` is
+    // a parameter that holds an indirection; else what each of its definitions was made from,
+    // what the body stored into it through a method, and nothing when a callee was handed it
+    // by address. A name met before has had all of them read.
+    fun copiesCallerStorage(name: Str, depth: Int): Bool {
+        if (depth > 64) {
+            return false
+        }
+        if (yldHasName(this.viewSeen, name)) {
+            return true
+        }
+        yldAddName(this.viewSeen, name)
+        if (this.isParam(name) && this.holdsIndirection(name)) {
+            return true
+        }
+        for (*definition in this.viewDefinitions) {
+            if (definition.target == name) {
+                if (this.returnedViewsOwn(*definition.value, depth + 1)) {
+                    return false
+                }
+            }
+        }
+        for (*store in this.viewStores) {
+            if (store.target == name) {
+                if (this.storedViewsOwn(*store.value, depth + 1)) {
+                    return false
+                }
+            }
+        }
+        return !yldHasName(this.viewHandedOver, name)
+    }
+
+    // Whether a callee reading through `name` would be lent the task's own storage: a
+    // parameter taken by value is the task's copy; what an indirection holds is asked where it
+    // came from; anything else the body declares is the task's, and a static the program's. A
+    // name neither declares is not a shape this walk reads.
+    fun storageIsOwn(name: Str, depth: Int): Bool {
+        if (depth > 64) {
+            return true
+        }
+        if (this.isParam(name)) {
+            return !this.holdsIndirection(name)
+        }
+        if (this.holdsIndirection(name)) {
+            return !this.copiesCallerStorage(name, depth)
+        }
+        if (!this.viewTypes.has(name)) {
+            return this.facts == null || !this.facts.statics.has(name)
+        }
+        return true
+    }
+
+    // Whether a callee reading through `expr` - the receiver of a member call, an argument at
+    // a pointer parameter - would be lent the task's own storage. What is no place is a value
+    // made here (`listOf(1, 2)`, a call's result): nothing here to vouch for it.
+    fun readThroughViewsOwn(expr: *AstXmlNode, depth: Int): Bool {
+        if (depth > 64) {
+            return true
+        }
+        val root: Str = yldRootName(expr)
+        if (root == "") {
+            return true
+        }
+        return this.readOutOfPlaceViewsOwn(expr, root, depth)
+    }
+
+    // Whether a value a callee takes by value may come back as a view of the task's own
+    // storage: only a view or an indirection can, and it is read like a returned one. A scalar
+    // or a container is the callee's copy.
+    fun byValueViewsOwn(value: *AstXmlNode, depth: Int): Bool {
+        if (depth > 64) {
+            return true
+        }
+        if (!this.holdsIndirectionValue(value)) {
+            return false
+        }
+        return this.returnedViewsOwn(value, depth)
+    }
+
+    // A callee that is a type the program declares: a construction, whose arguments are
+    // copied into its fields - by value, every one.
+    fun isConstruction(callee: *AstXmlNode): Bool {
+        if (this.facts == null || xmlKind(callee) != AstNodeCategory.ExprName) {
+            return false
+        }
+        val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
+        return this.facts.types.has(name) && !this.facts.functionsByName.has(name)
+    }
+
+    // Whether an argument lends the callee the task's own storage.
+    fun argumentViewsOwn(arg: *AstXmlNode, callee: *AstXmlNode, at: Int, packs: Bool, depth: Int): Bool {
+        if (!this.isConstruction(callee) && yldArgumentAddressed(this.facts, callee, at, packs)) {
+            return this.readThroughViewsOwn(arg, depth)
+        }
+        return this.byValueViewsOwn(arg, depth)
+    }
+
+    // A construction: `&x` is the storage of `x`; a call is read by what it may view; anything
+    // else by its parts.
+    fun constructionViewsOwn(value: *AstXmlNode, depth: Int): Bool {
+        val kind: AstNodeCategory = xmlKind(value)
+        if (kind == AstNodeCategory.ExprRef) {
+            val boxed: Str = yldRootName(xmlChildPtr(value, AstNodeKind.Operand))
+            if (boxed == "") {
+                return true
+            }
+            return this.storageIsOwn(boxed, depth)
+        }
+        if (kind == AstNodeCategory.ExprCall) {
+            val callee: *AstXmlNode = xmlChildPtr(value, AstNodeKind.Callee)
+            if (xmlKind(callee) == AstNodeCategory.ExprMember) {
+                val receiver: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
+                if (!this.isTypeReceiver(receiver)) {
+                    if (this.readThroughViewsOwn(receiver, depth)) {
+                        return true
+                    }
+                }
+            }
+            if (this.callArgsViewOwn(value, callee, depth)) {
+                return true
+            }
+            return false
+        }
+        for (*child in value.Children) {
+            if (yldLiteralType(child) == "" && xmlKind(child) != AstNodeCategory.ExprLambda) {
+                if (this.returnedViewsOwn(child, depth + 1)) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+
+    // Whether any argument of a call lends the callee the task's own storage.
+    fun callArgsViewOwn(call: *AstXmlNode, callee: *AstXmlNode, depth: Int): Bool {
+        val packs: Bool = this.callPacks(call)
+        var at: Int = 0
+        for (*arg in xmlChildren(call, AstNodeKind.Arg)) {
+            if (this.argumentViewsOwn(arg, callee, at, packs, depth)) {
+                return true
+            }
+            at++
+        }
+        return false
+    }
+
+    // Whether a call packs its trailing arguments into its callee's last parameter (the
+    // frame's rule, `packStart`): it does, unless that parameter's one argument is a list
+    // already (`spanOf(xs)`), which is the list itself and is taken as the parameter spells
+    // it. What nothing declares, and a construction, are read as taken by address - the side
+    // that reports; a literal is never a list.
+    fun callPacks(call: *AstXmlNode): Bool {
+        val args: List<AstXmlNode> = xmlChildren(call, AstNodeKind.Arg)
+        if (args.size() == 0) {
+            return true
+        }
+        val last: AstXmlNode = args[args.size() - 1]
+        if (yldLiteralType(*last) != "") {
+            return true
+        }
+        val root: Str = yldRootName(*last)
+        if (root == "") {
+            return false
+        }
+        val typeNode: AstXmlNode = this.declaredTypeOf(root)
+        if (xmlIsEmpty(typeNode)) {
+            return false
+        }
+        return xmlIsEmpty(semListTypeOf(typeNode))
+    }
+
+    // What a method call stored into its receiver: each of its arguments, as a call's argument
+    // is read.
+    fun storedViewsOwn(call: *AstXmlNode, depth: Int): Bool {
+        return this.callArgsViewOwn(call, xmlChildPtr(call, AstNodeKind.Callee), depth)
+    }
+
+    // What the body may store into a place, read once before the rewrite: a method called on
+    // the place with arguments, by those arguments (`viewStores`); and a callee the place is
+    // handed to by address any other way, which may store anything (`viewHandedOver`). A
+    // method of a class the program declares may store a view of its own object into itself,
+    // whatever its arguments; a method of another type, called with no argument, stores
+    // nothing a `return` could hand out. A lambda is not entered: its captures are copies.
+    fun collectViewStores(stmts: *List<AstXmlNode>): Unit {
+        for (*stmt in stmts) {
+            this.storesIn(stmt, 0)
+        }
+    }
+
+    fun storesIn(node: *AstXmlNode, depth: Int): Unit {
+        if (depth > 256) {
+            return
+        }
+        val kind: AstNodeCategory = xmlKind(node)
+        if (kind == AstNodeCategory.ExprLambda) {
+            return
+        }
+        if (kind == AstNodeCategory.ExprCall) {
+            val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
+            if (xmlKind(callee) == AstNodeCategory.ExprMember) {
+                val receiver: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
+                val receiverName: Str = yldRootName(receiver)
+                if (xmlKind(receiver) == AstNodeCategory.ExprName && !this.isTypeReceiver(receiver)
+                    && this.isOwnStorage(receiverName)
+                ) {
+                    if (this.isUserClass(this.declaredTypeOf(receiverName))) {
+                        yldAddName(this.viewHandedOver, receiverName)
+                    } else if (xmlCount(node, AstNodeKind.Arg) > 0) {
+                        this.viewStores.append(YldDefinition(receiverName, *node))
+                    }
+                } else {
+                    this.noteHandedOver(receiver)
+                }
+            }
+            val packs: Bool = this.callPacks(node)
+            val construction: Bool = this.isConstruction(callee)
+            var at: Int = 0
+            for (*arg in xmlChildren(node, AstNodeKind.Arg)) {
+                if (!construction && yldArgumentAddressed(this.facts, callee, at, packs)) {
+                    this.noteHandedOver(arg)
+                }
+                at++
+            }
+        }
+        for (*child in node.Children) {
+            this.storesIn(child, depth + 1)
+        }
+    }
+
+    fun noteHandedOver(expr: *AstXmlNode): Unit {
+        val name: Str = this.handedOverName(expr)
+        if (name != "" && this.isTaskPlace(name)) {
+            yldAddName(this.viewHandedOver, name)
+        }
+    }
+
+    // The place a callee is handed by address: `*x`, the address of `x`'s own storage - to
+    // store into, or to overwrite when `x` holds an indirection; a part of a place that is
+    // stored in it (`fill(*parts[0])`). A pointer, a view or a handle handed over is read
+    // through, into where it points. `&x` boxes a copy. Or "".
+    fun handedOverName(expr: *AstXmlNode): Str {
+        var value: *AstXmlNode = expr
+        var byAddress: Bool = false
+        if (xmlKind(value) == AstNodeCategory.ExprDeref) {
+            value = xmlChildPtr(value, AstNodeKind.Operand)
+            byAddress = xmlKind(value) == AstNodeCategory.ExprName
+        }
+        val root: Str = yldRootName(value)
+        if (root == "") {
+            return ""
+        }
+        if (byAddress) {
+            return root
+        }
+        if (this.holdsIndirectionValue(value)) {
+            return ""
+        }
+        return root
+    }
+
     // The slots a task factory's handle is left in (`tskFactoryHandleType`), given the type
     // and split the way the finishing splits a typed slot: the bare declaration, and the call
-    // as an assignment where it was written.
+    // as an assignment where it was written, in this list and in the blocks under it; the
+    // answer is whether anything changed.
     //
     // An untyped slot keeps its initializer, since `auto` needs one at the declaration, and
     // `method` hoists every slot's declaration above the dispatcher - so the factory call ran
     // at the top of *every* entry, before the statements that give it its inputs.
     // `suspend fun main() { val k: Int = 3; tasksSpawn(workTask(k)) }` built the child with
     // `k` still unset, and printed `0` (`stress/spawn`).
-    fun typeFactorySlots(stmts: *List<AstXmlNode>, depth: Int): Unit {
+    fun typeFactorySlots(stmts: *List<AstXmlNode>, depth: Int): Bool {
         if (depth > 128) {
-            return
+            return false
         }
         var out: List<AstXmlNode> = List<AstXmlNode>()
         var changed: Bool = false
@@ -267,18 +755,26 @@ data class TskMachinery(
                     continue
                 }
             }
-            this.typeFactorySlots(tskContainerStmts(stmt, AstNodeKind.Body), depth + 1)
-            this.typeFactorySlots(tskContainerStmts(stmt, AstNodeKind.Then), depth + 1)
-            this.typeFactorySlots(tskContainerStmts(stmt, AstNodeKind.Else), depth + 1)
-            out.append(*stmt)
+            var current: AstXmlNode = *stmt
+            if (xmlKind(stmt) == AstNodeCategory.StmtBlock) {
+                // A block's statements are read out, walked, and put back when one changed.
+                var inner: List<AstXmlNode> = yldContainerStmts(stmt, AstNodeKind.Body)
+                if (this.typeFactorySlots(inner, depth + 1)) {
+                    val bodyNode: AstXmlNode = exprLike(xmlChildPtr(stmt, AstNodeKind.Body), inner)
+                    current = exprReplaceRole(stmt, AstNodeKind.Body, linOne(bodyNode))
+                    changed = true
+                }
+            }
+            out.append(current)
         }
         if (!changed) {
-            return
+            return false
         }
         stmts.clear()
         for (*stmt in out) {
             stmts.append(stmt)
         }
+        return true
     }
 
     // The class's own fields: the parameters and every local (all of them, since a suspension can
@@ -641,6 +1137,14 @@ data class TskMachinery(
                     return
                 }
                 if (this.hasValue) {
+                    // A view of the task's own storage is dead on arrival (`returnedViewsOwn`).
+                    if (this.returnsView) {
+                        this.viewSeen.clear()
+                        if (this.returnedViewsOwn(value, 0)) {
+                            this.failAt(stmt, tskReturnedViewMessage())
+                            return
+                        }
+                    }
                     out.append(yldAssign(yldThisMember(this.member("result")), this.expr(value)))
                 } else {
                     // A value the signature does not carry is still evaluated, so nothing
@@ -711,11 +1215,13 @@ data class TskMachinery(
 // The rewrite: one suspending body into the task that runs it.
 fun linLowerAsync(
     decl: *AstXmlNode, returnType: AstXmlNode, hasValue: Bool, asyncNames: *Dictionary<Str, AstXmlNode>,
-    linearBody: List<AstXmlNode>, facts: *SemFacts
+    linearBody: List<AstXmlNode>, facts: *SemFacts, body: *SemBody
 ): TskTask {
     var machinery: TskMachinery = TskMachinery(
         decl, returnType, hasValue, asyncNames,
-        Dictionary<Str, AstXmlNode>(), Dictionary<Str, Int>(), List<Str>(), 0, 0, facts, ""
+        Dictionary<Str, AstXmlNode>(), Dictionary<Str, Int>(), List<Str>(), 0, 0, facts, body,
+        false, List<YldDefinition>(), Dictionary<Str, AstXmlNode>(), List<Str>(),
+        List<YldDefinition>(), List<Str>(), "", xmlEmptyNode()
     )
     return machinery.run(*linearBody)
 }

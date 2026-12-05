@@ -4,11 +4,10 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 (6b was measured and not kept); step 8 is six parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
-level). What is left is ordered under "The order of work" (2026-12-05) - the second commit of
-step 10, then steps 11 to 14, then 9 - and it began with two miscompiles that were on record
-and not rejected: the first, a view yielded from a literal, is repaired (step 10's first
-commit, with a third miscompile fixed beside it), and the second, a task's returned view, is
-refused next. The typed IL
+level). What is left is ordered under "The order of work" (2026-12-05) - steps 11 to 14, then
+9 - and it began with two miscompiles that were on record and not rejected, both closed by
+step 10's two commits: a view yielded from a literal is repaired (with a third miscompile
+fixed beside it), and a task's returned view is refused at the `return`. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -23,9 +22,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 184 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 190 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.77 MB, 114,947 lines (December 2026, after step 10's first commit; 3.75 MB and 114,233 lines before it, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.80 MB, 116,019 lines (December 2026, after step 10's second commit; 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -224,22 +223,20 @@ refreshed in the sibling checkout whenever the emitted C++ moves. Where a step f
 default is one rule: non-breaking before breaking, measured before kept, report-only before
 enforced. Every default a step took is written under it.
 
-*What is left, in order (2026-12-05; each is its section below).* The second commit of
-step 10, then 11, 12, 13, 14, then 9:
+*What is left, in order (2026-12-05; each is its section below).* Steps 11, 12, 13, 14, then
+9 - step 10 is in, both its commits:
 
-1. **10. The two views that outlive their storage** - its second commit is left: the task's
-   returned view is refused. The first is in (the yielded view is repaired, with a third
-   miscompile fixed beside it). Nothing else on this list is a wrong answer, so nothing goes
-   before it.
-2. **11. A container argument to a `suspend fun`.** A right program does not build.
-3. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
-   wrong compiler, with a report no reader can use.
-4. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
+1. **11. A container argument to a `suspend fun`.** A right program does not build.
+2. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
+   wrong compiler, with a report no reader can use - and, found by step 10's probes and first
+   of its three by the rule below, a right one: a machine kept in a local of a `suspend fun`
+   does not build either.
+3. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
    commit is measured already (16% off the largest stage). After the holes, because a wrong
    answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
    cheapest to read beside one that does not.
-5. **14. The static initializer goes through the IL.** Step 8's last part.
-6. **9. `SpanOf`, and the proofs on the form.**
+4. **14. The static initializer goes through the IL.** Step 8's last part.
+5. **9. `SpanOf`, and the proofs on the form.**
 
 The rule for the order is: a wrong answer; then a right program that does not build; then a
 wrong program the wrong compiler refuses; then the compile's own time; then the structure.
@@ -927,15 +924,18 @@ the top of a body, inside a loop, two loops deep behind a condition, through a d
 of the view, and bound by hand, which is what `yield.md` told the programmer to do - and
 `stress/yield-for` a view of the literal held across a suspension; every expectation is
 computed by hand and fails on the previous compiler, in both configurations. The task's shape
-is pinned by two diagnostic cases - a folder under `stress/` with `src/main.kt` and
+is pinned by five diagnostic cases - a folder under `stress/` with `src/main.kt` and
 `expected.transpile-error`, whose text is a substring of the report (`stress/README.md`;
-`tools/stress.js` reads it) - one returning a view of a list made in the `return`, one of a
-list the body declared. The report is the compiler's own, at the `return`, and names the two
-ways out: return the owner, or view the caller's storage through a pointer parameter.
-`stress/task-view` is the control: six tasks that answer a view and are right - the owner
+`tools/stress.js` reads it): a view of a list made in the `return`, of a list the body
+declared, of a literal, of a view stored into a list of views through a method, and of one
+handed to a callee by value. The report is the compiler's own, at the `return`, and names the
+two ways out: return the owner, or view the caller's storage through a pointer parameter.
+`stress/task-view` is the control: nine tasks that answer a view and are right - the owner
 returned, a view of the caller's list directly, held across a suspension, and through a copy
-of the pointer, a view handed in and handed back, and a view of a static. The three pages'
-"known" entries move to where their repaired and refused shapes are.
+of the pointer, a view handed in and handed back, a view of a static, a view built in the
+`return` itself, and one out of a list of views, or a data class, the task made from the
+caller's. The three pages' "known" entries move to where their repaired and refused shapes
+are.
 
 *Default, as planned - and what corrected it.* The plan was **both are refused, and neither
 is repaired here.** No slot rule can keep the task's result - that half stands, and it is the
@@ -989,19 +989,78 @@ change to the compiler's source; it was not refreshed from the branch that held 
 main checkout and the sibling checkout were another session's), and the fixed point is
 checked both ways after the refresh there.
 
+*Landed (2026-12-05, the second commit) - the task's half of the default, with its rule made
+precise before it was built.* A `return` that hands out a view of the task's own storage is
+the compiler's report, at the `return` (`TskMachinery.returnedViewsOwn`, `src/linear/Task.kt`).
+The first cut read every local of the task as its storage whole, and a probe found what that
+costs: `val box = Box(spanOf(xs)); return box.view`, `xs` a pointer parameter, is right - `1
+2` on the previous compiler - and was refused, because the view is *held* by a local and looks
+into the caller's list. So the rule was corrected rather than shipped: what tells a part of a
+place that is a view from a part that is stored there is its **type**, and the type pass
+answers that for one expression (`semTypeOfExpr`). Every value is read by the type the pass
+gives it: a value holding an indirection - a view, a pointer, a handle, out of a name or out
+of a part of one - reaches storage of its own, and where it points is asked of the name's
+definitions; anything else is where the place is, and a callee reading through it is lent
+that storage. Three readings the first cut could not make came with it: a view handed to a
+callee by value is read (the first cut read a bare name alone - `return wrap(spanOf(*ys))`
+read a dead frame under it); a store into a name through a method with arguments is read by
+those arguments (`parts.append(spanOf(*ys))` is refused, `parts.append(v)` of the caller's
+view is not); and a callee the name is handed to by address, or a method of a class the
+program declares, is a store the walk cannot read. Two repairs to the signature test came
+with it (`yldArgumentAddressed`, `src/linear/Yield.kt`): a call's result at a pack position
+is read as taken by address, not as copied, and arguments packed beyond the parameter are by
+value whatever the pack rule says of the parameter itself. A construction's arguments are by
+value (its callee is a type, not a declared function).
+
+*Measured, before and after, on thirty-seven throwaway shapes* - each transpiled, compiled
+and run under the previous compiler and this one: **seventeen** that read a dead frame are
+refused at their `return` (a literal; a view of a list the task made, kept in a list of views
+and handed back by index; through a copy of a pointer; through a helper's pointer parameter;
+in a loop; in a branch; a parameter the body writes, a list parameter whose address it takes,
+and a `Str` one; a list stored inside the task's list; a pointer to the task's list in a list
+of pointers; a method's store; an index assignment; a callee handed the list by address; a
+method loading its own object's storage; by value; and `spanOf(*ys).slice(1)` built in the
+`return` itself), **thirteen** that were right build and answer what they did (a list of
+views of the caller's list, by index and chained; one appended clean; a `size()` read in
+between; by value; a data class made from the caller's view; through a local across a
+suspension; a static; a `var` assigned in two branches, from a static and from a pointer
+parameter; a list of pointers; built in the `return`; the string form; and the box), and
+**seven** are another question's. *The seven, said plainly.* A view *inside* what a
+task returns (`Opt<Span<Int>>`, a data class's field) reads the dead frame it read before -
+the declared return type is not a view - and a plain function returning a view of its own
+local is the same hole: the borrow rule's, in every function, recorded under "Known
+restrictions" (`impl_specs/async.md`) and not closed here. A `for` over a generator cannot be
+written in a `suspend fun` (an older refusal), so the most natural string shape does not
+exist. Where a callee makes the views from a local of the task the walk is conservative - a
+method called on a local is read as lending it that local's storage - and that program does
+not build today for a reason of its own, found here: **a machine kept in a local of a
+`suspend fun`** (declared, or only in a lowering's slot) is a field of the task by value, the
+task's struct is emitted before every machine's, and C++ refuses the class it names before it
+exists (`C3646`; three shapes, both compilers). A right program that does not build, which is
+step 11's rank; it is step 12's to close, and it moves goldens. *Pinned:* five diagnostic
+cases (`stress/diagnostic-task-view`, `-local`, `-literal`, `-stored`, `-by-value`), each
+failing on the previous compiler because the program transpiled; and `stress/task-view`
+nine shapes, all of which answer the same under the previous compiler. *Verified:*
+`./build.bat --release`; `bun tools/stress.js` - 190/190; the corpus again with `--for-walk
+--verify-il` - 190/190; no golden moved; on the compiler's whole tree the previous compiler
+and this one emit the same bytes, with the walk as without. *The bootstrap:* as the first
+commit's - the amalgamation is 116,019 lines (3.80 MB; 1,072 of them this walk's), and the
+refresh is owed where the commits land.
+
 *Risk:* two rules, each with a way to be too wide. The binding's: it keeps every literal a
 call takes by address in a body that becomes a machine or a task, whether or not the callee
 keeps the address - a field per such literal, more than is needed and never less, which is
 the rule `yldAddressedSlots` already follows; the cost is not measured. The compiler's own
 tree and the corpus's 42 golden cases mint none - their emission did not move under the
-change - and the rest of the corpus was not counted. The refusal's: "a view" is the
-value's type after the type pass (a `Span<T>`, a `StrView`), never a callee's name; "its own
-storage" is the root the walks already find (`yldRootName`, `src/linear/Yield.kt`) - a task
-field is the task's, a pointer parameter the caller's, a static nobody's to release. The
-controls are what pins the difference. A refusal is a program that compiled yesterday, and
-read garbage; it is a release note, as step 1b's was. And a rule must see every spelling of
-the literal - at the top of a body, inside a loop, behind a condition - which is why
-`stress/yield-span` holds all three.
+change - and the rest of the corpus was not counted. The refusal's: "a view" is the value's
+type after the type pass (a `Span<T>`, a `StrView`), never a callee's name; "its own storage"
+is the root the walks already find (`yldRootName`, `src/linear/Yield.kt`) - a task field is
+the task's, a pointer parameter the caller's, a static nobody's to release. The controls are
+what pins the difference - and they did: the first cut of the rule refused three of the nine,
+and is not what landed. A refusal is a program that compiled yesterday, and read garbage; it
+is a release note, as step 1b's was. And a rule must see every spelling of the literal - at
+the top of a body, inside a loop, behind a condition - which is why `stress/yield-span` holds
+all three.
 
 ### 11. A container argument to a `suspend fun` (M)
 
@@ -1099,6 +1158,19 @@ one() <= n)` is rejected with a report pointing into the prelude. On the tree's 
 program builds and answers `15` for `total(6)` (2026-12-05). *Default:* pin it, as
 `stress/task-condition` with the expectation from the source, and correct the page - with
 whichever of the two commits lands first.
+
+**A machine in a task - found by step 10's probes (2026-12-05), and first of the three by the
+order's rule: a right program that does not build.** `val m = text.splitIter('\n')` in a
+`suspend fun` - declared and read after a suspension, read before any, or only in a lowering's
+slot as the receiver of `.toList()` - is a field of the task by value, and the field *is*
+typed (`ns1_Str_splitIter_yieldable_Char _sm_f2{};`). But every task's struct is emitted
+before every machine's, so C++ refuses the class it names before it exists (`C3646`), on the
+tree's compiler: the sibling of the field page's "a generator over a later generator", with
+no way out in the source, the machine being a module's. The way out that runs is to collect
+in a plain function and hand the task the list. *Default:* the repair is emission's - a task's
+struct goes after the machines its fields name - and it moves goldens, so its first move is a
+count: the task fields whose type is a machine, over the tree and the corpus, and the goldens
+that would move.
 
 *Accept:* the two programs are refused by the compiler, with the reports above, each pinned by
 a diagnostic case; `stress/linq`, `stress/machines` and every task case unchanged; the tree

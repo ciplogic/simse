@@ -208,24 +208,34 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   after the rewrite by the IL's frame, for exactly one shape of an argument - a literal bound
   to a pointer-typed parameter - so both rewrites bind such a literal to a declared local
   ahead of its statement before the fields are collected, by signature and asking no type
-  (`impl_specs/yield.md`, "A literal."). One shape near it is still recorded, not fixed, with
-  its workaround (`impl_specs/async.md`, `docs/state-of-the-field.md`): a `suspend fun`
-  returning a view of its own storage, which the caller releases before it reads. A body
-  that both yields and awaits is still refused, and its report says why now.
+  (`impl_specs/yield.md`, "A literal."). A body that both yields and awaits is still
+  refused, and its report says why now.
+- A `suspend fun` does not return a view of its own storage. The caller copies the result out
+  of the task and then releases the task, so such a view was dead on arrival whatever the
+  task kept it in - `1 1` for `7 8`, compiled and run. It is the compiler's report now, at
+  the `return`, naming the two ways out (five shapes pinned, `stress/diagnostic-task-view` and
+  four beside it). A view is the declared return type through its aliases, never a callee's
+  name, and every value is read by the type the type pass gives it: a view or a pointer a
+  local of the task holds reaches where it was stored from, and what was stored there - by an
+  assignment, through a method, by a callee the local was handed to - is what decides
+  (`impl_specs/async.md`). `stress/task-view` is the control, nine shapes that build; three of
+  them a coarser first cut of the rule refused. Not read: a view *inside* what a task returns
+  (`Opt<Span<Int>>`), which is the borrow rule's hole in a plain function too. No task in the
+  compiler's tree, in the examples or in the benchmarks answers a view, so nothing else
+  moved.
 - What is left of the plan is ordered (`impl_specs/linear-form-plan.md`, "The order of work",
-  2026-12-05), and it began with two miscompiles that were on record and not rejected. The
-  first, a view yielded from a literal, is repaired - step 10's first commit, which found two
-  more spellings of the same hole and a third miscompile beside them: a task factory's
-  argument was read at the top of every entry, before the statement that sets it (`val k:
-  Int = 3; tasksSpawn(workTask(k))` answered `1 2 0 done`). The plan's default was to refuse
-  both shapes first, on a probe that bound the literal at the slot's definition, hoisted to
-  the top of the body - which repairs the plain shape and breaks the loop's. The binding
-  that landed is of the literal's argument, made where its statement is, and the loop is
-  right under it. Left: the second, a `suspend fun` returning a view of its own storage,
-  refused next; then a container argument to a `suspend fun` (the task keeps the address of a
-  container the callee only reads, and the call passes a copy), the two refusals the C++
-  compiler gives in the compiler's place, the finishing's loop, the static initializer, and
-  `SpanOf`.
+  2026-12-05), and it began with two miscompiles that were on record and not rejected; both
+  are closed now, step 10's two commits. The first, a view yielded from a literal, is
+  repaired, which found two more spellings of the same hole and a third miscompile beside
+  them: a task factory's argument was read at the top of every entry, before the statement
+  that sets it (`val k: Int = 3; tasksSpawn(workTask(k))` answered `1 2 0 done`;
+  `impl_specs/async.md`). The plan's default was to refuse both shapes first, on a probe that
+  bound the literal at the slot's definition, hoisted to the top of the body - which repairs
+  the plain shape and breaks the loop's. The binding that landed is of the literal's
+  argument, made where its statement is, and the loop is right under it. What is left: a
+  container argument to a `suspend fun` (the task keeps the address of a container the callee
+  only reads, and the call passes a copy), the two refusals the C++ compiler gives in the
+  compiler's place, the finishing's loop, the static initializer, and `SpanOf`.
 - The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
   4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
   a body's first, the eight passes find one thing. A loop where a stage runs again only when
@@ -233,8 +243,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   16% faster; measured, not landed. Its cost is not the copying - a body's statement list
   costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
   of eight passes that find something in under 3% of bodies.
-- The single amalgamated translation unit is 3.77 MB of C++ (114,947 lines, measured
-  December 2026 after step 10's first commit; 3.75 MB and 114,233 lines before it, after
+- The single amalgamated translation unit is 3.80 MB of C++ (116,019 lines, measured
+  December 2026 after step 10's two commits, 1,072 of them the returned view's walk; 3.77 MB
+  and 114,947 lines after its first; 3.75 MB and 114,233 lines before either, after
   step 8's sixth part, the signature-token table, the structural check's lazy spelling, the
   `time` topic, the enum conversion's two fixes, the lowering's settling guard, the two
   slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before the last
