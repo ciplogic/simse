@@ -114,10 +114,23 @@ fun Emitter.emitYieldable(
         this.emittedYieldables.insert(className, true)
         // The linear body first: `yield` is a *lowering* and trades on the control flow
         // being labels and gotos (impl_specs/yield.md).
+        val fnNameDiag: Str = fn.name
         var lowered: List<AstXmlNode> =
             linLowerForEmission(
-                xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fn.name)
+                xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag)
             )
+        // The lowering's trace for a body that becomes a machine: the three stages every
+        // other body traces (`--diagnostics lowering`), since the rewrite below reads exactly
+        // these.
+        if (diagOn("lowering")) {
+            val headLowerDiag: Str = cgDiagStmts(lowered)
+            val roundsDiag: Str = linLowerLastRounds.toString()
+            var settledDiag: Str = ""
+            if (!linLowerLastSettled) {
+                settledDiag = ", which did not settle"
+            }
+            diagTrace("lowering", `fn @fnNameDiag after linLowerForEmission, @roundsDiag round(s)@settledDiag: @headLowerDiag`)
+        }
         val semantics: SemBody = SemBody(
             decl, fn.templateParams, selfTypePtr, xmlEmptyNode(),
             List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
@@ -126,15 +139,23 @@ fun Emitter.emitYieldable(
         // statements in place, so the names the pass proved are the names they carry.
         var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
         lowered = semInferTypes(lowered, facts, semantics, inferred)
+        if (diagOn("lowering")) {
+            val headInferDiag: Str = cgDiagStmts(lowered)
+            diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
+        }
         // The machine's method storage is the machine's fields (`this->`). These names
         // are reserved: a local of any of them would alias the machine's own.
         var machineReserved: List<Str> = listOf<Str>("current", "branch", "_sm_self")
         // The machine class's name is the factory body's cache key.
         val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, machineReserved, `machine:@className`)
+        if (diagOn("lowering")) {
+            val headFinalDiag: Str = cgDiagStmts(finalBody)
+            diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)
+        }
         // The lambda classes first: a lambda local is about to become a field, and a field
         // needs the class as a name (`yldStampClosures`).
         yldStampClosures(finalBody, className)
-        val machine: Yielded = linLowerYield(decl, elementType, finalBody, "advance")
+        val machine: Yielded = linLowerYield(decl, elementType, finalBody, "advance", facts)
         if (!machine.error.isEmpty()) {
             this.fail(decl, machine.error)
             return

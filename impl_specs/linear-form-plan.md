@@ -4,8 +4,11 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 (6b was measured and not kept); step 8 is six parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
-level). What is left is ordered under "The order of work" (2026-12-05) - steps 10 to 14,
-then 9 - and it begins with two miscompiles that were on record and not rejected. The typed IL
+level). What is left is ordered under "The order of work" (2026-12-05) - the second commit of
+step 10, then steps 11 to 14, then 9 - and it began with two miscompiles that were on record
+and not rejected: the first, a view yielded from a literal, is repaired (step 10's first
+commit, with a third miscompile fixed beside it), and the second, a task's returned view, is
+refused next. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -22,7 +25,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 184 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.75 MB, 114,233 lines (December 2026, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.77 MB, 114,947 lines (December 2026, after step 10's first commit; 3.75 MB and 114,233 lines before it, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -221,11 +224,13 @@ refreshed in the sibling checkout whenever the emitted C++ moves. Where a step f
 default is one rule: non-breaking before breaking, measured before kept, report-only before
 enforced. Every default a step took is written under it.
 
-*What is left, in order (2026-12-05; each is its section below).* Steps 10, 11, 12, 13, 14,
-then 9:
+*What is left, in order (2026-12-05; each is its section below).* The second commit of
+step 10, then 11, 12, 13, 14, then 9:
 
-1. **10. The two views that outlive their storage.** Two programs compile and read a frame
-   that is gone. Nothing else on this list is a wrong answer, so nothing goes before them.
+1. **10. The two views that outlive their storage** - its second commit is left: the task's
+   returned view is refused. The first is in (the yielded view is repaired, with a third
+   miscompile fixed beside it). Nothing else on this list is a wrong answer, so nothing goes
+   before it.
 2. **11. A container argument to a `suspend fun`.** A right program does not build.
 3. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
    wrong compiler, with a report no reader can use.
@@ -852,7 +857,11 @@ operators and 772 index reads.
   which keeps a view yielded out of a lowering slot. Two shapes near it are not the walk's
   to answer: a view yielded from a *literal* - the storage is the IL frame's
   (`_sm_base<n>`), made after the rewrite - and, for a task, anything the result field
-  views (the caller releases the task before it reads).
+  views (the caller releases the task before it reads). Step 10 settled both from the tree
+  while this step waits: the literal's argument is bound to a declared local before the
+  rewrite, on a prediction of the frame's shape read from the callee's signature, and the
+  task's returned view is refused (the record is under step 10). The prediction is what
+  this step's form makes a fact.
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 
@@ -875,16 +884,20 @@ a literal handed to a borrowed parameter is a local of the step, and the consume
 machine reads it after the step returned (`impl_specs/yield.md`, "The slots that become
 fields"); the tree-level walk cannot see it, because the storage does not exist yet.
 
-*Acceptance items from the correctness review (2026-12-05), with step 10:* step 10 refuses
-the two shapes; this step makes the yield's right - a view yielded from a literal, whose
-storage is the IL's to name. (The tree-level binding was probed and is recorded under step
-10: it repairs the plain shape and breaks the loop's.) And the rewrites that decide a
-machine's fields stop predicting an argument's conversion from a call's shape (`yldHeldSlots`:
-the receiver of a member call, an argument that is a name or `&name`), which keeps more than
-is needed and, in the week before, kept less twice. The record does not exist when they run
-today, so that means the decision moves to where it does - after the extraction, as
-`linMergeForElements` moved into the finishing - or the extractor publishes the conversions
-before the rewrite runs; the step says which when it is sized. A task's result that views the
+*Corrected by step 10's first commit (2026-12-05):* the shape is right, and by a tree-level
+binding after all - one of the literal's argument, made on the tree before the rewrite, where
+a declared local is a field (the record is under step 10). So this step does not own the
+repair; it owns what that binding and the rules beside it still *predict*.
+
+*Acceptance items from the correctness review (2026-12-05), with step 10:* the rewrites
+that decide a machine's fields stop predicting an argument's conversion from a call's shape
+(`yldHeldSlots`: the receiver of a member call, an argument that is a name or `&name`;
+`yldArgumentAddressed`: a literal in a position some declaration of the callee's name takes
+as a pointer), which keeps more than is needed and, in the week before, kept less twice. The
+record does not exist when they run today, so that means the decision moves to where it does -
+after the extraction, as `linMergeForElements` moved into the finishing - or the extractor
+publishes the conversions before the rewrite runs; the step says which when it is sized. A
+task's result that views the
 task's own storage stays refused: that is the borrow rule (`src/rtl/Span.kt`), not a slot
 question.
 
@@ -908,37 +921,87 @@ not to miscompile.
 
 Both as the tree's compiler answers (2026-12-05), on the default path and with `--for-walk`.
 
-*Accept:* two diagnostic cases, one per shape - a folder under `stress/` with `src/main.kt`
-and `expected.transpile-error`, whose text is a substring of the report (`stress/README.md`;
-`tools/stress.js` reads it). The reports are the compiler's own, at the statement, and each
-names its two ways out: for the task, return the owner or view the caller's storage through a
-pointer parameter; for the yield, bind the literal to a `val` first. Three control cases
-build and answer what their sources say - `suspend fun owner(n: Int): List<Int>`, `suspend fun
-viewOf(xs: *List<Int>): Span<Int>` returning `spanOf(xs)` (`2 7 8`, twice), and the generator
-with `val t: Str = "wxyz"` first (`4`, `wxyz`). The loop is green in both configurations, and
-the three pages' "known" entries move to where their refused shapes are.
+*Accept, corrected before the step was built:* the yield's shape is repaired and the task's is
+refused. `stress/yield-span` holds the literal at every spelling the risk below names - at
+the top of a body, inside a loop, two loops deep behind a condition, through a declared local
+of the view, and bound by hand, which is what `yield.md` told the programmer to do - and
+`stress/yield-for` a view of the literal held across a suspension; every expectation is
+computed by hand and fails on the previous compiler, in both configurations. The task's shape
+is pinned by two diagnostic cases - a folder under `stress/` with `src/main.kt` and
+`expected.transpile-error`, whose text is a substring of the report (`stress/README.md`;
+`tools/stress.js` reads it) - one returning a view of a list made in the `return`, one of a
+list the body declared. The report is the compiler's own, at the `return`, and names the two
+ways out: return the owner, or view the caller's storage through a pointer parameter.
+`stress/task-view` is the control: six tasks that answer a view and are right - the owner
+returned, a view of the caller's list directly, held across a suspension, and through a copy
+of the pointer, a view handed in and handed back, and a view of a static. The three pages'
+"known" entries move to where their repaired and refused shapes are.
 
-*Default:* **both are refused, and neither is repaired here.** No slot rule can keep the
-task's result. The yield's looked like one binding - what `yield.md` tells the programmer to
-do by hand - and was probed twice (2026-12-05, throwaway). The yield's value reaches the
-rewrite as a *name*, so the binding has to be made at the slot's definition, and it has to be
-a top-level declaration, since top-level locals are what become fields. So made, it repairs
-the plain shape (`4`, `wxyz`, both configurations; an over-broad binding left the corpus at
-184 of 184 twice and the tree transpiling) - and in the loop shape it breaks the step: the
+*Default, as planned - and what corrected it.* The plan was **both are refused, and neither
+is repaired here.** No slot rule can keep the task's result - that half stands, and it is the
+second commit. The yield's looked like one binding - what `yield.md` tells the programmer to
+do by hand - and was probed twice (2026-12-05, throwaway) as a top-level declaration of the
+*slot's* definition, since top-level locals are what become fields. So made, it repairs the
+plain shape (`4`, `wxyz`, both configurations; an over-broad binding left the corpus at 184
+of 184 twice and the tree transpiling) - and in the loop shape it breaks the step: the
 extraction declares the yield's two slots inside a scope around the loop's setup, and the C++
-does not compile (`C2065`). The review's probe of the same idea, made differently, was
-refused by the extraction (`internal: the body ... is not expressible in the IL`). A name the
-rewrite mints is not a name the rest of the pipeline knows, and making it one is step 9's
-work, where the storage is the IL's own. So a report closes both holes now, and step 9 lifts
-the yield's.
+does not compile (`C2065`). The review's probe of the same idea, made differently, was refused
+by the extraction (`internal: the body ... is not expressible in the IL`). A name the rewrite
+mints after the extraction is not a name the rest of the pipeline knows, and making it one is
+step 9's work.
 
-*Risk:* a rule that is too wide. "A view" is the value's type after the type pass (a
-`Span<T>`, a `StrView`), never a callee's name; "its own storage" is the root the walks
-already find (`yldRootName`, `src/linear/Yield.kt`) - a task field is the task's, a pointer
-parameter the caller's. The controls are what pins the difference. A refusal is a program
-that compiled yesterday, and read garbage; it is a release note, as step 1b's was. And the
-rule must see every spelling of the literal - at the top of a body, inside a loop, behind a
-condition - which is why the diagnostic case holds all three.
+What the first commit's first move asked, then, is where the storage is and who makes it -
+and the answer moved the binding to the other side of the rewrite. The frame makes it for
+*one* shape of an argument, a literal bound to a pointer-typed parameter
+(`convertArgument`), and the callee's declaration spells which positions those are. So the
+binding is made on the tree, before the fields are collected: the literal's **argument**
+becomes a declared local ahead of the statement that holds the call - not the value the
+yield stores, and not a slot. A declared local is a field wherever it is declared, so nothing
+is hoisted, no name is minted that the pipeline does not know, and the loop's shape is right.
+The hole is wider than the bullet above wrote it, for the same reason: the store reads its
+value through copies, so the literal through a declared local of the view (`val v: StrView =
+spanOfStr("wxyz")`, then `yield v`) and a view of it held across a suspension in a `suspend
+fun` were as dead as the literal itself - so the binding is made wherever the literal's
+statement is, in both rewrites.
+
+*Landed (2026-12-05, the first commit) - with the default corrected, as above, and a third
+miscompile found because the repair reached it.* The test is by signature
+(`yldArgumentAddressed`, `src/linear/Yield.kt`): some declaration of the callee's name takes
+the position as a pointer, or nothing declares the name - and it asks for no type, so nothing
+in it needs to know what a view is. Both rewrites bind first (`yldBindAddressedLiterals`,
+`_sm_yld<n>`), then run the machinery that makes a declared local a field. *The third
+miscompile:* `stress/spawn` failed under the binding, and the previous compiler fails the same
+way with no literal anywhere - `val k: Int = 3; tasksSpawn(workTask(k))` answers `1 2 0
+done`. The lowering's slot for a factory's handle had no type (the factories are declared
+after the program's facts are collected, so the type pass cannot name what they answer),
+kept its initializer - `auto` needs one at the declaration - and was hoisted above the
+dispatcher with it, so the call ran at the top of every entry. The slot takes the factory's
+type (`tskFactoryHandleType`) and is split the way the finishing splits a typed slot. *The
+trace:* `--diagnostics lowering` traces a body that becomes a machine or a task now, which it
+did not. *Pinned, each computed by hand and each failing on the previous compiler in both
+configurations:* `stress/yield-span` ten shapes, `stress/yield-for` thirteen,
+`stress/spawn` a local's value. *Verified:* `./build.bat --release`; `bun tools/stress.js` -
+184/184; the corpus again with `--for-walk --verify-il` - 184/184; no golden moved; on the
+compiler's whole tree the previous compiler and this one emit the same bytes, with the walk
+as without. *Not done, and owed when the commit reaches `main`:* the published bootstrap. The
+amalgamation is 114,947 lines against the published 114,233, so the file moves as with any
+change to the compiler's source; it was not refreshed from the branch that held the work (the
+main checkout and the sibling checkout were another session's), and the fixed point is
+checked both ways after the refresh there.
+
+*Risk:* two rules, each with a way to be too wide. The binding's: it keeps every literal a
+call takes by address in a body that becomes a machine or a task, whether or not the callee
+keeps the address - a field per such literal, more than is needed and never less, which is
+the rule `yldAddressedSlots` already follows; the cost is not measured. The compiler's own
+tree and the corpus's 42 golden cases mint none - their emission did not move under the
+change - and the rest of the corpus was not counted. The refusal's: "a view" is the
+value's type after the type pass (a `Span<T>`, a `StrView`), never a callee's name; "its own
+storage" is the root the walks already find (`yldRootName`, `src/linear/Yield.kt`) - a task
+field is the task's, a pointer parameter the caller's, a static nobody's to release. The
+controls are what pins the difference. A refusal is a program that compiled yesterday, and
+read garbage; it is a release note, as step 1b's was. And a rule must see every spelling of
+the literal - at the top of a body, inside a loop, behind a condition - which is why
+`stress/yield-span` holds all three.
 
 ### 11. A container argument to a `suspend fun` (M)
 

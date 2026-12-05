@@ -3,3 +3,8 @@ sliced: 10:20 11:21 12:22
 calls: 0:10 1:11 2:12 
 grid: 0:100 1:101 10:110 11:111 
 localViews: 0:10 1:11 2:12 
+literal: 4:wxyz 
+literalLocal: 4:wxyz 
+literalLoop: 4:wxyz 4:wxyz 4:wxyz 
+literalNested: 2:ab 2:ab 2:ab 
+literalBound: 4:wxyz 

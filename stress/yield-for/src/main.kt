@@ -131,6 +131,17 @@ suspend fun totalOf(xs: *List<Int>): Int {
     return sum
 }
 
+// A view of a *literal*, held in a field of the task across a suspension
+// (`impl_specs/yield.md`, "The slots that become fields"): the literal's text had storage of
+// the step, made after the rewrite by the IL's frame, and the field read it after the resume.
+// The rewrite binds the literal to a declared local ahead of its statement now, and a declared
+// local is a field.
+suspend fun heldView(): Str {
+    val view: StrView = spanOfStr("wxyz")
+    val n: Int = one()
+    return view.size().toString() + ":" + view.substr(0, n) + view.substr(n, view.size() - n)
+}
+
 fun main(): Int {
     val bools: List<Bool> = listOf<Bool>(true, false)
     val ones: List<Int> = listOf<Int>(1, 2)
@@ -189,5 +200,6 @@ fun main(): Int {
     println("total: " + total(4).toString())
     // By pointer: a container cannot cross a call to a `suspend fun` by value yet.
     println("totalOf: " + totalOf(*three).toString())
+    println("heldView: " + heldView())
     return 0
 }

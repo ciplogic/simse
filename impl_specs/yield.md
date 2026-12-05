@@ -170,24 +170,45 @@ in a slot, the span in another, and the consumer crashed, or read whatever was i
 field now (`yldStoredName`): what it stores is followed like any copy, and what that was made
 from is kept.
 
-Not kept, and known: a view yielded from a **literal** - `yield spanOfStr("wxyz")`. The
-rewrite sees a call whose argument is a literal, and there is no slot to keep: the storage is
-made later, by the IL's frame (`_sm_base<n>`, `LinearFormFrame.kt`), as a local of the step,
-and the consumer reads a dead frame. That is a question for the IL - a stability proof as a
-dataflow (`impl_specs/linear-form-plan.md`, step 9) - and not for this walk. A declared local
-keeps it (`val t: Str = "wxyz"`).
+**A literal.** The one storage none of the three rules could name. A view yielded from a
+*literal* - `yield spanOfStr("wxyz")` - printed `4`, then whatever was in the frame: the
+rewrite sees a call whose argument is a literal, and there is no slot to keep, because the
+storage is made after the rewrite, by the IL's frame (`_sm_base<n>`, `LinearFormFrame.kt`), as
+a local of the step.
+
+The frame makes that storage for one shape of argument, a literal bound to a pointer
+parameter (`convertArgument`), and the callee's declaration says which positions those are -
+the same facts the frame reads. So before the fields are collected, a body that is about to
+become a machine or a task has every such literal bound to a declared local ahead of the
+statement it stands in (`yldBindAddressedLiterals`), and a declared local is a field by the
+first rule. The test asks nothing about what the callee does with the address, the rule
+`yldAddressedSlots` follows: more than is needed, never less. The binding is made where the
+literal's statement is, at any depth of the body, because a declared local is a field
+wherever it is declared - so a loop writes the field again at every iteration, and nothing is
+hoisted. (Binding the lowering's slot instead, as a top-level declaration, was probed first:
+it repairs the plain shape, and the loop's does not compile, the slot being declared inside a
+scope around the loop's setup.)
+
+The literal is bound wherever its statement is, not only in a `yield`'s own value, because the
+store reads its value through copies: through a declared local of the view (`val v: StrView =
+spanOfStr("wxyz"); yield v`) the view was as dead as the literal, the local having been a
+field all along - and so was a view of it held across a suspension in a task, which shares
+the pass (`impl_specs/async.md`).
 
 In all of these a slot the type pass could not type stays the local it was: there is no field
 to make of it.
 
-`stress/yield-for` pins twelve shapes in both configurations of the loop - a list the caller
-owns, a list made in the header, a range, the indexed form, two loops, a suspension in some
-of the iterations, a loop in a loop, a machine, a loop that completes before the yield, a
+`stress/yield-for` pins thirteen shapes in both configurations of the loop - a list the caller
+owns, a list made in the header, a range, the indexed form, two loops, a suspension in some of
+the iterations, a loop in a loop, a machine, a loop that completes before the yield, a
 value short-circuit as the yielded value (`stress/short-circuit-value`), and the task
-lowering's two - and fails on the previous compiler at its first line. `stress/yield-span`
-pins five shapes of a yielded view - a list made in the loop, a slice of it, a call's result,
-two loops deep, and the `while` form, whose list was a field all along - and answers
-`0:128 1:128 2:128` on the previous compiler.
+lowering's three - and fails on the previous compiler at its first line. `stress/yield-span`
+pins ten shapes of a yielded view - a list made in the loop, a slice of it, a call's result,
+two loops deep, the `while` form (whose list was a field all along), a literal, a literal
+through a declared local, a literal inside a loop, one two loops deep behind a condition, and
+the literal bound by hand to a `val` first, which is what this page used to tell the
+programmer to do - and answers `0:128 1:128 2:128` on the previous compiler, and `4:` followed
+by the frame for `4:wxyz`.
 
 ## A lambda as a machine field
 
@@ -383,6 +404,9 @@ hoisted like a `return`'s (`ExpressionLowering.kt`'s `StmtYield` case).
   - a generator whose body `for`s over a generator *declared after it*: the outer machine's
     struct names the inner machine's class before the emitter has defined it (`C3646` on the
     field, from the emitted file). Declared the other way round it runs.
-- Known, and *not* rejected: a view yielded from a literal (`yield spanOfStr("wxyz")`). The
-  program compiles and the consumer reads a dead frame: the storage is the IL's, made after
-  the rewrite ("The slots that become fields"). Keep the text in a declared local first.
+- A view yielded from a literal is kept ("The slots that become fields", **A literal**): the
+  rewrite binds the literal to a declared local before it collects the fields. It was known
+  and not rejected - the program compiled and the consumer read a dead frame.
+- `--diagnostics lowering` traces a body that becomes a machine like any other body: the
+  statement heads after the lowering, after the type pass and after the finishing. It did not,
+  and the shape a machine's body has at the rewrite could only be read by instrumenting it.

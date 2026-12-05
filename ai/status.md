@@ -203,20 +203,29 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   spanOf(listOf(i, i + 10))` left the list in a local of the step, and the consumer crashed,
   or read `0:128` for `0:10`. A `yield` is the definition of one more field now
   (`stress/yield-span`, five shapes; the previous compiler answers wrong on its first line).
-  Two shapes near it are recorded, not fixed, each with its workaround
-  (`impl_specs/yield.md`, `impl_specs/async.md`, `docs/state-of-the-field.md`): a view
-  yielded from a *literal*, whose storage is the IL's and is made after the rewrite; and a
-  `suspend fun` returning a view of its own storage, which the caller releases before it
-  reads. A body that both yields and awaits is still refused, and its report says why now.
-- What is left of the plan is ordered, and it begins with those two shapes
-  (`impl_specs/linear-form-plan.md`, "The order of work", 2026-12-05): both are refused first
-  - a report at the statement, each with its way out - and the yielded literal's repair is
-  left to the step that can name the storage. A binding the rewrite mints was probed: it
-  repairs the plain shape and breaks the loop's, because a name the rewrite mints is not a
-  name the extraction knows. Then a container argument to a `suspend fun` (the task keeps the
-  address of a container the callee only reads, and the call passes a copy), the two refusals
-  the C++ compiler gives in the compiler's place, the finishing's loop, the static
-  initializer, and `SpanOf`.
+  A view yielded from a *literal* is kept too (`stress/yield-span` ten shapes,
+  `stress/yield-for` thirteen): the text a string literal is has storage of the step, made
+  after the rewrite by the IL's frame, for exactly one shape of an argument - a literal bound
+  to a pointer-typed parameter - so both rewrites bind such a literal to a declared local
+  ahead of its statement before the fields are collected, by signature and asking no type
+  (`impl_specs/yield.md`, "A literal."). One shape near it is still recorded, not fixed, with
+  its workaround (`impl_specs/async.md`, `docs/state-of-the-field.md`): a `suspend fun`
+  returning a view of its own storage, which the caller releases before it reads. A body
+  that both yields and awaits is still refused, and its report says why now.
+- What is left of the plan is ordered (`impl_specs/linear-form-plan.md`, "The order of work",
+  2026-12-05), and it began with two miscompiles that were on record and not rejected. The
+  first, a view yielded from a literal, is repaired - step 10's first commit, which found two
+  more spellings of the same hole and a third miscompile beside them: a task factory's
+  argument was read at the top of every entry, before the statement that sets it (`val k:
+  Int = 3; tasksSpawn(workTask(k))` answered `1 2 0 done`). The plan's default was to refuse
+  both shapes first, on a probe that bound the literal at the slot's definition, hoisted to
+  the top of the body - which repairs the plain shape and breaks the loop's. The binding
+  that landed is of the literal's argument, made where its statement is, and the loop is
+  right under it. Left: the second, a `suspend fun` returning a view of its own storage,
+  refused next; then a container argument to a `suspend fun` (the task keeps the address of a
+  container the callee only reads, and the call passes a copy), the two refusals the C++
+  compiler gives in the compiler's place, the finishing's loop, the static initializer, and
+  `SpanOf`.
 - The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
   4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
   a body's first, the eight passes find one thing. A loop where a stage runs again only when
@@ -224,10 +233,11 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   16% faster; measured, not landed. Its cost is not the copying - a body's statement list
   costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
   of eight passes that find something in under 3% of bodies.
-- The single amalgamated translation unit is 3.75 MB of C++ (114,233 lines, measured
-  December 2026 after step 8's sixth part, the signature-token table, the structural
-  check's lazy spelling, the `time` topic, the enum conversion's two fixes, the lowering's
-  settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before the last
+- The single amalgamated translation unit is 3.77 MB of C++ (114,947 lines, measured
+  December 2026 after step 10's first commit; 3.75 MB and 114,233 lines before it, after
+  step 8's sixth part, the signature-token table, the structural check's lazy spelling, the
+  `time` topic, the enum conversion's two fixes, the lowering's settling guard, the two
+  slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before the last
   two, 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 

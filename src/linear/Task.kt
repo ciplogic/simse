@@ -18,6 +18,7 @@ package linear
 import compiler
 
 import common
+import sema
 
 // One field of the task class. `name` is the *source* name the body used (a parameter, a local, or
 // the lowering's own handle name); `member` is the C++ member it is emitted as, derived from the
@@ -114,6 +115,27 @@ fun tskIsAsyncName(asyncNames: *Dictionary<Str, AstXmlNode>, name: Str): Bool {
     return asyncNames.has(name)
 }
 
+// The type of the handle a task factory answers (`*Unit`, `CgTask.addTaskHelpers`) when `init`
+// is a call to one: `<f>Task(...)` for a suspending `f`, the name the task lowering spells
+// (`suspension`) and a program spells at `tasksSpawn(workTask(1))`. Empty for anything else.
+// The factories are declared after the program's facts are collected (`collectFacts` runs
+// before `collectAsync`), so the type pass cannot name what they answer, and the lowering's
+// slot for one is left a declaration with no type.
+fun tskFactoryHandleType(init: *AstXmlNode, asyncNames: *Dictionary<Str, AstXmlNode>): AstXmlNode {
+    if (xmlKind(init) != AstNodeCategory.ExprCall) {
+        return xmlEmptyNode()
+    }
+    val callee: *AstXmlNode = xmlChildPtr(init, AstNodeKind.Callee)
+    if (xmlKind(callee) != AstNodeCategory.ExprName) {
+        return xmlEmptyNode()
+    }
+    val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
+    if (!name.endsWith("Task") || !tskIsAsyncName(asyncNames, name.substr(0, name.size() - 4))) {
+        return xmlEmptyNode()
+    }
+    return ilPointerNode(yldNamedType("Unit"))
+}
+
 // The name a call's callee spells, or "" when it is not a plain name (a member/indirect call is
 // not a suspension this lowering can express).
 fun tskCallName(call: *AstXmlNode): Str {
@@ -146,6 +168,7 @@ data class TskMachinery(
     var fieldOrder: List<Str>,
     var nextField: Int,
     var suspensions: Int,
+    var facts: *SemFacts,
     var error: Str
 ) {
 
@@ -175,6 +198,11 @@ data class TskMachinery(
 
     fun run(body: *List<AstXmlNode>): TskTask {
         val task: TskTask = TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "")
+        // A literal a call takes by address is a declared local before the fields are
+        // collected, so it is a field (`yldBindAddressedLiterals`): a view of it that a field
+        // holds is read after the resume, when a local of the step that made it is gone.
+        yldBindAddressedLiterals(body, this.facts)
+        this.typeFactorySlots(body, 0)
         this.collectFields(body)
         if (!this.error.isEmpty()) {
             task.error = this.error
@@ -195,6 +223,62 @@ data class TskMachinery(
             task.fields.append(TskField(fieldName, this.member(fieldName), *fieldType))
         }
         return task
+    }
+
+    // The slots a task factory's handle is left in (`tskFactoryHandleType`), given the type
+    // and split the way the finishing splits a typed slot: the bare declaration, and the call
+    // as an assignment where it was written.
+    //
+    // An untyped slot keeps its initializer, since `auto` needs one at the declaration, and
+    // `method` hoists every slot's declaration above the dispatcher - so the factory call ran
+    // at the top of *every* entry, before the statements that give it its inputs.
+    // `suspend fun main() { val k: Int = 3; tasksSpawn(workTask(k)) }` built the child with
+    // `k` still unset, and printed `0` (`stress/spawn`).
+    fun typeFactorySlots(stmts: *List<AstXmlNode>, depth: Int): Unit {
+        if (depth > 128) {
+            return
+        }
+        var out: List<AstXmlNode> = List<AstXmlNode>()
+        var changed: Bool = false
+        var i: Int = 0
+        while (i < stmts.size()) {
+            val stmt: *AstXmlNode = *stmts[i]
+            i++
+            if (tskIsSlotDecl(stmt) && xmlIsEmpty(xmlChildPtr(stmt, AstNodeKind.Type))) {
+                val handle: AstXmlNode = tskFactoryHandleType(xmlChildPtr(stmt, AstNodeKind.Init), this.asyncNames)
+                if (!xmlIsEmpty(handle)) {
+                    var kids: List<AstXmlNode> = List<AstXmlNode>()
+                    var typed: AstXmlNode = handle
+                    typed.name = AstNodeKind.Type
+                    kids.append(typed)
+                    out.append(exprLike(stmt, kids))
+                    val line: Int = xmlLine(stmt)
+                    val column: Int = xmlColumn(stmt)
+                    var assign: AstXmlNode = linStmt(AstNodeCategory.StmtAssign, line, column)
+                    assign.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Op, "="))
+                    xmlAddChild(
+                        assign, linName(AstNodeKind.Target, xmlAttr(stmt, AstNodeAttributeKind.Name), line, column)
+                    )
+                    var value: AstXmlNode = xmlChild(stmt, AstNodeKind.Init)
+                    value.name = AstNodeKind.Value
+                    xmlAddChild(assign, value)
+                    out.append(assign)
+                    changed = true
+                    continue
+                }
+            }
+            this.typeFactorySlots(tskContainerStmts(stmt, AstNodeKind.Body), depth + 1)
+            this.typeFactorySlots(tskContainerStmts(stmt, AstNodeKind.Then), depth + 1)
+            this.typeFactorySlots(tskContainerStmts(stmt, AstNodeKind.Else), depth + 1)
+            out.append(*stmt)
+        }
+        if (!changed) {
+            return
+        }
+        stmts.clear()
+        for (*stmt in out) {
+            stmts.append(stmt)
+        }
     }
 
     // The class's own fields: the parameters and every local (all of them, since a suspension can
@@ -627,11 +711,11 @@ data class TskMachinery(
 // The rewrite: one suspending body into the task that runs it.
 fun linLowerAsync(
     decl: *AstXmlNode, returnType: AstXmlNode, hasValue: Bool, asyncNames: *Dictionary<Str, AstXmlNode>,
-    linearBody: List<AstXmlNode>
+    linearBody: List<AstXmlNode>, facts: *SemFacts
 ): TskTask {
     var machinery: TskMachinery = TskMachinery(
         decl, returnType, hasValue, asyncNames,
-        Dictionary<Str, AstXmlNode>(), Dictionary<Str, Int>(), List<Str>(), 0, 0, ""
+        Dictionary<Str, AstXmlNode>(), Dictionary<Str, Int>(), List<Str>(), 0, 0, facts, ""
     )
     return machinery.run(*linearBody)
 }

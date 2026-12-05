@@ -411,8 +411,25 @@ case; then the socket leaves and the server.
   body that has to cross a suspension, a field (`yldHeldSlots` and `yldLiveSlots`,
   `impl_specs/yield.md`, "The slots that become fields"); `stress/yield-for` pins it beside
   the `yield` shapes. A plain temporary made before a suspension and read after it
-  (`pairOf(g(7), one())`) was lost the same way, and is kept the same way. Still refused: a
-  body that both yields and suspends.
+  (`pairOf(g(7), one())`) was lost the same way, and is kept the same way. So was a view of a
+  *literal* (`val v: StrView = spanOfStr("wxyz")`, a suspending call, then a read of `v`):
+  the text's storage is made after the rewrite by the IL's frame, where no walk could name it.
+  Both rewrites bind such a literal to a declared local first now
+  (`impl_specs/yield.md`, "The slots that become fields"); `stress/yield-for`'s `heldView`
+  pins it, and answered `4:` followed by four nulls. Still refused: a body that both yields
+  and suspends.
+- **A task factory's argument through a local** is not a restriction any more, and was a
+  miscompile: `suspend fun main() { val k: Int = 3; tasksSpawn(workTask(k)) }` built the child
+  with `0`. The lowering leaves the factory's handle in a slot of its own, and that slot had
+  no type - the factories are declared after the program's facts are collected
+  (`collectFacts` runs before `collectAsync`), so the type pass cannot name what they answer -
+  so it kept its initializer, and `TskMachinery.method` hoists every slot's declaration above
+  the dispatcher: the call ran at the top of *every* entry, before the statement that sets
+  `k`. The slot takes the factory's type now (`tskFactoryHandleType`: `*Unit`, the one type
+  this lowering knows) and is split the way the finishing splits a typed slot - the bare
+  declaration up, the call as an assignment where it was written. `stress/spawn` pins it, and
+  answered `1 2 0 done`. A slot whose type nothing names still keeps its initializer, `auto`
+  needing one at the declaration.
 - **A container argument to a `suspend fun`.** The call is spelled through the factory
   (`<f>Task`), which takes the function's parameters - a container by pointer - but the call
   node is built after the body's type pass, so nothing converts the argument: it is passed by

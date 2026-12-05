@@ -238,14 +238,30 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
         )
         return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "")
     }
+    val fnNameDiag: Str = fn.name
     var lowered: List<AstXmlNode> =
-        linLowerForEmission(xmlChildren(body, AstNodeKind.Stmt), cgLowerWhere(fn, fn.name))
+        linLowerForEmission(xmlChildren(body, AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag))
+    // The lowering's trace for a body that becomes a task: the three stages every other body
+    // traces (`--diagnostics lowering`), since the rewrite below reads exactly these.
+    if (diagOn("lowering")) {
+        val headLowerDiag: Str = cgDiagStmts(lowered)
+        val roundsDiag: Str = linLowerLastRounds.toString()
+        var settledDiag: Str = ""
+        if (!linLowerLastSettled) {
+            settledDiag = ", which did not settle"
+        }
+        diagTrace("lowering", `fn @fnNameDiag after linLowerForEmission, @roundsDiag round(s)@settledDiag: @headLowerDiag`)
+    }
     val semantics: SemBody = SemBody(
         decl, fn.templateParams, xmlEmptyNode(), xmlEmptyNode(),
         List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
     )
     var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
     lowered = semInferTypes(lowered, facts, semantics, inferred)
+    if (diagOn("lowering")) {
+        val headInferDiag: Str = cgDiagStmts(lowered)
+        diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
+    }
     val reserved: List<Str> = listOf<Str>(
         "branch", "status", "parent", "refcount", "loop", "result"
     )
@@ -254,11 +270,15 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
     val taskKey: Str = "task:" + fn.packageName + "." + fn.name + ":" + xmlLine(decl).toString() + ":"
         + xmlColumn(decl).toString()
     val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, reserved, taskKey)
+    if (diagOn("lowering")) {
+        val headFinalDiag: Str = cgDiagStmts(finalBody)
+        diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)
+    }
     var resultType: AstXmlNode = xmlEmptyNode()
     if (hasValue) {
         resultType = * returnNode
     }
-    val task: TskTask = linLowerAsync(decl, resultType, hasValue, *this.asyncFns, finalBody)
+    val task: TskTask = linLowerAsync(decl, resultType, hasValue, *this.asyncFns, finalBody, facts)
     if (!task.error.isEmpty()) {
         this.fail(decl, task.error)
         return task

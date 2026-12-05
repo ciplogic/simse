@@ -14,7 +14,11 @@ suspend fun work(n: Int): Int {
 suspend fun main(): Int {
     tasksSpawn(workTask(1))
     tasksSpawn(workTask(2))
-    tasksSpawn(workTask(3))
+    // The third through a declared local. The factory call is a lowering slot's initializer,
+    // and the task rewrite ran those at the top of every entry - before the statement that
+    // sets `k` - so the child was built with `0` where the source says `3`.
+    val k: Int = 3
+    tasksSpawn(workTask(k))
     println("done")
     return 0
 }

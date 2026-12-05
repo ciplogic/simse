@@ -9,6 +9,7 @@ package linear
 import compiler
 
 import common
+import sema
 
 // One field of the machine: the values that live across a yield.
 data class YldField(
@@ -803,6 +804,223 @@ fun yldStampClosures(body: *List<AstXmlNode>, machineClass: Str): Unit {
     stamper.statements(body)
 }
 
+// The local a literal is bound to (`yldBindAddressedLiterals`). A declared local and not a
+// slot, so the lowering's own prefix (`linIsSlotName`) keeps its numbering.
+fun yldBoundName(n: Int): Str {
+    return "_sm_yld" + n.toString()
+}
+
+// The type a literal is declared with when it is bound: the frame's own table for a literal
+// operand (`literalTypeText`). "" for a literal with no storage of its own (a null).
+fun yldLiteralType(e: *AstXmlNode): Str {
+    val kind: AstNodeCategory = xmlKind(e)
+    when (kind) {
+        AstNodeCategory.ExprIntLit -> {
+            return "Int"
+        }
+
+        AstNodeCategory.ExprFloatLit -> {
+            return "Float64"
+        }
+
+        AstNodeCategory.ExprStrLit -> {
+            return "Str"
+        }
+
+        AstNodeCategory.ExprCharLit -> {
+            return "Char"
+        }
+
+        AstNodeCategory.ExprBoolLit -> {
+            return "Bool"
+        }
+    }
+    return ""
+}
+
+// Whether a call may take its argument at `at` by address. The frame does that for one shape
+// of argument, a literal bound to a pointer parameter (`convertArgument`: the literal is
+// copied into a local of the step and its address is passed), and a parameter is spelled
+// where the callee is declared: some declaration of the callee's name takes the position as
+// a pointer, or nothing declares the name and nothing says it does not. It asks nothing
+// about what the callee does with the address - the rule `yldAddressedSlots` follows, which
+// keeps more than is needed and never less.
+fun yldArgumentAddressed(facts: *SemFacts, callee: *AstXmlNode, at: Int): Bool {
+    if (facts == null) {
+        return true
+    }
+    val named: *List<Int> = facts.functionsByName.getPtr(xmlAttr(callee, AstNodeAttributeKind.Name))
+    if (named == null) {
+        return true
+    }
+    val member: Bool = xmlKind(callee) == AstNodeCategory.ExprMember
+    var found: Bool = false
+    for (index in named) {
+        val fact: *SemFnFact = *facts.functions[index]
+        if (xmlIsEmpty(fact.decl)) {
+            continue
+        }
+        val factMember: Bool = !xmlIsEmpty(fact.receiver) || (member && fact.isExtension)
+        if (factMember != member) {
+            continue
+        }
+        // The receiver of a `this:`-parameter extension is a plain call's first argument.
+        var offset: Int = 0
+        if (!member && fact.isExtension) {
+            offset = semReceiverParams(fact.decl)
+        }
+        val params: List<AstXmlNode> = xmlChildren(fact.decl, AstNodeKind.Param)
+        val position: Int = at + offset
+        if (fact.packTarget && position >= params.size() - 1) {
+            // What a pack takes is copied into a list of this body, by value.
+            found = true
+            continue
+        }
+        if (position >= params.size()) {
+            continue
+        }
+        found = true
+        val paramType: AstXmlNode = semResolveTypeAlias(xmlChildPtr(params[position], AstNodeKind.Type), *facts.types)
+        if (xmlKind(paramType) == AstNodeCategory.TypePointer) {
+            return true
+        }
+    }
+    return !found
+}
+
+// A literal a call takes by address has storage of the step, made after these rewrites by the
+// IL's frame (`_sm_base<n>`, `LinearFormFrame.kt`), and nothing the walks read can name. A
+// view made from it and held in a field - yielded, or live across a suspension - read a frame
+// that was gone (`impl_specs/yield.md`, "The slots that become fields"): `yield
+// spanOfStr("wxyz")` printed whatever was in the frame for `wxyz`, through a declared local
+// of the view the same, and so did a `suspend fun` that held the view across a suspension.
+//
+// What the pages told the programmer to do by hand (`val t: Str = "wxyz"` first) is a binding
+// the rewrite can make itself: the literal is bound to a declared local ahead of the statement
+// it stands in, and a declared local is a field by the rule that already exists
+// (`collectLocals`). The literal is bound wherever the statement is, not only where the value
+// is stored: the store reads its value through copies (`yldHeldSlots` follows them), and a
+// literal reached that way is as dead as one in the store itself.
+//
+// One statement list, rewritten in place. A binding goes ahead of the statement its literal
+// stands in, and a block's list is walked the same way; a lambda is not entered (its frame is
+// its own). `_sm_yld<n>`, numbered in the order they are met.
+data class YldBinder(
+    var facts: *SemFacts,
+
+    var counter: Int
+) {
+    fun statements(stmts: *List<AstXmlNode>): Bool {
+        var out: List<AstXmlNode> = List<AstXmlNode>()
+        var changed: Bool = false
+        for (*stmt in stmts) {
+            var current: AstXmlNode = *stmt
+            if (xmlKind(stmt) == AstNodeCategory.StmtBlock) {
+                var inner: List<AstXmlNode> = yldContainerStmts(stmt, AstNodeKind.Body)
+                if (this.statements(inner)) {
+                    val bodyNode: AstXmlNode = exprLike(xmlChildPtr(stmt, AstNodeKind.Body), inner)
+                    current = exprReplaceRole(stmt, AstNodeKind.Body, linOne(bodyNode))
+                    changed = true
+                }
+            } else {
+                var ahead: List<AstXmlNode> = List<AstXmlNode>()
+                current = this.statement(stmt, ahead)
+                for (*decl in ahead) {
+                    out.append(decl)
+                    changed = true
+                }
+            }
+            out.append(current)
+        }
+        if (!changed) {
+            return false
+        }
+        stmts.clear()
+        for (*stmt in out) {
+            stmts.append(stmt)
+        }
+        return true
+    }
+
+    // One statement with its expressions walked; the bindings of its literals join `ahead`.
+    // The target of an assignment is a place and holds none.
+    fun statement(stmt: *AstXmlNode, ahead: *List<AstXmlNode>): AstXmlNode {
+        var kids: List<AstXmlNode> = List<AstXmlNode>()
+        for (childNode in stmt.Children) {
+            var child: AstXmlNode = childNode
+            val role: AstNodeKind = childNode.name
+            if (role == AstNodeKind.Init || role == AstNodeKind.Value
+                || role == AstNodeKind.Expr || role == AstNodeKind.Cond
+            ) {
+                child = this.expr(childNode, stmt, ahead)
+            }
+            child.name = role
+            kids.append(child)
+        }
+        return yldWithChildren(stmt, kids)
+    }
+
+    // One expression tree, left to right. A literal a call takes by address gives way to the
+    // name of its binding; everything else is rebuilt around its children.
+    fun expr(node: *AstXmlNode, stmt: *AstXmlNode, ahead: *List<AstXmlNode>): AstXmlNode {
+        if (xmlIsEmpty(node) || xmlKind(node) == AstNodeCategory.ExprLambda) {
+            return *node
+        }
+        val call: Bool = xmlKind(node) == AstNodeCategory.ExprCall
+        val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
+        var at: Int = 0
+        var kids: List<AstXmlNode> = List<AstXmlNode>()
+        for (childNode in node.Children) {
+            var child: AstXmlNode = childNode
+            val role: AstNodeKind = childNode.name
+            if (call && role == AstNodeKind.Arg) {
+                if (yldLiteralType(childNode) != "" && yldArgumentAddressed(this.facts, callee, at)) {
+                    child = this.bind(childNode, stmt, ahead)
+                } else {
+                    child = this.expr(childNode, stmt, ahead)
+                }
+                at++
+            } else {
+                child = this.expr(childNode, stmt, ahead)
+            }
+            child.name = role
+            kids.append(child)
+        }
+        return yldWithChildren(node, kids)
+    }
+
+    // `_sm_yld<n>: <the literal's type> = <literal>`, at the literal's position (the
+    // statement's where the lowering left none on it); the name stands where the literal did.
+    fun bind(literal: *AstXmlNode, stmt: *AstXmlNode, ahead: *List<AstXmlNode>): AstXmlNode {
+        this.counter++
+        val name: Str = yldBoundName(this.counter)
+        var line: Int = xmlLine(literal)
+        if (line == 0) {
+            line = xmlLine(stmt)
+        }
+        var column: Int = xmlColumn(literal)
+        if (column == 0) {
+            column = xmlColumn(stmt)
+        }
+        var decl: AstXmlNode = linStmt(AstNodeCategory.StmtVarDecl, line, column)
+        decl.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
+        decl.attributes.append(AstNodeAttribute(AstNodeAttributeKind.IsVar, "false"))
+        var typeNode: AstXmlNode = yldNamedType(yldLiteralType(literal))
+        typeNode.name = AstNodeKind.Type
+        xmlAddChild(decl, typeNode)
+        xmlAddChild(decl, linRole(literal, AstNodeKind.Init))
+        ahead.append(decl)
+        return linName(AstNodeKind.Arg, name, line, column)
+    }
+}
+
+// Both rewrites (`Yield.kt`, `Task.kt`): a body about to become a machine or a task has its
+// addressed literals bound first (`YldBinder`).
+fun yldBindAddressedLiterals(body: *List<AstXmlNode>, facts: *SemFacts): Unit {
+    var binder: YldBinder = YldBinder(facts, 0)
+    binder.statements(body)
+}
+
 // Whether a statement is a suspend marker.
 fun yldIsSuspendPoint(stmt: *AstXmlNode): Bool {
     if (xmlKind(stmt) != AstNodeCategory.StmtExprStmt) {
@@ -1294,14 +1512,18 @@ fun linHasYield(body: List<AstXmlNode>): Bool {
     return false
 }
 
-// The rewrite: one function-like body into the machine that yields its values.
+// The rewrite: one function-like body into the machine that yields its values. A literal a
+// call takes by address is bound first (`yldBindAddressedLiterals`), so the field rules read
+// its storage like any declared local's.
 fun linLowerYield(
     decl: *AstXmlNode, elementType: AstXmlNode, linearBody: List<AstXmlNode>,
-    valueTypeText: Str
+    valueTypeText: Str, facts: *SemFacts
 ): Yielded {
+    var body: List<AstXmlNode> = linearBody
+    yldBindAddressedLiterals(body, facts)
     var machinery: YldMachinery = YldMachinery(
         decl, elementType, valueTypeText,
         Dictionary<Str, AstXmlNode>(), List<Str>(), List<Str>(), 0, ""
     )
-    return machinery.run(linearBody)
+    return machinery.run(body)
 }

@@ -7143,3 +7143,45 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   compiler's own emission is byte-identical under both compilers. Verified: `bun
   tools/iterate.js --full` - **184/184**, then **184/184 with the walk and the verifier
   on**, the fixed point, the published bootstrap refreshed.
+
+- **A literal a call takes by address is a field of the machine or the task (step 10 of the
+  linear-form plan, its first commit).** A view yielded from a *literal* - `yield
+  spanOfStr("wxyz")` - compiled, and the consumer read `4` and then whatever was in the
+  frame. On record as known and not rejected; repaired now. *The hole is wider than the
+  plan wrote it.* Four programs were run on the tree's compiler before anything was built:
+  the literal in the `yield`'s own value, the literal through a declared local of the view
+  (a field all along, viewing the literal's storage), a view of the literal *held across a
+  suspension* in a `suspend fun`, and the task's returned view - the first three read a dead
+  frame, each. *What says a literal gets storage:* the IL's frame makes a local of the step
+  for one shape of argument, a literal bound to a pointer-typed parameter
+  (`convertArgument`), and the callee's declaration spells which positions those are. So the
+  test is by signature (`yldArgumentAddressed`): some declaration of the callee's name takes
+  the position as a pointer, or nothing declares the name. It asks for no type, so nothing in
+  it needs to know what a view is. *The binding:* before the fields are collected, both
+  rewrites bind every such literal in the body to a declared local ahead of its statement
+  (`yldBindAddressedLiterals`, `_sm_yld<n>`), and a declared local is a field by the rule
+  that already existed. It is bound where its statement is, at any depth: the plan's default
+  was to refuse this shape too, on a probe that bound the *slot's* definition as a
+  top-level declaration - right for the plain shape, and the loop's did not compile
+  (`C2065`) - and the binding of the literal's argument, made in place, is what the loop
+  pinned as right (inside a loop, two loops deep behind a condition, both configurations).
+  *A third miscompile, found because the repair reached it:*
+  `stress/spawn` failed under the binding, and the previous compiler fails the same way with
+  no literal - `val k: Int = 3; tasksSpawn(workTask(k))` answers `1 2 0 done`. The lowering's
+  slot for a factory's handle had no type (the factories are declared after the program's
+  facts are collected), kept its initializer, and was hoisted above the dispatcher with it:
+  the call ran at the top of every entry, before the statement that sets `k`. The slot takes
+  the factory's type (`tskFactoryHandleType`) and splits like any typed slot. *The trace:*
+  `--diagnostics lowering` now covers a body that becomes a machine or a task. *Numbers:*
+  `stress/yield-span` ten shapes (the literal at the top of a body, inside a loop, two loops
+  deep behind a condition, through a declared local, bound by hand), `stress/yield-for`
+  thirteen, `stress/spawn` a local's
+  value - each failing on the previous compiler in both configurations; the corpus **184**,
+  no golden moved; the compiler's whole tree emitting the same bytes under both compilers,
+  with the walk as without. Verified: `./build.bat --release`, `bun tools/stress.js` -
+  **184/184**, then **184/184 with the walk and the verifier on**. *Not verified, and owed
+  when the commit reaches `main`:* the published bootstrap. The amalgamation is 114,947
+  lines against the published 114,233, so the file moves; it was not refreshed from the
+  branch (a second session held the main checkout and the sibling checkout), and the fixed
+  point is checked both ways after the refresh there. Until then `bun tools/bootstrap.js`
+  reports the published file stale, as it is.
