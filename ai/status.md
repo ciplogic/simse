@@ -208,6 +208,22 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   yielded from a *literal*, whose storage is the IL's and is made after the rewrite; and a
   `suspend fun` returning a view of its own storage, which the caller releases before it
   reads. A body that both yields and awaits is still refused, and its report says why now.
+- What is left of the plan is ordered, and it begins with those two shapes
+  (`impl_specs/linear-form-plan.md`, "The order of work", 2026-12-05): both are refused first
+  - a report at the statement, each with its way out - and the yielded literal's repair is
+  left to the step that can name the storage. A binding the rewrite mints was probed: it
+  repairs the plain shape and breaks the loop's, because a name the rewrite mints is not a
+  name the extraction knows. Then a container argument to a `suspend fun` (the task keeps the
+  address of a container the callee only reads, and the call passes a copy), the two refusals
+  the C++ compiler gives in the compiler's place, the finishing's loop, the static
+  initializer, and `SpanOf`.
+- The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
+  4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
+  a body's first, the eight passes find one thing. A loop where a stage runs again only when
+  one it reads moved is byte-identical (the tree in both configurations, the corpus twice) and
+  16% faster; measured, not landed. Its cost is not the copying - a body's statement list
+  costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
+  of eight passes that find something in under 3% of bodies.
 - The single amalgamated translation unit is 3.75 MB of C++ (114,233 lines, measured
   December 2026 after step 8's sixth part, the signature-token table, the structural
   check's lazy spelling, the `time` topic, the enum conversion's two fixes, the lowering's

@@ -4,7 +4,8 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 (6b was measured and not kept); step 8 is six parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
-level), and its remaining parts and step 9 are next. The typed IL
+level). What is left is ordered under "The order of work" (2026-12-05) - steps 10 to 14,
+then 9 - and it begins with two miscompiles that were on record and not rejected. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -22,6 +23,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | corpus | 184 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
 | the compiler's own C++ | **0** `auto`; 3.75 MB, 114,233 lines (December 2026, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -218,6 +220,36 @@ a subsystem. Each step is one validated commit, pushed, and the published bootst
 refreshed in the sibling checkout whenever the emitted C++ moves. Where a step forks, the
 default is one rule: non-breaking before breaking, measured before kept, report-only before
 enforced. Every default a step took is written under it.
+
+*What is left, in order (2026-12-05; each is its section below).* Steps 10, 11, 12, 13, 14,
+then 9:
+
+1. **10. The two views that outlive their storage.** Two programs compile and read a frame
+   that is gone. Nothing else on this list is a wrong answer, so nothing goes before them.
+2. **11. A container argument to a `suspend fun`.** A right program does not build.
+3. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
+   wrong compiler, with a report no reader can use.
+4. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
+   commit is measured already (16% off the largest stage). After the holes, because a wrong
+   answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
+   cheapest to read beside one that does not.
+5. **14. The static initializer goes through the IL.** Step 8's last part.
+6. **9. `SpanOf`, and the proofs on the form.**
+
+The rule for the order is: a wrong answer; then a right program that does not build; then a
+wrong program the wrong compiler refuses; then the compile's own time; then the structure.
+
+*How a step is worked*, the same for all of them: read the step and the pages it names; take
+its first move - a count, a probe, a reading - and write what it answered under the step
+before anything is built; pin what is wrong with a stress case whose expectation is computed
+by hand and which fails on the previous compiler (a refusal is pinned by
+`expected.transpile-error`, a substring of the report); make the change; `bun tools/iterate.js
+--full`; read every golden that moved; refresh the bootstrap in the sibling checkout when the
+emitted C++ moved; record the step's numbers under it; commit and push (`ai/contributing.md`).
+Where a first move answers differently from this plan, the plan is corrected before the step
+is built, as "What reading the code corrected" did for the first draft. And a number this
+plan rests on is re-taken by whoever works the step: the first reading here of the schedule
+compared a fast build with a release one and read 18%.
 
 ### 0. Make the measurement true (S)
 
@@ -583,7 +615,7 @@ stringification builtins. The other 9 are not call resolution at all - 7 name th
 of the `union class`'s generated methods in `CgEmitType.kt` (a table of generated names,
 which a record cannot replace unless the generator stamps the kind on what it generates),
 and 2 are a type's spelling (`SmallVector`). **Two shapes stand in the default's way.**
-*A static initializer is spelled from syntax, with no IL* (`emitStatics` calls `expr` on
+*A static initializer is spelled from syntax, with no IL* (`emitStaticInit` calls `expr` on
 the initializer directly), so a call in one reaches the emitter unstamped: deleting the
 name tests from `CgCall` breaks `val x: Opt<Int> = Opt<Int>.some(1)` at file level until
 that path goes through the IL or keeps a syntax-only fallback. *And the machine identity
@@ -843,6 +875,337 @@ a literal handed to a borrowed parameter is a local of the step, and the consume
 machine reads it after the step returned (`impl_specs/yield.md`, "The slots that become
 fields"); the tree-level walk cannot see it, because the storage does not exist yet.
 
+*Acceptance items from the correctness review (2026-12-05), with step 10:* step 10 refuses
+the two shapes; this step makes the yield's right - a view yielded from a literal, whose
+storage is the IL's to name. (The tree-level binding was probed and is recorded under step
+10: it repairs the plain shape and breaks the loop's.) And the rewrites that decide a
+machine's fields stop predicting an argument's conversion from a call's shape (`yldHeldSlots`:
+the receiver of a member call, an argument that is a name or `&name`), which keeps more than
+is needed and, in the week before, kept less twice. The record does not exist when they run
+today, so that means the decision moves to where it does - after the extraction, as
+`linMergeForElements` moved into the finishing - or the extractor publishes the conversions
+before the rewrite runs; the step says which when it is sized. A task's result that views the
+task's own storage stays refused: that is the borrow rule (`src/rtl/Span.kt`), not a slot
+question.
+
+### 10. The two views that outlive their storage (S; two commits)
+
+Two programs compile and read a frame that is gone. Both are on record as known and not
+rejected - `impl_specs/yield.md` ("Status"), `impl_specs/async.md` ("Known restrictions") and
+the user-facing `docs/state-of-the-field.md` - and the rule those pages set is to diagnose,
+not to miscompile.
+
+- **A view yielded from a literal.** A generator `fun words(): ..StrView` whose body is
+  `yield spanOfStr("wxyz")`, read by `for (v in words())`: `4`, then whatever is in the
+  frame, where the source says `wxyz`. The rewrite has no slot to keep - the storage is made
+  after it, by the IL's frame, as a local of the step: `Str _sm_base6; _sm_base6 =
+  __sm_stringTable[2]; _sm_expr1 = simse_spanOfStr(&_sm_base6); self->current = _sm_expr1;`.
+  Inside a loop (`for (i in 0 until n) { yield spanOfStr("wxyz") }`) it is the same.
+- **A `suspend fun` that returns a view of its own storage.** `suspend fun view(n: Int):
+  Span<Int> { return spanOf(listOf<Int>(n, n + 1)) }`, read as `view(7)`: `0 24` for `7 8`.
+  The caller copies the result out of the task and releases the task, so in whatever field
+  the task kept its storage, the view is dead on arrival.
+
+Both as the tree's compiler answers (2026-12-05), on the default path and with `--for-walk`.
+
+*Accept:* two diagnostic cases, one per shape - a folder under `stress/` with `src/main.kt`
+and `expected.transpile-error`, whose text is a substring of the report (`stress/README.md`;
+`tools/stress.js` reads it). The reports are the compiler's own, at the statement, and each
+names its two ways out: for the task, return the owner or view the caller's storage through a
+pointer parameter; for the yield, bind the literal to a `val` first. Three control cases
+build and answer what their sources say - `suspend fun owner(n: Int): List<Int>`, `suspend fun
+viewOf(xs: *List<Int>): Span<Int>` returning `spanOf(xs)` (`2 7 8`, twice), and the generator
+with `val t: Str = "wxyz"` first (`4`, `wxyz`). The loop is green in both configurations, and
+the three pages' "known" entries move to where their refused shapes are.
+
+*Default:* **both are refused, and neither is repaired here.** No slot rule can keep the
+task's result. The yield's looked like one binding - what `yield.md` tells the programmer to
+do by hand - and was probed twice (2026-12-05, throwaway). The yield's value reaches the
+rewrite as a *name*, so the binding has to be made at the slot's definition, and it has to be
+a top-level declaration, since top-level locals are what become fields. So made, it repairs
+the plain shape (`4`, `wxyz`, both configurations; an over-broad binding left the corpus at
+184 of 184 twice and the tree transpiling) - and in the loop shape it breaks the step: the
+extraction declares the yield's two slots inside a scope around the loop's setup, and the C++
+does not compile (`C2065`). The review's probe of the same idea, made differently, was
+refused by the extraction (`internal: the body ... is not expressible in the IL`). A name the
+rewrite mints is not a name the rest of the pipeline knows, and making it one is step 9's
+work, where the storage is the IL's own. So a report closes both holes now, and step 9 lifts
+the yield's.
+
+*Risk:* a rule that is too wide. "A view" is the value's type after the type pass (a
+`Span<T>`, a `StrView`), never a callee's name; "its own storage" is the root the walks
+already find (`yldRootName`, `src/linear/Yield.kt`) - a task field is the task's, a pointer
+parameter the caller's. The controls are what pins the difference. A refusal is a program
+that compiled yesterday, and read garbage; it is a release note, as step 1b's was. And the
+rule must see every spelling of the literal - at the top of a body, inside a loop, behind a
+condition - which is why the diagnostic case holds all three.
+
+### 11. A container argument to a `suspend fun` (M)
+
+On record (`impl_specs/async.md`) and pinned by no case - and sharper than the record, as
+small programs on the tree's compiler show (2026-12-05). The factory **borrows** a container
+parameter the callee only reads: `ns1_sizeOfTask(Str* text)` keeps the address
+(`task->_sm_f1 = text;`), and the task's `run()` reads through it when the task runs,
+`(*this->_sm_f1)`. A parameter the callee **writes** is taken by value
+(`ns1_overwriteTask(Str text)`, `task->_sm_f1 = text;` from a value: a copy at the call). And
+the call passes a value either way. So a parameter the callee only reads does not build
+unless its argument is a literal - a literal is not passed at all (`ns1_sizeOfTask()`, the
+callee reads it where it stands): `sizeOf(s)`, `sizeOf(makeStr())`, `lenOf(ys)` and
+`lenOf(make())` are all `C2664`. A parameter the callee writes builds and is right when its
+argument is a name or a call's result (`overwrite(s)` answers `abc 5`, `drain(ys)` `3 0`,
+`drain(make())` `0`), and is refused by the compiler itself when its argument is a literal
+(`overwrite("abc")`: `cannot assign to val 'text'` - though the parameter is the callee's own
+copy whatever the argument is - see the acceptance). A pointer parameter is the control (`totalOf(*ys)`), and a
+scalar parameter is fine. So a right program does not build, another is refused, and the
+workaround is the programmer's.
+
+*Accept:* a stress case that passes a `Str` and a `List<Int>` by value to a `suspend fun` that
+only reads them - a declared local, a call's result and a field - which does not build today,
+and answers what the source says, in both configurations; it fails on the previous compiler.
+The same case has a callee that *writes* its parameter, which builds today and must keep
+building: what the caller's own variable holds afterwards is what the language says a
+by-value parameter is - a copy, as `abc 5` and `3 0` have it - and the expectation is written
+from that rule, not from a run. A literal handed to a writing callee (`overwrite("abc")`) is
+a third shape, refused today: the literal is not copied - it is read where it stands, in the
+string table - so the refusal is sound and its report is not (`cannot assign to val 'text'`,
+a `val` the source never wrote). The first move's reading decides it: copy the literal like
+any other argument, or report it for what it is; either way the case holds it.
+
+*Default:* the address the factory is given is a field's, and the call is made by the rule
+that already makes one. The borrow outlives the call - the task reads through the address
+after the caller's step has returned - so what the call passes today is the one thing it must
+not: a copy in a local of the step (`_sm_base35 = this->_sm_f3; ns1_totalOfTask(_sm_base35)`),
+whose address would build and read a dead frame. A declared local of a suspending caller is
+a field already (`this->_sm_f3`); a lowering's slot is made one by the task rewrite's own
+rule for an address a field holds (`yldHeldSlots`, "a slot a field holds the address of",
+`impl_specs/yield.md`) - which is the rule the `for` around a suspension needed. So the
+commit's first move is a reading: where the factory's parameter is chosen - the auto-borrow
+of a parameter the callee never writes (with `--no-borrow` the factory takes `Str text`, and
+the same program builds and answers `3`), so the rewrite borrows a parameter and the call
+made after it is never told; where the call's arguments are spelled (`src/linear/Task.kt`,
+`src/codegen/CgTask.kt`); and why the task rewrite does not see this address. If the address
+cannot be made a field's, the parameter is taken by value, as a written one is - a copy, and
+sound - and the reason is written here.
+
+*Risk:* a repair that builds and is wrong. Any patch that gives the factory the address of
+what the call passes now compiles and miscompiles, and nothing in the corpus would say so.
+The case's call-result shape is what pins it: a callee reads its parameter when its task
+runs, after the caller's step has returned, so the address of a local of that step is dead
+by then whatever the callee does. The other side is a copy where a borrow was meant: a large
+list passed to a `suspend fun` that only reads it would be copied per call under the
+fallback - a cost, pinned by no bench, and the reason the borrow is repaired before it is
+dropped.
+
+### 12. The refusals that are the C++ compiler's (S; two commits and a stale record)
+
+Two wrong programs are refused by the wrong compiler, and one entry on record is no longer
+true.
+
+**A member call on a machine that resolves to nothing.** `flags(xs).toList()`, where `flags`
+hands out a `..Bool` machine: `toList` is declared on `Yieldable<*T>` alone
+(`modules/linq/linq.kt`), so on this receiver it resolves to nothing - and the emitter's arm
+for a machine receiver whose callee resolves to nothing *is* the generated surface
+(`src/codegen/CgCall.kt`: `xmlKind(receiver) == AstNodeCategory.TypeYield && declared < 0`).
+The arm never looks at the name; no arguments mean the step, so it writes `ys =
+advance(&_sm_expr2);` and C++ refuses (`C2679`: a `Bool` where a list is expected).
+
+*Default:* the arm is for the surface's own names and nothing else. Its first move is a
+count - a print in the arm, over the tree and the corpus in both configurations - of the
+callee names that reach it. If they are the generated surface's and no others, the record
+says so once at extraction, as every other surface does: a new `MachineStep` member joins
+`IlCallSurface` (`src/linear/LinearForm.kt`), decided beside the other surfaces
+(`src/linear/CallSurface.kt`), and the emitter reads the stamp. A machine receiver whose
+callee is none of those, and resolves to nothing, is reported - *no member `toList` on a
+`..Bool` machine*. That is the "a machine's step" of step 8's "Sized" list, and the spellings
+still resolved by name are counted again with it.
+
+**An indirect call that could reach a suspension.** `applyIndirect(leaf, 7)`, with `fun
+applyIndirect(f: () -> Int, n: Int)` and a `suspend fun leaf()`: the call has no name for the
+coloring to reach (`impl_specs/async.md`: "the graph is name-level"), which is why that page
+asks for a diagnostic "rather than a silent miss". There is none: the program transpiles, and
+C++ refuses (`C2065: 'ns1_leaf': undeclared identifier`) - a `suspend fun` is lowered to a
+task, and no function of its name is left to call.
+
+*Default:* the coloring reports an indirect call in a body it colors as suspending, at the
+call, naming the way out (call the function by name). Its first move is a count of the
+indirect calls in suspending bodies, on the tree and the corpus: a report that fired on a
+program that runs today would be a step 1b, and wants its release note.
+
+**A suspension in a condition - the record is stale.** `impl_specs/async.md` says `while (i +
+one() <= n)` is rejected with a report pointing into the prelude. On the tree's compiler the
+program builds and answers `15` for `total(6)` (2026-12-05). *Default:* pin it, as
+`stress/task-condition` with the expectation from the source, and correct the page - with
+whichever of the two commits lands first.
+
+*Accept:* the two programs are refused by the compiler, with the reports above, each pinned by
+a diagnostic case; `stress/linq`, `stress/machines` and every task case unchanged; the tree
+and the 42 goldens byte-identical.
+
+*Risk:* a name that reaches the arm today and is not on the list - a program that compiled
+yesterday. The count comes first for that reason. A name that is neither declared nor the
+surface's is what this step closes: on evidence it joins the surface, otherwise it is
+reported. For the indirect call the risk is the mirror image: the coloring is by name and
+colors conservatively, so a report keyed on it may fire where no suspension is reachable;
+the count is what says how many, and a report-only topic comes before an error if it is many.
+
+### 13. The finishing's loop (S-M; compile time only)
+
+The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
+4,300, more than every stage after it together (the extraction, the concat fusion, the
+reference promotion, the pure-call reuse and the spelling: about 920) - and its loop is four
+stages and eight passes run again and again to almost no effect ("Measured (2026-12-05, the
+finishing)", under step 8). What was measured on it since (2026-12-05): a throwaway
+instrumentation on the tree's sources, restored after each reading; `--root src --root
+modules`, 2,046 bodies; release builds on both sides; the compilers alternating on one input.
+
+- **Rounds 2 and 3 find nothing, for the optimizer.** Per pass, whether its hits fall in a
+  body's first optimizer call or in a later one: over 2,492 later calls - 19,936 pass runs -
+  the eight passes find **one** thing (`foldAll`, once), and seven find none after their
+  first call. The same with the walk on.
+- **Each stage is its own fixed point, and a stage that runs again only when what it reads
+  moved is byte-identical.** The `time` topic's `finishing=` reads 1,403 to 1,443 ms under the
+  tree's compiler, 1,191 to 1,240 under the scheduled one, and 1,181 to 1,214 under a
+  scheduled one that treats the flattening like the other two (five runs each, alternating;
+  the review's three pairs read 16.9 to 18.2%) - 15% and 16%. The body's stages together:
+  -6.6% and -7.3%. The loop's rounds 4,524 to 3,996 (three at the most); the optimizer's
+  calls 4,524 to 2,560; the peephole's 4,524 to 3,483; the hoisting's 4,524 to 2,046; the
+  flattening's 3,996 to 3,395. The tree is identical under the two compilers - 122,540
+  lines, 123,493 with the walk - and the corpus is 184 of 184 twice, under either schedule.
+- **The copies are not the cost.** The loop rebuilds the statement list at every stage, but
+  an `Array<T>` is a reference-counted block that assignment *shares*
+  (`src/rtl/containers.hpp`): a copy of a body re-makes its top-level statements and shares
+  all that is under them. One costs 1.2 to 2.4 µs; all of them together, about 50 ms of
+  1,200. *Dropped, before it was a step:* "the lists share nodes instead of copying them."
+- **What is left is inside the first call.** The optimizer now runs about 4,800 rounds of
+  eight passes, by its time. A round is 120 µs - `foldAll` 37, `mergeLocals` 31,
+  `deadLocals` 16, `foldConst` 16, `deadStores` 11, `foldBranch` 5, `threadJumps` and
+  `foldLabels` 4 together (the pass timers of the baseline build). In first calls `foldAll`
+  finds something 100 times in 3,574, `foldConst` 26, `deadLocals` 30, `deadStores` 30 and
+  `foldBranch` 28 - and `mergeLocals` 1,328. (3,574 and not 2,046: a machine's methods are
+  optimized one at a time, each a first call of its own.) `deadLocals` finds something only
+  in a round after the first, 30 times of 30. The flattening changes 1,341 bodies in the
+  first round and runs 66 µs a run; it collects the jump names of every item before it knows
+  whether any block is to be judged.
+
+*Accept:* every commit's emission is byte-identical - the tree under the previous compiler
+and under the new one, with the walk as well as without, and the 42 goldens - and its own
+number moves: the stage timers of the `time` topic, three runs of each compiler at the least
+alternating on one input, both release builds (the last section). The loop is green in both
+configurations, and the fixed point holds.
+
+*Default, five commits, each measured before it is kept:*
+
+1. **The `time` topic reads the loop (S).** Under `--diagnostics time` only, beside a body's
+   eight stages: the loop's rounds over its bodies, and the most one body took; each stage's
+   runs, and the runs that changed something; the five stages in milliseconds. A gate a fresh
+   agent cannot read is not a gate, and the probes behind the numbers above patch functions
+   by text - two of them missed their anchor on the day they were written.
+2. **The schedule (S).** `linFinishForEmissionInner` (`src/linear/SimplifyNames.kt`):
+
+   ```
+   the hoisting, once - it moves declarations, and nothing after it makes one
+   the peephole, the flattening, the optimizer
+   while the last round changed something, or a stage stopped at its guard:
+       the peephole,   if the flattening or the optimizer moved since it last ran, or it
+                       stopped at its guard
+       the flattening, if the peephole or the optimizer moved since it last ran, or it
+                       stopped at its guard
+       the optimizer,  if the peephole or the flattening moved since it last ran, or it
+                       stopped at its guard
+   ```
+
+   Every stage runs at least once, and the hoisting's own change does not keep the loop
+   alive. No pass and no peephole builds a declaration or a block (every node they build is a
+   statement rebuilt in its own kind, or a literal), which is the whole of the hoisting's
+   case. Both inner loops must say when the guard ended them: `linOptimizeBody` answers
+   `changed`, which is true both for "moved and settled" and for "still moving at the
+   sixteenth round", and a stage that stopped at its guard is not a fixed point - it runs
+   again, it alone. Without that, one body loses a fold (`uiKey`, in `modules/minui`: `0 - 1`
+   where the tree's compiler writes `-1`). A three-valued answer - unchanged, settled,
+   bounded - is the shape, for `LinSimplifier.run` as well. *The other callers, which the
+   new answer reaches too:* `emitMachine` (`src/codegen/IlMachine.kt`) runs `linOptimizeBody`
+   and `linSimplifyBody` in its own loop over a machine's methods, up to eight rounds, and
+   reads both answers as `Bool`; and the lowering's own loop (`linLowerForEmissionInner`,
+   `src/linear/Linear.kt`) runs the peephole in each of its rounds and the flattening once
+   after them. Both are updated with it (bounded means *again*), and both stay as they are
+   otherwise: this commit changes the finishing's loop alone.
+
+   *In the tree, not of it:* a stashed `wip: in-place simplifier` (2026-12-05) makes the
+   peephole rebuild its lists only when it drops something, at all three callers and with the
+   same change of answer. On its base, five runs alternating, it is within the noise, as the
+   copy's cost says it must be. Whoever works on this commit settles it first - applied, or
+   dropped - so that the two do not change one signature twice.
+3. **The optimizer's rounds run what moved (S-M).** Inside `linOptimizeBody` every round
+   runs all eight passes, and about half of its rounds are there to confirm. A pass runs
+   again only when a pass that writes what it reads has moved since it last ran - the rule
+   of (2), one level down. It needs each pass's reads and writes written first (a table in
+   `Optimize.kt`: which kinds of node a pass reads, and what it removes, renames or builds)
+   and the same honesty about the guard. *Bound:* in the rounds after the first, five passes
+   never find anything - `foldBranch`, `foldConst`, `foldLabels`, `deadStores`,
+   `mergeLocals`, 65 µs of the 120 - about 2,200 rounds, so up to about 150 ms. The same
+   table, read one level up, says which of the optimizer's changes the flattening has to see:
+   it re-runs after 1,349 of them today and finds nothing in any of them - its 1,341 changes
+   all fall in the first round - which is what the tree does, and not yet why. A pass that
+   only renames (`mergeLocals`) is the candidate to spare it; a pass that moves a jump does
+   not qualify by that number.
+4. **The expression folds read before they rebuild (S-M).** `foldAll` and `foldConst` return
+   every node they visit by value (`foldExprsUnder`, `src/optimizations/FoldExprs.kt`), so a
+   body they cannot fold pays for a rebuild of every expression in it. A read-only walk over
+   the same nodes, answering "there is something to fold", lets each rebuild only where it
+   folds. *Bound:* the two are 53 µs of a round, about 250 ms of the optimizer's 580; what
+   the read-only walk itself costs is the first number the commit's probe takes.
+5. **The flattening collects jump names for a block it has to judge (S).** `flattenPass`
+   (`src/linear/Simplify.kt`) fills `itemJumps` for every item of every list; only
+   `linSpliceIsSafe` reads it, after it has found a declaration in the block. *Bound:* a
+   fifth of the flattening by the call-tree profile - which flatters a function called
+   459,000 times - so 50 ms at the most.
+
+*Stop rule:* (3) to (5) are candidates with bounds, and none of them was built. Each is one
+commit whose first reading is its own probe; a probe that shows less than 3% of the
+finishing (about 35 ms) ends its candidate, and it is recorded here as 6b was. The bounds
+add up to about a third of the finishing; what each probe shows is the number to trust.
+
+*Risk:* a fixed point that is not the old one. Two loops over the same stages can stop at
+different fixed points, which is why byte-identity - and not "the tests pass" - is the gate,
+on the tree in both configurations and on the corpus, for (2) and for (3) alike. The rule
+assumes a stage answers the same on the same body; one that does not would defeat it without
+a word, and the gate is what would catch it. *Found, and recorded rather than fixed:* the one
+body that keeps the optimizer moving for sixteen rounds (`uiKey`, `modules/minui/tree.kt`,
+which spells `0 - 1` for `-1` in its source) - by `Optimize.kt`'s own comment a bug, since
+every pass only removes or renames. The compiler's own roots need four rounds at the most.
+
+### 14. The static initializer goes through the IL (M)
+
+Step 8's last part, as its "Sized" list has it: a file-level variable's initializer is
+spelled from syntax (`emitStaticInit`, `src/codegen/CgEmitType.kt`, calls `expr` on it; there
+is no IL), which keeps a by-name rule alive in the emitter - `ilCallSurface` is asked a
+second time there, with the emitter's own tables, for a call that has no record
+(`src/linear/CallSurface.kt`) - and an initializer gets none of the lowering a body gets: a
+lambda in one is `unsupported: a lambda outside a closure construction`.
+
+*Accept:* a file-level variable whose initializer builds a closure builds and answers what
+its source says (a stress case; the previous compiler refuses it); the emitter asks
+`ilCallSurface` in one place, the extraction's; and every initializer still runs before
+`main`'s body - which is all the language promises: the relative order of two initializers is
+not specified, and a program must not depend on it (`specs/statics.md`, "Initialization"), so
+no case may. What the change must keep is "before `main`, in one order"; a case whose answer
+needed a particular order would be pinning a bug.
+
+*Default:* one body per translation unit, holding its file-level initializers as statements
+in today's order, extracted and finished like any other, and spelled as the function the
+startup calls where the inline initializers run now. The commit's first move is a count: the
+file-level initializers of the tree and of the corpus, and how many hold a call, a
+construction or a lambda. If initializers with no call in them are cheaper left as they are
+spelled today, they stay, and what goes through the IL is the ones that need it - the count
+decides.
+
+*Risk:* the emission moves for every program with a file-level variable. Each golden that
+moves is re-pinned after being read against its previous lines ("The order of work"). And
+today's order of initialization is a property of the emitted C++ - the file's order, in one
+amalgamation - with storage that starts empty (`specs/statics.md`). The language promises no
+order between two initializers, so nothing may pin one; a case that answers differently after
+the change was depending on it, and its reading says so.
+
 ## Decisions
 
 The first draft left three decisions to the language's author, as "not the compiler's
@@ -938,3 +1301,20 @@ grep -c 'var [A-Za-z_0-9]*: ?' build/self.txt                         # 0
   statement. No case that ran before fails now, and nothing accepted before is rejected
   now. It checks the corpus and nothing else: 184 small programs, each with an expectation
   computed by hand.
+- **The finishing's loop** (step 13). Once its first commit is in, `--diagnostics time`
+  prints it: the rounds, each stage's runs and changes, the stages in milliseconds. Until
+  then it is a throwaway instrumentation, patched into the sources and restored after the
+  reading - timers and counters around each stage of `linFinishForEmissionInner` and around
+  each pass of `linOptimizeBody`, built as a release compiler under another name (`bun
+  build.js --release --quiet --exe <x.exe> --out <x.cpp>`), read on `--root src --root
+  modules --diagnostics time`, three runs of each compiler at the least, alternating on one
+  input. Both compilers are release builds and neither carries instrumentation of its own: a
+  baseline with a timer on every pass read 15% where two release builds read 15 to 18%, and
+  a fast build against a release one read 18%.
+- **A schedule is byte-identical:** the same tree transpiled by the previous compiler and by
+  the new one, `cmp` on the two files, with `--for-walk` as well as without; then the corpus
+  under the new compiler twice (`bun tools/stress.js --simse <x.exe> --quiet`, and again
+  with `--compiler-arg --for-walk --compiler-arg --verify-il --work-sub <name>
+  --no-emission-golden`). A difference is read line by line before anything else is
+  believed: the one step 13's first schedule left was a constant the optimizer folds on a
+  round past its guard.
