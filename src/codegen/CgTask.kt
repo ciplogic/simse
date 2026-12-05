@@ -279,6 +279,12 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
         resultType = * returnNode
     }
     val task: TskTask = linLowerAsync(decl, resultType, hasValue, *this.asyncFns, finalBody, facts, *semantics)
+    // The fourth stage: the body as the task rewrite leaves it - the dispatcher, the suspension
+    // calls with the arguments the rewrite converted, and the resume labels.
+    if (diagOn("lowering") && task.error.isEmpty()) {
+        val taskBodyDiag: Str = cgDiagStmts(task.body)
+        diagTrace("lowering", `fn @fnNameDiag after linLowerAsync @taskBodyDiag`)
+    }
     if (!task.error.isEmpty()) {
         if (xmlIsEmpty(task.errorAt)) {
             this.fail(decl, task.error)

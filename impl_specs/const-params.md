@@ -66,6 +66,12 @@ other.
   receiver is an implicit parameter and is not in `Params` at all.)
 - **Value parameters only.** A `*T`/`&T` parameter takes a *place*, so no literal can be uniform
   for it; test the declared type and skip the parameter rather than trusting the argument shape.
+- **A parameter the body writes never folds.** A folded parameter becomes a `val` local, and a
+  by-value parameter is the callee's own - writing it is legal. `suspend fun overwrite(text: Str)
+  { text = text + "de" }`, whose one call site is `overwrite("abc")`, folded and was then refused its
+  own assignment (`cannot assign to val 'text'`; found by the linear-form plan's step 11,
+  2026-12-05). `cpParamWritten` reads the body for an assignment whose target is the parameter, or
+  a part of it, and the parameter stays. Pinned with `stress/task-argument`.
 - **A parameter whose declared type names one of the function's own type parameters never folds.**
   That parameter is how C++ deduction binds the type parameter: dropping it leaves the call with
   nothing to deduce from - `twice((x: Int) -> x + 1, 5)` with `value: T` folded cannot say

@@ -1,0 +1,8 @@
+read: 3 6 4 15 4 6
+after: abc 3
+written: abc 5
+drained: 6 3
+literal: 5
+plain: abx
+outer: 6 24 abcdef 3
+outer: 30

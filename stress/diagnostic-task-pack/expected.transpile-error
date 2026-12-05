@@ -1,0 +1,1 @@
+main.kt:15:18: error: suspend: a packed argument list is not supported for a call to a `suspend fun`

@@ -7222,3 +7222,31 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **190/190 with the walk and the verifier on**. The published bootstrap moves as with any
   change to the compiler's source; it is refreshed where the commits land, as the entry above
   says of the first commit's.
+- **A container argument to a `suspend fun` builds (step 11 of the linear-form plan).**
+  `suspend fun sizeOf(text: Str)`, called `sizeOf(s)`, did not compile: the factory takes the
+  callee's parameters as the borrow rewrite left them (a container the body only reads is a
+  pointer), and the task rewrite built its call from the argument nodes as they stood,
+  converting nothing - so a `Str` reached a `Str*` (`C2664`), a packed call reached one
+  parameter as three arguments (`C2660`), and nothing was ever copied. *The reading, which
+  corrected the plan's default:* every conversion is made per call from the callee's
+  declaration, and the factory has none the lowering can read - it is registered in the
+  emitter's table after the facts are collected. The task rewrite already made a lowering's
+  slot named in a suspension a field, and an ordinary borrowed call in a task already took a
+  *field's* address; the factory call was the one call that never asked. And the runtime draws
+  the line: an awaited child holds its caller while it runs, so borrowing into it is sound; a
+  spawned child is parentless, so a container it reads must be a copy. *The rule*
+  (`TskMachinery.factoryArgument`, `src/linear/Task.kt`): a pointer parameter gets the address
+  of a place rooted at a field of the caller's task, or at a static; anything else is copied
+  into a field of its own first. By value the argument stays the callee's copy. A pack is the
+  compiler's report at the call. And the constant-parameter fold declines a parameter the body
+  writes (`cpParamWritten`), which is what had refused a writing callee its own assignment
+  (`cannot assign to val 'text'`). *Read in the emitted C++*, since the risk was a repair that
+  builds and is wrong: every factory call takes `simse_addressOf(this->_sm_f<n>)` or
+  `&<static>`. *A slip caught before it landed:* an index named `at` shadowed the suspension's
+  number, and `--verify-il` refused the misnumbered labels ("a jump to `LT1`, which the body
+  never defines") - right by coincidence for a one-argument call. *Numbers:* twenty-four
+  throwaway shapes; `stress/task-argument` and `stress/diagnostic-task-pack` new; the corpus
+  **192**, no golden moved (nothing the change alters could build before); the compiler's whole
+  tree emitting the same bytes under both compilers; the amalgamation 116,417 lines. Verified:
+  `./build.bat --release`, `bun tools/stress.js` - **192/192**, then **192/192 with the walk
+  and the verifier on**.

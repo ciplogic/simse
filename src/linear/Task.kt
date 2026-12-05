@@ -118,6 +118,64 @@ fun tskIsAsyncName(asyncNames: *Dictionary<Str, AstXmlNode>, name: Str): Bool {
     return asyncNames.has(name)
 }
 
+// Whether a call to `callee` packs its trailing arguments into a pack parameter as one fresh
+// list (`packStart`'s rule, `src/linear/LinearFormExpr.kt`): the callee has a pack parameter,
+// and the call passes more than its parameters or - exactly the pack parameter's one argument -
+// something that is not a list already. `lastIsList` is the caller's reading of that argument.
+fun tskCallPacks(facts: *SemFacts, callee: *AstXmlNode, argCount: Int, lastIsList: Bool): Bool {
+    if (facts == null || argCount == 0) {
+        return false
+    }
+    val named: *List<Int> = facts.functionsByName.getPtr(xmlAttr(callee, AstNodeAttributeKind.Name))
+    if (named == null) {
+        return false
+    }
+    for (fi in named) {
+        val fact: *SemFnFact = *facts.functions[fi]
+        if (xmlIsEmpty(fact.decl) || !fact.packTarget) {
+            continue
+        }
+        if (argCount > fact.paramCount) {
+            return true
+        }
+        if (argCount == fact.paramCount && !lastIsList) {
+            return true
+        }
+    }
+    return false
+}
+
+// The type a pointer parameter points at, as a field's type is spelled: `Str` for `Str*`. Empty
+// when no declaration of the callee's name has a pointer at `at`.
+fun tskPointerPointee(facts: *SemFacts, callee: *AstXmlNode, at: Int): AstXmlNode {
+    if (facts == null) {
+        return xmlEmptyNode()
+    }
+    val named: *List<Int> = facts.functionsByName.getPtr(xmlAttr(callee, AstNodeAttributeKind.Name))
+    if (named == null) {
+        return xmlEmptyNode()
+    }
+    for (fi in named) {
+        val fact: *SemFnFact = *facts.functions[fi]
+        if (xmlIsEmpty(fact.decl)) {
+            continue
+        }
+        val params: List<AstXmlNode> = xmlChildren(fact.decl, AstNodeKind.Param)
+        if (at >= params.size()) {
+            continue
+        }
+        val paramType: AstXmlNode = semResolveTypeAlias(xmlChildPtr(params[at], AstNodeKind.Type), *facts.types)
+        if (xmlKind(paramType) != AstNodeCategory.TypePointer) {
+            continue
+        }
+        val inner: *AstXmlNode = xmlChildPtr(paramType, AstNodeKind.Inner)
+        if (!xmlIsEmpty(inner)) {
+            return semReRole(*inner, AstNodeKind.Type)
+        }
+    }
+    return xmlEmptyNode()
+}
+
 // The type of the handle a task factory answers (`*Unit`, `CgTask.addTaskHelpers`) when `init`
 // is a call to one: `<f>Task(...)` for a suspending `f`, the name the task lowering spells
 // (`suspension`) and a program spells at `tasksSpawn(workTask(1))`. Empty for anything else.
@@ -202,6 +260,9 @@ data class TskMachinery(
     var fieldOrder: List<Str>,
     var nextField: Int,
     var suspensions: Int,
+// The fields the rewrite gives a factory call's argument that has no storage of its own
+// (`factoryArgument`), numbered like the suspensions.
+    var arguments: Int,
     var facts: *SemFacts,
     // The body as the type pass sees it (`semTypeOfExpr`): the context a value's type is asked in.
     var body: *SemBody,
@@ -265,10 +326,12 @@ data class TskMachinery(
         }
         // A task that answers a view has every `return` read back to the storage it views
         // (`returnedViewsOwn`), on the body as it stands before the rewrite.
+        // The declared types of the body: what an argument's type is asked against
+        // (`factoryArgument`), and the returned view's names (`returnedViewsOwn`).
+        yldDeclaredTypes(body, this.viewTypes, 0)
         this.returnsView = this.hasValue && tskIsViewType(this.returnType, this.facts)
         if (this.returnsView) {
             yldDefinitions(body, this.viewDefinitions, 0)
-            yldDeclaredTypes(body, this.viewTypes, 0)
             this.collectViewStores(body)
         }
         task.body = this.method(body)
@@ -999,11 +1062,36 @@ data class TskMachinery(
             this.addField(bindName, calleeReturn)
             target = yldThisMember(this.member(bindName))
         }
-        // `h = <f>_smNew(args)`: the child task, its parameters filled, parked on the loop by the
-        // `tasksSuspendAt` that follows.
+        // `h = <f>Task(args)`: the child task, its parameters filled, parked on the loop by the
+        // `tasksSuspendAt` that follows. The arguments are converted here (`factoryArgument`):
+        // no pass before this one converts them, the factory's declaration being the emitter's.
+        val calleeNode: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
+        val argNodes: List<AstXmlNode> = xmlChildren(call, AstNodeKind.Arg)
+        var lastIsList: Bool = false
+        if (argNodes.size() > 0) {
+            val last: AstXmlNode = argNodes[argNodes.size() - 1]
+            val lastType: AstXmlNode = this.typeOf(*last)
+            if (!xmlIsEmpty(lastType) && !xmlIsEmpty(semListTypeOf(lastType))) {
+                lastIsList = true
+            }
+        }
+        if (tskCallPacks(this.facts, calleeNode, argNodes.size(), lastIsList)) {
+            this.failAt(
+                call,
+                "suspend: a packed argument list is not supported for a call to a `suspend fun`; build the list first and pass it by pointer (`f(*xs)`)"
+            )
+            return
+        }
         var args: List<AstXmlNode> = List<AstXmlNode>()
-        for (*arg in xmlChildren(call, AstNodeKind.Arg)) {
-            args.append(this.expr(arg))
+        // `position` is the argument's; `at` above is the suspension's number, and the two must
+        // not share a name: the resume branch and its label are numbered by `at`.
+        var position: Int = 0
+        for (*arg in argNodes) {
+            args.append(this.factoryArgument(arg, calleeNode, position, out))
+            if (!this.error.isEmpty()) {
+                return
+            }
+            position++
         }
         val factoryCall: AstXmlNode = yldCall(linName(AstNodeKind.Callee, calleeName + "Task", 0, 0), args)
         out.append(yldAssign(yldThisMember(handle), factoryCall))
@@ -1039,6 +1127,96 @@ data class TskMachinery(
         out.append(
             yldAssign(yldThisMember(handle), yldExpr(AstNodeCategory.ExprNullLit))
         )
+    }
+
+    // ---- A factory call's arguments ----
+    //
+    // The factory takes the callee's parameters as the borrow rewrite left them
+    // (`CgTask.addTaskHelpers` copies them): a container the callee only reads is a `*T`. Every
+    // other call converts its arguments per the callee's declaration (`convertArgument`,
+    // `packArguments`), but the factory has none the lowering can read - it is registered in the
+    // emitter's table after the program's facts are collected - so its call reached C++ with its
+    // arguments as written: a `Str` where the factory wanted a `Str*` (`C2664`).
+    //
+    // A pointer parameter is the borrow, and here the borrow outlives the call: the callee reads
+    // through the address when *its* task runs, after this step has returned. So the address has
+    // to be storage that lives as long as the caller. The child holds the caller, counted, while
+    // it runs (`Task::suspendOn`), and the caller resumes only once the child has finished - so a
+    // field of the caller's task is exactly that, and a static is the program's. A declared local
+    // is a field; so is a lowering's slot the suspension names (`collectHeldSlots`); a literal is
+    // bound to one before the fields are collected (`yldBindAddressedLiterals`). Anything else -
+    // a slot that stayed a local, a value made in the argument - is copied into a field of its
+    // own first: the one address that must not be passed is that of a local of the step, which
+    // would build and read a dead frame.
+    //
+    // By value the argument is the callee's own copy, as for any call. An argument that already
+    // is an address, or a handle, goes as written. A pack would need a fresh list in a field, and
+    // is reported rather than built half-way (`suspension`).
+
+    fun factoryArgument(arg: *AstXmlNode, callee: *AstXmlNode, at: Int, out: *List<AstXmlNode>): AstXmlNode {
+        val lowered: AstXmlNode = this.expr(arg)
+        if (!yldArgumentAddressed(this.facts, callee, at, false)) {
+            // By value: the callee's copy.
+            return lowered
+        }
+        val actual: AstXmlNode = this.typeOf(arg)
+        val actualKind: AstNodeCategory = xmlKind(actual)
+        if (actualKind == AstNodeCategory.TypePointer || actualKind == AstNodeCategory.TypeReference) {
+            return lowered
+        }
+        if (xmlIsEmpty(actual) && xmlKind(arg) == AstNodeCategory.ExprDeref) {
+            // `*x` as the source spelled it: an address, or a read through a pointer.
+            return lowered
+        }
+        if (this.placeOutlivesStep(*lowered)) {
+            // The address of the place itself - `&(this->x)`, never of a copy of it.
+            return yldDeref(lowered)
+        }
+        // Storage of this step: a copy in a field of the task, then the field's address.
+        val pointee: AstXmlNode = tskPointerPointee(this.facts, callee, at)
+        if (xmlIsEmpty(pointee)) {
+            this.failAt(
+                arg,
+                "suspend: internal: the argument is taken by address and no declaration of the callee says what it points at"
+            )
+            return lowered
+        }
+        this.arguments++
+        val name: Str = "_sm_arg" + this.arguments.toString()
+        this.addField(name, pointee)
+        val place: AstXmlNode = yldThisMember(this.member(name))
+        out.append(yldAssign(place, lowered))
+        return yldDeref(place)
+    }
+
+    // Whether a lowered expression is a place whose storage outlives this step: one rooted at a
+    // field of the task (through `this`), or at a static. `*p` reads through `p` into storage
+    // this walk does not know, so it does not.
+    fun placeOutlivesStep(node: *AstXmlNode): Bool {
+        var place: *AstXmlNode = node
+        var guard: Int = 0
+        while (guard < 64) {
+            guard++
+            val kind: AstNodeCategory = xmlKind(place)
+            when (kind) {
+                AstNodeCategory.ExprName -> {
+                    val name: Str = xmlAttr(place, AstNodeAttributeKind.Name)
+                    if (name == "this") {
+                        return true
+                    }
+                    return this.facts != null && this.facts.statics.has(name)
+                }
+
+                AstNodeCategory.ExprMember, AstNodeCategory.ExprIndex -> {
+                    place = xmlChildPtr(place, AstNodeKind.Receiver)
+                }
+
+                else -> {
+                    return false
+                }
+            }
+        }
+        return false
     }
 
     fun statements(stmt: *AstXmlNode, out: *List<AstXmlNode>): Unit {
@@ -1219,7 +1397,7 @@ fun linLowerAsync(
 ): TskTask {
     var machinery: TskMachinery = TskMachinery(
         decl, returnType, hasValue, asyncNames,
-        Dictionary<Str, AstXmlNode>(), Dictionary<Str, Int>(), List<Str>(), 0, 0, facts, body,
+        Dictionary<Str, AstXmlNode>(), Dictionary<Str, Int>(), List<Str>(), 0, 0, 0, facts, body,
         false, List<YldDefinition>(), Dictionary<Str, AstXmlNode>(), List<Str>(),
         List<YldDefinition>(), List<Str>(), "", xmlEmptyNode()
     )

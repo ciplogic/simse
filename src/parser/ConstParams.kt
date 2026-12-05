@@ -266,9 +266,45 @@ fun cpUniformLiteral(group: *List<ConstCallSite>, index: Int): Opt<Str> {
     return (first)
 }
 
+// Whether the body writes `name`: an assignment whose target is the name, or a part of it. A
+// folded parameter becomes a `val` local, and a by-value parameter is the callee's own - writing
+// it is legal (`suspend fun overwrite(text: Str) { text = text + "de" }`, called
+// `overwrite("abc")`) - so a parameter the body writes does not fold. Before this the fold made
+// it a `val` and the body's own assignment was refused (`cannot assign to val 'text'`).
+fun cpParamWritten(node: *AstXmlNode, name: *Str): Bool {
+    if (xmlKind(node) == AstNodeCategory.StmtAssign) {
+        var place: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Target)
+        var guard: Int = 0
+        while (guard < 64) {
+            guard++
+            val kind: AstNodeCategory = xmlKind(place)
+            if (kind == AstNodeCategory.ExprName) {
+                if (xmlAttr(place, AstNodeAttributeKind.Name) == * name) {
+                    return true
+                }
+                break
+            }
+            if (kind == AstNodeCategory.ExprMember || kind == AstNodeCategory.ExprIndex) {
+                place = xmlChildPtr(place, AstNodeKind.Receiver)
+            } else if (kind == AstNodeCategory.ExprDeref) {
+                place = xmlChildPtr(place, AstNodeKind.Operand)
+            } else {
+                break
+            }
+        }
+    }
+    for (*child in node.Children) {
+        if (cpParamWritten(child, name)) {
+            return true
+        }
+    }
+    return false
+}
+
 // One candidate's decision, on the original program: the first parameter that is a value
 // parameter carrying the same literal at every call site. Nothing about the program is consulted
-// after the call set and the value uses, so the decision is a pure function of them.
+// after the call set, the value uses and whether the body writes the parameter, so the decision
+// is a pure function of them.
 fun cpDecide(
     decl: *AstXmlNode, sites: *Dictionary<Str, List<ConstCallSite>>,
     valueUsed: *Dictionary<Str, Bool>
@@ -295,7 +331,8 @@ fun cpDecide(
     var i: Int = 0
     while (i < params.size()) {
         val declared: *AstXmlNode = xmlChildPtr(*params[i], AstNodeKind.Type)
-        if (!xmlIsEmpty(declared) && !cpIsPlaceType(declared)
+        val written: Bool = cpParamWritten(decl, xmlAttr(params[i], AstNodeAttributeKind.Name))
+        if (!written && !xmlIsEmpty(declared) && !cpIsPlaceType(declared)
             && !cpMentionsTypeParam(declared, typeParams)
         ) {
             val key: Opt<Str> = cpUniformLiteral(group, i)

@@ -223,19 +223,33 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`Opt<Span<Int>>`), which is the borrow rule's hole in a plain function too. No task in the
   compiler's tree, in the examples or in the benchmarks answers a view, so nothing else
   moved.
+- A container argument to a `suspend fun` builds, and was the plan's next hole. The factory
+  takes the callee's parameters as the borrow rewrite left them (a container the body only
+  reads is a pointer), and its call is built by the task rewrite, which converted nothing: so
+  `sizeOf(s)` passed a `Str` where the factory wanted a `Str*` (`C2664`), and a packed call
+  passed three arguments for one (`C2660`). The rewrite converts the arguments where it builds
+  that call now: a pointer parameter gets the address of a field of the caller's task, or of a
+  static, and anything else is copied into a field first - the callee reads the address after
+  the caller's step has returned, so a local of the step would have built and read a dead
+  frame, and the emitted C++ was read for it (`impl_specs/async.md`). A callee that writes its
+  parameter still gets a copy. The constant-parameter fold declines a parameter the body writes
+  now, which is what let a literal reach a writing callee (it was `cannot assign to val`).
+  Deliberately not borrowed: a container handed to a *spawned* task, whose child is parentless
+  (`stress/task-argument`; `stress/diagnostic-task-pack`).
 - What is left of the plan is ordered (`impl_specs/linear-form-plan.md`, "The order of work",
   2026-12-05), and it began with two miscompiles that were on record and not rejected; both
-  are closed now, step 10's two commits. The first, a view yielded from a literal, is
+  are closed, step 10's two commits, and the right program that did not build after them,
+  step 11. The first, a view yielded from a literal, is
   repaired, which found two more spellings of the same hole and a third miscompile beside
   them: a task factory's argument was read at the top of every entry, before the statement
   that sets it (`val k: Int = 3; tasksSpawn(workTask(k))` answered `1 2 0 done`;
   `impl_specs/async.md`). The plan's default was to refuse both shapes first, on a probe that
   bound the literal at the slot's definition, hoisted to the top of the body - which repairs
   the plain shape and breaks the loop's. The binding that landed is of the literal's
-  argument, made where its statement is, and the loop is right under it. What is left: a
-  container argument to a `suspend fun` (the task keeps the address of a container the callee
-  only reads, and the call passes a copy), the two refusals the C++ compiler gives in the
-  compiler's place, the finishing's loop, the static initializer, and `SpanOf`.
+  argument, made where its statement is, and the loop is right under it. What is left: the
+  refusals the C++ compiler gives in the compiler's place - two wrong programs, and two right
+  ones found on the way, a machine kept in a local of a `suspend fun` and a container handed to
+  a spawned task - then the finishing's loop, the static initializer, and `SpanOf`.
 - The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
   4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
   a body's first, the eight passes find one thing. A loop where a stage runs again only when
@@ -243,9 +257,10 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   16% faster; measured, not landed. Its cost is not the copying - a body's statement list
   costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
   of eight passes that find something in under 3% of bodies.
-- The single amalgamated translation unit is 3.80 MB of C++ (116,019 lines, measured
-  December 2026 after step 10's two commits, 1,072 of them the returned view's walk; 3.77 MB
-  and 114,947 lines after its first; 3.75 MB and 114,233 lines before either, after
+- The single amalgamated translation unit is 3.82 MB of C++ (116,417 lines, measured
+  December 2026 after step 11; 3.80 MB and 116,019 lines after step 10's two commits, 1,072 of
+  them the returned view's walk; 3.77 MB and 114,947 lines after its first; 3.75 MB and
+  114,233 lines before either, after
   step 8's sixth part, the signature-token table, the structural check's lazy spelling, the
   `time` topic, the enum conversion's two fixes, the lowering's settling guard, the two
   slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before the last

@@ -4,10 +4,11 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 (6b was measured and not kept); step 8 is six parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
-level). What is left is ordered under "The order of work" (2026-12-05) - steps 11 to 14, then
-9 - and it began with two miscompiles that were on record and not rejected, both closed by
-step 10's two commits: a view yielded from a literal is repaired (with a third miscompile
-fixed beside it), and a task's returned view is refused at the `return`. The typed IL
+level). What is left is ordered under "The order of work" (2026-12-05) - steps 12 to 14, then
+9. It began with the two miscompiles that were on record and not rejected, both closed by
+step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
+beside it; a task's returned view is refused at the `return`), and with the right program that
+did not build, closed by step 11 (a container argument to a `suspend fun`). The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -22,9 +23,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 190 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 192 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.80 MB, 116,019 lines (December 2026, after step 10's second commit; 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.82 MB, 116,417 lines (December 2026, after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -223,20 +224,20 @@ refreshed in the sibling checkout whenever the emitted C++ moves. Where a step f
 default is one rule: non-breaking before breaking, measured before kept, report-only before
 enforced. Every default a step took is written under it.
 
-*What is left, in order (2026-12-05; each is its section below).* Steps 11, 12, 13, 14, then
-9 - step 10 is in, both its commits:
+*What is left, in order (2026-12-05; each is its section below).* Steps 12, 13, 14, then
+9 - steps 10 and 11 are in:
 
-1. **11. A container argument to a `suspend fun`.** A right program does not build.
-2. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
-   wrong compiler, with a report no reader can use - and, found by step 10's probes and first
-   of its three by the rule below, a right one: a machine kept in a local of a `suspend fun`
-   does not build either.
-3. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
+1. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
+   wrong compiler, with a report no reader can use - and, found on the way, two right ones,
+   first by the rule below: a machine kept in a local of a `suspend fun`, and a container
+   handed to a *spawned* task. With them, a pack to a `suspend fun`, which is the compiler's
+   report today and wants a list kept in a field.
+2. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
    commit is measured already (16% off the largest stage). After the holes, because a wrong
    answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
    cheapest to read beside one that does not.
-4. **14. The static initializer goes through the IL.** Step 8's last part.
-5. **9. `SpanOf`, and the proofs on the form.**
+3. **14. The static initializer goes through the IL.** Step 8's last part.
+4. **9. `SpanOf`, and the proofs on the form.**
 
 The rule for the order is: a wrong answer; then a right program that does not build; then a
 wrong program the wrong compiler refuses; then the compile's own time; then the structure.
@@ -987,7 +988,9 @@ as without. *Not done, and owed when the commit reaches `main`:* the published b
 amalgamation is 114,947 lines against the published 114,233, so the file moves as with any
 change to the compiler's source; it was not refreshed from the branch that held the work (the
 main checkout and the sibling checkout were another session's), and the fixed point is
-checked both ways after the refresh there.
+checked both ways after the refresh there. *It was:* both commits landed on `main`
+together, `bun tools/iterate.js --full` refreshed the published file and the fixed point held
+both ways (`simse_bootstrap` 1668df7).
 
 *Landed (2026-12-05, the second commit) - the task's half of the default, with its rule made
 precise before it was built.* A `return` that hands out a view of the task's own storage is
@@ -1045,7 +1048,7 @@ nine shapes, all of which answer the same under the previous compiler. *Verified
 --verify-il` - 190/190; no golden moved; on the compiler's whole tree the previous compiler
 and this one emit the same bytes, with the walk as without. *The bootstrap:* as the first
 commit's - the amalgamation is 116,019 lines (3.80 MB; 1,072 of them this walk's), and the
-refresh is owed where the commits land.
+refresh was made where the commits landed.
 
 *Risk:* two rules, each with a way to be too wide. The binding's: it keeps every literal a
 call takes by address in a body that becomes a machine or a task, whether or not the callee
@@ -1081,33 +1084,93 @@ copy whatever the argument is - see the acceptance). A pointer parameter is the 
 scalar parameter is fine. So a right program does not build, another is refused, and the
 workaround is the programmer's.
 
-*Accept:* a stress case that passes a `Str` and a `List<Int>` by value to a `suspend fun` that
-only reads them - a declared local, a call's result and a field - which does not build today,
-and answers what the source says, in both configurations; it fails on the previous compiler.
-The same case has a callee that *writes* its parameter, which builds today and must keep
-building: what the caller's own variable holds afterwards is what the language says a
-by-value parameter is - a copy, as `abc 5` and `3 0` have it - and the expectation is written
-from that rule, not from a run. A literal handed to a writing callee (`overwrite("abc")`) is
-a third shape, refused today: the literal is not copied - it is read where it stands, in the
-string table - so the refusal is sound and its report is not (`cannot assign to val 'text'`,
-a `val` the source never wrote). The first move's reading decides it: copy the literal like
-any other argument, or report it for what it is; either way the case holds it.
+*Accept, as met:* `stress/task-argument` passes a `Str` and a `List<Int>` by value to `suspend
+fun`s that only read them - from a declared local, a call's result, a field of a suspending
+caller's own task, a static, and after an await of the callee's own - and answers what the
+source says, in both configurations; on the previous compiler it does not build. The same case
+has callees that *write* their parameter, and they keep building: the caller's variable is
+what the language says a by-value parameter leaves it, a copy (`abc 5`; the caller's three
+elements after a `drain`), and the expectation is written from that rule. The literal to a
+writing callee is the copy any other argument is, and the fold's shape in a plain function is
+pinned with it. `stress/diagnostic-task-pack` pins the pack's report.
 
-*Default:* the address the factory is given is a field's, and the call is made by the rule
-that already makes one. The borrow outlives the call - the task reads through the address
-after the caller's step has returned - so what the call passes today is the one thing it must
-not: a copy in a local of the step (`_sm_base35 = this->_sm_f3; ns1_totalOfTask(_sm_base35)`),
-whose address would build and read a dead frame. A declared local of a suspending caller is
-a field already (`this->_sm_f3`); a lowering's slot is made one by the task rewrite's own
-rule for an address a field holds (`yldHeldSlots`, "a slot a field holds the address of",
-`impl_specs/yield.md`) - which is the rule the `for` around a suspension needed. So the
-commit's first move is a reading: where the factory's parameter is chosen - the auto-borrow
-of a parameter the callee never writes (with `--no-borrow` the factory takes `Str text`, and
-the same program builds and answers `3`), so the rewrite borrows a parameter and the call
-made after it is never told; where the call's arguments are spelled (`src/linear/Task.kt`,
-`src/codegen/CgTask.kt`); and why the task rewrite does not see this address. If the address
-cannot be made a field's, the parameter is taken by value, as a written one is - a copy, and
-sound - and the reason is written here.
+*The first move, a reading (2026-12-05) - which corrected this step's default.* Three
+questions were asked of the code, and thirteen small programs run on the tree's compiler.
+
+*Where the factory's parameter is chosen:* `Emitter.addTaskHelpers` (`src/codegen/CgTask.kt`)
+copies the callee's `Param` nodes, as the borrow rewrite left them, into a function it
+registers in the emitter's own table.
+
+*Where the call's arguments are spelled:* `TskMachinery.suspension` (`src/linear/Task.kt`)
+builds `<f>Task(args)` from the suspension's argument nodes as they stand - and converts
+nothing. So the hole has one cause and three faces: never the address a pointer parameter
+wants (`C2664`; seven shapes), never a pack (`C2660`: `totalOf(1, 2, 3)` to a callee taking
+`List<Int>` by value), never a copy.
+
+*Why:* every conversion is made per call, from the callee's *declaration* - `convertArgument`'s
+table and `packArguments`, `src/linear/LinearFormExpr.kt` - and the factory has none the
+lowering can read. The facts are collected before it exists (`collectFacts` runs before
+`collectAsync`), the extractor's lookup by name finds nothing, and the call falls through to
+the syntax emitter verbatim.
+
+Two things the default assumed, which the code answered differently. The task rewrite *already*
+treats a suspension's arguments as held: a lowering's slot named in one is made a field
+(`collectHeldSlots`, `yldHeldSlots`' `retained`). The argument was a field all along, and
+`_sm_base7 = this->_sm_f1` is the IL materialising a field read as a value for a callee whose
+parameter it cannot see. And an ordinary borrowed call inside a task already takes a **field's
+own address** - `_sm_base5 = simse_addressOf(this->_sm_f1); ns1_sizeOfBorrowed(_sm_base5)`,
+and a call's result is hoisted into a slot that is a field (`this->_sm_f5`) - never a local's.
+So "the rule that already makes one" gives a field's address in every shape; the factory call
+was the one call that never asked it.
+
+*A line the default did not draw.* The borrow outlives the call, and whether the caller is
+alive for it is the runtime's to say. An awaited child "holds the caller (counted)"
+(`Task::suspendOn`, `src/rtl/_res.md`) and resumes it only once it has finished, so the
+caller's fields are alive for exactly as long as the child reads them. A spawned child is "a
+fresh, parentless task" (`tasksSpawn`, `src/rtl/tasks.kt`): nothing keeps the spawner alive for
+it, so a container it reads has to be a copy. `tasksSpawn(sizeOfTask(s))` spells the factory
+call itself and is no suspension of the rewrite's; it stays refused (`C2664`), and that is the
+sound side. It is recorded under step 12, with its reason.
+
+*The literal:* sound today by another mechanism. A callee whose one call site passes a literal
+has its parameter folded away entirely (`ns1_sizeOfTask()`, the body reading the string table;
+`impl_specs/const-params.md`). A callee that *writes* that parameter was refused its own
+assignment - `cannot assign to val 'text'` - because the fold had made it a `val`: the fold's
+own rule ("where that approximation is not good enough the pass *declines*"), with one case
+missed.
+
+*Landed (2026-12-05).* The task rewrite converts the arguments where it builds the factory
+call (`TskMachinery.factoryArgument`). A pointer parameter gets the address of a place whose
+storage outlives the step - one rooted at a field of the caller's task, through `this`, or at
+a static (`placeOutlivesStep`) - and anything else is copied into a field of its own first
+(`_sm_arg<n>`), so the one address that must not be passed, that of a local of the step, is not
+one the rewrite can spell. By value, the argument stays the callee's copy; an argument that
+already is an address, or a handle, goes as written. A pack is the compiler's report at the
+call (`tskCallPacks`), not a half-built list. And the fold declines a parameter the body writes
+(`cpParamWritten`, `src/parser/ConstParams.kt`). *Read in the emitted C++, since the risk was
+a repair that builds and is wrong:* a local's, a call result's, a member's and an element's
+address are each `simse_addressOf(this->_sm_f<n>)`; a static's is `&ns1_staticList`; three
+bodies with two or three suspensions number their branches and labels 1, 2, 3 in step.
+*Twenty-four throwaway shapes* answered their source - the thirteen above, and eleven around
+the new paths (a member and an element of a field, a value made in the argument, a container
+beside a scalar, two calls in one body, a pointer passed on, a static, a suspending caller
+handing its borrowed parameter down, a field changed after the call, three awaits down a
+chain, a generic callee - which is refused as before, a restriction of its own).
+*A slip caught before it landed:* the argument loop's index was first called `at`, the
+suspension's number's own name a few lines below. The language allows the shadowing, so the
+resume branch and its label were numbered by the *argument count* - right by coincidence for
+a call with one argument, and `--verify-il` refused every other ("a jump to `LT1`, which the
+body never defines"). It is `position` now, with a comment. *The trace:* `--diagnostics
+lowering` prints a fourth stage for a task, the body as the rewrite leaves it (`after
+linLowerAsync`); it is what showed the slip. *Not done:* a pack to a `suspend fun` (a list
+would have to be made in a field), and a spawned child's container argument (a copy the
+factory would have to take) - both recorded under step 12. *Verified:* `./build.bat --release`;
+`bun tools/stress.js` - 192/192; the corpus again with `--for-walk --verify-il` - 192/192; no
+golden moved - no program the change alters could build before; and the compiler's whole tree
+emits the same bytes under `main`'s compiler and this one, with the walk as
+without. *The bootstrap:* the amalgamation is 116,417 (3.82 MB) lines, and the file is refreshed
+where the commit lands, as step 10's was (`simse_bootstrap` 1668df7, 116,019 lines; the fixed
+point held both ways).
 
 *Risk:* a repair that builds and is wrong. Any patch that gives the factory the address of
 what the call passes now compiles and miscompiles, and nothing in the corpus would say so.
@@ -1116,7 +1179,8 @@ runs, after the caller's step has returned, so the address of a local of that st
 by then whatever the callee does. The other side is a copy where a borrow was meant: a large
 list passed to a `suspend fun` that only reads it would be copied per call under the
 fallback - a cost, pinned by no bench, and the reason the borrow is repaired before it is
-dropped.
+dropped. *Both met:* the corpus says nothing here, so the emitted C++ was read instead - and
+the borrow is what landed, the copy only where no field holds the value yet.
 
 ### 12. The refusals that are the C++ compiler's (S; two commits and a stale record)
 
@@ -1172,9 +1236,26 @@ struct goes after the machines its fields name - and it moves goldens, so its fi
 count: the task fields whose type is a machine, over the tree and the corpus, and the goldens
 that would move.
 
-*Accept:* the two programs are refused by the compiler, with the reports above, each pinned by
-a diagnostic case; `stress/linq`, `stress/machines` and every task case unchanged; the tree
-and the 42 goldens byte-identical.
+**A container handed to a spawned task - found by step 11's reading (2026-12-05), the second
+right program.** `tasksSpawn(sizeOfTask(s))`, with `suspend fun sizeOf(text: Str)`: the
+factory call is spelled by the program, so it is no suspension of the task rewrite's, and
+step 11's conversion does not reach it; C++ refuses it (`C2664`). It must *not* be repaired by
+passing an address: `tasksSpawn` hands the loop a parentless task, so nothing keeps the spawner
+alive for it, and a container the child reads has to be a copy. *Default:* the factory takes a
+copy for a spawned child - either a second factory per callee, or the one factory copying a
+borrowed parameter into a field the child owns - and the awaited call keeps the borrow. Its
+first move is a count of the source-level factory calls over the tree and the corpus, to see
+what moves.
+
+**A pack to a `suspend fun`.** `totalOf(1, 2, 3)` is the compiler's report since step 11, and
+was `C2660`: a right program with a readable refusal, which wants the fresh list made in a
+field of the caller (`stress/diagnostic-task-pack` pins the report; the record is under step
+11).
+
+*Accept:* the two wrong programs are refused by the compiler, with the reports above, each
+pinned by a diagnostic case; the two right ones build and answer what their sources say;
+`stress/linq`, `stress/machines` and every task case unchanged; the tree and the 42 goldens
+byte-identical.
 
 *Risk:* a name that reaches the arm today and is not on the list - a program that compiled
 yesterday. The count comes first for that reason. A name that is neither declared nor the

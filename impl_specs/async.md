@@ -430,12 +430,55 @@ case; then the socket leaves and the server.
   declaration up, the call as an assignment where it was written. `stress/spawn` pins it, and
   answered `1 2 0 done`. A slot whose type nothing names still keeps its initializer, `auto`
   needing one at the declaration.
-- **A container argument to a `suspend fun`.** The call is spelled through the factory
-  (`<f>Task`), which takes the function's parameters - a container by pointer - but the call
-  node is built after the body's type pass, so nothing converts the argument: it is passed by
-  value and C++ refuses (`C2664`; `suspend fun sizeOf(text: Str)` called as `sizeOf(s)`). A
-  scalar parameter is fine. Workaround: take the container by pointer
-  (`suspend fun totalOf(xs: *List<Int>)`, called `totalOf(*xs)` - `stress/yield-for`).
+- **A container argument to a `suspend fun`** is not a restriction any more, and the repair
+  was the task rewrite's to make. The call is spelled through the factory (`<f>Task`), which
+  takes the function's parameters as the borrow rewrite left them - a container the body only
+  reads is a pointer. Every other call converts its arguments per the callee's declaration
+  (`convertArgument`, `packArguments`, `src/linear/LinearFormExpr.kt`), but the factory has no
+  declaration the lowering can read: it is registered in the emitter's table after the
+  program's facts are collected. So its call reached C++ with its arguments as written - a
+  `Str` where the factory wanted a `Str*` (`C2664`; `suspend fun sizeOf(text: Str)` called as
+  `sizeOf(s)`), three arguments for one parameter when the call packed (`C2660`), and never a
+  copy. A scalar parameter happened to work, a scalar being passed as written.
+
+  **The rule** (`TskMachinery.factoryArgument`, `src/linear/Task.kt`). The rewrite converts
+  each argument where it builds the factory call. A pointer parameter is the borrow, and here
+  the borrow outlives the call - the callee reads through the address when *its* task runs,
+  after the caller's step has returned - so the address has to be storage that lives as long
+  as the caller. The child holds the caller, counted, while it runs (`Task::suspendOn`), and
+  the caller resumes only once the child has finished: a field of the caller's task is exactly
+  that, and a static is the program's. A declared local is a field; so is a lowering's slot
+  the suspension names (`collectHeldSlots`); a literal is bound to one first
+  (`yldBindAddressedLiterals`); and anything else - a slot that stayed a local, a value made
+  in the argument - is copied into a field of its own (`_sm_arg<n>`). In the emitted C++ every
+  factory call takes `simse_addressOf(this->_sm_f<n>)`, the address of a member or an element
+  of one, or `&<static>`; the one address it must not take, that of a local of the step, would
+  have built and read a dead frame. By value the argument is the callee's own copy, as for any
+  call: a callee that writes its parameter still gets one, and the caller's variable is what
+  it was (`abc 5`; `6 3`). An argument that already is an address, or a handle, goes as
+  written - `totalOf(*ys)` and `totalOf(p)` are as before (`stress/yield-for`).
+
+  **A pack is reported, not built.** `totalOf(1, 2, 3)`, to a callee taking `List<Int>` by
+  value, would be one fresh list in the caller, and a field would have to be made for it; the
+  call is the compiler's report, at the call (`stress/diagnostic-task-pack`; it was `C2660`).
+
+  **A spawned task is not borrowed.** `tasksSpawn(sizeOfTask(s))` spells the factory call
+  itself, and it is no suspension of the rewrite's: it is still refused, by C++ (`C2664`).
+  That is the sound side. `tasksSpawn` hands the loop "a fresh, parentless task"
+  (`src/rtl/tasks.kt`), so nothing keeps the spawner alive for it, and a container it reads
+  has to be a copy. Until the factory can take a copy for a spawned child, declare the
+  parameter a pointer and pass storage that outlives the spawner.
+
+  **The literal's way in was another hole.** A read-only callee whose one call site passes a
+  literal builds, because the constant-parameter fold removes the parameter
+  (`impl_specs/const-params.md`). A callee that *writes* its parameter was refused its own
+  assignment (`cannot assign to val 'text'`): the fold had made it a `val`. The fold declines
+  a parameter the body writes now, and the literal is the callee's copy like any other.
+
+  `stress/task-argument` pins it, in both configurations, and did not build before: a `Str`
+  and a `List<Int>` read from a declared local, a call's result, a suspending caller's own
+  field, a static, and after an await of the callee's own; the two writing callees; the
+  literal to a writing callee; and the fold's shape in a plain function.
 - **A suspension in a condition** (`while (i + one() <= n)`, `if (one() + i > 2)`) is
   rejected, with a report that points into the prelude instead of the condition
   (`src/rtl:199:31: unsupported type 'T'`). Workaround: bind the call to a local first
