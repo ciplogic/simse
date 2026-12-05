@@ -269,6 +269,16 @@ data class YldDefinition(
     var value: AstXmlNode
 )
 
+// The field the rewrite fills itself: a `yield`'s value goes to the machine's `current`, a
+// store made after this walk - so the walk reads it as the definition of one more field. Not
+// a name a source can declare (no identifier has a space in it), so no declaration answers for
+// it. A task's return value is not one: it goes to the task's result field, and the caller
+// takes it and releases the task - a view of the task's own storage has died by then, whatever
+// it was kept in, which is the borrow rule and not a slot question.
+fun yldStoredName(): Str {
+    return "the stored value"
+}
+
 // Every definition in the body, statements in order and blocks unfolded. The depth guard is
 // the task lowering's (`TskMachinery.collectLocals`): a body nested past it is a cycle.
 fun yldDefinitions(stmts: *List<AstXmlNode>, out: *List<YldDefinition>, depth: Int): Unit {
@@ -291,6 +301,12 @@ fun yldDefinitions(stmts: *List<AstXmlNode>, out: *List<YldDefinition>, depth: I
                 val target: Str = yldRootName(xmlChildPtr(stmt, AstNodeKind.Target))
                 if (target != "") {
                     out.append(YldDefinition(target, xmlChild(stmt, AstNodeKind.Value)))
+                }
+            }
+
+            AstNodeCategory.StmtYield -> {
+                if (!xmlIsEmpty(xmlChildPtr(stmt, AstNodeKind.Value))) {
+                    out.append(YldDefinition(yldStoredName(), xmlChild(stmt, AstNodeKind.Value)))
                 }
             }
 
@@ -584,6 +600,13 @@ fun yldLiveSlots(body: *List<AstXmlNode>, asyncNames: *Dictionary<Str, AstXmlNod
 // `fieldNames` are the names already decided to be fields; `retained` the expressions whose
 // addressed slots a field will hold outright (a task's suspension calls: their arguments
 // become the child's).
+//
+// One field the body never assigns: the rewrite fills it after this walk. A `yield`'s value
+// goes to the machine's `current`, and what that value views has to be in the instance like
+// any other held address. A span borrowed from a slot and yielded made `current` hold the
+// address of a local of a step that had returned - `yield spanOf(listOf(i, i + 10))` crashed
+// its consumer. That store is read as the definition of one more field (`yldStoredName`), a
+// copy among them followed like any other.
 fun yldHeldSlots(body: *List<AstXmlNode>, fieldNames: List<Str>, retained: *List<AstXmlNode>): List<Str> {
     var definitions: List<YldDefinition> = List<YldDefinition>()
     yldDefinitions(body, definitions, 0)
@@ -595,6 +618,7 @@ fun yldHeldSlots(body: *List<AstXmlNode>, fieldNames: List<Str>, retained: *List
     for (name in fieldNames) {
         pending.append(name)
     }
+    pending.append(yldStoredName())
     for (*expr in retained) {
         var addressed: List<Str> = List<Str>()
         yldAddressedSlots(expr, addressed)

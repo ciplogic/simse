@@ -234,7 +234,7 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
     if (linHasYield(xmlChildren(body, AstNodeKind.Stmt))) {
         this.fail(
             decl,
-            "suspend: a body that also yields is not supported (a `for` machine is a local and cannot cross a suspension)"
+            "suspend: a body that both yields and awaits is not supported (a `yield` returns to the consumer, an await to the scheduler: one body cannot be lowered as both)"
         )
         return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "")
     }

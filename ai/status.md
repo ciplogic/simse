@@ -193,10 +193,20 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   rule is coarse on purpose (a bare scalar name is addressed into a `*T` parameter too), which
   costs two `Int` fields in prelude machines and is what the call record's per-argument
   conversion will settle (`impl_specs/linear-form-plan.md`, step 8).
-- The single amalgamated translation unit is 3.74 MB of C++ (114,188 lines, measured
+- A view yielded out of a temporary is kept. A `yield` stores its value into the machine's
+  `current`, and the address rule read only the stores the *body* makes - so `yield
+  spanOf(listOf(i, i + 10))` left the list in a local of the step, and the consumer crashed,
+  or read `0:128` for `0:10`. A `yield` is the definition of one more field now
+  (`stress/yield-span`, five shapes; the previous compiler answers wrong on its first line).
+  Two shapes near it are recorded, not fixed, each with its workaround
+  (`impl_specs/yield.md`, `impl_specs/async.md`, `docs/state-of-the-field.md`): a view
+  yielded from a *literal*, whose storage is the IL's and is made after the rewrite; and a
+  `suspend fun` returning a view of its own storage, which the caller releases before it
+  reads. A body that both yields and awaits is still refused, and its report says why now.
+- The single amalgamated translation unit is 3.74 MB of C++ (114,213 lines, measured
   December 2026 after step 8's sixth part, the signature-token table, the structural
   check's lazy spelling, the `time` topic, the enum conversion's fix, the lowering's
-  settling guard and the two slot-to-field rules; 3.70 MB and 112,705 lines before the last
+  settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before the last
   two, 4.07 MB and 118,039 lines the month before -
   and ~190 KB when this note was written); revisit if the compiler grows much.
 

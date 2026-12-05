@@ -96,6 +96,8 @@ program a user would try to write:
 | A suspension in a condition | `while (i + one() <= n)`, with `one` a `suspend fun`, is rejected - with a report that points into the prelude rather than at the condition | bind the call to a local first (`val o: Int = one()`) |
 | A boxed machine | `val m = &gen(xs)` then `m.advance()` does not compile: `advance` is declared for the machine, not for its box; `for (v in m)` refuses it | hold the machine itself (`val m = gen(xs)`) |
 | A generator over a later generator | `outer` iterating `inner(xs)`, with `inner` declared below `outer`: a C++ error from the emitted file (the outer machine's struct names the inner class before it exists) | declare the inner generator first |
+| A view yielded from a temporary | `yield spanOf(listOf(i, i + 10))` in a generator works (what the yielded value views is kept in the machine); from a *literal* it does not - `yield spanOfStr("wxyz")` compiles, and the consumer reads garbage or blanks | keep the text in a declared local first (`val t: Str = "wxyz"; yield spanOfStr(t)`) |
+| A `suspend fun` returning a view | `return spanOf(listOf(1, 2))` answers garbage: the caller takes the result and then releases the task, so a view of the task's own storage is dead on arrival | return the owner (`List<Int>`), or view the caller's storage through a pointer parameter (`spanOf(*xs)`) |
 | Ownership and borrowing | `&x` on a local boxes a *copy*, so a handle does not alias the local; `&T` cycles are not collected | borrow with `*x` (a raw pointer) when you mean "the original"; break cycles by nulling a handle |
 
 ## What is missing

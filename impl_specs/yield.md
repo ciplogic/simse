@@ -152,14 +152,33 @@ is not only loops: a plain temporary made before a suspension and read after it
 is liveness over the statement list, the labels for the jumps: what each statement reads
 before it writes on some path from it on, and a slot live *into* a resume point is a field.
 
-In both rules a slot the type pass could not type stays the local it was: there is no field
+**The store the rewrite makes itself.** Both rules read the stores the body makes, and one
+store is made after them: a `yield`'s value goes to the machine's `current`. Nothing seeded
+it, so a view yielded straight out of a temporary left `current` holding the address of a
+local of a step that had returned - `yield spanOf(listOf(i, i + 10))` lists the span's list
+in a slot, the span in another, and the consumer crashed, or read whatever was in that frame
+(`0:128 1:128 2:128`, `stress/yield-span`). A `yield` is read as the definition of one more
+field now (`yldStoredName`): what it stores is followed like any copy, and what that was made
+from is kept.
+
+Not kept, and known: a view yielded from a **literal** - `yield spanOfStr("wxyz")`. The
+rewrite sees a call whose argument is a literal, and there is no slot to keep: the storage is
+made later, by the IL's frame (`_sm_base<n>`, `LinearFormFrame.kt`), as a local of the step,
+and the consumer reads a dead frame. That is a question for the IL - a stability proof as a
+dataflow (`impl_specs/linear-form-plan.md`, step 9) - and not for this walk. A declared local
+keeps it (`val t: Str = "wxyz"`).
+
+In all of these a slot the type pass could not type stays the local it was: there is no field
 to make of it.
 
 `stress/yield-for` pins twelve shapes in both configurations of the loop - a list the caller
 owns, a list made in the header, a range, the indexed form, two loops, a suspension in some
 of the iterations, a loop in a loop, a machine, a loop that completes before the yield, a
 value short-circuit as the yielded value (`stress/short-circuit-value`), and the task
-lowering's two - and fails on the previous compiler at its first line.
+lowering's two - and fails on the previous compiler at its first line. `stress/yield-span`
+pins five shapes of a yielded view - a list made in the loop, a slice of it, a call's result,
+two loops deep, and the `while` form, whose list was a field all along - and answers
+`0:128 1:128 2:128` on the previous compiler.
 
 ## A lambda as a machine field
 
@@ -355,3 +374,6 @@ hoisted like a `return`'s (`ExpressionLowering.kt`'s `StmtYield` case).
   - a generator whose body `for`s over a generator *declared after it*: the outer machine's
     struct names the inner machine's class before the emitter has defined it (`C3646` on the
     field, from the emitted file). Declared the other way round it runs.
+- Known, and *not* rejected: a view yielded from a literal (`yield spanOfStr("wxyz")`). The
+  program compiles and the consumer reads a dead frame: the storage is the IL's, made after
+  the rewrite ("The slots that become fields"). Keep the text in a declared local first.

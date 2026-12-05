@@ -7077,3 +7077,35 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `bun tools/iterate.js --full` - **183/183**, then **183/183 with the walk and the verifier
   on**, the fixed point, the published bootstrap refreshed.
 
+- **A view yielded out of a temporary is kept: a `yield` is the definition of one more
+  field.** Found in the correctness review that followed the previous entry - by the primary
+  agent's own reading of the rule, and confirmed independently by a second reviewer with a
+  sibling shape. The address rule (`yldHeldSlots`) asks whether a *field* holds a slot's
+  address, and read only the stores the body makes. One store is made after the walk: a
+  `yield`'s value goes to the machine's `current`. So `yield spanOf(listOf(i, i + 10))`, the
+  list in one slot and the span in another, left `current` holding the address of a local of
+  a step that had returned: a probe of it crashed its consumer, and `stress/yield-span`
+  answers `0:128 1:128 2:128` for `0:10 1:11 2:12` on the previous compiler. Older than the
+  previous entry (the `4af373a` compiler does the same). *The fix:* `yldDefinitions` reads a
+  `yield` as the definition of one more field (`yldStoredName`, a name no source can
+  declare), and the worklist starts from it; what it stores is followed like any copy, and
+  what that was made from is kept. *Numbers:* `stress/yield-span` pins five shapes in both
+  configurations of the loop - a list made in the loop, a slice of it, a call's result, two
+  loops deep, and the `while` form, whose list was a field all along - every line computed
+  by hand; four of the five crash or answer wrong on the previous compiler. The corpus is
+  **184** cases. On the compiler's whole tree the previous compiler and this one emit the
+  same bytes (no generator in it yields a view of a slot). *Two shapes near it, recorded and
+  not fixed, each with its workaround in `impl_specs/yield.md`, `impl_specs/async.md` and
+  `docs/state-of-the-field.md`:* a view yielded from a *literal*
+  (`yield spanOfStr("wxyz")`) - there is no slot to keep, because the storage is the IL
+  frame's (`_sm_base<n>`), made after the rewrite; and a `suspend fun` returning a view of
+  its own storage - the caller copies the result out and releases the task, so it is dead on
+  arrival whatever the task kept it in (the borrow rule, not a slot question). *Checked and
+  holding:* a generator that also awaits is refused (the task lowering refuses a body that
+  yields), through a plain call and through a lambda alike, so the liveness rule's empty
+  await table is sound. *Also corrected:* the refusal of a body that both yields and awaits
+  justified itself with "a `for` machine is a local and cannot cross a suspension", which
+  the previous entry made untrue; it says what the restriction is (a `yield` returns to the
+  consumer, an await to the scheduler). Verified: `bun tools/iterate.js --full` -
+  **184/184**, then **184/184 with the walk and the verifier on**, the fixed point, the
+  published bootstrap refreshed.

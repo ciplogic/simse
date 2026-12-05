@@ -1,10 +1,10 @@
 # The linear form: what to fix next
 
 Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
-(6b was measured and not kept); step 8 is five parts in (the record and its stamp; the
+(6b was measured and not kept); step 8 is six parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
-a protocol's dispatch no longer resolves to a concrete declaration), and its remaining
-parts and step 9 are next. The typed IL
+a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
+level), and its remaining parts and step 9 are next. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -19,9 +19,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 183 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 184 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.74 MB, 114,188 lines (December 2026, after the enum conversion's fix, the lowering's settling guard and the two slot-to-field rules; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.74 MB, 114,213 lines (December 2026, after the enum conversion's fix, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -786,7 +786,12 @@ operators and 772 index reads.
   before the extraction resolves the call. A bare `Int` name is addressed into a `*Int`
   parameter too, so nothing less would do: the rule keeps the `Int` count that `slice` takes
   by value, as a field of `Str.splitIter`'s machine. The conversion on the record would tell
-  it (`impl_specs/yield.md`, "The slots that become fields").
+  it (`impl_specs/yield.md`, "The slots that become fields"). A `yield` is read as the
+  definition of the machine's `current` now too (`yldStoredName`, `stress/yield-span`),
+  which keeps a view yielded out of a lowering slot. Two shapes near it are not the walk's
+  to answer: a view yielded from a *literal* - the storage is the IL frame's
+  (`_sm_base<n>`), made after the rewrite - and, for a task, anything the result field
+  views (the caller releases the task before it reads).
 
 ### 9. `SpanOf`, and the proofs on the form (L)
 
@@ -803,6 +808,11 @@ the loop by its ops, with no `_sm_for` prefix; then the span binding as `ilSpanH
 stability proof a dataflow. Each tree-level twin is deleted when its decision traces match
 as sets. `--for-walk` stays off by default: its flip is measured on the new form, not
 assumed.
+
+Known, and waiting for this step: `yield spanOfStr("wxyz")`. The base the IL frame makes for
+a literal handed to a borrowed parameter is a local of the step, and the consumer of the
+machine reads it after the step returned (`impl_specs/yield.md`, "The slots that become
+fields"); the tree-level walk cannot see it, because the storage does not exist yet.
 
 ## Decisions
 

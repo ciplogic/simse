@@ -423,6 +423,14 @@ case; then the socket leaves and the server.
   rejected, with a report that points into the prelude instead of the condition
   (`src/rtl:199:31: unsupported type 'T'`). Workaround: bind the call to a local first
   (`val o: Int = one()`).
+- **A `suspend fun` that returns a view of its own storage.** `return spanOf(listOf(n, n +
+  1))`, or a span of any of the task's locals, is not a wrong slot: the caller copies the
+  result out of the task and then releases the task (`<f>_smResult(handle)`, then
+  `simse_tasksReleaseHandle`), so the view is dead on arrival whatever the task kept its
+  storage in - `suspend fun view(n: Int): Span<Int>` answering `spanOf(listOf(n, n + 1))`
+  read `1, 1` for `7, 8`. It is the borrow rule (`src/rtl/Span.kt`: the list must outlive the
+  span), and nothing diagnoses it. Workaround: return the owner (`List<Int>`), or view the
+  caller's storage through a pointer parameter (`spanOf(*xs)`).
 - **An indirect call** that could reach a suspension (above).
 - **A task in a value position** is not a restriction any more: with `suspend` a modifier rather
   than `Async<T>` a type, there is no type to write in a parameter, a field or a local - the
