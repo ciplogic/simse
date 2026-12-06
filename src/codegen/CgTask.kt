@@ -52,6 +52,20 @@ fun Emitter.collectAsync(): Unit {
     if (this.asyncFns.size() == 0) {
         return
     }
+    // A `suspend fun` has no value: it lowers to a task, and no function of its name is left
+    // to call. One named where a value is expected - handed to a function, stored, returned -
+    // reached an indirect call the name-level coloring cannot see, and C++ refused a name
+    // that is not there (`C2065`). The compiler's report, at that use.
+    for (*input in this.inputs) {
+        if (!input.prelude) {
+            // The report names the file its node is in (`fail` reads the current one).
+            this.curFile = input.fileName
+            this.asyncRefuseAsValue(input.module, 0)
+        }
+        if (this.failed) {
+            return
+        }
+    }
     // The task runtime is reached by generated calls, not by the program's own, so the reach
     // is recorded here (the rule the `main` argument list's `append` follows).
     this.referencedNames.insert("simse_tasksFinish", true)
@@ -63,6 +77,40 @@ fun Emitter.collectAsync(): Unit {
         if (this.asyncFns.has(fn.name)) {
             this.addTaskHelpers(fn)
         }
+    }
+}
+
+// Whether `node` names a suspending function where a value is expected: an `ExprName` that is
+// not a call's callee, of a name the program reaches as suspending, and one the type pass
+// gives no other type (a local that shadows the name is its own).
+fun Emitter.asyncNamedAsValue(node: *AstXmlNode): Bool {
+    if (xmlKind(node) != AstNodeCategory.ExprName || node.name == AstNodeKind.Callee) {
+        return false
+    }
+    val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
+    if (!this.asyncFns.has(name)) {
+        return false
+    }
+    val named: AstXmlNode = this.cgOracleTypeIn(node, *this.reachLocalTypes)
+    return xmlIsEmpty(named) || xmlKind(named) == AstNodeCategory.TypeFunction
+}
+
+// Every node of the program, for a suspending function's name used as a value.
+fun Emitter.asyncRefuseAsValue(node: *AstXmlNode, depth: Int): Unit {
+    if (depth > 128 || this.failed) {
+        return
+    }
+    if (this.asyncNamedAsValue(node)) {
+        val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
+        this.fail(
+            node,
+            "suspend: '" + name + "' is a `suspend fun` and has no value to pass on - it lowers to a task,"
+            + " and no function of its name is left to call; call it by name"
+        )
+        return
+    }
+    for (*child in node.Children) {
+        this.asyncRefuseAsValue(child, depth + 1)
     }
 }
 
@@ -634,6 +682,10 @@ fun Emitter.run(): Res<Str> {
     // header says why this cannot wait for the fusion itself).
     this.ilConcatReachScan()
     this.collectAsync()
+    // A `suspend fun` named as a value is refused there (`asyncRefuseAsValue`).
+    if (this.failed) {
+        return Res<Str>.err(this.error)
+    }
     if (diagOn("async")) {
         val asyncDiag: Str = this.asyncFns.size().toString()
         diagTrace("async", `@asyncDiag task function(s) colored`)

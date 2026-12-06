@@ -7343,3 +7343,23 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `-local` new; the corpus **197**, no golden moved; the tree byte-identical under both
   compilers; the amalgamation 117,149 lines. Verified: `./build.bat --release`, `bun
   tools/stress.js` - **197/197**, then **197/197 with the walk and the verifier on**.
+
+- **A `suspend fun` has no value: naming one as a value is the compiler's report (step 12's
+  sixth commit of the linear-form plan).** `applyIndirect(leaf, 7)`, with `fun
+  applyIndirect(f: () -> Int, n: Int)` and a `suspend fun leaf()`: `leaf` lowers to a task,
+  and no function of its name is left to call, so the program transpiled and C++ refused the
+  name (`C2065: 'ns1_leaf': undeclared identifier`). *The plan's default was misdirected:*
+  a report on "an indirect call in a body colored as suspending" would not have fired on the
+  plan's own example, whose indirect call is in a plain body. What is wrong is one step
+  earlier - a `suspend fun` named where a value is expected - and that is where no indirect
+  call can be hidden. *The rule* (`asyncRefuseAsValue`, `src/codegen/CgTask.kt`): once the
+  suspending names are known, `collectAsync` walks the program and refuses such a name that
+  is not a call's callee, at that use - unless the type pass gives it another type, so a
+  local that shadows the name stands. The run is the count: no program of the tree, the
+  corpus or the two task examples names a suspending function as a value. *Numbers:*
+  `stress/diagnostic-task-value` new (`main.kt:17:42`, at `leaf`); the corpus **198**, no
+  golden moved; the tree and both task examples byte-identical under both compilers; the
+  amalgamation 117,265 lines. Verified: `./build.bat --release`, `bun tools/stress.js` -
+  **198/198**, then **198/198 with the walk and the verifier on**. With it step 12's two
+  wrong programs are the compiler's reports and its three right programs build; a pack to a
+  `suspend fun` is the step's item left.

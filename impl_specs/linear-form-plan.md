@@ -11,7 +11,8 @@ beside it; a task's returned view is refused at the `return`), with the right pr
 did not build, closed by step 11 (a container argument to a `suspend fun`), and with the next,
 step 12's first commits (a machine in a task: a struct goes after the structs its fields
 name by value; a linq call on one the task holds; a spawned child's container, a copy it
-owns). The typed IL
+owns) - and its two wrong programs, a member call on a machine that resolves to nothing and
+a `suspend fun` named as a value, are the compiler's reports. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -26,9 +27,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 197 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 198 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.84 MB, 117,149 lines (December 2026, after step 12's fifth commit; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.85 MB, 117,265 lines (December 2026, after step 12's sixth commit; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -231,9 +232,10 @@ enforced. Every default a step took is written under it.
 9 - steps 10 and 11 are in:
 
 1. **12. The refusals that are the C++ compiler's.** Two wrong programs were refused by the
-   wrong compiler, with a report no reader could use: the first, a member call on a machine
-   that resolves to nothing, is the compiler's report now (the fifth commit); the second, an
-   indirect call that could reach a suspension, is next. And, found on the way, three right
+   wrong compiler, with a report no reader could use, and both are the compiler's reports
+   now: a member call on a machine that resolves to nothing (the fifth commit), and a
+   `suspend fun` named as a value - which is what an indirect call that reaches a suspension
+   needs (the sixth). And, found on the way, three right
    ones, all closed by the rule below: a machine kept in a local of a `suspend fun` (with the
    linq call on it that the first commit showed), and a container handed to a *spawned* task
    (a copy the child owns). With them, a pack to a `suspend fun`, which is the compiler's
@@ -1253,6 +1255,20 @@ call, naming the way out (call the function by name). Its first move is a count 
 indirect calls in suspending bodies, on the tree and the corpus: a report that fired on a
 program that runs today would be a step 1b, and wants its release note.
 
+*Done (2026-12-06), step 12's sixth commit - and the default was misdirected.* The plan's
+own example has the indirect call in a *plain* body (`applyIndirect` calls `f()`, and
+nothing colors it): a report on "an indirect call in a suspending body" would not have
+fired on it. What is wrong is one step earlier - a `suspend fun` *named where a value is
+expected* - and that is where no indirect call can be hidden. `collectAsync` walks the
+program once the suspending names are known and refuses such a name that is not a call's
+callee (`asyncRefuseAsValue`), unless the type pass gives it another type - a local that
+shadows the name. The count is in the run: no program of the tree, the corpus or the two
+task examples names a suspending function as a value, and a shadowing local is a probe's
+control. *Pinned:* `stress/diagnostic-task-value` - `main.kt:17:42`, at `leaf`; it was
+`C2065`. *Numbers:* the corpus **198**; no golden moved; the tree and both task examples
+byte-identical under both compilers (117,265 lines). *Verified:* `./build.bat --release`;
+`bun tools/stress.js` - 198/198; the corpus again with `--for-walk --verify-il` - 198/198.
+
 **A suspension in a condition - the record is stale.** `impl_specs/async.md` says `while (i +
 one() <= n)` is rejected with a report pointing into the prelude. On the tree's compiler the
 program builds and answers `15` for `total(6)` (2026-12-05). *Default:* pin it, as
@@ -1402,9 +1418,10 @@ was `C2660`: a right program with a readable refusal, which wants the fresh list
 field of the caller (`stress/diagnostic-task-pack` pins the report; the record is under step
 11).
 
-*Accept:* the two wrong programs are refused by the compiler, with the reports above, each
-pinned by a diagnostic case (the first is: `stress/diagnostic-machine-member` and
-`-local`); the three right ones build and answer what their sources say
+*Accept, as met (2026-12-06):* the two wrong programs are refused by the compiler, with the
+reports above, each
+pinned by a diagnostic case (`stress/diagnostic-machine-member` and `-local`;
+`stress/diagnostic-task-value`); the three right ones build and answer what their sources say
 (all three do: `stress/task-machine`, `stress/task-spawn-copy`); `stress/linq`,
 `stress/machines` and every task case
 unchanged; the 42 goldens byte-identical, and no struct of the tree moved.

@@ -67,8 +67,10 @@ Consequences to keep in mind:
   over-approximation: safe, just slower);
 - a call *through a function-typed local or a lambda parameter* has no name to reach, so the
   pass cannot see it. Closed world is what makes the rest knowable — every module is scanned
-  and nothing links separately. Until that is settled, treat an indirect call that could reach
-  a suspension as a diagnostic rather than a silent miss.
+  and nothing links separately. What such a call could reach is closed at the source of the
+  value: **a `suspend fun` has no value** ("Known restrictions", below) - one named where a
+  value is expected is the compiler's report at that use, so no indirect call reaches a
+  suspension.
 
 `main` is colored like any other function, and becomes the root task the runtime drives.
 
@@ -543,6 +545,15 @@ case; then the socket leaves and the server.
   for `total(6)`, and the third element for `firstBig`). It was rejected, with a report that
   pointed into the prelude instead of the condition (`src/rtl:199:31: unsupported type 'T'`),
   and the page still said so on 2026-12-05; the case pins what the compiler does.
+- **A `suspend fun` has no value.** `applyIndirect(leaf, 7)`, with `fun applyIndirect(f: () ->
+  Int, n: Int)` and a `suspend fun leaf()`: `leaf` lowers to a task, and no function of its
+  name is left to call, so the program transpiled and C++ refused the name (`C2065`:
+  `'ns1_leaf': undeclared identifier`). The coloring is name-level and cannot see the
+  indirect call; what it can see is the use that would feed it. `collectAsync` walks the
+  program once the suspending names are known and refuses one where a value is expected - an
+  argument, a store, a return - at that use (`asyncRefuseAsValue`;
+  `stress/diagnostic-task-value`). A call's callee is not that, and a local that shadows the
+  name is its own: the type pass gives it another type, and it stands.
 - **A `suspend fun` that returns a view of its own storage** is refused, and was a miscompile:
   `return spanOf(listOf(n, n + 1))`, or a span of any of the task's locals, is not a wrong
   slot. The caller copies the result out of the task and then releases the task
