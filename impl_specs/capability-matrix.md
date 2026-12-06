@@ -7385,3 +7385,21 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `./build.bat --release`, `bun tools/stress.js` - **198/198**, then **198/198 with the walk
   and the verifier on**. With it step 12 is in: its three right programs build, its two
   wrong ones are the compiler's reports, its stale record is pinned.
+
+- **The `time` topic reads the finishing's loop (step 13's first commit of the linear-form
+  plan).** The finishing is the largest of a body's stages, and its loop - four stages run
+  again and again to almost no effect - could be read only by probes that patched functions
+  by text. *The rule* (`linFinishReport`, `src/linear/SimplifyNames.kt`): beside the
+  lowering's rounds, the `time` line carries the loop's rounds over its bodies and the most
+  one body took; each stage's runs and the runs that changed something; and the four
+  stages' time (the hoisting, the peephole, the flattening, the optimizer). The counters are
+  unconditional; the clocks run only under the topic, and the finishing reads 1,600 to
+  1,631 ms under either compiler. *Read on the tree, the compiler's own roots:* 4,361 rounds
+  over 1,949 bodies, the most 3; hoisting 4,361 runs and 1,889 moved, peephole 4,361 / 523,
+  flattening 4,361 / 1,319, optimizer 4,361 / 1,322; hoisting 102 ms, peephole 146,
+  flattening 266, optimizer 737 - of 1,251. With every module, 4,669 rounds over 2,108
+  bodies: the same 2.2 rounds a body as the plan's own 4,524 over 2,046. Every stage runs
+  once per round in today's loop, which is what the schedule (the step's second commit)
+  changes. Verified: the emission byte-identical under both compilers, with the walk as
+  without (117,631 and 118,680 lines); `bun tools/stress.js` - **198/198**, then **198/198
+  with the walk and the verifier on**.

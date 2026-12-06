@@ -298,10 +298,13 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   one it reads moved is byte-identical (the tree in both configurations, the corpus twice) and
   16% faster; measured, not landed. Its cost is not the copying - a body's statement list
   costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
-  of eight passes that find something in under 3% of bodies.
-- The single amalgamated translation unit is 3.85 MB of C++ (117,421 lines, measured
-  December 2026 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its
-  fifth; 117,099 after its
+  of eight passes that find something in under 3% of bodies. The `time` topic reads the loop
+  now (step 13's first commit): on the tree, 4,361 rounds over 1,949 bodies, the most 3 -
+  every stage once a round - and of its 1,251 ms the optimizer is 737, the flattening 266,
+  the peephole 146, the hoisting 102.
+- The single amalgamated translation unit is 3.86 MB of C++ (117,631 lines, measured
+  December 2026 after step 13's first commit; 117,421 after step 12's seventh; 117,265
+  after its sixth; 117,149 after its fifth; 117,099 after its
   fourth; 3.82 MB and 116,736
   lines after its second,
   116,720 after its first, the struct order; 116,417 after step 11; 3.80 MB and 116,019 lines

@@ -129,7 +129,10 @@ fun driverStageReport(): Str {
     // What the body pass spends outside a body's stages: closures, signatures, twins.
     val restText: Str = ((driverBodiesMicros() - diagStageTotal()) / 1000).toString()
     val roundsText: Str = linLowerRoundsReport()
-    return `stages in ms: reading and parsing=@readText, generators=@generateText, rewrites before the analysis=@rewriteText, analysis=@analyzeText, emission=@emitText | @stepsText | @stageText; the rest of the body pass=@restText | @roundsText`
+    // The finishing's loop, the largest of a body's stages (impl_specs/linear-form-plan.md,
+    // step 13): what it runs, and what comes of it.
+    val finishText: Str = linFinishReport()
+    return `stages in ms: reading and parsing=@readText, generators=@generateText, rewrites before the analysis=@rewriteText, analysis=@analyzeText, emission=@emitText | @stepsText | @stageText; the rest of the body pass=@restText | @roundsText | @finishText`
 }
 
 fun driverParseFile(fileName: *Str): Res<AstXmlNode> {

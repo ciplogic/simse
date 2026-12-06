@@ -21,8 +21,11 @@
 //               the emission's steps (collection, tables, types, statics, prototypes,
 //               initializers, bodies, generators), a body's stages (lowering, type
 //               inference, finishing, extraction, concat fusion, reference promotion,
-//               pure-call reuse, spelling), the rest of the body pass, and the lowering's
-//               rounds (how many the three stages took, over how many bodies).
+//               pure-call reuse, spelling), the rest of the body pass, the lowering's
+//               rounds (how many the three stages took, over how many bodies), and the
+//               finishing's loop (`linFinishReport`: its rounds over its bodies, the most
+//               one body took, each stage's runs and the runs that changed something, and
+//               the four stages' time).
 //
 // Convention: `diagTrace(topic, text)` prints nothing unless the topic is on, but its
 // arguments are built eagerly - so anything past a constant goes behind

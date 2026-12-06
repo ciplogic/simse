@@ -29,7 +29,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | corpus | 198 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
 | the compiler's own C++ | **0** `auto`; 3.85 MB, 117,421 lines (December 2026, after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
-| the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
+| the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies - and the `time` topic reads the loop now (step 13's first commit: 4,669 rounds over 2,108 bodies on this tree, the most 3). Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -1506,6 +1506,20 @@ configurations, and the fixed point holds.
    runs, and the runs that changed something; the five stages in milliseconds. A gate a fresh
    agent cannot read is not a gate, and the probes behind the numbers above patch functions
    by text - two of them missed their anchor on the day they were written.
+
+   *Landed (2026-12-06), step 13's first commit.* `linFinishReport`, beside the lowering's
+   rounds in the `time` line: the loop's rounds over its bodies and the most one body took;
+   each stage's runs and the runs that changed something; the stages' time - four, the
+   loop's own (the hoisting, the peephole, the flattening, the optimizer). *Read on this
+   tree, the compiler's own roots:* **4,361 rounds over 1,949 bodies, the most 3; hoisting
+   4,361 runs and 1,889 of them moved, peephole 4,361 / 523, flattening 4,361 / 1,319,
+   optimizer 4,361 / 1,322; hoisting 102 ms, peephole 146, flattening 266, optimizer 737.**
+   With every module, 4,669 rounds over 2,108 bodies - the same 2.2 rounds a body as the
+   4,524 over 2,046 measured above. Every stage runs once per round in today's loop, which
+   is the count the schedule moves. The counters are unconditional and cost nothing to see;
+   the clocks run only under the topic, and the finishing reads 1,600 to 1,631 ms under
+   either compiler. *Verified:* the emission byte-identical under both compilers, with the
+   walk as without (117,631 and 118,680 lines); the corpus 198/198 twice.
 2. **The schedule (S).** `linFinishForEmissionInner` (`src/linear/SimplifyNames.kt`):
 
    ```

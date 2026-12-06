@@ -450,29 +450,109 @@ fun linFinishForEmission(body: *List<AstXmlNode>, reserved: *List<Str>, signatur
     return finished
 }
 
+// The finishing's loop, over every body (`--diagnostics time`, `linFinishReport`): its
+// rounds, the most one body took, and each stage's runs and the runs that changed something.
+// The order is the loop's: the hoisting, the peephole, the flattening, the optimizer.
+var linFinishBodies: Int = 0
+var linFinishRounds: Int = 0
+var linFinishMostRounds: Int = 0
+var linFinishRuns: List<Int> = linFinishCounters()
+var linFinishMoved: List<Int> = linFinishCounters()
+
+// Each stage's time, read only under the topic: a clock call per stage per round otherwise.
+var linFinishMicros: List<Int64> = linFinishClocks()
+
+fun linFinishCounters(): List<Int> {
+    return listOf<Int>(0, 0, 0, 0)
+}
+
+fun linFinishClocks(): List<Int64> {
+    val zero: Int64 = 0
+    var clocks: List<Int64> = List<Int64>()
+    clocks.append(zero)
+    clocks.append(zero)
+    clocks.append(zero)
+    clocks.append(zero)
+    return clocks
+}
+
+// One stage's run, banked: a run, a run that changed something, and its time under the topic.
+fun linFinishStage(at: Int, changed: Bool, timed: Bool, mark: Int64): Unit {
+    linFinishRuns[at] = linFinishRuns[at] + 1
+    if (changed) {
+        linFinishMoved[at] = linFinishMoved[at] + 1
+    }
+    if (timed) {
+        linFinishMicros[at] = linFinishMicros[at] + (nowMicros() - mark)
+    }
+}
+
+fun linFinishReport(): Str {
+    val roundsText: Str = linFinishRounds.toString()
+    val bodiesText: Str = linFinishBodies.toString()
+    val mostText: Str = linFinishMostRounds.toString()
+    val hoistRunsText: Str = linFinishRuns[0].toString()
+    val hoistMovedText: Str = linFinishMoved[0].toString()
+    val hoistMsText: Str = (linFinishMicros[0] / 1000).toString()
+    val peepholeRunsText: Str = linFinishRuns[1].toString()
+    val peepholeMovedText: Str = linFinishMoved[1].toString()
+    val peepholeMsText: Str = (linFinishMicros[1] / 1000).toString()
+    val flattenRunsText: Str = linFinishRuns[2].toString()
+    val flattenMovedText: Str = linFinishMoved[2].toString()
+    val flattenMsText: Str = (linFinishMicros[2] / 1000).toString()
+    val optimizeRunsText: Str = linFinishRuns[3].toString()
+    val optimizeMovedText: Str = linFinishMoved[3].toString()
+    val optimizeMsText: Str = (linFinishMicros[3] / 1000).toString()
+    return `the finishing's loop: @roundsText rounds over @bodiesText bodies, the most @mostText | runs, and the runs that changed something: hoisting @hoistRunsText/@hoistMovedText, peephole @peepholeRunsText/@peepholeMovedText, flattening @flattenRunsText/@flattenMovedText, optimizer @optimizeRunsText/@optimizeMovedText | the stages in ms: hoisting=@hoistMsText, peephole=@peepholeMsText, flattening=@flattenMsText, optimizer=@optimizeMsText`
+}
+
 fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>, signature: *Str): List<AstXmlNode> {
     var current: List<AstXmlNode> = linRenameShadowed(body, reserved)
     linMergeForElements(*current)
     val useDefs: &LinUseDefs = linUseDefsFor(signature)
     var canChange: Bool = true
     var guard: Int = 0
+    var rounds: Int = 0
+    val timed: Bool = diagOn("time")
     while (canChange && guard < 256) {
         guard++
+        rounds++
         canChange = false
+        var mark: Int64 = 0
+        if (timed) {
+            mark = nowMicros()
+        }
         val hoisted: LinLowered = linHoistSlots(current)
         current = hoisted.body
         canChange = canChange || hoisted.changed
+        linFinishStage(0, hoisted.changed, timed, mark)
+        if (timed) {
+            mark = nowMicros()
+        }
         val simplified: LinLowered = linSimplifyBody(current)
         current = simplified.body
         canChange = canChange || simplified.changed
+        linFinishStage(1, simplified.changed, timed, mark)
+        if (timed) {
+            mark = nowMicros()
+        }
         val folded: LinLowered = linFlattenBlocks(current)
         current = folded.body
         canChange = canChange || folded.changed
+        linFinishStage(2, folded.changed, timed, mark)
+        if (timed) {
+            mark = nowMicros()
+        }
         // The linear form's own passes (src/optimizations) rewrite the body in place and
         // answer whether it moved.
-        if (linOptimizeBody(*current, useDefs)) {
-            canChange = true
-        }
+        val optimized: Bool = linOptimizeBody(*current, useDefs)
+        canChange = canChange || optimized
+        linFinishStage(3, optimized, timed, mark)
+    }
+    linFinishBodies++
+    linFinishRounds = linFinishRounds + rounds
+    if (rounds > linFinishMostRounds) {
+        linFinishMostRounds = rounds
     }
     return current
 }
