@@ -122,13 +122,16 @@ fun tskIsAsyncName(asyncNames: *Dictionary<Str, AstXmlNode>, name: Str): Bool {
 // list (`packStart`'s rule, `src/linear/LinearFormExpr.kt`): the callee has a pack parameter,
 // and the call passes more than its parameters or - exactly the pack parameter's one argument -
 // something that is not a list already. `lastIsList` is the caller's reading of that argument.
-fun tskCallPacks(facts: *SemFacts, callee: *AstXmlNode, argCount: Int, lastIsList: Bool): Bool {
+// Where a call's packed arguments start: the callee's pack target, its last parameter, when
+// the call passes more arguments than the callee has parameters, or as many and the last is
+// not the list itself. -1 when the call passes no pack.
+fun tskPackStart(facts: *SemFacts, callee: *AstXmlNode, argCount: Int, lastIsList: Bool): Int {
     if (facts == null || argCount == 0) {
-        return false
+        return -1
     }
     val named: *List<Int> = facts.functionsByName.getPtr(xmlAttr(callee, AstNodeAttributeKind.Name))
     if (named == null) {
-        return false
+        return -1
     }
     for (fi in named) {
         val fact: *SemFnFact = *facts.functions[fi]
@@ -136,13 +139,45 @@ fun tskCallPacks(facts: *SemFacts, callee: *AstXmlNode, argCount: Int, lastIsLis
             continue
         }
         if (argCount > fact.paramCount) {
-            return true
+            return fact.paramCount - 1
         }
         if (argCount == fact.paramCount && !lastIsList) {
-            return true
+            return fact.paramCount - 1
         }
     }
-    return false
+    return -1
+}
+
+// The type of the list a pack makes for the parameter at `at`, as a field's type is spelled:
+// what the callee takes - the pointee of a pointer parameter, the parameter's own type
+// otherwise. Empty when no declaration of the callee's name has that parameter.
+fun tskPackListType(facts: *SemFacts, callee: *AstXmlNode, at: Int): AstXmlNode {
+    if (facts == null) {
+        return xmlEmptyNode()
+    }
+    val named: *List<Int> = facts.functionsByName.getPtr(xmlAttr(callee, AstNodeAttributeKind.Name))
+    if (named == null) {
+        return xmlEmptyNode()
+    }
+    for (fi in named) {
+        val fact: *SemFnFact = *facts.functions[fi]
+        if (xmlIsEmpty(fact.decl) || !fact.packTarget) {
+            continue
+        }
+        val params: List<AstXmlNode> = xmlChildren(fact.decl, AstNodeKind.Param)
+        if (at >= params.size()) {
+            continue
+        }
+        val paramType: AstXmlNode = semResolveTypeAlias(xmlChildPtr(params[at], AstNodeKind.Type), *facts.types)
+        if (xmlKind(paramType) == AstNodeCategory.TypePointer) {
+            val inner: *AstXmlNode = xmlChildPtr(paramType, AstNodeKind.Inner)
+            if (!xmlIsEmpty(inner)) {
+                return semReRole(*inner, AstNodeKind.Type)
+            }
+        }
+        return semReRole(paramType, AstNodeKind.Type)
+    }
+    return xmlEmptyNode()
 }
 
 // The type a pointer parameter points at, as a field's type is spelled: `Str` for `Str*`. Empty
@@ -1075,19 +1110,52 @@ data class TskMachinery(
                 lastIsList = true
             }
         }
-        if (tskCallPacks(this.facts, calleeNode, argNodes.size(), lastIsList)) {
-            this.failAt(
-                call,
-                "suspend: a packed argument list is not supported for a call to a `suspend fun`; build the list first and pass it by pointer (`f(*xs)`)"
-            )
-            return
+        // A pack is one fresh list, and the callee reads it when *its* task runs: so the list
+        // is made in a field of the caller's, before the factory call, and handed on like any
+        // field's value (`factoryArgument`: the borrow for a pointer parameter, the callee's
+        // copy for a value one). The step's own storage would be a dead frame by then.
+        val packAt: Int = tskPackStart(this.facts, calleeNode, argNodes.size(), lastIsList)
+        var packName: Str = ""
+        if (packAt >= 0) {
+            val listType: AstXmlNode = tskPackListType(this.facts, calleeNode, packAt)
+            if (xmlIsEmpty(listType)) {
+                this.failAt(call, "suspend: internal: a packed argument list whose parameter has no type")
+                return
+            }
+            this.arguments++
+            packName = "_sm_arg" + this.arguments.toString()
+            this.addField(packName, listType)
+            val packed: List<AstXmlNode> = List<AstXmlNode>()
+            var packIndex: Int = 0
+            for (*arg in argNodes) {
+                if (packIndex >= packAt) {
+                    packed.append(this.expr(arg))
+                }
+                packIndex++
+            }
+            out.append(yldAssign(yldThisMember(this.member(packName)), tskCallNamed("listOf", *packed)))
         }
         var args: List<AstXmlNode> = List<AstXmlNode>()
         // `position` is the argument's; `at` above is the suspension's number, and the two must
         // not share a name: the resume branch and its label are numbered by `at`.
         var position: Int = 0
         for (*arg in argNodes) {
-            args.append(this.factoryArgument(arg, calleeNode, position, out))
+            if (packAt < 0 || position < packAt) {
+                args.append(this.factoryArgument(arg, calleeNode, position, out))
+            } else {
+                if (position == packAt) {
+                    // The packed elements went into the list; the list is the argument - a
+                    // field of this task, so it is not lowered again (a `this` member node is
+                    // the rewrite's own final shape): the field's address for a pointer
+                    // parameter, the field itself for a value one.
+                    val listPlace: AstXmlNode = yldThisMember(this.member(packName))
+                    if (yldArgumentAddressed(this.facts, calleeNode, position, false)) {
+                        args.append(yldDeref(listPlace))
+                    } else {
+                        args.append(listPlace)
+                    }
+                }
+            }
             if (!this.error.isEmpty()) {
                 return
             }

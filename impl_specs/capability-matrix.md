@@ -7363,3 +7363,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **198/198**, then **198/198 with the walk and the verifier on**. With it step 12's two
   wrong programs are the compiler's reports and its three right programs build; a pack to a
   `suspend fun` is the step's item left.
+
+- **A packed call to a `suspend fun` builds: the list is made in a field of the caller (step
+  12's seventh commit of the linear-form plan).** `totalOf(1, 2, 3)`, to a callee taking
+  `List<Int>`: the factory takes the callee's parameters, and the pack is one fresh list,
+  which the callee reads when *its* task runs - so it could not be a local of the caller's
+  step. It reached C++ as three arguments for one (`C2660`), then was the compiler's report.
+  *The reading:* the rewrite already hands a field's value to a factory (step 11), so a pack
+  needs only the list made in a field of the caller's task before the factory call.
+  *The rule* (`suspension`, `src/linear/Task.kt`): `this->_sm_arg<n> = listOf(elements...)`,
+  a statement shape the rewrite emits for every declared local - the elements lowered like
+  any argument, the list typed as the callee's own parameter - and the place handed on as
+  `factoryArgument` ends: the field's address for a pointer parameter, the field itself for
+  a value one. *A slip caught in the emitted C++:* the place was first passed through
+  `factoryArgument`'s front door, which lowers its argument once more - and a `this` member
+  node is the rewrite's final shape - so it came out `this->._sm_f6` (`C2059`). *Numbers:*
+  `stress/task-pack` replaces the diagnostic case (a pack of literals, of a local, inside a
+  suspending caller, to a callee that writes its list, and a list passed whole as the
+  control); the corpus **198**, no golden moved; the tree and the four task cases
+  byte-identical under both compilers; the amalgamation 117,421 lines. Verified:
+  `./build.bat --release`, `bun tools/stress.js` - **198/198**, then **198/198 with the walk
+  and the verifier on**. With it step 12 is in: its three right programs build, its two
+  wrong ones are the compiler's reports, its stale record is pinned.

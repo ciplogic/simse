@@ -469,9 +469,15 @@ case; then the socket leaves and the server.
   it was (`abc 5`; `6 3`). An argument that already is an address, or a handle, goes as
   written - `totalOf(*ys)` and `totalOf(p)` are as before (`stress/yield-for`).
 
-  **A pack is reported, not built.** `totalOf(1, 2, 3)`, to a callee taking `List<Int>` by
-  value, would be one fresh list in the caller, and a field would have to be made for it; the
-  call is the compiler's report, at the call (`stress/diagnostic-task-pack`; it was `C2660`).
+  **A pack is built in a field (step 12).** `totalOf(1, 2, 3)`, to a callee taking
+  `List<Int>`: one fresh list, which the callee reads when *its* task runs - so the task
+  rewrite makes it in a field of the caller's task, before the factory call (`suspension`:
+  `this->_sm_arg<n> = listOf(elements...)`, the elements lowered like any argument), and
+  hands it on as any field's value: the field's address for a pointer parameter, the field
+  itself for a value one. It was `C2660`, then the compiler's report. *Read in the emitted
+  C++:* `this->_sm_f9 = _sm_base13; _sm_base15 = simse_addressOf(this->_sm_f9);`
+  (`stress/task-pack`). Still refused by C++: the empty pack (`totalOf()`), which has no
+  element to type the list by.
 
   **A spawned task owns what it is handed (step 12).** `tasksSpawn(sizeOfTask(s))` spells
   the factory call itself, and it is no suspension of the rewrite's: it was refused by C++

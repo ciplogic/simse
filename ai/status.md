@@ -241,6 +241,12 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   itself has a twin taking the borrowed containers by value, each copied into a field the
   child owns, and C++ picks the twin for a call by value (`stress/task-spawn-copy`; a plain
   function enqueues on a compute queue and returns, so a borrow would read a dead frame).
+- A packed call to a `suspend fun` builds: `totalOf(1, 2, 3)` is one fresh list, made in a
+  field of the caller's task before the factory call and handed on as any field's value -
+  the field's address for a pointer parameter, the field itself for a value one
+  (`stress/task-pack`: a pack of literals, of a local, inside a suspending caller, to a
+  callee that writes its list). It was `C2660`, then the compiler's report; the empty pack
+  still is C++'s.
 - A machine in a `suspend fun` builds, and so does a generator over one declared after it. A
   task keeps a machine as a field by value, and the machine's class was written where its own
   function stands on the prototype pass: a task declared before the generator it held named a
@@ -283,9 +289,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   refusals the C++ compiler gives in the compiler's place - two wrong programs, and two right
   ones found on the way - a machine kept in a local of a `suspend fun` (closed, step 12's
   first two commits, with the linq call on it) and a container handed to a spawned task
-  (closed, its fourth), and the two wrong programs are the compiler's reports (the fifth and
-  the sixth) - then a pack to a `suspend fun`, the
-  finishing's loop, the static initializer, and `SpanOf`.
+  (closed, its fourth), the two wrong programs are the compiler's reports (the fifth and
+  the sixth), and the pack behind them builds (the seventh) - then the finishing's loop, the
+  static initializer, and `SpanOf`.
 - The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
   4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
   a body's first, the eight passes find one thing. A loop where a stage runs again only when
@@ -293,8 +299,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   16% faster; measured, not landed. Its cost is not the copying - a body's statement list
   costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
   of eight passes that find something in under 3% of bodies.
-- The single amalgamated translation unit is 3.85 MB of C++ (117,265 lines, measured
-  December 2026 after step 12's sixth commit; 117,149 after its fifth; 117,099 after its
+- The single amalgamated translation unit is 3.85 MB of C++ (117,421 lines, measured
+  December 2026 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its
+  fifth; 117,099 after its
   fourth; 3.82 MB and 116,736
   lines after its second,
   116,720 after its first, the struct order; 116,417 after step 11; 3.80 MB and 116,019 lines

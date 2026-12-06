@@ -4,15 +4,14 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 (6b was measured and not kept); step 8 is six parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
-level). What is left is ordered under "The order of work" (2026-12-05) - steps 12 to 14, then
-9. It began with the two miscompiles that were on record and not rejected, both closed by
+level). What is left is ordered under "The order of work" (2026-12-06) - steps 13 and 14,
+then 9. It began with the two miscompiles that were on record and not rejected, both closed by
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
 beside it; a task's returned view is refused at the `return`), with the right program that
-did not build, closed by step 11 (a container argument to a `suspend fun`), and with the next,
-step 12's first commits (a machine in a task: a struct goes after the structs its fields
-name by value; a linq call on one the task holds; a spawned child's container, a copy it
-owns) - and its two wrong programs, a member call on a machine that resolves to nothing and
-a `suspend fun` named as a value, are the compiler's reports. The typed IL
+did not build, closed by step 11 (a container argument to a `suspend fun`), and with step 12,
+seven commits: four right programs that did not build (a machine in a task, a linq call on
+one it holds, a spawned child's container, a pack), its two wrong programs - the compiler's
+reports - and a stale record pinned. The typed IL
 is done as a typing exercise - the compiler's own output has no untyped slot and no `auto` -
 and what the measurements show now is not a missing type but the shape around the types.
 This plan continues `typed-il.md`: its steps 1, 2 and 4 are in, and its steps 3 and 5 are
@@ -29,7 +28,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 198 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.85 MB, 117,265 lines (December 2026, after step 12's sixth commit; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.85 MB, 117,421 lines (December 2026, after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -228,25 +227,26 @@ refreshed in the sibling checkout whenever the emitted C++ moves. Where a step f
 default is one rule: non-breaking before breaking, measured before kept, report-only before
 enforced. Every default a step took is written under it.
 
-*What is left, in order (2026-12-05; each is its section below).* Steps 12, 13, 14, then
-9 - steps 10 and 11 are in:
+*What is left, in order (2026-12-06; each is its section below).* Steps 13, 14, then 9 -
+steps 10 to 12 are in:
 
-1. **12. The refusals that are the C++ compiler's.** Two wrong programs were refused by the
-   wrong compiler, with a report no reader could use, and both are the compiler's reports
-   now: a member call on a machine that resolves to nothing (the fifth commit), and a
-   `suspend fun` named as a value - which is what an indirect call that reaches a suspension
-   needs (the sixth). And, found on the way, three right
-   ones, all closed by the rule below: a machine kept in a local of a `suspend fun` (with the
-   linq call on it that the first commit showed), and a container handed to a *spawned* task
-   (a copy the child owns). With them, a pack to a `suspend fun`, which is the compiler's
-   report today and wants a list kept in a field - and, found by the last of them and left
-   with its cause unread, a plain `main` that awaits a task which spawns and then drains.
-2. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
+1. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
    commit is measured already (16% off the largest stage). After the holes, because a wrong
    answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
    cheapest to read beside one that does not.
-3. **14. The static initializer goes through the IL.** Step 8's last part.
-4. **9. `SpanOf`, and the proofs on the form.**
+2. **14. The static initializer goes through the IL.** Step 8's last part.
+3. **9. `SpanOf`, and the proofs on the form.**
+
+*Step 12 is in, seven commits (2026-12-05 and 06), in the order's rule:* a machine in a task
+(and a generator over a later one) - a struct goes after the structs its fields name by
+value; the linq call on a machine the task holds; the stale record pinned; a container
+handed to a spawned task - a copy the child owns; a member call on a machine that resolves
+to nothing - the compiler's report; a `suspend fun` named as a value - the compiler's
+report; a pack to a `suspend fun` - the list made in a field of the caller. *Found on the
+way and left open, by the same rule:* a plain `main` that awaits a task which spawns and
+then drains, which never returns (a task-runtime question, its cause unread); the empty
+pack; a lambda kept across a suspension, refused readably; a view *inside* what a task
+returns.
 
 The rule for the order is: a wrong answer; then a right program that does not build; then a
 wrong program the wrong compiler refuses; then the compile's own time; then the structure.
@@ -1192,7 +1192,7 @@ fallback - a cost, pinned by no bench, and the reason the borrow is repaired bef
 dropped. *Both met:* the corpus says nothing here, so the emitted C++ was read instead - and
 the borrow is what landed, the copy only where no field holds the value yet.
 
-### 12. The refusals that are the C++ compiler's (S; two commits and a stale record)
+### 12. The refusals that are the C++ compiler's (S in the plan; seven commits)
 
 Two wrong programs are refused by the wrong compiler, and one entry on record is no longer
 true.
@@ -1417,6 +1417,27 @@ caller's drain - recorded on the field page, after the two reports.
 was `C2660`: a right program with a readable refusal, which wants the fresh list made in a
 field of the caller (`stress/diagnostic-task-pack` pins the report; the record is under step
 11).
+
+*Done (2026-12-06), step 12's seventh commit.* *The reading:* the rewrite already hands a
+*field's* value to a factory (`factoryArgument`, step 11 - the borrow for a pointer
+parameter, the callee's copy for a value one), so a pack needs only the list made in a field
+of the caller's before the factory call: `this->_sm_arg<n> = listOf(elements...)`, a
+statement shape the rewrite emits for every declared local. The elements are lowered like
+any argument (a name is the field it became); the list's type is the callee's own parameter
+(the pointee of a pointer one). One slip caught in the emitted C++ before it landed: the
+list's place was first handed to `factoryArgument`, which lowers its argument once more -
+and a `this` member node is the rewrite's final shape, so it came out `this->._sm_f6`
+(`C2059`). The place is used as `factoryArgument` ends now, not through its front door.
+*Pinned:* `stress/task-pack` replaces the diagnostic case - a pack of literals, one of a
+declared local and expressions, one inside a suspending caller, one to a callee that writes
+its list, and a list passed whole as the control: `6`, `9`, `9`, `9`, `18`, from the source;
+on the previous compiler, the report. *Read in the emitted C++:*
+`this->_sm_f9 = _sm_base13; _sm_base15 = simse_addressOf(this->_sm_f9);` - the field's
+address, never the step's local. *Not done:* the empty pack (`totalOf()`), which has no
+element to type the list by, and is `C2660` as before. *Numbers:* the corpus **198** (one
+case replaced), no golden moved; the tree and the four task cases byte-identical under both
+compilers (117,421 lines). *Verified:* `./build.bat --release`; `bun tools/stress.js` -
+198/198; the corpus again with `--for-walk --verify-il` - 198/198.
 
 *Accept, as met (2026-12-06):* the two wrong programs are refused by the compiler, with the
 reports above, each
