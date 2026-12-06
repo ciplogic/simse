@@ -401,7 +401,16 @@ hoisted like a `return`'s (`ExpressionLowering.kt`'s `StmtYield` case).
     and is a field, and so are the iterable it points into and anything of it live across the
     yield ("The slots that become fields"). The report above is what is left - a `for` whose
     iterator has no type;
-  - a receiver written as a `this:` parameter (a `this` cannot be a field).
+  - a receiver written as a `this:` parameter (a `this` cannot be a field);
+  - a member call on a machine that resolves to nothing and is not the machine's own
+    surface: `flags(xs).toList()` with `flags` a `..Bool` machine, or `m.toList()` on the
+    machine of a generator that yields by value - *no member `toList` on a machine that
+    yields `Bool`*, at the call (`stress/diagnostic-machine-member`, `-local`). The surface
+    is a stamp now (`IlCallSurface.MachineStep`: `advance`, `tryAdvance`, by name in
+    `ilCallSurface`), and the emitter's arm requires it; it used to spell *any* name on a
+    machine receiver as the surface - `ys = advance(&_sm_expr2);` - for C++ to refuse. The
+    count came first: over the tree and the corpus, in both configurations, those two names
+    and no others reached the arm.
 - Known, and left to the C++ compiler for now - each a rejected program, not a wrong one:
   - a boxed machine cannot be stepped ("What the caller gets").
 - A machine's struct goes after the machines its fields hold by value ("The slots that become

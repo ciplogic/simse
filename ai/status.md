@@ -254,6 +254,14 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`m.toList()`) attached the receiver slot's type - the field's *address*, `M*` - as the
   call's `_SmIter` argument, where the template takes the class (`C2664`);
   `attachMachineCallArgs` reads through the pointer now, as `ilCallNode` does for the argument.
+- A member call on a machine that resolves to nothing is the compiler's report, at the call:
+  *no member `toList` on a machine that yields `Bool`*. The emitter's arm for a machine
+  receiver whose callee resolves to nothing was the generated surface's, and it never looked
+  at the name - any member call on a machine was spelled `advance(&m)` or `tryAdvance(&m,
+  ...)`, for C++ to refuse. The count came first: over the tree and the corpus, in both
+  configurations, `advance` and `tryAdvance` and no other name reach the arm; so the surface
+  is a stamp now (`IlCallSurface.MachineStep`, by name in `ilCallSurface`), the arm requires
+  it, and what has none is refused (`stress/diagnostic-machine-member`, `-local`).
 - What is left of the plan is ordered (`impl_specs/linear-form-plan.md`, "The order of work",
   2026-12-05), and it began with two miscompiles that were on record and not rejected; both
   are closed, step 10's two commits, and the right program that did not build after them,
@@ -268,8 +276,8 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   refusals the C++ compiler gives in the compiler's place - two wrong programs, and two right
   ones found on the way - a machine kept in a local of a `suspend fun` (closed, step 12's
   first two commits, with the linq call on it) and a container handed to a spawned task
-  (closed, its fourth) - then the two reports, a pack to a `suspend fun`, the finishing's
-  loop, the static initializer, and `SpanOf`.
+  (closed, its fourth) - then the indirect call's report, a pack to a `suspend fun`, the
+  finishing's loop, the static initializer, and `SpanOf`.
 - The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
   4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
   a body's first, the eight passes find one thing. A loop where a stage runs again only when
@@ -277,8 +285,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   16% faster; measured, not landed. Its cost is not the copying - a body's statement list
   costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
   of eight passes that find something in under 3% of bodies.
-- The single amalgamated translation unit is 3.84 MB of C++ (117,099 lines, measured
-  December 2026 after step 12's fourth commit; 3.82 MB and 116,736 lines after its second,
+- The single amalgamated translation unit is 3.84 MB of C++ (117,149 lines, measured
+  December 2026 after step 12's fifth commit; 117,099 after its fourth; 3.82 MB and 116,736
+  lines after its second,
   116,720 after its first, the struct order; 116,417 after step 11; 3.80 MB and 116,019 lines
   after step 10's two commits, 1,072 of
   them the returned view's walk; 3.77 MB and 114,947 lines after its first; 3.75 MB and

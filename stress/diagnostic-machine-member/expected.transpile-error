@@ -1,0 +1,1 @@
+main.kt:17:5: error: unsupported: no member 'toList' on a machine that yields `Bool` (a machine's own members are 'advance' and 'tryAdvance'; the linq methods take one that yields through a pointer, '..*T')

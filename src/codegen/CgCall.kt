@@ -603,6 +603,23 @@ fun Emitter.call(e: *AstXmlNode, expected: *AstXmlNode): Str {
                 // `&` spells the raw address the wrapper writes through - a `Ref<T>` box
                 // would allocate on every call.
                 if (xmlKind(receiver) == AstNodeCategory.TypeYield && declared < 0) {
+                    // The generated surface, by the stamp (`ilCallSurface`: `advance` is the
+                    // step, `tryAdvance` the one-method contract) - and nothing else is. A
+                    // member call on a machine that resolves to nothing and is none of those
+                    // used to be spelled as the surface whatever its name, for C++ to refuse.
+                    if (surface != IlCallSurface.MachineStep) {
+                        var machineText: Str = ""
+                        val elementDiag: *AstXmlNode = xmlChildPtr(*receiver, AstNodeKind.Inner)
+                        if (!xmlIsEmpty(elementDiag)) {
+                            val elementTextDiag: Str = this.type(elementDiag)
+                            machineText = " that yields `" + elementTextDiag + "`"
+                        }
+                        this.fail(
+                            e,
+                            `unsupported: no member '@calleeText' on a machine@machineText (a machine's own members are 'advance' and 'tryAdvance'; the linq methods take one that yields through a pointer, '..*T')`
+                        )
+                        return ""
+                    }
                     var recvText: Str = ""
                     if (xmlKind(receiverExpr) == AstNodeCategory.ExprDeref) {
                         val operand: *AstXmlNode = xmlChildPtr(receiverExpr, AstNodeKind.Operand)

@@ -26,6 +26,14 @@ fun ilCallSurface(
     if (receiverIsMachine && calleeName == "iterValues") {
         return IlCallSurface.MachineIdentity
     }
+    // The machine's generated surface (`impl_specs/yield.md`): `advance` is the step,
+    // `tryAdvance` the one-method contract, both written beside the machine's class - no
+    // declaration answers them. By name, and by nothing else: a member call on a machine
+    // that resolved to nothing used to be spelled as this surface whatever its name was, for
+    // C++ to refuse (`toList` on a machine that yields by value).
+    if (receiverIsMachine && (calleeName == "advance" || calleeName == "tryAdvance")) {
+        return IlCallSurface.MachineStep
+    }
     // Enum conversions: `x.toInt()` and `Enum.fromInt(v)`.
     if (ilEnumToInt(calleeName, receiverIsEnum)) {
         return IlCallSurface.EnumToInt

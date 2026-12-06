@@ -7324,3 +7324,22 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   corpus **195**, no golden moved; the tree byte-identical under both compilers; the
   amalgamation 117,099 lines. Verified: `./build.bat --release`, `bun tools/stress.js` -
   **195/195**, then **195/195 with the walk and the verifier on**.
+
+- **A member call on a machine that resolves to nothing is the compiler's report (step 12's
+  fifth commit of the linear-form plan).** `flags(xs).toList()`, with `flags` a `..Bool`
+  machine: `toList` is declared on `Yieldable<*T>` alone, so on this receiver it resolves to
+  nothing - and the emitter's arm for a machine receiver whose callee resolves to nothing was
+  the generated surface, and never looked at the name. Any member call on a machine was
+  spelled `advance(&m)` or `tryAdvance(&m, ...)`, for C++ to refuse (`C2679`; `T=Bool` and
+  `C2672` for the same shape from a program's own generator). *The first move was the count:*
+  a print in the arm, over the tree and the whole corpus in both configurations - `advance`
+  with no argument, seven times; `tryAdvance` with one, 1,044 times and 464 with the walk;
+  and no other name. *The rule:* `MachineStep` joins `IlCallSurface`, decided in
+  `ilCallSurface` by name (`advance`, `tryAdvance`) and by the receiver being a machine, for
+  a call built from the IL and for one spelled from syntax alike; the arm requires the stamp,
+  and what has none is refused at the call - *no member `toList` on a machine that yields
+  `Bool` (a machine's own members are `advance` and `tryAdvance`; the linq methods take one
+  that yields through a pointer, `..*T`)*. *Numbers:* `stress/diagnostic-machine-member` and
+  `-local` new; the corpus **197**, no golden moved; the tree byte-identical under both
+  compilers; the amalgamation 117,149 lines. Verified: `./build.bat --release`, `bun
+  tools/stress.js` - **197/197**, then **197/197 with the walk and the verifier on**.

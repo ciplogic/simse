@@ -35,6 +35,7 @@ enum class IlMethodKind {
 enum class IlCallSurface {
     Declared,
     MachineIdentity,
+    MachineStep,
     EnumToInt,
     EnumFromInt,
     ArmBuilder

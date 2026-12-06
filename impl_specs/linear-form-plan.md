@@ -26,9 +26,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 195 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 197 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.84 MB, 117,099 lines (December 2026, after step 12's fourth commit; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.84 MB, 117,149 lines (December 2026, after step 12's fifth commit; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -230,9 +230,11 @@ enforced. Every default a step took is written under it.
 *What is left, in order (2026-12-05; each is its section below).* Steps 12, 13, 14, then
 9 - steps 10 and 11 are in:
 
-1. **12. The refusals that are the C++ compiler's.** Two wrong programs are refused by the
-   wrong compiler, with a report no reader can use - and, found on the way, three right ones,
-   all closed now by the rule below: a machine kept in a local of a `suspend fun` (with the
+1. **12. The refusals that are the C++ compiler's.** Two wrong programs were refused by the
+   wrong compiler, with a report no reader could use: the first, a member call on a machine
+   that resolves to nothing, is the compiler's report now (the fifth commit); the second, an
+   indirect call that could reach a suspension, is next. And, found on the way, three right
+   ones, all closed by the rule below: a machine kept in a local of a `suspend fun` (with the
    linq call on it that the first commit showed), and a container handed to a *spawned* task
    (a copy the child owns). With them, a pack to a `suspend fun`, which is the compiler's
    report today and wants a list kept in a field - and, found by the last of them and left
@@ -1216,6 +1218,29 @@ callee is none of those, and resolves to nothing, is reported - *no member `toLi
 `..Bool` machine*. That is the "a machine's step" of step 8's "Sized" list, and the spellings
 still resolved by name are counted again with it.
 
+*The first move, the count (2026-12-06)* - a print in the arm, over the tree and the whole
+corpus, in both configurations (`build/probe12/count12d.mjs`, throwaway): two names reach
+it, and no others. `advance` with no argument, seven times; `tryAdvance` with one, 1,044
+times and 464 with the walk - the surface the `for` lowering writes. So the arm is the
+generated surface's and nothing else's, as the default supposed, and a member call on a
+machine that resolves to anything *else* is a program no reader was ever told about: the
+shape found the day before - `early(xs).toList()` with `early` a `..Int` generator, `T=Bool`
+in what C++ deduces - is one, on `main`'s compiler too.
+
+*Landed (2026-12-06), step 12's fifth commit.* `MachineStep` joins `IlCallSurface`, decided
+in `ilCallSurface` by name and by the receiver being a machine - `advance`, `tryAdvance` -
+for a call built from the IL and for one spelled from syntax alike, since the emitter asks
+the one rule for both. The arm requires the stamp, and what has none is the compiler's
+report at the call: *no member `toList` on a machine that yields `Bool` (a machine's own
+members are `advance` and `tryAdvance`; the linq methods take one that yields through a
+pointer, `..*T`)*. *Pinned:* `stress/diagnostic-machine-member` (the chained shape,
+`flags(xs).toList()`, the plan's own) and `stress/diagnostic-machine-member-local` (the
+generator's machine in a declared local); both reached C++ before (`C2679` by the record
+above, `C2672` by the probe).
+*Numbers:* the corpus **197**; no golden moved; the tree byte-identical under both
+compilers (117,149 lines). *Verified:* `./build.bat --release`; `bun tools/stress.js` -
+197/197; the corpus again with `--for-walk --verify-il` - 197/197.
+
 **An indirect call that could reach a suspension.** `applyIndirect(leaf, 7)`, with `fun
 applyIndirect(f: () -> Int, n: Int)` and a `suspend fun leaf()`: the call has no name for the
 coloring to reach (`impl_specs/async.md`: "the graph is name-level"), which is why that page
@@ -1378,7 +1403,8 @@ field of the caller (`stress/diagnostic-task-pack` pins the report; the record i
 11).
 
 *Accept:* the two wrong programs are refused by the compiler, with the reports above, each
-pinned by a diagnostic case; the three right ones build and answer what their sources say
+pinned by a diagnostic case (the first is: `stress/diagnostic-machine-member` and
+`-local`); the three right ones build and answer what their sources say
 (all three do: `stress/task-machine`, `stress/task-spawn-copy`); `stress/linq`,
 `stress/machines` and every task case
 unchanged; the 42 goldens byte-identical, and no struct of the tree moved.
