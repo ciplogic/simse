@@ -41,9 +41,11 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
 - **`object` declarations** (file-level statics are done; `specs/statics.md`,
   `impl_specs/statics.md`). This is what the RTL needs to move per-type statics out of C++.
 - **Async task machinery's edges**: a `suspend fun` is lowered to a task and runs on the loop
-  (`stress/suspend`, `stress/tasks`); not yet: a container argument by value (it is handed to
-  the factory by value where the factory declares a pointer - take it by pointer), a
-  suspension in a condition, an extension receiver and a `this` parameter
+  (`stress/suspend`, `stress/tasks`). A container argument by value and a suspension in a
+  condition build now (`stress/task-argument`, `stress/task-condition`; the second was listed
+  here after it started working, and the page said so too). Not yet: an extension receiver and
+  a `this` parameter, a container handed to a *spawned* task by value (the child is
+  parentless), a body that both yields and suspends
   (`impl_specs/async.md`, "Known restrictions").
 - **`Dictionary` iteration** (a `for` over `d.keys()` works today); `for` is over
   `List`/`Array`/`Span`/machines/ranges today.

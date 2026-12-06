@@ -524,10 +524,11 @@ case; then the socket leaves and the server.
   and a `List<Int>` read from a declared local, a call's result, a suspending caller's own
   field, a static, and after an await of the callee's own; the two writing callees; the
   literal to a writing callee; and the fold's shape in a plain function.
-- **A suspension in a condition** (`while (i + one() <= n)`, `if (one() + i > 2)`) is
-  rejected, with a report that points into the prelude instead of the condition
-  (`src/rtl:199:31: unsupported type 'T'`). Workaround: bind the call to a local first
-  (`val o: Int = one()`).
+- **A suspension in a condition** is not a restriction any more: `while (i + one() <= n)`,
+  `if (one() + i > 2)` build and answer what the source says (`stress/task-condition`: 21
+  for `total(6)`, and the third element for `firstBig`). It was rejected, with a report that
+  pointed into the prelude instead of the condition (`src/rtl:199:31: unsupported type 'T'`),
+  and the page still said so on 2026-12-05; the case pins what the compiler does.
 - **A `suspend fun` that returns a view of its own storage** is refused, and was a miscompile:
   `return spanOf(listOf(n, n + 1))`, or a span of any of the task's locals, is not a wrong
   slot. The caller copies the result out of the task and then releases the task

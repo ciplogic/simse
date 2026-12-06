@@ -25,7 +25,7 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 193 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 194 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
 | the compiler's own C++ | **0** `auto`; 3.82 MB, 116,736 lines (December 2026, after step 12's first two commits; 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies. Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
@@ -1230,7 +1230,11 @@ program that runs today would be a step 1b, and wants its release note.
 one() <= n)` is rejected with a report pointing into the prelude. On the tree's compiler the
 program builds and answers `15` for `total(6)` (2026-12-05). *Default:* pin it, as
 `stress/task-condition` with the expectation from the source, and correct the page - with
-whichever of the two commits lands first.
+whichever of the two commits lands first. *Done (2026-12-05), a small commit of its own, after
+the first two:* `stress/task-condition` - a suspension in a `while`'s condition and in an
+`if`'s - answers `total: 21` (i from 0, the sum of 1 to 6; the probe's 15 was another body)
+and `firstBig: 7`, from the source; the page and the field page's row are corrected. No
+compiler change, so no golden and not the bootstrap moved.
 
 **A machine in a task - found by step 10's probes (2026-12-05), and first of the three by the
 order's rule: a right program that does not build.** `val m = text.splitIter('\n')` in a
