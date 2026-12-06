@@ -7299,3 +7299,28 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   byte-identical under both compilers; the amalgamation 116,736 lines. Verified:
   `./build.bat --release`, `bun tools/stress.js` - **193/193**, then **193/193 with the walk
   and the verifier on**.
+
+- **A container handed to a spawned task is a copy the child owns (step 12's fourth commit of
+  the linear-form plan).** `tasksSpawn(sizeOfTask(s))`, with `suspend fun sizeOf(text: Str)`,
+  was refused by C++ (`C2664`): the factory takes the borrow rule's pointer, and the source
+  passes a value. That was the sound side - a spawned child is parentless, so nothing keeps
+  the spawner alive for it - but the copy had no way in. *The first move was the count:* ten
+  source-level factory calls in six files, every one a scalar or a pointer the program wrote
+  itself; none a container by value, no emission golden with a task struct, none in the tree.
+  *The rule* (`Emitter.emitTaskTwin`, `src/codegen/CgTask.kt`): a factory the program spells
+  itself - `collectProgramNames` has the name before any rewrite does - gets a twin overload
+  taking the borrowed containers by value (pointers to `Str`, `List`, `Array`, `Dictionary`;
+  never a view, whose copy still looks into the original's). Each is copied into a field the
+  task owns (`_sm_own<n>`), the borrowed field is pointed at the copy, and C++ picks the
+  overload by the argument: by value the twin, by address the original, which is the
+  programmer's own pointer. An awaited call never spells the factory and is emitted as it
+  always was - the corpus's five task cases byte for byte. *Read in the emitted C++*, since
+  the risk was a repair that builds and reads a dead frame: the struct's two owned fields
+  beside the borrowed pointers, the twin's `task->_sm_own0 = text;` and
+  `task->_sm_f0 = simse_addressOf(task->_sm_own0);`. *Found on the way, cause unread:* a
+  *plain* `main` that awaits a task which spawns a child and then calls `tasksDrain()` never
+  returns, before this change and with a scalar; a suspending `main` runs it. *Numbers:*
+  `stress/task-spawn-copy` new (a plain function enqueues and returns; `child: alpha 6`); the
+  corpus **195**, no golden moved; the tree byte-identical under both compilers; the
+  amalgamation 117,099 lines. Verified: `./build.bat --release`, `bun tools/stress.js` -
+  **195/195**, then **195/195 with the walk and the verifier on**.

@@ -408,7 +408,14 @@ data class Emitter(
     var machineClasses: Dictionary<Str, Bool>,
     var structAt: Int,
     var structWaiting: Bool,
-    var structsFinal: Bool
+    var structsFinal: Bool,
+
+// The suspending functions whose factory the program spells itself (`tasksSpawn(sizeOfTask(s))`:
+// `collectProgramNames` has the name before any rewrite does), by name. Such a factory has a
+// twin that takes the borrowed containers by value, for a spawned child - which is parentless,
+// so what it reads has to be its own (`emitTaskTwin`). An awaited call never spells the
+// factory, and is emitted as it always was.
+    var taskTwins: Dictionary<Str, Bool>
 ) {
 }
 
@@ -477,7 +484,8 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         Dictionary<Str, Bool>(),
         0,
         false,
-        false
+        false,
+        Dictionary<Str, Bool>()
     )
 }
 

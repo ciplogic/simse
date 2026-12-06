@@ -103,6 +103,12 @@ fun Emitter.addTaskHelpers(fn: *CgFn): Unit {
     val taskFile: Str = fn.file
     val taskPackage: Str = fn.packageName
     val decl: *AstXmlNode = *fn.decl
+    // The program spells this factory itself (`tasksSpawn(sizeOfTask(s))`): what it hands a
+    // spawned child by value is copied into the task (`emitTaskTwin`). Reachability ran before
+    // this (`collectProgramNames`), so the name is the program's own - no rewrite spells it yet.
+    if (this.referencedNames.has(taskName + "Task")) {
+        this.taskTwins.insert(taskName, true)
+    }
     var factory: AstXmlNode = AstXmlNode(
         AstNodeKind.Function, AstNodeCategory.Function, List<AstNodeAttribute>(), Array<AstXmlNode>()
     )
@@ -186,9 +192,24 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
                 return
             }
         }
+        // The copies a spawned child owns (`emitTaskTwin`), and the twin's declaration beside
+        // the struct that holds them.
+        val copies: List<CgTaskCopy> = this.taskTwinCopies(fn, decl, *task)
+        for (copy in copies) {
+            val ownedText: Str = copy.typeText
+            val ownedNameText: Str = copy.owned
+            this.line(1, `@ownedText @ownedNameText{};`)
+        }
         this.line(1, "void run() override;")
         this.line(0, "};")
         this.line(0, "")
+        if (copies.size() > 0) {
+            val twinParams: List<Str> = this.taskTwinParams(decl, *copies)
+            val factoryText: Str = this.asyncFactory(fn)
+            val cgJoinText: Str = cgJoin(twinParams, ", ")
+            this.line(0, `RawPtr @factoryText(@cgJoinText);`)
+            this.line(0, "")
+        }
         return
     }
     this.registerTaskType(className, *task)
@@ -355,6 +376,111 @@ fun Emitter.emitTaskFactory(fn: *CgFn, decl: *AstXmlNode, className: *Str, task:
         val name: Str = xmlAttr(param, AstNodeAttributeKind.Name)
         val memberOfText: Str = task.memberOf(name)
         this.line(1, `task->@memberOfText = @name;`)
+    }
+    this.line(1, "return (RawPtr) task;")
+    this.line(0, "}")
+    this.emitTaskTwin(fn, decl, className, *task)
+}
+
+// A borrowed container the factory's twin takes by value: the parameter's name, the task
+// member its address is read through, the member the copy lives in, and the copy's C++ type.
+data class CgTaskCopy(
+    var name: Str,
+    var member: Str,
+    var owned: Str,
+    var typeText: Str
+)
+
+// Whether a type is a container that owns its storage - `Str`, `List`, `Array`, `Dictionary` -
+// so a copy of it is storage of its own. A view is not: a copy of a `Span` still looks into
+// the original's.
+fun cgOwningContainer(typeNode: *AstXmlNode): Bool {
+    val outer: Str = semOuterTypeName(typeNode)
+    return outer == "Str" || outer == "List" || outer == "Array" || outer == "Dictionary"
+}
+
+// The copy of parameter `name` among `copies`, or null.
+fun cgCopyOf(copies: *List<CgTaskCopy>, name: Str): *CgTaskCopy {
+    for (*copy in copies) {
+        if (copy.name == name) {
+            return copy
+        }
+    }
+    return null
+}
+
+// The containers the factory's twin takes by value: the callee's parameters that are pointers
+// to a container owning its storage (what the borrow rule makes of one the body only reads),
+// for a factory the program spells itself. Nothing for any other factory - an awaited call
+// passes an address, and is emitted as it always was.
+fun Emitter.taskTwinCopies(fn: *CgFn, decl: *AstXmlNode, task: *TskTask): List<CgTaskCopy> {
+    var copies: List<CgTaskCopy> = List<CgTaskCopy>()
+    if (!this.taskTwins.has(fn.name)) {
+        return copies
+    }
+    for (*param in xmlChildren(decl, AstNodeKind.Param)) {
+        val typeNode: *AstXmlNode = xmlChildPtr(param, AstNodeKind.Type)
+        if (xmlIsEmpty(typeNode) || xmlKind(typeNode) != AstNodeCategory.TypePointer) {
+            continue
+        }
+        val pointee: *AstXmlNode = xmlChildPtr(typeNode, AstNodeKind.Inner)
+        if (xmlIsEmpty(pointee) || !cgOwningContainer(pointee)) {
+            continue
+        }
+        val name: Str = xmlAttr(param, AstNodeAttributeKind.Name)
+        val typeText: Str = this.type(pointee)
+        copies.append(CgTaskCopy(name, task.memberOf(name), "_sm_own" + copies.size().toString(), typeText))
+    }
+    return copies
+}
+
+// The twin's parameters: the callee's, with each copied container by value.
+fun Emitter.taskTwinParams(decl: *AstXmlNode, copies: List<CgTaskCopy>): List<Str> {
+    var params: List<Str> = List<Str>()
+    for (*param in xmlChildren(decl, AstNodeKind.Param)) {
+        val name: Str = xmlAttr(param, AstNodeAttributeKind.Name)
+        val copy: *CgTaskCopy = cgCopyOf(*copies, name)
+        if (copy != null) {
+            val copyTypeText: Str = copy.typeText
+            params.append(`@copyTypeText @name`)
+        } else {
+            val typeText: Str = this.type(xmlChildPtr(param, AstNodeKind.Type))
+            params.append(`@typeText @name`)
+        }
+    }
+    return params
+}
+
+// The factory's twin, for a child the program spawns itself (`tasksSpawn(sizeOfTask(s))`): the
+// borrowed containers by value, each copied into a field the task owns, and the borrowed field
+// pointed at the copy. A spawned child is parentless - nothing keeps the spawner alive for it -
+// so what it reads has to be its own. A call by address (`sizeOfTask(*s)`) still reaches the
+// factory above: the pointer is the programmer's. C++ picks the overload by the argument.
+fun Emitter.emitTaskTwin(
+    fn: *CgFn, decl: *AstXmlNode, className: *Str, task: *TskTask
+): Unit {
+    val copies: List<CgTaskCopy> = this.taskTwinCopies(fn, decl, task)
+    if (copies.size() == 0) {
+        return
+    }
+    val params: List<Str> = this.taskTwinParams(decl, *copies)
+    val factoryText: Str = this.asyncFactory(fn)
+    val cgJoinText: Str = cgJoin(params, ", ")
+    this.line(0, `RawPtr @factoryText(@cgJoinText) {`)
+    this.line(1, `@className* task = new @className();`)
+    this.line(1, "task->loop = &simse_tasks::taskLoop();")
+    for (*param in xmlChildren(decl, AstNodeKind.Param)) {
+        val name: Str = xmlAttr(param, AstNodeAttributeKind.Name)
+        val copy: *CgTaskCopy = cgCopyOf(*copies, name)
+        if (copy != null) {
+            val ownedText: Str = copy.owned
+            val memberText: Str = copy.member
+            this.line(1, `task->@ownedText = @name;`)
+            this.line(1, `task->@memberText = simse_addressOf(task->@ownedText);`)
+        } else {
+            val memberOfText: Str = task.memberOf(name)
+            this.line(1, `task->@memberOfText = @name;`)
+        }
     }
     this.line(1, "return (RawPtr) task;")
     this.line(0, "}")

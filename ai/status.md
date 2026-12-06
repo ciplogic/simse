@@ -44,8 +44,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`stress/suspend`, `stress/tasks`). A container argument by value and a suspension in a
   condition build now (`stress/task-argument`, `stress/task-condition`; the second was listed
   here after it started working, and the page said so too). Not yet: an extension receiver and
-  a `this` parameter, a container handed to a *spawned* task by value (the child is
-  parentless), a body that both yields and suspends
+  a `this` parameter, a body that both yields and suspends, and - found on 2026-12-05, with
+  the cause not read - a *plain* `main` that awaits a task which spawns a child and then
+  calls `tasksDrain()`, which never returns (a suspending `main` runs it)
   (`impl_specs/async.md`, "Known restrictions").
 - **`Dictionary` iteration** (a `for` over `d.keys()` works today); `for` is over
   `List`/`Array`/`Span`/machines/ranges today.
@@ -236,8 +237,10 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   frame, and the emitted C++ was read for it (`impl_specs/async.md`). A callee that writes its
   parameter still gets a copy. The constant-parameter fold declines a parameter the body writes
   now, which is what let a literal reach a writing callee (it was `cannot assign to val`).
-  Deliberately not borrowed: a container handed to a *spawned* task, whose child is parentless
-  (`stress/task-argument`; `stress/diagnostic-task-pack`).
+  A container handed to a *spawned* task is a copy now too: a factory the program spells
+  itself has a twin taking the borrowed containers by value, each copied into a field the
+  child owns, and C++ picks the twin for a call by value (`stress/task-spawn-copy`; a plain
+  function enqueues on a compute queue and returns, so a borrow would read a dead frame).
 - A machine in a `suspend fun` builds, and so does a generator over one declared after it. A
   task keeps a machine as a field by value, and the machine's class was written where its own
   function stands on the prototype pass: a task declared before the generator it held named a
@@ -263,9 +266,10 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   the plain shape and breaks the loop's. The binding that landed is of the literal's
   argument, made where its statement is, and the loop is right under it. What is left: the
   refusals the C++ compiler gives in the compiler's place - two wrong programs, and two right
-  ones found on the way, a machine kept in a local of a `suspend fun` (closed, step 12's first
-  two commits, with the linq call on it) and a container handed to a spawned task - then the
-  finishing's loop, the static initializer, and `SpanOf`.
+  ones found on the way - a machine kept in a local of a `suspend fun` (closed, step 12's
+  first two commits, with the linq call on it) and a container handed to a spawned task
+  (closed, its fourth) - then the two reports, a pack to a `suspend fun`, the finishing's
+  loop, the static initializer, and `SpanOf`.
 - The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
   4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
   a body's first, the eight passes find one thing. A loop where a stage runs again only when
@@ -273,10 +277,10 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   16% faster; measured, not landed. Its cost is not the copying - a body's statement list
   costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
   of eight passes that find something in under 3% of bodies.
-- The single amalgamated translation unit is 3.82 MB of C++ (116,736 lines, measured
-  December 2026 after step 12's first two commits; 116,720 after its first, the struct order;
-  3.82 MB and 116,417 lines
-  after step 11; 3.80 MB and 116,019 lines after step 10's two commits, 1,072 of
+- The single amalgamated translation unit is 3.84 MB of C++ (117,099 lines, measured
+  December 2026 after step 12's fourth commit; 3.82 MB and 116,736 lines after its second,
+  116,720 after its first, the struct order; 116,417 after step 11; 3.80 MB and 116,019 lines
+  after step 10's two commits, 1,072 of
   them the returned view's walk; 3.77 MB and 114,947 lines after its first; 3.75 MB and
   114,233 lines before either, after
   step 8's sixth part, the signature-token table, the structural check's lazy spelling, the

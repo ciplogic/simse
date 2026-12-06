@@ -471,12 +471,26 @@ case; then the socket leaves and the server.
   value, would be one fresh list in the caller, and a field would have to be made for it; the
   call is the compiler's report, at the call (`stress/diagnostic-task-pack`; it was `C2660`).
 
-  **A spawned task is not borrowed.** `tasksSpawn(sizeOfTask(s))` spells the factory call
-  itself, and it is no suspension of the rewrite's: it is still refused, by C++ (`C2664`).
-  That is the sound side. `tasksSpawn` hands the loop "a fresh, parentless task"
-  (`src/rtl/tasks.kt`), so nothing keeps the spawner alive for it, and a container it reads
-  has to be a copy. Until the factory can take a copy for a spawned child, declare the
-  parameter a pointer and pass storage that outlives the spawner.
+  **A spawned task owns what it is handed (step 12).** `tasksSpawn(sizeOfTask(s))` spells
+  the factory call itself, and it is no suspension of the rewrite's: it was refused by C++
+  (`C2664`), and that was the sound side - `tasksSpawn` hands the loop "a fresh, parentless
+  task" (`src/rtl/tasks.kt`), so nothing keeps the spawner alive for it, and a container it
+  reads has to be a copy. Now a factory the program spells itself has a twin
+  (`Emitter.emitTaskTwin`, `src/codegen/CgTask.kt`): the same name, taking the borrowed
+  containers by value - the parameters that are pointers to a container owning its storage
+  (`Str`, `List`, `Array`, `Dictionary`), never a view, whose copy still looks into the
+  original's. Each is copied into a field the task owns (`_sm_own<n>`), and the borrowed
+  field is pointed at the copy. C++ picks the twin for a call by value and the original for
+  a call by address, which is the programmer's own pointer. The twin is written only for a
+  factory the program spells itself (`collectProgramNames` has the callee's name before any
+  rewrite runs): an awaited call never spells it, and is emitted as it always was - the
+  corpus's task cases byte for byte. *Pinned:* `stress/task-spawn-copy` - a plain function
+  enqueues a child with a `Str` and a `List` on a compute queue and returns, so its locals
+  are a dead frame by the time the child runs; the child answers from its copies
+  (`child: alpha 6`). *Found on the way, and not this rule's:* a *plain* `main` that awaits
+  a task which spawns a child, then calls `tasksDrain()`, never returns - on the compiler
+  before this change too, and with a scalar (`impl_specs/linear-form-plan.md`, step 12); a
+  suspending `main` runs the same program.
 
   **The literal's way in was another hole.** A read-only callee whose one call site passes a
   literal builds, because the constant-parameter fold removes the parameter
