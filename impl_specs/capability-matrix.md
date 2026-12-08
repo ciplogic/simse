@@ -7403,3 +7403,27 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   changes. Verified: the emission byte-identical under both compilers, with the walk as
   without (117,631 and 118,680 lines); `bun tools/stress.js` - **198/198**, then **198/198
   with the walk and the verifier on**.
+
+- **The finishing's loop runs a stage again only when what it reads moved, or its guard
+  stopped it (step 13's second commit of the linear-form plan).** `linFinishForEmissionInner`
+  (`src/linear/SimplifyNames.kt`) used to run all four stages on every round until a whole
+  round moved nothing. Hoisting now runs once up front - it moves declarations to the top, and
+  nothing after it makes one, and its own change does not keep the loop alive - and each of
+  the peephole, the flattening and the optimizer runs on the first round, then again only when
+  another moved since it last ran or its own guard stopped it before it settled. *Three-valued
+  progress* (`LinProgress` in `src/linear/Linear.kt`: `Unchanged`, `Settled`, `Bounded`): both
+  `linOptimizeBody` (`src/optimizations/Optimize.kt`) and `LinSimplifier.run` (via
+  `LinSimplified`) now report when the 16-round guard ended them while still moving, so a
+  bounded stage runs again even if nothing else moved (preserving `uiKey`'s fold in
+  `modules/minui/tree.kt`). The other two callers (`emitMachine`, `linLowerForEmissionInner`)
+  are updated to treat `Bounded` as *again* and stay unchanged otherwise. The stashed
+  `wip: in-place simplifier` was inspected read-only and left untouched for its owner. *Read,
+  both release builds alternating on one input:* compiler roots (five pairs, 1,949 bodies) -
+  finishing 2,229 to 2,247 ms to **1,858 to 1,871** (-17.0%), body stages together 4,757 to
+  4,814 to 4,391 to 4,421 (-8.3%); rounds 4,362 to 3,356 (most 3 to 2); runs hoisting 4,362 to
+  1,949, peephole 4,362 to 3,356, flattening 4,362 to 3,271, optimizer 4,362 to 2,473. With
+  every module (three pairs, 2,108 bodies) - finishing 2,340 to 2,361 ms to **1,948 to 1,957**
+  (-16.9%); rounds 4,670 to 3,597 (most 3, with `uiKey`'s one bounded re-run: optimizer 4,670
+  to 2,645). Verified: emission byte-identical under both compilers across compiler roots
+  (117,701 / 118,750 lines) and every module (126,007 / 126,990 lines); `bun tools/stress.js`
+  - **198/198**, then **198/198 with the walk and the verifier on**.

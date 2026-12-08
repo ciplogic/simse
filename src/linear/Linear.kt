@@ -97,6 +97,22 @@ data class LinLowered(
     var changed: Bool
 )
 
+// How a bounded fixpoint stage ended: nothing moved, it moved and settled on its own, or its
+// guard stopped it while still moving (not a fixed point - a caller that schedules stages by
+// what moved has to run it again, even if nothing else moved since).
+enum class LinProgress {
+    Unchanged,
+    Settled,
+    Bounded
+}
+
+// Output of a bounded fixpoint stage that returns a rebuilt body (`linSimplifyBody`).
+data class LinSimplified(
+    var body: List<AstXmlNode>,
+
+    var progress: LinProgress
+)
+
 data class LinLowerer(
     var next: Int,
     var changed: Bool
@@ -433,10 +449,10 @@ fun linLowerForEmissionInner(body: *List<AstXmlNode>, where: *Str): List<AstXmlN
             current = lowered.body
             lowerChanged = lowered.changed
             canExtract = canExtract || lowered.changed
-            val simplified: LinLowered = linSimplifyBody(current)
+            val simplified: LinSimplified = linSimplifyBody(current)
             current = simplified.body
-            simplifyChanged = simplified.changed
-            canExtract = canExtract || simplified.changed
+            simplifyChanged = simplified.progress != LinProgress.Unchanged
+            canExtract = canExtract || simplifyChanged
             val extracted: LinLowered = linLowerExprs(current)
             current = extracted.body
             exprsChanged = extracted.changed

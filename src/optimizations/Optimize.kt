@@ -35,8 +35,8 @@ fun registerLinOptPass(name: Str, run: (*List<AstXmlNode>, &LinUseDefs) -> Bool)
 // bug, not the work: every pass only removes statements or renames jumps, so it cannot oscillate.
 // The body's use-def cache starts invalid (this call's body may have changed since the last one)
 // and is dropped whenever a pass reports a change, so a pass that found nothing leaves the facts
-// for the next one.
-fun linOptimizeBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
+// for the next one. Answers `Bounded` when the guard stopped it while still moving.
+fun linOptimizeBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): LinProgress {
     var changed: Bool = false
     var round: Bool = true
     var guard: Int = 0
@@ -53,7 +53,13 @@ fun linOptimizeBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
             }
         }
     }
-    return changed
+    if (round) {
+        return LinProgress.Bounded
+    }
+    if (changed) {
+        return LinProgress.Settled
+    }
+    return LinProgress.Unchanged
 }
 
 // The name of the pass at `index`, or "".

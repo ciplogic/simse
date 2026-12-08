@@ -343,7 +343,7 @@ data class LinSimplifier(
         return out
     }
 
-    fun run(stmts: *List<AstXmlNode>): LinLowered {
+    fun run(stmts: *List<AstXmlNode>): LinSimplified {
         var current: List<AstXmlNode> = stmts
         var any: Bool = false
         this.changed = true
@@ -355,7 +355,13 @@ data class LinSimplifier(
             current = this.labelPass(current)
             any = any || this.changed
         }
-        return LinLowered(current, any)
+        var progress: LinProgress = LinProgress.Unchanged
+        if (this.changed) {
+            progress = LinProgress.Bounded
+        } else if (any) {
+            progress = LinProgress.Settled
+        }
+        return LinSimplified(current, progress)
     }
 }
 

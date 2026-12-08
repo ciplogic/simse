@@ -510,44 +510,68 @@ fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>, sig
     var current: List<AstXmlNode> = linRenameShadowed(body, reserved)
     linMergeForElements(*current)
     val useDefs: &LinUseDefs = linUseDefsFor(signature)
-    var canChange: Bool = true
+    val timed: Bool = diagOn("time")
+    // Hoisting runs once: it moves declarations to the top, and nothing after it makes one.
+    // Its own change does not keep the loop alive (every stage below runs at least once).
+    var mark: Int64 = 0
+    if (timed) {
+        mark = nowMicros()
+    }
+    val hoisted: LinLowered = linHoistSlots(current)
+    current = hoisted.body
+    linFinishStage(0, hoisted.changed, timed, mark)
+    // Each remaining stage runs on the first round, then only when another stage moved since
+    // it last ran or its own guard stopped it before it settled.
+    var peepholePending: Bool = true
+    var flattenPending: Bool = true
+    var optimizePending: Bool = true
     var guard: Int = 0
     var rounds: Int = 0
-    val timed: Bool = diagOn("time")
-    while (canChange && guard < 256) {
+    while ((peepholePending || flattenPending || optimizePending) && guard < 256) {
         guard++
         rounds++
-        canChange = false
-        var mark: Int64 = 0
-        if (timed) {
-            mark = nowMicros()
+        if (peepholePending) {
+            if (timed) {
+                mark = nowMicros()
+            }
+            val simplified: LinSimplified = linSimplifyBody(current)
+            current = simplified.body
+            val moved: Bool = simplified.progress != LinProgress.Unchanged
+            linFinishStage(1, moved, timed, mark)
+            peepholePending = simplified.progress == LinProgress.Bounded
+            if (moved) {
+                flattenPending = true
+                optimizePending = true
+            }
         }
-        val hoisted: LinLowered = linHoistSlots(current)
-        current = hoisted.body
-        canChange = canChange || hoisted.changed
-        linFinishStage(0, hoisted.changed, timed, mark)
-        if (timed) {
-            mark = nowMicros()
+        if (flattenPending) {
+            if (timed) {
+                mark = nowMicros()
+            }
+            val folded: LinLowered = linFlattenBlocks(current)
+            current = folded.body
+            linFinishStage(2, folded.changed, timed, mark)
+            flattenPending = false
+            if (folded.changed) {
+                peepholePending = true
+                optimizePending = true
+            }
         }
-        val simplified: LinLowered = linSimplifyBody(current)
-        current = simplified.body
-        canChange = canChange || simplified.changed
-        linFinishStage(1, simplified.changed, timed, mark)
-        if (timed) {
-            mark = nowMicros()
+        if (optimizePending) {
+            if (timed) {
+                mark = nowMicros()
+            }
+            // The linear form's own passes (src/optimizations) rewrite the body in place and
+            // answer whether it stayed unchanged, settled, or hit its guard.
+            val optimized: LinProgress = linOptimizeBody(*current, useDefs)
+            val moved: Bool = optimized != LinProgress.Unchanged
+            linFinishStage(3, moved, timed, mark)
+            optimizePending = optimized == LinProgress.Bounded
+            if (moved) {
+                peepholePending = true
+                flattenPending = true
+            }
         }
-        val folded: LinLowered = linFlattenBlocks(current)
-        current = folded.body
-        canChange = canChange || folded.changed
-        linFinishStage(2, folded.changed, timed, mark)
-        if (timed) {
-            mark = nowMicros()
-        }
-        // The linear form's own passes (src/optimizations) rewrite the body in place and
-        // answer whether it moved.
-        val optimized: Bool = linOptimizeBody(*current, useDefs)
-        canChange = canChange || optimized
-        linFinishStage(3, optimized, timed, mark)
     }
     linFinishBodies++
     linFinishRounds = linFinishRounds + rounds
@@ -557,7 +581,7 @@ fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>, sig
     return current
 }
 
-fun linSimplifyBody(body: *List<AstXmlNode>): LinLowered {
+fun linSimplifyBody(body: *List<AstXmlNode>): LinSimplified {
     var simplifier: LinSimplifier = LinSimplifier(false)
     return simplifier.run(body)
 }

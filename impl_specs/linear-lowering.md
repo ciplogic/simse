@@ -342,9 +342,11 @@ typed   = inferTypes(lowered, facts, body)
 ready   = finishForEmission(typed)     # hoist the slots, fold what that frees
 ```
 
-`linFinishForEmission` (`src/linear/Linear.kt`) runs the same shape again - the
-hoisting in the place of the rewriting stages (there is nothing left to rewrite), the
-peephole, and the folding - until a round changes nothing. From there the body is one
+`linFinishForEmission` (`src/linear/SimplifyNames.kt`) runs the hoisting once up front (it
+moves declarations to the top, and nothing after it makes one), then loops over the peephole,
+the block folding and the optimizer (`linOptimizeBody`) — running every stage on the first
+round, and on later rounds only when another stage moved since it last ran or its own bounded
+fixpoint guard stopped it (`LinProgress.Bounded`). From there the body is one
 flat sequence of labels, jumps and assignments, which is what the goldens record and
 what the emitter prints.
 

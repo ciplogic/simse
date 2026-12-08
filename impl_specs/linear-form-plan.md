@@ -4,8 +4,8 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 (6b was measured and not kept); step 8 is six parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
-level). What is left is ordered under "The order of work" (2026-12-06) - steps 13 and 14,
-then 9. It began with the two miscompiles that were on record and not rejected, both closed by
+level). What is left is ordered under "The order of work" (2026-12-06) - step 13's remaining
+commits, 14 and 9. It began with the two miscompiles that were on record and not rejected, both closed by
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
 beside it; a task's returned view is refused at the `return`), with the right program that
 did not build, closed by step 11 (a container argument to a `suspend fun`), and with step 12,
@@ -28,8 +28,8 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 198 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.85 MB, 117,421 lines (December 2026, after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
-| the finishing | the largest of a body's stages: 1,403 to 1,443 ms of a compile of about 4,300 (five runs, 2026-12-05), its loop 4,524 rounds over 2,046 bodies - and the `time` topic reads the loop now (step 13's first commit: 4,669 rounds over 2,108 bodies on this tree, the most 3). Step 13's schedule reads 1,181 to 1,214 with the emission byte-identical - measured, not landed |
+| the compiler's own C++ | **0** `auto`; 3.86 MB, 117,701 lines (December 2026, after step 13's second commit; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the finishing | the largest of a body's stages, and its loop is scheduled now (step 13's second commit): a stage runs again only when one it reads moved since it last ran, or its own guard stopped it. On this tree the loop is 3,597 rounds over 2,108 bodies - 4,670 before - and the finishing reads 1,948 to 1,957 ms where the previous compiler reads 2,340 to 2,361 (three runs each, alternating, both release builds), 17% off; the most any body takes is 3. The compiler's own roots: 3,356 rounds, 1,858 to 1,871 ms where 2,229 to 2,247, and the most 2. The `time` topic reads the loop (step 13's first commit) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -230,8 +230,10 @@ enforced. Every default a step took is written under it.
 *What is left, in order (2026-12-06; each is its section below).* Steps 13, 14, then 9 -
 steps 10 to 12 are in:
 
-1. **13. The finishing's loop.** Compile time only, emission byte-identical, and its second
-   commit is measured already (16% off the largest stage). After the holes, because a wrong
+1. **13. The finishing's loop.** Compile time only, emission byte-identical. Its first two
+   commits are in (the `time` topic reads the loop; the schedule, 17% off the largest stage);
+   its candidates 3 to 5 stay candidates until each one's probe shows the finishing at least
+   3% (about 35 ms) off. After the holes, because a wrong
    answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
    cheapest to read beside one that does not.
 2. **14. The static initializer goes through the IL.** Step 8's last part.
@@ -1555,6 +1557,34 @@ configurations, and the fixed point holds.
    same change of answer. On its base, five runs alternating, it is within the noise, as the
    copy's cost says it must be. Whoever works on this commit settles it first - applied, or
    dropped - so that the two do not change one signature twice.
+
+   *Landed (2026-12-08), step 13's second commit.* The hoisting runs once, and each of the
+   other three runs again only when another moved since it last ran, or its own guard stopped
+   it. `LinProgress` (`src/linear/Linear.kt`): `Unchanged`, `Settled` (it moved and settled on
+   its own) and `Bounded` (the guard stopped it while it was still moving - not a fixed point,
+   so it runs again, it alone). `linOptimizeBody` answers it (`src/optimizations/Optimize.kt`),
+   and `LinSimplifier.run` through `LinSimplified` (`body`, `progress`). The two other callers
+   read it as *again* (`emitMachine`, in its loop of at most eight rounds; the lowering's own
+   loop), and changed in nothing else. *The stash:* `wip: in-place simplifier` was read, not
+   applied and not dropped - it makes the peephole rebuild its lists only when it drops
+   something, and replaces `LinSimplifier.run`'s answer by a `Bool`, which is the answer this
+   commit changed. It is left to its owner, with this note: applied as it stands, it would not
+   build, since three callers read `LinSimplified`. *Read, both release builds, alternating on
+   one input:* the compiler's own roots - the loop 4,362 rounds over 1,949 bodies to 3,356, the
+   most 3 to 2; hoisting 4,362 runs to 1,949, peephole 4,362 to 3,356, flattening 4,362 to
+   3,271, optimizer 4,362 to 2,473; the finishing 2,229 to 2,247 ms to **1,858 to 1,871** (five
+   pairs), the body's stages together 4,757 to 4,814 to 4,391 to 4,421; the stages in ms:
+   hoisting 161 to 162 to 113 to 114, peephole 235 to 240 to 191, flattening 445 to 452 to
+   411 to 422, optimizer 1,192 to 1,204 to 935 to 946. With every module - the loop 4,670
+   rounds over 2,108 bodies to 3,597, the most 3; hoisting 4,670 to 2,108, peephole 4,670 to
+   3,597, flattening 4,670 to 3,508, optimizer 4,670 to 2,645 - the finishing 2,340 to
+   2,361 ms to **1,948 to 1,957** (three pairs), the stages in ms: hoisting 169 to 171 to 117
+   to 120, peephole 245 to 248 to 197 to 200, flattening 464 to 465 to 430 to 434, optimizer
+   1,257 to 1,274 to 990 to 996. The emission is byte-identical under the previous compiler and
+   this one - the compiler's own roots 117,701 lines and with the walk 118,750, every module
+   126,007 and 126,990 - and so is every golden; `uiKey` (`modules/minui/tree.kt`) still folds
+   its `0 - 1` to `-1` under either. *Verified:* `./build.bat --release`, `bun tools/stress.js` - **198/198**, then
+   **198/198 with the walk and the verifier on**.
 3. **The optimizer's rounds run what moved (S-M).** Inside `linOptimizeBody` every round
    runs all eight passes, and about half of its rounds are there to confirm. A pass runs
    again only when a pass that writes what it reads has moved since it last ran - the rule

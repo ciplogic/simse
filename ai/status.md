@@ -292,18 +292,18 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (closed, its fourth), the two wrong programs are the compiler's reports (the fifth and
   the sixth), and the pack behind them builds (the seventh) - then the finishing's loop, the
   static initializer, and `SpanOf`.
-- The finishing is the largest of a body's stages - 1,403 to 1,443 ms of a compile of about
-  4,300 - and what keeps its loop alive is confirmation: in 19,936 optimizer pass runs after
-  a body's first, the eight passes find one thing. A loop where a stage runs again only when
-  one it reads moved is byte-identical (the tree in both configurations, the corpus twice) and
-  16% faster; measured, not landed. Its cost is not the copying - a body's statement list
-  costs 1.2 to 2.4 µs to copy, since an `Array` is shared on assignment - but the first pass
-  of eight passes that find something in under 3% of bodies. The `time` topic reads the loop
-  now (step 13's first commit): on the tree, 4,361 rounds over 1,949 bodies, the most 3 -
-  every stage once a round - and of its 1,251 ms the optimizer is 737, the flattening 266,
-  the peephole 146, the hoisting 102.
-- The single amalgamated translation unit is 3.86 MB of C++ (117,631 lines, measured
-  December 2026 after step 13's first commit; 117,421 after step 12's seventh; 117,265
+- The finishing is the largest of a body's stages - and its loop is scheduled now (step 13's
+  second commit, `src/linear/SimplifyNames.kt`): hoisting runs once up front, and each of the
+  peephole, the flattening and the optimizer runs again only when another moved since it last
+  ran or its own 16-round guard stopped it (`LinProgress.Bounded` in `src/linear/Linear.kt`).
+  On the compiler's own roots (five alternating release pairs), rounds dropped 4,362 to 3,356
+  (most 3 to 2), optimizer runs 4,362 to 2,473, and finishing dropped 17.0% (2,229-2,247 to
+  1,858-1,871 ms; all modules -16.9%, 3,597 rounds) with byte-identical emission in all four
+  configurations (including `modules/minui`'s `uiKey`). What remains inside the finishing is
+  the optimizer's first call and inner rounds (step 13's candidates 3 to 5, each gated on its
+  own probe). The `time` topic reads the loop (step 13's first commit).
+- The single amalgamated translation unit is 3.86 MB of C++ (117,701 lines, measured
+  December 2026 after step 13's second commit; 117,631 after its first; 117,421 after step 12's seventh; 117,265
   after its sixth; 117,149 after its fifth; 117,099 after its
   fourth; 3.82 MB and 116,736
   lines after its second,
