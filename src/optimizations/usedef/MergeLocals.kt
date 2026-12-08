@@ -138,9 +138,16 @@ fun linMergeNames(
     return changed
 }
 
+// Whether the last `linMergeLocalsOptimization` call dropped a bare declaration that sat after
+// a non-declaration statement (an unhoisted top-level bare `var`). Dropping only from the
+// leading declaration prefix cannot make labels adjacent or expose a jump to its target; a drop
+// later in the body can (`Optimize.kt`).
+var linMergeDroppedInBody: Bool = false
+
 // One body's locals sharing a declaration per type and block, with the declarations they leave
 // behind dropped. A write keeps its place, so evaluation order and side effects do not move.
 fun linMergeLocalsOptimization(stmts: *List<AstXmlNode>, cache: &LinUseDefs): Bool {
+    linMergeDroppedInBody = false
     val useDefs: &LinUseDefs = linUseDefsOf(stmts, cache)
     val candidates: List<MergeLocal> = linMergeCandidates(stmts, useDefs)
     if (candidates.size() < 2) {
@@ -167,17 +174,20 @@ fun linMergeLocalsOptimization(stmts: *List<AstXmlNode>, cache: &LinUseDefs): Bo
 
     useDefs.rename(*merge)
     var out: List<AstXmlNode> = List<AstXmlNode>()
+    var seenNonDecl: Bool = false
     i = 0
     while (i < stmts.size()) {
         val stmt: *AstXmlNode = *stmts[i]
-        var keeps: Bool = true
-        if (xmlKind(stmt) == AstNodeCategory.StmtVarDecl
+        val isBareDecl: Bool = xmlKind(stmt) == AstNodeCategory.StmtVarDecl
             && xmlIsEmpty(xmlChildPtr(stmt, AstNodeKind.Init))
-            && drop.has(xmlAttr(stmt, AstNodeAttributeKind.Name))
-        ) {
-            keeps = false
-        }
-        if (keeps) {
+        if (isBareDecl && drop.has(xmlAttr(stmt, AstNodeAttributeKind.Name))) {
+            if (seenNonDecl) {
+                linMergeDroppedInBody = true
+            }
+        } else {
+            if (!isBareDecl) {
+                seenNonDecl = true
+            }
             out.append(stmt)
         }
         i++

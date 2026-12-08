@@ -562,13 +562,16 @@ fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>, sig
                 mark = nowMicros()
             }
             // The linear form's own passes (src/optimizations) rewrite the body in place and
-            // answer whether it stayed unchanged, settled, or hit its guard.
-            val optimized: LinProgress = linOptimizeBody(*current, useDefs)
-            val moved: Bool = optimized != LinProgress.Unchanged
+            // answer whether it stayed unchanged, settled, or hit its guard, plus which facts
+            // moved: the peephole and the flattening re-run only when what they read moved.
+            val optimized: LinOptResult = linOptimizeBody(*current, useDefs)
+            val moved: Bool = optimized.progress != LinProgress.Unchanged
             linFinishStage(3, moved, timed, mark)
-            optimizePending = optimized == LinProgress.Bounded
-            if (moved) {
+            optimizePending = optimized.progress == LinProgress.Bounded
+            if ((optimized.written & linOptPeepholeReads()) != 0) {
                 peepholePending = true
+            }
+            if ((optimized.written & linOptFlattenReads()) != 0) {
                 flattenPending = true
             }
         }

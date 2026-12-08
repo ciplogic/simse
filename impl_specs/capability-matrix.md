@@ -7427,3 +7427,26 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   to 2,645). Verified: emission byte-identical under both compilers across compiler roots
   (117,701 / 118,750 lines) and every module (126,007 / 126,990 lines); `bun tools/stress.js`
   - **198/198**, then **198/198 with the walk and the verifier on**.
+
+- **The optimizer's inner loop runs a pass again only when what it reads moved, and reports
+  its written facts up to the finishing loop (step 13's third commit of the linear-form plan).**
+  A throwaway probe on the 13.2 compiler showed round 2+ inside `linOptimizeBody` costing
+  158 ms on compiler roots (14.4% of finishing) and 181 ms on all modules (15.4%) - driven by
+  `mergeLocals` moving last in round 1 (1,307/2,499 calls) and triggering a full round 2 of all
+  eight passes plus round 2 of `peephole` and `flattening` with zero hits on `mergeLocals`-only
+  bodies. *The rule:* `Optimize.kt` defines a reads/writes bitmask table (`EXPR`, `USE`, `DEF`,
+  `JUMP`, `LABEL`, `STMT`, `RENAME`) over all eight passes; `linOptimizeBody` runs all passes in
+  round 1, then only passes whose read bits were written since they last ran, returning
+  `LinOptResult(progress, written)` (preserving `Bounded` when the 16-round guard stops with any
+  pass pending). `MergeLocals.kt` sets `linMergeDroppedInBody` only if a dropped bare `VarDecl`
+  sat past the leading declaration prefix (so leading-prefix drops write `RENAME` only, while a
+  body drop also writes `STMT`). `linFinishForEmissionInner` wakes `peephole` on
+  `JUMP | LABEL | STMT` and `flattening` on `JUMP | LABEL`. *Read, alternating release builds:*
+  compiler roots (five pairs, 1,953 bodies) - finishing 1,813 to 1,858 ms to **1,557 to 1,582**
+  (-14.8%, median -273 ms), optimizer 913 to 941 to **667 to 675** (-27.6%), flattening runs
+  3,279 to 2,576, body stages together 4,284 to 4,409 to 4,046 to 4,100 (-6.2%). With every
+  module (three pairs, 2,112 bodies) - finishing 1,968 to 2,049 to **1,655 to 1,671** (-15.7%),
+  optimizer 999 to 1,017 to **717 to 720** (-29.1%), rounds 3,605 to 3,519 (most 3 to 2).
+  Verified: emission byte-identical under both compilers across all four configurations
+  (compiler roots 117,925 / 118,974 lines; every module 126,231 / 127,214 lines); `bun
+  tools/stress.js` - **198/198**, then **198/198 with the walk and the verifier on**.

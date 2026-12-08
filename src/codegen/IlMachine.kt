@@ -289,10 +289,10 @@ fun Emitter.emitMachine(
         var again: Bool = true
         while (again && round < 8) {
             round++
-            val optimized: LinProgress = linOptimizeBody(*method.body, linEmptyUseDefs())
+            val optimized: LinOptResult = linOptimizeBody(*method.body, linEmptyUseDefs())
             val simplified: LinSimplified = linSimplifyBody(*method.body)
             method.body = simplified.body
-            again = optimized != LinProgress.Unchanged || simplified.progress != LinProgress.Unchanged
+            again = optimized.progress != LinProgress.Unchanged || simplified.progress != LinProgress.Unchanged
         }
     }
     // A generic function's machine is a class template: its fields are typed with the

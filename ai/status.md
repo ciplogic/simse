@@ -292,18 +292,20 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (closed, its fourth), the two wrong programs are the compiler's reports (the fifth and
   the sixth), and the pack behind them builds (the seventh) - then the finishing's loop, the
   static initializer, and `SpanOf`.
-- The finishing is the largest of a body's stages - and its loop is scheduled now (step 13's
-  second commit, `src/linear/SimplifyNames.kt`): hoisting runs once up front, and each of the
-  peephole, the flattening and the optimizer runs again only when another moved since it last
-  ran or its own 16-round guard stopped it (`LinProgress.Bounded` in `src/linear/Linear.kt`).
-  On the compiler's own roots (five alternating release pairs), rounds dropped 4,362 to 3,356
-  (most 3 to 2), optimizer runs 4,362 to 2,473, and finishing dropped 17.0% (2,229-2,247 to
-  1,858-1,871 ms; all modules -16.9%, 3,597 rounds) with byte-identical emission in all four
-  configurations (including `modules/minui`'s `uiKey`). What remains inside the finishing is
-  the optimizer's first call and inner rounds (step 13's candidates 3 to 5, each gated on its
-  own probe). The `time` topic reads the loop (step 13's first commit).
-- The single amalgamated translation unit is 3.86 MB of C++ (117,701 lines, measured
-  December 2026 after step 13's second commit; 117,631 after its first; 117,421 after step 12's seventh; 117,265
+- The finishing is the largest of a body's stages - and both of its loops are scheduled now
+  (step 13's second and third commits): hoisting runs once up front, the outer loop
+  (`src/linear/SimplifyNames.kt`) runs the peephole, flattening and optimizer again only when
+  what they read moved or a guard stopped them (`LinProgress.Bounded`), and `linOptimizeBody`
+  (`src/optimizations/Optimize.kt`) carries a reads/writes fact table over its eight passes so
+  an inner round runs only passes whose inputs moved and reports the written fact bits up to
+  the outer loop (sparing `peephole` and `flattening` when `mergeLocals` only renames and drops
+  leading declarations). On the compiler's own roots (five alternating release pairs each),
+  step 13.2 cut finishing 17.0% (2,229-2,247 to 1,858-1,871 ms) and step 13.3 cut another 14.8%
+  (1,813-1,858 to 1,557-1,582 ms; optimizer 913-941 to 667-675 ms, -27.6%; flattening runs
+  3,279 to 2,576; all modules -15.7%, most rounds 3 to 2) with byte-identical emission in all
+  four configurations. Step 13's candidates 4 and 5 stay gated on their probes.
+- The single amalgamated translation unit is 3.87 MB of C++ (117,925 lines, measured
+  December 2026 after step 13's third commit; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
   after its sixth; 117,149 after its fifth; 117,099 after its
   fourth; 3.82 MB and 116,736
   lines after its second,

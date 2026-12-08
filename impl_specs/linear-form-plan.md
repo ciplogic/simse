@@ -28,8 +28,8 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 198 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.86 MB, 117,701 lines (December 2026, after step 13's second commit; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
-| the finishing | the largest of a body's stages, and its loop is scheduled now (step 13's second commit): a stage runs again only when one it reads moved since it last ran, or its own guard stopped it. On this tree the loop is 3,597 rounds over 2,108 bodies - 4,670 before - and the finishing reads 1,948 to 1,957 ms where the previous compiler reads 2,340 to 2,361 (three runs each, alternating, both release builds), 17% off; the most any body takes is 3. The compiler's own roots: 3,356 rounds, 1,858 to 1,871 ms where 2,229 to 2,247, and the most 2. The `time` topic reads the loop (step 13's first commit) |
+| the compiler's own C++ | **0** `auto`; 3.87 MB, 117,925 lines (December 2026, after step 13's third commit; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the finishing | the largest of a body's stages, and both loops are scheduled now (step 13's second and third commits): the outer loop runs a stage again only when what it reads moved or its guard stopped it (-17%), and `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved, reporting the written fact bits up to the outer loop (-15% more: compiler roots 1,557 to 1,582 ms where 1,813 to 1,858, optimizer 667 to 675 where 913 to 941, flattening 2,576 runs where 3,279; all modules 1,655 to 1,671 where 1,968 to 2,049, rounds 3,519, the most 2). The `time` topic reads the loop (step 13's first commit) |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -230,10 +230,10 @@ enforced. Every default a step took is written under it.
 *What is left, in order (2026-12-06; each is its section below).* Steps 13, 14, then 9 -
 steps 10 to 12 are in:
 
-1. **13. The finishing's loop.** Compile time only, emission byte-identical. Its first two
-   commits are in (the `time` topic reads the loop; the schedule, 17% off the largest stage);
-   its candidates 3 to 5 stay candidates until each one's probe shows the finishing at least
-   3% (about 35 ms) off. After the holes, because a wrong
+1. **13. The finishing's loop.** Compile time only, emission byte-identical. Its first three
+   commits are in (the `time` topic reads the loop; the outer schedule, 17% off; the optimizer's
+   reads/writes table and inner schedule, 15% more off); candidates 4 and 5 stay candidates until
+   each one's probe shows the finishing at least 3% (about 35 ms) off. After the holes, because a wrong
    answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
    cheapest to read beside one that does not.
 2. **14. The static initializer goes through the IL.** Step 8's last part.
@@ -1598,6 +1598,37 @@ configurations, and the fixed point holds.
    all fall in the first round - which is what the tree does, and not yet why. A pass that
    only renames (`mergeLocals`) is the candidate to spare it; a pass that moves a jump does
    not qualify by that number.
+
+   *Probe and landed (2026-12-08), step 13's third commit.* The probe (throwaway instrumentation
+   on the 13.2 compiler, restored after the reading) timed every pass in round 1 vs later rounds
+   and recorded, per later-round run, the bitmask of passes that moved since it last ran: on the
+   compiler's own roots round 2+ took **158 ms** of 1,094 ms finishing (14.4%, well past the 3%
+   stop rule), and on every module **181 ms** of 1,173 ms (15.4%) - driven by `mergeLocals`
+   moving last in round 1 (1,307/2,499 calls on compiler roots, 1,379/2,671 on all modules) and
+   triggering a full round 2 of all eight passes with zero hits on `mergeLocals`-only bodies. The
+   probe also exposed why `uiKey` (`modules/minui/tree.kt`) hits the 16-round guard:
+   `foldExprsInList` (`FoldExprs.kt`) compares `state.changed != before` with one `FoldState`
+   across statements, so once the first expression folds every later statement in that pass sees
+   `before == true` and skips write-back (folding one `0 - 1` per round; kept byte-identical here
+   and left to candidate 4). *The rule:* `Optimize.kt` carries the reads/writes bitmask table for
+   all eight passes (`EXPR`, `USE`, `DEF`, `JUMP`, `LABEL`, `STMT`, `RENAME`) and `linOptimizeBody`
+   runs a pass again only when a pass that wrote what it reads moved since it last ran, returning
+   `LinOptResult(progress, written)`. `MergeLocals.kt` records whether any dropped bare `VarDecl`
+   stood after a non-declaration statement (`linMergeDroppedInBody`): drops confined to the
+   leading declaration prefix write `RENAME` only (sparing `peephole`, `flattening`, `foldLabels`
+   and `threadJumps`), while a drop later in the body also writes `STMT`. One level up,
+   `linFinishForEmissionInner` wakes `peephole` on `JUMP | LABEL | STMT` and `flattening` on
+   `JUMP | LABEL`. *Read, both release builds alternating on one input:* compiler roots (five
+   pairs, 1,953 bodies) - finishing 1,813 to 1,858 ms to **1,557 to 1,582** (-14.8%, median
+   -273 ms), optimizer 913 to 941 to **667 to 675** (-27.6%), flattening runs 3,279 to **2,576**
+   (-703), peephole/rounds 3,364 to **3,291**, body stages together 4,284 to 4,409 to 4,046 to
+   4,100 (-6.2%). With every module (three pairs, 2,112 bodies) - finishing 1,968 to 2,049 ms to
+   **1,655 to 1,671** (-15.7%, median -310 ms), optimizer 999 to 1,017 to **717 to 720** (-29.1%),
+   flattening runs 3,516 to **2,760**, rounds 3,605 to **3,519** (the most 3 to 2: `uiKey`'s
+   bounded round 1 no longer wakes `peephole` or `flattening`). *Verified:* emission byte-identical
+   under the 13.2 compiler and this one across all four configurations (compiler roots 117,925 and
+   118,974 lines; every module 126,231 and 127,214 lines); `bun tools/stress.js` - **198/198**,
+   then **198/198 with the walk and the verifier on**.
 4. **The expression folds read before they rebuild (S-M).** `foldAll` and `foldConst` return
    every node they visit by value (`foldExprsUnder`, `src/optimizations/FoldExprs.kt`), so a
    body they cannot fold pays for a rebuild of every expression in it. A read-only walk over

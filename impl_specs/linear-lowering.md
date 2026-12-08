@@ -345,8 +345,11 @@ ready   = finishForEmission(typed)     # hoist the slots, fold what that frees
 `linFinishForEmission` (`src/linear/SimplifyNames.kt`) runs the hoisting once up front (it
 moves declarations to the top, and nothing after it makes one), then loops over the peephole,
 the block folding and the optimizer (`linOptimizeBody`) — running every stage on the first
-round, and on later rounds only when another stage moved since it last ran or its own bounded
-fixpoint guard stopped it (`LinProgress.Bounded`). From there the body is one
+round, and on later rounds only when what a stage reads moved since it last ran or its own
+bounded fixpoint guard stopped it (`LinProgress.Bounded`). Inside `linOptimizeBody`
+(`src/optimizations/Optimize.kt`), a reads/writes fact table applies the same rule across the
+eight optimization passes and reports the union of written facts back up so `peephole` and
+`flattening` do not re-run after pure local-renaming moves. From there the body is one
 flat sequence of labels, jumps and assignments, which is what the goldens record and
 what the emitter prints.
 
