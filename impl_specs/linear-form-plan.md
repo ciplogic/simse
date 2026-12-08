@@ -1607,10 +1607,12 @@ configurations, and the fixed point holds.
    moving last in round 1 (1,307/2,499 calls on compiler roots, 1,379/2,671 on all modules) and
    triggering a full round 2 of all eight passes with zero hits on `mergeLocals`-only bodies. The
    probe also exposed why `uiKey` (`modules/minui/tree.kt`) hits the 16-round guard:
-   `foldExprsInList` (`FoldExprs.kt`) compares `state.changed != before` with one `FoldState`
-   across statements, so once the first expression folds every later statement in that pass sees
-   `before == true` and skips write-back (folding one `0 - 1` per round; kept byte-identical here
-   and left to candidate 4). *The rule:* `Optimize.kt` carries the reads/writes bitmask table for
+   `foldExprsInList` (`FoldExprs.kt`) keeps one `FoldState` for the whole statement list and
+   `foldExprsUnder` rebuilds a node only when `state.changed` moved across its visit - so after
+   the first fold of a run the flag stays `true` and nothing visited later is rebuilt: the walk
+   folds one statement's expressions a round, and a body with more folds than it has rounds
+   (sixteen a call) reaches the guard. `uiKey` does, once; its second call settles, and its
+   emission holds no `0 - 1` (kept byte-identical here, and candidate 4's to settle). *The rule:* `Optimize.kt` carries the reads/writes bitmask table for
    all eight passes (`EXPR`, `USE`, `DEF`, `JUMP`, `LABEL`, `STMT`, `RENAME`) and `linOptimizeBody`
    runs a pass again only when a pass that wrote what it reads moved since it last ran, returning
    `LinOptResult(progress, written)`. `MergeLocals.kt` records whether any dropped bare `VarDecl`
@@ -1624,8 +1626,10 @@ configurations, and the fixed point holds.
    (-703), peephole/rounds 3,364 to **3,291**, body stages together 4,284 to 4,409 to 4,046 to
    4,100 (-6.2%). With every module (three pairs, 2,112 bodies) - finishing 1,968 to 2,049 ms to
    **1,655 to 1,671** (-15.7%, median -310 ms), optimizer 999 to 1,017 to **717 to 720** (-29.1%),
-   flattening runs 3,516 to **2,760**, rounds 3,605 to **3,519** (the most 3 to 2: `uiKey`'s
-   bounded round 1 no longer wakes `peephole` or `flattening`). *Verified:* emission byte-identical
+   flattening runs 3,516 to **2,760**, rounds 3,605 to **3,519** (the most 3 to 2: under the
+   old loop `uiKey` alone took a third round - its second call settles while moving, which woke
+   the peephole and the flattening to confirm nothing; a trace of the 13.2 loop shows 538 bodies
+   at two rounds and `uiKey` the only one at three). *Verified:* emission byte-identical
    under the 13.2 compiler and this one across all four configurations (compiler roots 117,925 and
    118,974 lines; every module 126,231 and 127,214 lines); `bun tools/stress.js` - **198/198**,
    then **198/198 with the walk and the verifier on**.
@@ -1653,7 +1657,12 @@ assumes a stage answers the same on the same body; one that does not would defea
 a word, and the gate is what would catch it. *Found, and recorded rather than fixed:* the one
 body that keeps the optimizer moving for sixteen rounds (`uiKey`, `modules/minui/tree.kt`,
 which spells `0 - 1` for `-1` in its source) - by `Optimize.kt`'s own comment a bug, since
-every pass only removes or renames. The compiler's own roots need four rounds at the most.
+every pass only removes or renames. *Why*, found by the third commit's probe: no pass
+oscillates - the fold walk rebuilds one statement's expressions a run (one `FoldState` for a
+whole list, under the third commit's record), so the folds still left are what keep `foldAll`
+answering "moved" until the guard; the body is settled and fully folded by its second call.
+On the compiler's own roots no body reaches it: the finishing takes two rounds at the most,
+the lowering three (`--diagnostics time` and `lowering`).
 
 ### 14. The static initializer goes through the IL (M)
 
