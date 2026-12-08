@@ -203,17 +203,55 @@ fun foldExprsUnder(node: *AstXmlNode, rules: *List<FoldRule>, state: *FoldState)
     return here
 }
 
-// One statement list, every expression through every rule, written back in place.
-fun foldExprsInList(stmts: *List<AstXmlNode>, rules: *List<FoldRule>): Bool {
+// A rule's condition on one node, read without building anything: what `test` answers for a
+// node is whether a rule folds *that* node as it stands.
+typealias FoldTest = (*AstXmlNode) -> Bool
+
+// The nodes the walk does not enter (`foldExprsUnder`).
+fun foldWalkSkips(node: *AstXmlNode): Bool {
+    val kind: AstNodeCategory = xmlKind(node)
+    return node.name == AstNodeKind.Target || kind == AstNodeCategory.ExprRef
+        || kind == AstNodeCategory.ExprDeref || kind == AstNodeCategory.ExprLambda
+        || kind == AstNodeCategory.TypeNamed || kind == AstNodeCategory.TypeGeneric
+        || kind == AstNodeCategory.TypePointer || kind == AstNodeCategory.TypeReference
+}
+
+// Whether a rule folds any node under `node`, read in place: every node is visited through a
+// pointer and nothing is returned by value. A rule folds a node only for the literals that node
+// already holds, and the walk is bottom-up, so a node that folds during the walk folds before
+// it - this answers exactly whether `foldExprsUnder` would change something.
+fun foldHasWork(node: *AstXmlNode, test: FoldTest): Bool {
+    if (foldWalkSkips(node)) {
+        return false
+    }
+    if (test(node)) {
+        return true
+    }
+    for (*child in node.Children) {
+        if (foldHasWork(child, test)) {
+            return true
+        }
+    }
+    return false
+}
+
+// One statement list, every expression through every rule, written back in place. A statement
+// is read first (`foldHasWork`): only one with something to fold pays for the walk that
+// returns its nodes by value. The flag is one for the whole list, as it always was - a run
+// rebuilds from the first statement that folds, and a later statement's folds wait for the
+// next round (`impl_specs/linear-form-plan.md`, step 13, the risk section).
+fun foldExprsInList(stmts: *List<AstXmlNode>, rules: *List<FoldRule>, test: FoldTest): Bool {
     var state: FoldState = FoldState(false)
     var i: Int = 0
     while (i < stmts.size()) {
-        val before: Bool = state.changed
-        val stmt: AstXmlNode = foldExprsUnder(*stmts[i], rules, *state)
-        // A statement whose own kind did not move is still a different node when a child folded,
-        // so the write-back test is the flag and not the kind.
-        if (state.changed != before) {
-            stmts[i] = stmt
+        if (foldHasWork(stmts[i], test)) {
+            val before: Bool = state.changed
+            val stmt: AstXmlNode = foldExprsUnder(*stmts[i], rules, *state)
+            // A statement whose own kind did not move is still a different node when a child
+            // folded, so the write-back test is the flag and not the kind.
+            if (state.changed != before) {
+                stmts[i] = stmt
+            }
         }
         i++
     }

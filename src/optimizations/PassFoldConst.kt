@@ -113,15 +113,19 @@ var foldConstRules: List<FoldRule> = foldConstRuleList()
 
 // A read of a slot seen written once, with a literal, above.
 fun foldConstReadRule(e: *AstXmlNode): AstXmlNode {
-    if (xmlKind(e) != AstNodeCategory.ExprName) {
+    if (!foldConstReadFolds(e)) {
         return e
     }
-    val name: Str = xmlAttr(e, AstNodeAttributeKind.Name)
-    val lit: *FoldGlobalConst = linFoldConstAvailable.getPtr(name)
-    if (lit == null) {
-        return e
-    }
+    val lit: *FoldGlobalConst = linFoldConstAvailable.getPtr(xmlAttr(e, AstNodeAttributeKind.Name))
     return foldGlobalLiteral(e, *lit)
+}
+
+// Whether the rule folds `e`, read without building.
+fun foldConstReadFolds(e: *AstXmlNode): Bool {
+    if (xmlKind(e) != AstNodeCategory.ExprName) {
+        return false
+    }
+    return linFoldConstAvailable.getPtr(xmlAttr(e, AstNodeAttributeKind.Name)) != null
 }
 
 fun linFoldConstBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
@@ -156,7 +160,7 @@ fun linFoldConstBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
             // A jump may land here from anywhere, so nothing written before is certain.
             linFoldConstAvailable = Dictionary<Str, FoldGlobalConst>()
         }
-        if (linFoldConstAvailable.size() > 0) {
+        if (linFoldConstAvailable.size() > 0 && foldHasWork(stmts[i], foldConstReadFolds)) {
             var state: FoldState = FoldState(false)
             val rewritten: AstXmlNode = foldExprsUnder(*stmts[i], *foldConstRules, *state)
             if (state.changed) {

@@ -27,29 +27,43 @@ fun foldToStringText(recv: *AstXmlNode): Str {
     return ""
 }
 
-// `toString` with no arguments on a constant receiver is the constant's text.
-fun foldToStringRule(e: *AstXmlNode): AstXmlNode {
+// Whether the rule folds `e` - `toString` with no arguments on an `Int` or `Bool` literal -
+// read without building the text.
+fun foldToStringFolds(e: *AstXmlNode): Bool {
     if (xmlKind(e) != AstNodeCategory.ExprCall) {
-        return e
+        return false
     }
     val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
     if (xmlIsEmpty(callee) || xmlKind(callee) != AstNodeCategory.ExprMember) {
-        return e
+        return false
     }
     if (xmlAttr(callee, AstNodeAttributeKind.Name) != "toString") {
-        return e
+        return false
     }
     if (xmlCount(e, AstNodeKind.Arg) != 0) {
-        return e
+        return false
     }
     val recv: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
     if (xmlIsEmpty(recv)) {
+        return false
+    }
+    val kind: FoldKind = foldKindOf(recv)
+    if (kind == FoldKind.Bool) {
+        return true
+    }
+    if (kind == FoldKind.Int) {
+        return foldIntValue(recv).hasValue()
+    }
+    return false
+}
+
+// `toString` with no arguments on a constant receiver is the constant's text.
+fun foldToStringRule(e: *AstXmlNode): AstXmlNode {
+    if (!foldToStringFolds(e)) {
         return e
     }
-    val text: Str = foldToStringText(recv)
-    if (text.isEmpty()) {
-        return e
-    }
-    return foldStrLit(e, text)
+    val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
+    val recv: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
+    return foldStrLit(e, foldToStringText(recv))
 }
 

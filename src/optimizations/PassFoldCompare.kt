@@ -54,40 +54,44 @@ fun foldCompareBool(op: *Str, a: Bool, b: Bool): Opt<Bool> {
     return ()
 }
 
-fun foldCompareRule(e: *AstXmlNode): AstXmlNode {
+// The `Bool` a comparison of two constants is, or empty when it does not fold: the rule's
+// whole condition, read without building.
+fun foldCompareResult(e: *AstXmlNode): Opt<Bool> {
     if (xmlKind(e) != AstNodeCategory.ExprBinary) {
-        return e
+        return ()
     }
     val op: Str = xmlAttr(e, AstNodeAttributeKind.Op)
     if (!foldCompareOp(op)) {
-        return e
+        return ()
     }
     val lhs: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Lhs)
     val rhs: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Rhs)
     if (xmlIsEmpty(lhs) || xmlIsEmpty(rhs)) {
-        return e
+        return ()
     }
     if (foldKindOf(lhs) == FoldKind.Int && foldKindOf(rhs) == FoldKind.Int) {
         val a: Opt<Int> = foldIntValue(lhs)
         val b: Opt<Int> = foldIntValue(rhs)
         if (!a.hasValue() || !b.hasValue()) {
-            return e
+            return ()
         }
         val value: Opt<Bool> = foldCompareValue(op, a.value(), b.value())
-        if (!value.hasValue()) {
-            return e
-        }
-        return foldBoolLit(e, value.value())
+        return value
     }
     if (foldKindOf(lhs) == FoldKind.Bool && foldKindOf(rhs) == FoldKind.Bool) {
         val a: Bool = xmlAttr(lhs, AstNodeAttributeKind.Value) == "true"
         val b: Bool = xmlAttr(rhs, AstNodeAttributeKind.Value) == "true"
         val value: Opt<Bool> = foldCompareBool(op, a, b)
-        if (!value.hasValue()) {
-            return e
-        }
-        return foldBoolLit(e, value.value())
+        return value
     }
-    return e
+    return ()
+}
+
+fun foldCompareRule(e: *AstXmlNode): AstXmlNode {
+    val value: Opt<Bool> = foldCompareResult(e)
+    if (!value.hasValue()) {
+        return e
+    }
+    return foldBoolLit(e, value.value())
 }
 

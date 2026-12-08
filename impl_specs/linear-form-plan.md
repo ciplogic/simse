@@ -28,8 +28,8 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 198 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.87 MB, 117,925 lines (December 2026, after step 13's third commit; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
-| the finishing | the largest of a body's stages, and both loops are scheduled now (step 13's second and third commits): the outer loop runs a stage again only when what it reads moved or its guard stopped it (-17%), and `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved, reporting the written fact bits up to the outer loop (-15% more: compiler roots 1,557 to 1,582 ms where 1,813 to 1,858, optimizer 667 to 675 where 913 to 941, flattening 2,576 runs where 3,279; all modules 1,655 to 1,671 where 1,968 to 2,049, rounds 3,519, the most 2). The `time` topic reads the loop (step 13's first commit) |
+| the compiler's own C++ | **0** `auto`; 3.87 MB, 118,145 lines (December 2026, after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three commits since are byte-identical and take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -230,10 +230,15 @@ enforced. Every default a step took is written under it.
 *What is left, in order (2026-12-06; each is its section below).* Steps 13, 14, then 9 -
 steps 10 to 12 are in:
 
-1. **13. The finishing's loop.** Compile time only, emission byte-identical. Its first three
+1. **13. The finishing's loop.** Compile time only, emission byte-identical. Its first four
    commits are in (the `time` topic reads the loop; the outer schedule, 17% off; the optimizer's
-   reads/writes table and inner schedule, 15% more off); candidates 4 and 5 stay candidates until
-   each one's probe shows the finishing at least 3% (about 35 ms) off. After the holes, because a wrong
+   reads/writes table and inner schedule, 15% more off; the expression folds read before they
+   rebuild, the optimizer 22% off); candidate 5 stays a candidate until its probe shows the
+   finishing at least 3% off.
+   - **After it, and not byte-identical: the fold walk writes back every statement's folds.**
+     Built once as part of the fourth commit and set aside when it moved the emission (under
+     the fourth commit's record). One commit; its gate is the corpus twice and every line it
+     moves, read - as step 14's is. After the holes, because a wrong
    answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
    cheapest to read beside one that does not.
 2. **14. The static initializer goes through the IL.** Step 8's last part.
@@ -1639,6 +1644,38 @@ configurations, and the fixed point holds.
    the same nodes, answering "there is something to fold", lets each rebuild only where it
    folds. *Bound:* the two are 53 µs of a round, about 250 ms of the optimizer's 580; what
    the read-only walk itself costs is the first number the commit's probe takes.
+
+   *Probe and landed (2026-12-08), step 13's fourth commit.* *The rule:* each rule is two
+   functions now - its condition, read without building (`foldGlobalFolds`, `foldArithValue`,
+   `foldCompareResult`, `foldToStringFolds`, `foldConstReadFolds`), and the node it builds once
+   the condition holds. `foldHasWork` (`FoldExprs.kt`) walks a statement through pointers asking
+   the conditions, and `foldExprsInList` and `linFoldConstBody` send through `foldExprsUnder` -
+   the walk that returns every node by value - only a statement with something to fold. The read
+   answers exactly whether the walk would change something: a rule folds a node only for the
+   literals that node already holds, and the walk is bottom-up, so a node that folds during the
+   walk folds before it. *Read* (a throwaway instrumentation, restored after): on the compiler's
+   own roots `foldAll` reads **179,949 statements in 43 to 45 ms and rebuilds 57 of them** (0 ms),
+   and `foldConst` reads 179 statements and rebuilds 26; with every module 197,025 reads in 53 ms
+   and 436 rebuilds in 2 ms, and `foldConst` 205 and 31. *Both release builds, seven pairs
+   alternating on one input, 1,961 bodies* - the first two on the machine's slow cores, the last
+   five on its fast ones: the optimizer 1,500 to 1,576 ms to 1,164 to 1,215 and 414 to 428 to
+   **319 to 337** (-22%); the finishing 3,499 and 3,676 to 3,330 and 3,207, and 964 to 1,046 to
+   869 to 905 (-9.6, -7.7, -6.1, -15.3 and -13.7% a pair, the median -9.6%); the hoisting, the
+   peephole and the flattening within the noise; and no count moved (3,302 rounds, the most 2;
+   the optimizer 2,487 runs and 1,329 moves). *Verified:* the emission byte-identical under the
+   third commit's compiler and this one, the four configurations (118,145 and 119,194 lines;
+   126,451 and 127,434); `bun tools/stress.js` - **198/198**, then **198/198 with the walk and
+   the verifier on**.
+
+   *Found while building it, and set aside:* the walk's one `FoldState` for a whole list (under
+   the third commit's record) is the same latch `impl_specs/fold-math.md` learned to make fresh
+   per child. With each statement's folds written back the tree is not byte-identical: a dozen
+   places in the compiler's own emission move, 10 lines fewer, and every one is a fold the old
+   order lost - `return -1;` where `_sm_expr5 = -1; return _sm_expr5;` stood, and
+   `_sm_expr1 = value < -2147483647;` where `mergeLocals` had merged the temp into `digit`
+   (`Str.toInt`) before its literal existed, which made the store one of two and hid it from
+   `foldConst`. All of it is better code and none of it is this step's, whose gate is
+   byte-identity: it is the commit named in the order above.
 5. **The flattening collects jump names for a block it has to judge (S).** `flattenPass`
    (`src/linear/Simplify.kt`) fills `itemJumps` for every item of every list; only
    `linSpliceIsSafe` reads it, after it has found a declaration in the block. *Bound:* a

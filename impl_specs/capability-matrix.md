@@ -7450,3 +7450,24 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: emission byte-identical under both compilers across all four configurations
   (compiler roots 117,925 / 118,974 lines; every module 126,231 / 127,214 lines); `bun
   tools/stress.js` - **198/198**, then **198/198 with the walk and the verifier on**.
+
+- **The expression folds read a statement before they rebuild it (step 13's fourth commit of
+  the linear-form plan).** `foldExprsUnder` returns every node it visits by value, so a body
+  with nothing to fold paid for a copy of every expression in it: on the compiler's own roots
+  `foldAll` read 179,949 statements in a compile and had something to fold in 57. Each rule is two
+  functions now (`FoldExprs.kt`, `FoldGlobals.kt`, `PassFoldArith.kt`, `PassFoldCompare.kt`,
+  `PassFoldToString.kt`, `PassFoldConst.kt`): its condition, read without building, and the node
+  it builds once the condition holds. `foldHasWork` walks a statement through pointers asking
+  the conditions; `foldExprsInList` and `linFoldConstBody` send only a statement with
+  something to fold through the walk that rebuilds. The read is exact - a rule folds a node
+  only for literals that node already holds, and the walk is bottom-up - so the emission is
+  byte-identical. *Read* (throwaway instrumentation): 179,949 statements read in 43 to 45 ms
+  on the compiler's own roots and 57 rebuilt; 197,025 and 436 with every module. *Seven
+  alternating release pairs, 1,961 bodies:* the optimizer 414 to 428 ms to **319 to 337**
+  (-22%) on the fast cores and 1,500 to 1,576 to 1,164 to 1,215 on the slow ones; the finishing
+  -6 to -15% a pair (median -9.6%); no run count moved. Verified: the emission byte-identical
+  under both compilers in the four configurations (118,145 / 119,194 / 126,451 / 127,434
+  lines); `bun tools/stress.js` - **198/198**, then **198/198 with the walk and the verifier
+  on**. *Found and set aside:* with each statement's folds written back (the latch
+  `impl_specs/fold-math.md` makes fresh per child) the emission moves - a dozen places, all
+  folds the old order lost - which is a commit of its own.

@@ -69,26 +69,33 @@ fun foldIntOp(op: *Str, a: Int, b: Int): Opt<Int> {
     return ()
 }
 
-// An integer operation between two integer literals is the integer it computes.
-fun foldArithRule(e: *AstXmlNode): AstXmlNode {
+// The integer an operation between two integer literals is, or empty when it does not fold:
+// the rule's whole condition, read without building (`PassFoldToString.kt` has the same split).
+fun foldArithValue(e: *AstXmlNode): Opt<Int> {
     if (xmlKind(e) != AstNodeCategory.ExprBinary) {
-        return e
+        return ()
     }
     val op: Str = xmlAttr(e, AstNodeAttributeKind.Op)
     if (!foldArithOp(op)) {
-        return e
+        return ()
     }
     val lhs = xmlChildPtr(e, AstNodeKind.Lhs)
     val rhs = xmlChildPtr(e, AstNodeKind.Rhs)
     if (xmlIsEmpty(lhs) || xmlIsEmpty(rhs)) {
-        return e
+        return ()
     }
     val a: Opt<Int> = foldIntValue(lhs)
     val b: Opt<Int> = foldIntValue(rhs)
     if (!a.hasValue() || !b.hasValue()) {
-        return e
+        return ()
     }
     val value: Opt<Int> = foldIntOp(op, a.value(), b.value())
+    return value
+}
+
+// An integer operation between two integer literals is the integer it computes.
+fun foldArithRule(e: *AstXmlNode): AstXmlNode {
+    val value: Opt<Int> = foldArithValue(e)
     if (!value.hasValue()) {
         return e
     }

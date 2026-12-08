@@ -244,16 +244,20 @@ fun foldGlobalLiteral(e: *AstXmlNode, entry: FoldGlobalConst): AstXmlNode {
     return foldAsLiteral(e, kind, entry.text)
 }
 
+// Whether the rule folds `e`: a use of a name the table holds.
+fun foldGlobalFolds(e: *AstXmlNode): Bool {
+    if (xmlKind(e) != AstNodeCategory.ExprName) {
+        return false
+    }
+    return linConstGlobals.getPtr(xmlAttr(e, AstNodeAttributeKind.Name)) != null
+}
+
 // A use of a constant global is the literal it holds.
 fun foldGlobalRule(e: *AstXmlNode): AstXmlNode {
-    if (xmlKind(e) != AstNodeCategory.ExprName) {
+    if (!foldGlobalFolds(e)) {
         return e
     }
-    val name: Str = xmlAttr(e, AstNodeAttributeKind.Name)
-    val entry: *FoldGlobalConst = linConstGlobals.getPtr(name)
-    if (entry == null) {
-        return e
-    }
+    val entry: *FoldGlobalConst = linConstGlobals.getPtr(xmlAttr(e, AstNodeAttributeKind.Name))
     return foldGlobalLiteral(e, *entry)
 }
 

@@ -292,20 +292,24 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (closed, its fourth), the two wrong programs are the compiler's reports (the fifth and
   the sixth), and the pack behind them builds (the seventh) - then the finishing's loop, the
   static initializer, and `SpanOf`.
-- The finishing is the largest of a body's stages - and both of its loops are scheduled now
-  (step 13's second and third commits): hoisting runs once up front, the outer loop
-  (`src/linear/SimplifyNames.kt`) runs the peephole, flattening and optimizer again only when
-  what they read moved or a guard stopped them (`LinProgress.Bounded`), and `linOptimizeBody`
-  (`src/optimizations/Optimize.kt`) carries a reads/writes fact table over its eight passes so
-  an inner round runs only passes whose inputs moved and reports the written fact bits up to
-  the outer loop (sparing `peephole` and `flattening` when `mergeLocals` only renames and drops
-  leading declarations). On the compiler's own roots (five alternating release pairs each),
-  step 13.2 cut finishing 17.0% (2,229-2,247 to 1,858-1,871 ms) and step 13.3 cut another 14.8%
-  (1,813-1,858 to 1,557-1,582 ms; optimizer 913-941 to 667-675 ms, -27.6%; flattening runs
-  3,279 to 2,576; all modules -15.7%, most rounds 3 to 2) with byte-identical emission in all
-  four configurations. Step 13's candidates 4 and 5 stay gated on their probes.
-- The single amalgamated translation unit is 3.87 MB of C++ (117,925 lines, measured
-  December 2026 after step 13's third commit; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
+- The finishing is the largest of a body's stages, and the `time` topic reads its loop (step
+  13's first commit). Three byte-identical commits since take it down by about a third, each
+  measured as alternating release pairs on the compiler's own roots: the outer loop
+  (`src/linear/SimplifyNames.kt`) runs the peephole, the flattening and the optimizer again only
+  when what they read moved or a guard stopped them (`LinProgress.Bounded`) - 17%;
+  `linOptimizeBody` (`src/optimizations/Optimize.kt`) carries a reads/writes fact table over its
+  eight passes, runs a pass again only when a pass that wrote what it reads moved, and reports
+  what it wrote up to the outer loop (a `mergeLocals` that renames locals and drops leading
+  declarations wakes neither the peephole nor the flattening) - 15% more; and the expression
+  folds read a statement before they rebuild it (`foldHasWork`, `src/optimizations/FoldExprs.kt`:
+  179,949 statements read on the compiler's own roots, 57 rebuilt) - the optimizer's stage 22%,
+  the finishing 10%. This machine's fast and slow cores read 1.7x apart, so a reading is only
+  compared with its own pairs. Left in the step: the flattening's jump-name collection (a
+  candidate, gated on its probe) and one commit that moves goldens - the fold walk writes back
+  one statement's folds a run (a shared latch; `impl_specs/fold-math.md` records the fix), which
+  hides folds behind a merge (`Str.toInt`).
+- The single amalgamated translation unit is 3.87 MB of C++ (118,145 lines, measured
+  December 2026 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
   after its sixth; 117,149 after its fifth; 117,099 after its
   fourth; 3.82 MB and 116,736
   lines after its second,
