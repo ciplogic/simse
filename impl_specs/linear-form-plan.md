@@ -26,9 +26,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 199 cases, emission goldens on 43; the bootstrap fixed point holds both ways |
+| corpus | 200 cases, emission goldens on 44; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.87 MB, 118,145 lines (December 2026, after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own C++ | **0** `auto`; 3.87 MB, 118,069 lines (December 2026, after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -238,7 +238,38 @@ steps 10 to 12 are in:
    - **After it, and not byte-identical: the fold walk writes back every statement's folds.**
      Built once as part of the fourth commit and set aside when it moved the emission (under
      the fourth commit's record). One commit; its gate is the corpus twice and every line it
-     moves, read - as step 14's is. After the holes, because a wrong
+     moves, read - as step 14's is.
+
+     *Landed (2026-12-09).* `foldExprsUnder` answers for one visit now: on return
+     `state.changed` says whether *that* subtree folded, and the parent reads it before it
+     visits the next child - the latch is gone, and one run folds everything the list holds
+     (`stress/fold-walk`: `return 0 - 1` in a block of its own emitted `_sm_expr5 = -1; return
+     _sm_expr5;`, and `return 8 | 16 | 32` emitted `24; _sm_expr8 | 32`; both fold now, and the
+     golden pins it - the previous compiler fails the case on its first `return -1;`).
+     *What moved, and why:* 12 places on the tree with the compiler's own roots and 13 with
+     every module (40 and 43 lines, 10 and 11 fewer) - `Str.findFrom`, `Str.lastIndexOf`,
+     `Str.toInt`, `uiHitTestNode` and the two pass tables - and every one is a literal that
+     arrived after a merge. The old walk folded one statement a round, and `mergeLocals` runs
+     later in the same round: it merged a temp into another *before the constant the temp held
+     was folded*, and a name written twice is out of `foldConst`'s reach for good - so
+     `return 0 - 1` stayed a temp assigned `-1` and returned, and `value < (0 - 2147483647)`
+     stayed `value < digit`. With the whole body folded in round one, `foldConst` sees every
+     temp while it is still written once. The one body that reached the optimizer's guard
+     (`uiKey`) no longer does: with every module the optimizer runs 2,658 times for 2,659.
+     *Goldens:* six moved - `collections`, `lambda-infer`, `minui-layout`, `objects`,
+     `plain-ext-call`, `strings` - and every line of them is one of those two prelude shapes;
+     no case's own code moved. *Time:* within the noise of a machine in use (seven pairs; the
+     finishing 2,827 to 3,199 ms against 2,388 to 3,477), and no count of the outer loop moved.
+     *Verified:* `bun tools/stress.js` - **200/200**, then **200/200 with the walk and the
+     verifier on**.
+
+     *Found, and left:* a constant the lowering spells over three statements can still stop at
+     two (`mask`'s last block in the case: `_sm_expr3 = 14; _sm_expr14 = _sm_expr3 | 16`).
+     `foldConst` folds a temp's read into the next statement, which leaves an operation between
+     literals that only `foldAll`'s *next* round folds - and `mergeLocals` runs before that
+     round, over the two statements' temps while their values are still `6 | 8`; merged, the
+     name is written twice. Deferring `mergeLocals` until the folds settle would fold more,
+     and it is another commit's: it moves the emission too. After the holes, because a wrong
    answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
    cheapest to read beside one that does not.
 2. **14. The static initializer goes through the IL.** Step 8's last part.
@@ -1700,7 +1731,7 @@ configurations, and the fixed point holds.
    the compiler before the fix (`0` for `2`, `6` and `3` for `14` and `50`, `0` for `5`);
    `stress/statics-member` pins them, the walk covers the whole module now, and the compiler's
    own emission is byte-identical under the fix - its sources never hit the hole. The corpus is
-   **199**.
+   **199** (200 after the commit that follows the step).
 
 *Stop rule:* (3) to (5) are candidates with bounds, and none of them was built. Each is one
 commit whose first reading is its own probe; a probe that shows less than 3% of the
@@ -1717,9 +1748,12 @@ which spells `0 - 1` for `-1` in its source) - by `Optimize.kt`'s own comment a 
 every pass only removes or renames. *Why*, found by the third commit's probe: no pass
 oscillates - the fold walk rebuilds one statement's expressions a run (one `FoldState` for a
 whole list, under the third commit's record), so the folds still left are what keep `foldAll`
-answering "moved" until the guard; the body is settled and fully folded by its second call.
-On the compiler's own roots no body reaches it: the finishing takes two rounds at the most,
-the lowering three (`--diagnostics time` and `lowering`).
+answering "moved" until the guard; the body was settled and fully folded by its second call.
+On the compiler's own roots no body reached it: the finishing takes two rounds at the most,
+the lowering three (`--diagnostics time` and `lowering`). *Fixed after the step* (the commit
+the order names): the walk answers for one visit, no body reaches the guard, and the folds the
+latch lost to a merge are back - which is also why the fix was not the step's: it moves the
+emission.
 
 ### 14. The static initializer goes through the IL (M)
 

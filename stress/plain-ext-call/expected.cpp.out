@@ -993,8 +993,7 @@ Int findFrom(Str* self, Str* sub, Int from) {
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    _sm_expr5 = -1;
-    return _sm_expr5;
+    return -1;
     L6:;
     bytes = simse_str_data(self);
     subBytes = simse_str_data(sub);
@@ -1025,8 +1024,7 @@ Int findFrom(Str* self, Str* sub, Int from) {
     i = simse_mem_findByte(bytes, _sm_expr15, _sm_expr17, subBytes[0]);
     goto L8;
     L9:;
-    _sm_expr5 = -1;
-    return _sm_expr5;
+    return -1;
 }
 Int find(Str* self, Str* sub) {
     Int _sm_expr1;

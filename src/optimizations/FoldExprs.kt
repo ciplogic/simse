@@ -139,41 +139,37 @@ fun foldCompareOp(op: *Str): Bool {
 
 // ---- the walk --------------------------------------------------------------
 
-// Whether the walk rewrote anything; a field so the recursion can report without a pair.
+// Whether the node last visited folded anything in its own subtree; a field so the recursion can
+// report without a pair.
 data class FoldState(
     var changed: Bool
 )
 
 // Every expression under `node` through every rule, in the order given, and the node that stands
 // in its place. The rules share one traversal - each is a bottom-up rewrite of the same nodes, so
-// a rule's output is the next rule's input (`foldAllRules`).
+// a rule's output is the next rule's input (`foldAllRules`). On return `state.changed` says
+// whether *this* subtree folded - a child, or the node itself - and nothing else: it is the
+// answer of one visit, which the parent reads before it visits the next child. It used to be a
+// latch for the whole statement list: once set it stayed set, so nothing visited later was
+// rebuilt and the walk folded one statement's expressions a run (`impl_specs/fold-math.md`
+// learned the same for its own walk, and `stress/fold-walk` pins it here).
 fun foldExprsUnder(node: *AstXmlNode, rules: *List<FoldRule>, state: *FoldState): AstXmlNode {
     val kind: AstNodeCategory = xmlKind(node)
     // A fold produces a value, so it may not stand in a place: the walk does not enter a `Target`
     // or the operand of `&`/`*` (the storage - folding it would write through a temporary).
-    if (node.name == AstNodeKind.Target || kind == AstNodeCategory.ExprRef
-        || kind == AstNodeCategory.ExprDeref
-    ) {
+    if (foldWalkSkips(node)) {
+        state.changed = false
         return node
     }
-    if (kind == AstNodeCategory.ExprLambda || kind == AstNodeCategory.TypeNamed
-        || kind == AstNodeCategory.TypeGeneric || kind == AstNodeCategory.TypePointer
-        || kind == AstNodeCategory.TypeReference
-    ) {
-        return node
-    }
-    // A folded child rebuilds its parent; the flag is read before the children, so a fold deeper
-    // down is what says "rebuild me". The children list is built on the first child that folds -
-    // a visit that folds nothing copies no children (`node.Children.toList()` used to copy the
-    // whole list of every visited node).
-    val before: Bool = state.changed
+    // A folded child rebuilds its parent. The children list is built on the first child that
+    // folds - a visit that folds nothing copies no children (`node.Children.toList()` used to
+    // copy the whole list of every visited node).
     var kids: List<AstXmlNode> = List<AstXmlNode>()
     var rebuilt: Bool = false
     var i: Int = 0
     while (i < node.Children.count()) {
-        val childBefore: Bool = state.changed
         val rewritten: AstXmlNode = foldExprsUnder(*node.Children[i], rules, state)
-        if (state.changed != childBefore || rebuilt) {
+        if (state.changed || rebuilt) {
             if (!rebuilt) {
                 var j: Int = 0
                 while (j < i) {
@@ -187,19 +183,21 @@ fun foldExprsUnder(node: *AstXmlNode, rules: *List<FoldRule>, state: *FoldState)
         i++
     }
     var here: AstXmlNode = node
-    if (state.changed != before) {
+    if (rebuilt) {
         here = exprLike(node, kids)
     }
+    var folded: Bool = rebuilt
     i = 0
     while (i < rules.size()) {
         val rule: FoldRule = rules[i]
         val after: AstXmlNode = rule(*here)
         if (xmlKind(after) != xmlKind(here)) {
-            state.changed = true
+            folded = true
             here = after
         }
         i++
     }
+    state.changed = folded
     return here
 }
 
@@ -237,25 +235,25 @@ fun foldHasWork(node: *AstXmlNode, test: FoldTest): Bool {
 
 // One statement list, every expression through every rule, written back in place. A statement
 // is read first (`foldHasWork`): only one with something to fold pays for the walk that
-// returns its nodes by value. The flag is one for the whole list, as it always was - a run
-// rebuilds from the first statement that folds, and a later statement's folds wait for the
-// next round (`impl_specs/linear-form-plan.md`, step 13, the risk section).
+// returns its nodes by value. Each statement's answer is its own (`foldExprsUnder`), so one
+// run folds everything the list holds.
 fun foldExprsInList(stmts: *List<AstXmlNode>, rules: *List<FoldRule>, test: FoldTest): Bool {
+    var any: Bool = false
     var state: FoldState = FoldState(false)
     var i: Int = 0
     while (i < stmts.size()) {
         if (foldHasWork(stmts[i], test)) {
-            val before: Bool = state.changed
             val stmt: AstXmlNode = foldExprsUnder(*stmts[i], rules, *state)
             // A statement whose own kind did not move is still a different node when a child
             // folded, so the write-back test is the flag and not the kind.
-            if (state.changed != before) {
+            if (state.changed) {
                 stmts[i] = stmt
+                any = true
             }
         }
         i++
     }
-    return state.changed
+    return any
 }
 
 // The literal folds as one traversal, in the order the passes used to run: a constant global,

@@ -68,7 +68,10 @@ folds rebuilds its parent - and one lesson this pass had to learn the hard way: 
 latch cannot say "this subtree folded" once an earlier sibling has set it, and the
 parent entered after a fold then discards its own folded children - exactly the shape
 that lost every fold but the first declaration's (`fm module done changed=true
-loud999=1`, the debug line that found it).
+loud999=1`, the debug line that found it). The compiler's own fold walk carried the same
+latch until 2026-12-09 (`foldExprsUnder`, `src/optimizations/FoldExprs.kt`): one run folded
+one statement's expressions, and a temp merged in the same round kept its constant
+unfolded for good (`impl_specs/linear-form-plan.md`, under step 13; `stress/fold-walk`).
 
 ## Measured, honestly
 

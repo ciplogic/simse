@@ -319,11 +319,17 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   the finishing 10%. This machine's fast and slow cores read 1.7x apart, so a reading is only
   compared with its own pairs. The step's last candidate ended by its stop rule (the
   flattening's whole jump-name collection is 1.2% of the finishing, and a lazy one would still
-  need 27% of its items). What follows the step is one commit that moves goldens - the fold
-  walk writes back one statement's folds a run (a shared latch; `impl_specs/fold-math.md`
-  records the fix), which hides folds behind a merge (`Str.toInt`).
-- The single amalgamated translation unit is 3.87 MB of C++ (118,145 lines, measured
-  December 2026 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
+  need 27% of its items). The commit after it is in: the fold walk answers for one visit now
+  (a shared "changed" latch used to fold one statement's expressions a run;
+  `impl_specs/fold-math.md` records the lesson), which gives back the folds a merge had hidden
+  - `mergeLocals` could merge a temp before its constant was folded, and `return 0 - 1` stayed
+  a temp assigned `-1` and returned (`stress/fold-walk`; six goldens moved, all of them the
+  prelude's two shapes). A constant spelled over three statements can still stop at two:
+  `foldConst` leaves an operation between literals for `foldAll`'s next round, and
+  `mergeLocals` runs first.
+- The single amalgamated translation unit is 3.87 MB of C++ (118,069 lines, measured
+  December 2026 after the fold walk's commit; 118,108 after the constant-global fix; 118,145
+  after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
   after its sixth; 117,149 after its fifth; 117,099 after its
   fourth; 3.82 MB and 116,736
   lines after its second,

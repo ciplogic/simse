@@ -7506,3 +7506,28 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   102,303 of the items (27%), so under 1% of the finishing is to be had where the plan's stop
   rule is 3%. Not built. (The probe's first reading said 0 ms - its counter was folded to its
   initial literal by the hole closed just above.)
+
+- **The fold walk writes back every statement's folds (the linear-form plan's commit after
+  step 13).** `foldExprsUnder` (`src/optimizations/FoldExprs.kt`) kept one `changed` flag for a
+  whole statement list: once set it stayed set, nothing visited later was rebuilt, and one run
+  folded one statement's expressions - the latch `impl_specs/fold-math.md` had already learned
+  to make fresh per child for its own walk. It cost code and not answers: `mergeLocals` runs
+  later in the same optimizer round and could merge a temp into another *before the constant
+  the temp held was folded*, and a name written twice is out of `foldConst`'s reach for good.
+  So `return 0 - 1` in a block of its own emitted `_sm_expr5 = -1; return _sm_expr5;`, and
+  `value < (0 - 2147483647)` emitted `value < digit` (`Str.toInt`). *The rule:* on return
+  `state.changed` says whether that one subtree folded - a child, or the node itself - and the
+  parent reads it before it visits the next child; one run folds everything the list holds.
+  `stress/fold-walk` pins both shapes with an emission golden (the previous compiler fails it
+  on its first `return -1;`). *What moved:* on the tree 12 places with the compiler's own
+  roots and 13 with every module (40 and 43 lines, 10 and 11 fewer) - `Str.findFrom`,
+  `Str.lastIndexOf`, `Str.toInt`, `uiHitTestNode` and the two pass tables - every one a
+  literal that arrived after a merge; six goldens moved (`collections`, `lambda-infer`,
+  `minui-layout`, `objects`, `plain-ext-call`, `strings`), every line of them one of the two
+  prelude shapes and none of a case's own code. The one body that reached the optimizer's
+  guard (`uiKey`) no longer does (with every module the optimizer runs 2,658 times for
+  2,659). Time is within the noise of a machine in use, and no count of the outer loop moved.
+  *Found, and left:* a constant spelled over three statements can still stop at two -
+  `foldConst` leaves an operation between literals that only `foldAll`'s next round folds, and
+  `mergeLocals` runs first. Verified: `bun tools/stress.js` - **200/200**, then **200/200
+  with the walk and the verifier on**; the corpus **200**, goldens **44**.

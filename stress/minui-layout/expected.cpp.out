@@ -1880,8 +1880,7 @@ Int findFrom(Str* self, Str* sub, Int from) {
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    _sm_expr5 = -1;
-    return _sm_expr5;
+    return -1;
     L6:;
     bytes = simse_str_data(self);
     subBytes = simse_str_data(sub);
@@ -1912,8 +1911,7 @@ Int findFrom(Str* self, Str* sub, Int from) {
     i = simse_mem_findByte(bytes, _sm_expr15, _sm_expr17, subBytes[0]);
     goto L8;
     L9:;
-    _sm_expr5 = -1;
-    return _sm_expr5;
+    return -1;
 }
 Int find(Str* self, Str* sub) {
     Int _sm_expr1;
@@ -2189,8 +2187,7 @@ Opt<Int> toInt(Str* self) {
     return _sm_expr2;
     L18:;
     if (negative) goto L20;
-    digit = -2147483647;
-    _sm_expr1 = value < digit;
+    _sm_expr1 = value < -2147483647;
     if (_sm_expr1) goto L19;
     goto L20;
     L19:;
@@ -3546,8 +3543,7 @@ Int ns2_uiHitTestNode(ns2_Frame* f, Int node, Int x, Int y) {
     L7:;
     return node;
     L8:;
-    _sm_expr4 = -1;
-    return _sm_expr4;
+    return -1;
 }
 // modules/minui/tree.kt
 Int ns2_uiBubbleTarget(ns2_Frame* f, Int leaf) {
