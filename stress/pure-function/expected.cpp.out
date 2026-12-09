@@ -532,7 +532,9 @@ Int ns1_bumpPoint(ns1_Point p);
 
 // File-level static storage (specs/statics.md): initialized before main's body.
 void simse_initStatics() {
-    ns1_bumps = 0;
+    {
+        ns1_bumps = 0;
+    }
 }
 
 template <class T>

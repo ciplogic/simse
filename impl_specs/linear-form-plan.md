@@ -1,11 +1,11 @@
 # The linear form: what to fix next
 
 Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
-(6b was measured and not kept); step 8 is six parts in (the record and its stamp; the
+(6b was measured and not kept); step 8 is seven parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
-level). What is left is ordered under "The order of work" (2026-12-06) - step 13's remaining
-commits, 14 and 9. It began with the two miscompiles that were on record and not rejected, both closed by
+level; the static initializer, as step 14). What is left is ordered under "The order of work" (2026-12-06) - step 13, 14 and 9.
+The first two are in (2026-12-09); 9 is what is left. It began with the two miscompiles that were on record and not rejected, both closed by
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
 beside it; a task's returned view is refused at the `return`), with the right program that
 did not build, closed by step 11 (a container argument to a `suspend fun`), and with step 12,
@@ -26,10 +26,10 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 200 cases, emission goldens on 44; the bootstrap fixed point holds both ways |
-| the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.87 MB, 118,069 lines (December 2026, after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
-| the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
+| corpus | 201 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
+| the compiler's own IL | 1,984 bodies, 130,780 ops, 30 op kinds (the `--showLinearRepresentation` dump, December 2026, after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
+| the compiler's own C++ | **0** `auto`; 3.87 MB, 118,193 lines (December 2026, after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -272,7 +272,8 @@ steps 10 to 12 are in:
      and it is another commit's: it moves the emission too. After the holes, because a wrong
    answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
    cheapest to read beside one that does not.
-2. **14. The static initializer goes through the IL.** Step 8's last part.
+2. **14. The static initializer goes through the IL.** Step 8's last part. *In
+   (2026-12-09); the record is under the step.*
 3. **9. `SpanOf`, and the proofs on the form.**
 
 *Step 12 is in, seven commits (2026-12-05 and 06), in the order's rule:* a machine in a task
@@ -892,6 +893,8 @@ operators and 772 index reads.
   byte-identical (it has no such initializer), and the corpus is 180 cases. An initializer
   still gets none of the lowering a body gets: a lambda in one is `unsupported: a lambda
   outside a closure construction`.
+  *Closed (2026-12-09, step 14):* the initializer is a body, and with the syntax path go
+  part 6's spelling of the literal and the emitter's second ask of the rule.
 - *A consumer waiting on each argument's conversion* (`yldAddressedSlots`,
   `src/linear/Yield.kt`): the yield and task rewrites decide which lowering slots become
   fields of the machine, and read an address off a call's shape - the receiver of a member
@@ -1786,6 +1789,87 @@ today's order of initialization is a property of the emitted C++ - the file's or
 amalgamation - with storage that starts empty (`specs/statics.md`). The language promises no
 order between two initializers, so nothing may pin one; a case that answers differently after
 the change was depending on it, and its reading says so.
+
+*Landed (2026-12-09) - the count answered differently from the default's guess, and the pin
+opened three holes behind the one the step named.*
+
+*The first move, the count* (by text: a `val`/`var` at column 0, its initializer joined over
+lines until its brackets balance): the compiler's own roots hold **97** file-level
+initializers - 55 with a call or a construction, 38 literals, 4 other (a name, an enum
+member, `nullptr`) - and the corpus **42** - 17, 17 and 8. *No initializer in either holds a
+lambda.* The default guessed the ones with no call in them might be cheaper left as they are
+spelled; the reading is the other way round. An initializer with no call in it is spelled
+*identically* from the IL - a literal and a name read the same
+(`ns1_title = __sm_stringTable[0];`) - so leaving it saves nothing; one with a call grows by
+two lines and a copy, because a call's result stays a declared temporary (step 5). Leaving
+*those* spelled from syntax would keep `expr` on them, and with it the second ask of
+`ilCallSurface`, which is this step's own item. So all of them go through.
+
+*The build.* `emitStaticInit` (`src/codegen/CgEmitType.kt`) makes each initializer the
+statement `name = initializer` (`cgStaticInitStmt`) and gives each **file's** statements to
+`cgStaticInitBody`: the stages `emitFunction` runs, in its order - the lowering, the type
+pass, the finishing, `emitBodyAt` - on a declaration made for the body (no parameters, no
+receiver, at the file's first initializer; the destructor's is the precedent), spelled in a
+block of its own inside `simse_initStatics()`. *Corrected:* the default's "one body per
+translation unit" is one body per file - a program is one translation unit, and a body's
+file is what its report names. **The block is load-bearing.** A first cut spelled the
+bodies into the function's own scope, and the compiler could not compile itself: each body
+is extracted on its own and numbers its temporaries from the first, so `Bool _sm_base1` met
+`List<Str> _sm_base1` (39 bodies on the tree). Today's order stands: the pass's 98 stores on
+the tree are in the order they were.
+
+*What moved, on the tree* (main's compiler against this one, the same sources, the
+compiler's roots): 44 hunks, 144 lines out and 341 in. The pass: 100 to 282 lines - 39
+blocks, 43 stores byte-identical, 55 through a declared temporary. And **15 functions an
+initializer calls now take the out-parameter ABI** (`void ns10_makeReservedWords(List<Str>*
+_sm_out)`; `makeIlSignatures`, `linFinishCounters`, `foldAllRules` among them):
+`collectSretFns` kept every name an initializer mentions by value because the by-name
+spelling could not spell the other, and the marking is gone with the path. No corpus golden
+moved for it.
+
+*The pin, and the holes behind it.* `stress/statics-init` - a lambda, a union class's
+construction, a call, a data class's construction and a literal as initializers - is refused
+by the previous compiler at the lambda, `unsupported: a lambda outside a closure
+construction`, and with that gone at the union, `unsupported: construct a union class in a
+'var'/'val' declaration`. Behind the first refusal, three holes no program could reach
+before:
+
+1. *A lambda written into a static had no type to convert into.* The report was
+   `the lambda parameter 'n' has no type` - readable, and wrong: the variable's declared
+   type is a callable type. `assign`'s static arm now hands the lambda the static's declared
+   type (`staticTypeNode`, the facts' table), as a local's arm hands the slot's, and the
+   closure converts at the store. The same arm serves `handler = (n) -> n + 40` in a
+   function's body, which had the hole too.
+2. *A call through a callable static was spelled by bare name.* `handler(2)` in a body
+   emitted `handler(2)` unqualified and C++ refused it (`C3861`) - on main too, wherever a
+   static was declared with a callable type. The extraction reads the value into a slot and
+   calls through it (`ilCalleeIsCallableStatic`), the shape a captured callable takes.
+3. *The ABI*, above.
+
+*What is gone:* `Emitter.callSurfaceFromSyntax` and `Emitter.callSurface` - the rule is
+asked in the extraction alone, and a probe that reported every call reaching `expr` without
+a record found no member call left to ask it, in the corpus or in the tree, either walk;
+`listLiteralText` and `listLiteralType`, part 6's spelling of a list literal from syntax
+(the extraction's `Pack` spells it now); `sretMarkAllNames`. *Found, and left:* `expr` still
+spells by name the call nodes *the emitter builds itself* for a spelling - 1,489 on the
+compiler's roots (`List`, `Dictionary` and `Array` constructions, 1,322 of them; the
+`Res`/`Opt` arm builders, 161) and 1,652 with every module. They are step 8's
+"constructions" bullet: lookups with no overload to choose. And a member read through a name
+that is no type is spelled as it stands (`SmValueTypes.Radius` in a program whose union
+class is `Shape` reaches C++ and fails there) - the case's first draft said so.
+
+*Goldens:* six moved - `borrow-provenance`, `escape-params`, `global-ptr-list`,
+`minui-layout`, `pure-function`, `statics-member` - and every line of them is one of two
+shapes, the block or a call's temporary; `minui-layout`'s 41 are literals inside three
+blocks. The new case's golden is the forty-fifth.
+
+*Time:* nine alternating pairs on a machine in use - wall medians 13,224 against 13,095 ms;
+the last pair's body stages 8,858 against 8,979 ms together, over 1,960 against 1,999
+bodies, the 39 init bodies being the difference - and the emission's `initializers` step
+reads 5 to 13 ms.
+
+*Verified:* `bun tools/stress.js` - **201/201**, then **201/201 with the walk and the
+verifier on**. The bootstrap is 118,193 lines.
 
 ## Decisions
 

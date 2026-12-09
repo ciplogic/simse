@@ -503,9 +503,13 @@ void set(Str* self, Int index, Char value);
 
 // File-level static storage (specs/statics.md): initialized before main's body.
 void simse_initStatics() {
-    ns1_names = nullptr;
-    ns1_origin = nullptr;
-    ns1_plain = List<Int>(0);
+    {
+        List<Int> _sm_base3;
+        ns1_names = nullptr;
+        ns1_origin = nullptr;
+        _sm_base3 = List<Int>(0);
+        ns1_plain = _sm_base3;
+    }
 }
 
 template <class T>

@@ -1367,47 +1367,53 @@ Bool ns1_partControls_closure1_invoke(ns1_partControls_closure1 self, ns2_Hit h,
 // File-level static storage (specs/statics.md): initialized before main's body.
 void simse_initStatics() {
     resourcesInstall(__sm_stringTable, __sm_stringCount, __sm_resourceIndex, __sm_resourceCount);
-    ns2_SDL_INIT_VIDEO = 32;
-    ns2_SDL_WINDOWPOS_CENTERED = 805240832;
-    ns2_SDL_WINDOW_RESIZABLE = 32;
-    ns2_SDL_RENDERER_SOFTWARE = 1;
-    ns2_SDL_RENDERER_PRESENTVSYNC = 4;
-    ns2_SDL_TEXTUREACCESS_STREAMING = 1;
-    ns2_SDL_PIXELFORMAT_ARGB8888 = 372645892;
-    ns2_SDL_QUIT = 256;
-    ns2_SDL_WINDOWEVENT = 512;
-    ns2_SDL_KEYDOWN = 768;
-    ns2_SDL_KEYUP = 769;
-    ns2_SDL_MOUSEMOTION = 1024;
-    ns2_SDL_MOUSEBUTTONDOWN = 1025;
-    ns2_SDL_MOUSEBUTTONUP = 1026;
-    ns2_SDL_MOUSEWHEEL = 1027;
-    ns2_SDL_WINDOWEVENT_RESIZED = 5;
-    ns2_SDL_WINDOWEVENT_SIZE_CHANGED = 6;
-    ns2_SDL_WINDOWEVENT_CLOSE = 14;
-    ns2_SDLK_ESCAPE = 27;
-    ns2_SDLK_RETURN = 13;
-    ns2_SDLK_BACKSPACE = 8;
-    ns2_SDLK_SPACE = 32;
-    ns2_SDLK_1 = 49;
-    ns2_SDLK_2 = 50;
-    ns2_SDLK_3 = 51;
-    ns2_SDLK_f = 102;
-    ns2_SDLK_r = 114;
-    ns2_SK_COLORTYPE_BGRA_8888 = 6;
-    ns2_SK_ALPHATYPE_PREMUL = 2;
-    ns2_SK_FILTER_QUALITY_NONE = 0;
-    ns2_SK_STYLE_FILL = 0;
-    ns2_SK_STYLE_STROKE = 1;
-    ns2_SK_ENCODING_UTF8 = 0;
-    ns2_SK_FONT_EDGING_ANTIALIAS = 1;
-    ns2_MaskLeft = 1;
-    ns2_MaskMiddle = 2;
-    ns2_MaskRight = 4;
-    ns2_EditPrintable = __sm_stringTable[5];
-    ns2_EditDefaultLimit = 120;
-    ns1_formXml = __sm_stringTable[0];
-    ns1_gridBoxXml = __sm_stringTable[1];
+    {
+        ns2_SDL_INIT_VIDEO = 32;
+        ns2_SDL_WINDOWPOS_CENTERED = 805240832;
+        ns2_SDL_WINDOW_RESIZABLE = 32;
+        ns2_SDL_RENDERER_SOFTWARE = 1;
+        ns2_SDL_RENDERER_PRESENTVSYNC = 4;
+        ns2_SDL_TEXTUREACCESS_STREAMING = 1;
+        ns2_SDL_PIXELFORMAT_ARGB8888 = 372645892;
+        ns2_SDL_QUIT = 256;
+        ns2_SDL_WINDOWEVENT = 512;
+        ns2_SDL_KEYDOWN = 768;
+        ns2_SDL_KEYUP = 769;
+        ns2_SDL_MOUSEMOTION = 1024;
+        ns2_SDL_MOUSEBUTTONDOWN = 1025;
+        ns2_SDL_MOUSEBUTTONUP = 1026;
+        ns2_SDL_MOUSEWHEEL = 1027;
+        ns2_SDL_WINDOWEVENT_RESIZED = 5;
+        ns2_SDL_WINDOWEVENT_SIZE_CHANGED = 6;
+        ns2_SDL_WINDOWEVENT_CLOSE = 14;
+        ns2_SDLK_ESCAPE = 27;
+        ns2_SDLK_RETURN = 13;
+        ns2_SDLK_BACKSPACE = 8;
+        ns2_SDLK_SPACE = 32;
+        ns2_SDLK_1 = 49;
+        ns2_SDLK_2 = 50;
+        ns2_SDLK_3 = 51;
+        ns2_SDLK_f = 102;
+        ns2_SDLK_r = 114;
+        ns2_SK_COLORTYPE_BGRA_8888 = 6;
+        ns2_SK_ALPHATYPE_PREMUL = 2;
+        ns2_SK_FILTER_QUALITY_NONE = 0;
+        ns2_SK_STYLE_FILL = 0;
+        ns2_SK_STYLE_STROKE = 1;
+        ns2_SK_ENCODING_UTF8 = 0;
+        ns2_SK_FONT_EDGING_ANTIALIAS = 1;
+    }
+    {
+        ns2_MaskLeft = 1;
+        ns2_MaskMiddle = 2;
+        ns2_MaskRight = 4;
+        ns2_EditPrintable = __sm_stringTable[5];
+        ns2_EditDefaultLimit = 120;
+    }
+    {
+        ns1_formXml = __sm_stringTable[0];
+        ns1_gridBoxXml = __sm_stringTable[1];
+    }
 }
 
 template <class T>

@@ -1,9 +1,9 @@
 // CallSurface.kt
 //
 // What a call is when no declaration answers it (impl_specs/linear-form-plan.md, step 8):
-// the one rule, asked once at extraction and carried on the record (`IlMethod.surface`) -
-// and, for a call spelled from syntax (a file-level static's initializer, which has no
-// IL), asked by the emitter with its own tables.
+// the one rule, asked once at extraction and carried on the record (`IlMethod.surface`).
+// The emitter reads the record and asks nothing of its own: a static initializer used to be
+// spelled from syntax, and asked the rule a second time with the emitter's tables.
 
 package linear
 

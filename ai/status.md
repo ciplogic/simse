@@ -148,7 +148,8 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   instruction: `BinaryOp`, `GetIndex`, `SetIndex` and `IndexAddr` end with an `Operator`
   operand (the operator function's record, or -1 for the built-in), asked once at
   extraction and read by the emitter, which no longer resolves `a + b`, `a == b` or
-  `x[i]` at every spelling. Still from syntax: a static initializer, with no IL.
+  `x[i]` at every spelling. The last call spelled from syntax was a static initializer's;
+  an initializer is a body now (step 14, below).
 - An opcode's operand tokens are split once (`ilOperandTokenTable`): `ilOperandKind` split
   the signature string on every question, and the passes ask it about every operand of
   every instruction. Found while timing the operator record above, which cost about 1% for
@@ -303,8 +304,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   ones found on the way - a machine kept in a local of a `suspend fun` (closed, step 12's
   first two commits, with the linq call on it) and a container handed to a spawned task
   (closed, its fourth), the two wrong programs are the compiler's reports (the fifth and
-  the sixth), and the pack behind them builds (the seventh) - then the finishing's loop, the
-  static initializer, and `SpanOf`.
+  the sixth), and the pack behind them builds (the seventh); then the finishing's loop
+  (step 13) and the static initializer (step 14), both in; `SpanOf` (step 9) is what is
+  left.
 - The finishing is the largest of a body's stages, and the `time` topic reads its loop (step
   13's first commit). Three byte-identical commits since take it down by about a third, each
   measured as alternating release pairs on the compiler's own roots: the outer loop
@@ -327,8 +329,27 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   prelude's two shapes). A constant spelled over three statements can still stop at two:
   `foldConst` leaves an operation between literals for `foldAll`'s next round, and
   `mergeLocals` runs first.
-- The single amalgamated translation unit is 3.87 MB of C++ (118,069 lines, measured
-  December 2026 after the fold walk's commit; 118,108 after the constant-global fix; 118,145
+- A file-level variable's initializer is a body. It was spelled from the syntax alone, so
+  it got none of the lowering a body gets: a lambda in one was `unsupported: a lambda
+  outside a closure construction`, and a union class's construction in one was refused; and
+  a call in one reached the emitter with no record, the one path that still asked the call
+  rule (`ilCallSurface`) a second time with the emitter's own tables. Each file's
+  initializers are now the statements `name = initializer`, run through the lowering, the
+  type pass, the finishing and the IL, and spelled in a block of their own inside
+  `simse_initStatics()` - one block per file, because each body numbers its temporaries from
+  the first and a report must name the file. The pin (`stress/statics-init`, an emission
+  golden) opened three holes no program could reach before: a lambda written into a static
+  had no type to convert into (its omitted parameter types now come from the variable's
+  declared type, as a local's do), a call through a static of callable type was spelled by
+  bare name (`handler(2)`; now through its value), and a function an initializer called was
+  kept from the out-parameter ABI (15 on the compiler's tree take it now). What moved in a
+  program: the block, and a call's value going through a declared temporary - six goldens,
+  every line one of the two shapes. The emitter's second ask, and its spelling of a list
+  literal from syntax, are gone; what it still spells by name are the call nodes it builds
+  itself (1,489 on the tree: constructions, the `Res`/`Opt` arm builders). Time is at parity
+  over nine pairs (`impl_specs/statics.md`, "The initializer is a body").
+- The single amalgamated translation unit is 3.87 MB of C++ (118,193 lines, measured
+  December 2026 after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145
   after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
   after its sixth; 117,149 after its fifth; 117,099 after its
   fourth; 3.82 MB and 116,736

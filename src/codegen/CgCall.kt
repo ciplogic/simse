@@ -346,14 +346,6 @@ fun Emitter.call(e: *AstXmlNode, expected: *AstXmlNode): Str {
                 val cgJoinText: Str = cgJoin(args, ", ")
                 return `@qualifyText2<@typeArgsStringText2>{@cgJoinText}`
             }
-            if (!hasPlainFunction && nativeOpt.hasValue()
-                && ilIsListLiteralSymbol(nativeOpt.value())
-            ) {
-                val literalText2: Str = this.listLiteralText(expected, callee, argNodes)
-                if (literalText2 != "") {
-                    return literalText2
-                }
-            }
             val typeArgsStringText3: Str = this.typeArgsString(name, xmlChildren(callee, AstNodeKind.TypeArg))
             val cgJoinText2: Str = cgJoin(args, ", ")
             return `@calleeName<@typeArgsStringText3>(@cgJoinText2)`
@@ -478,14 +470,6 @@ fun Emitter.call(e: *AstXmlNode, expected: *AstXmlNode): Str {
                 return `@qualifyText3{@cgJoinText3}`
             }
             val cgJoinText4: Str = cgJoin(args, ", ")
-            if (!hasPlainFunction && nativeOpt.hasValue()
-                && ilIsListLiteralSymbol(nativeOpt.value())
-            ) {
-                val literalText: Str = this.listLiteralText(expected, callee, argNodes)
-                if (literalText != "") {
-                    return literalText
-                }
-            }
             return `@calleeName(@cgJoinText4)`
         }
 
@@ -507,11 +491,9 @@ fun Emitter.call(e: *AstXmlNode, expected: *AstXmlNode): Str {
             // (`IlExtractor.call`), whose target is the destination's type - the IL names a
             // callee and never spells a signature, so the type argument cannot reach here.
 
-            // What the call is when no declaration answers it: the record's answer for a
-            // call built from the IL (`IlCallRecord`), and for one spelled from syntax - a
-            // static initializer, which has no IL - the same rule (`ilCallSurface`), asked
-            // here with the emitter's tables.
-            val surface: IlCallSurface = this.callSurface(e, receiverExpr, calleeText)
+            // What the call is when no declaration answers it: the record's answer
+            // (`IlCallRecord`), the one the extraction decided (`ilCallSurface`).
+            val surface: IlCallSurface = this.ilCallSurface(e)
             // `x.iterValues()` on a machine *is* `x` - the wrap a `for` puts around what it
             // iterates; `..T` is not spellable, so the identity is the backend's
             // (impl_specs/for.md).
@@ -818,8 +800,8 @@ fun Emitter.cgMethodStrArgs(
     return fixed
 }
 
-// A `union class` construction in an expression position (`return U(2)`, `x = U(2)`, a
-// static initializer): the supported forms are the `var`/`val` declaration and the
+// A `union class` construction in an expression position (`return U(2)`, `x = U(2)`): the
+// supported forms are the `var`/`val` declaration and the
 // parenthesized `return (...)` of the construction convention, both routed through the
 // generated `initByValue` arm. The aggregate spelling would put the argument in the tag, so
 // this is a hard error rather than a wrong shape.
@@ -833,8 +815,9 @@ fun Emitter.unionConstructionUnsupported(name: *Str, e: *AstXmlNode): Bool {
 }
 
 // Whether a call node was built from the IL: `ilCallNode` stamps the record's index
-// (`IlCallRecord`) and the body's records are installed for the spelling. A call spelled
-// from syntax - a file-level static's initializer, which has no IL - carries no stamp.
+// (`IlCallRecord`) and the body's records are installed for the spelling. A call node the
+// emitter builds itself for a spelling - a construction's, a `Res` arm's - carries no
+// stamp.
 fun ilCallIsRecorded(call: *AstXmlNode): Bool {
     if (ilCallMethods == null) {
         return false
@@ -855,46 +838,9 @@ fun Emitter.ilCallSurface(call: *AstXmlNode): IlCallSurface {
     return method.surface
 }
 
-// The same rule from syntax, with the emitter's tables: the receiver's type as its own
-// inference names it, and the receiver itself when it is a type name.
-fun Emitter.callSurfaceFromSyntax(receiverExpr: *AstXmlNode, calleeText: Str): IlCallSurface {
-    val pointeeType: AstXmlNode = this.pointee(this.inferType(receiverExpr))
-    val receiverIsMachine: Bool = !xmlIsEmpty(pointeeType)
-        && xmlKind(pointeeType) == AstNodeCategory.TypeYield
-    val receiverIsEnum: Bool = !xmlIsEmpty(pointeeType) && xmlKind(pointeeType) == AstNodeCategory.TypeNamed
-        && this.enumNames.has(xmlAttr(pointeeType, AstNodeAttributeKind.Name))
-    var baseName: Str = ""
-    if (xmlKind(receiverExpr) == AstNodeCategory.ExprName
-        || xmlKind(receiverExpr) == AstNodeCategory.ExprGenericName
-    ) {
-        baseName = xmlAttr(receiverExpr, AstNodeAttributeKind.Name)
-    }
-    val baseIsEnum: Bool = xmlKind(receiverExpr) == AstNodeCategory.ExprName
-        && this.enumNames.has(baseName)
-    val ownerDecl: *AstXmlNode = this.types.getPtr(baseName)
-    val baseIsUnion: Bool = xmlKind(receiverExpr) == AstNodeCategory.ExprGenericName
-        && ownerDecl != null && xmlAttr(*ownerDecl, AstNodeAttributeKind.IsUnionClass) == "true"
-    return ilCallSurface(
-        calleeText, baseName, receiverIsMachine, receiverIsEnum, baseIsEnum, baseIsUnion
-    )
-}
-
-// What a call on a member is when no declaration answers it: the record's answer for a
-// call built from the IL, and for one spelled from syntax the rule asked here
-// (`impl_specs/linear-form-plan.md`, step 8). The name is read after `resOptMemberName`,
-// as the resolution below reads it.
-fun Emitter.callSurface(
-    call: *AstXmlNode, receiverExpr: *AstXmlNode, calleeText: Str
-): IlCallSurface {
-    if (ilCallIsRecorded(call)) {
-        return this.ilCallSurface(call)
-    }
-    return this.callSurfaceFromSyntax(receiverExpr, calleeText)
-}
-
-// The record a rebuilt call node was built from (`IlCallRecord`): null for a node spelled
-// from syntax, which has none - and for a rebuilt binary operation that carries the stamp
-// of "the built-in spelling" (-1), which is not a record.
+// The record a rebuilt call node was built from (`IlCallRecord`): null for a node the
+// emitter built itself, which has none - and for a rebuilt binary operation that carries
+// the stamp of "the built-in spelling" (-1), which is not a record.
 fun Emitter.ilCallRecord(call: *AstXmlNode): *IlMethod {
     if (!ilCallIsRecorded(call)) {
         return null
@@ -980,59 +926,6 @@ fun Emitter.nativeExtension(
         return record.nativeAt
     }
     return this.findNativeExt(calleeText, receiverExpr, argCount)
-}
-
-// The list literal, spelled from syntax - a file-level static's initializer is the one
-// path with no IL. `listOf(1, 2)` is not a call (its declaration exists so the checker has
-// a signature to read): the extraction builds a `Pack`, spelled `List<T>{1, 2}` with the
-// elements as the pool spells them, and that is this spelling too. "" when no list type
-// is known, and the call is spelled as it always was.
-fun Emitter.listLiteralText(
-    expected: *AstXmlNode, callee: *AstXmlNode, argNodes: *List<AstXmlNode>
-): Str {
-    val literal: AstXmlNode = this.listLiteralType(expected, callee, argNodes)
-    if (xmlIsEmpty(literal)) {
-        return ""
-    }
-    var values: List<Str> = List<Str>()
-    for (*argNode in argNodes) {
-        values.append(this.expr(argNode, 0, xmlEmptyNode()))
-    }
-    val literalText: Str = this.type(literal)
-    val joined: Str = cgJoin(values, ", ")
-    return `@literalText{@joined}`
-}
-
-// The `List<T>` a list literal builds when no extraction typed it - the extraction's own
-// rule (`ilListOfType`), asked with the emitter's inference: the type argument it wrote,
-// else - which the language infers - the type of its first element; and, where the
-// elements' types are nothing the rules can name, the type the position declares, a
-// file-level static's own. Each through its aliases; empty when none is a list.
-fun Emitter.listLiteralType(
-    expected: *AstXmlNode, callee: *AstXmlNode, argNodes: *List<AstXmlNode>
-): AstXmlNode {
-    if (xmlKind(callee) == AstNodeCategory.ExprGenericName) {
-        val written: List<AstXmlNode> = xmlChildren(callee, AstNodeKind.TypeArg)
-        if (written.size() == 1) {
-            return this.resolveAlias(semGenericType("List", written))
-        }
-    }
-    if (argNodes.size() > 0) {
-        val element: AstXmlNode = this.inferType(argNodes[0])
-        if (!xmlIsEmpty(element)) {
-            var typeArgs: List<AstXmlNode> = List<AstXmlNode>()
-            typeArgs.append(semReRole(element, AstNodeKind.TypeArg))
-            return this.resolveAlias(semGenericType("List", typeArgs))
-        }
-    }
-    val resolved: AstXmlNode = this.resolveAlias(expected)
-    if (xmlIsEmpty(resolved) || xmlKind(resolved) != AstNodeCategory.TypeGeneric) {
-        return xmlEmptyNode()
-    }
-    if (xmlAttr(resolved, AstNodeAttributeKind.Name) != "List") {
-        return xmlEmptyNode()
-    }
-    return resolved
 }
 
 // The declared name of a member call on a ported `Opt`/`Res`: `value()`, `hasValue()`,

@@ -88,6 +88,20 @@ fun IlExtractor.isStaticName(name: *Str): Bool {
     return this.fn.statics.has(name)
 }
 
+// The type a file-level static was declared with - what a value written into it converts
+// into, and what a call through it answers. Empty for a name that is not one, and for a
+// body extracted without the facts.
+fun IlExtractor.staticTypeNode(name: Str): AstXmlNode {
+    if (this.fn.facts == null || !this.isStaticName(* name)) {
+        return xmlEmptyNode()
+    }
+    val declared: *AstXmlNode = this.fn.facts.statics.getPtr(name)
+    if (declared == null) {
+        return xmlEmptyNode()
+    }
+    return * declared
+}
+
 fun IlExtractor.baseText(e: *AstXmlNode): Str {
     if (xmlKind(e) == AstNodeCategory.ExprName) {
         return xmlAttr(e, AstNodeAttributeKind.Name)

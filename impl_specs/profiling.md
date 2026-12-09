@@ -163,10 +163,10 @@ bun build.js --release --profile --exe build/digits/simse_prof.exe --out build/d
 
 ## What it is not
 
-- **Not a sampling profiler.** It measures every emitted body exactly, and is blind to
-  everything that is not one: the scanner's per-character work before a body is entered, the
-  `main` prologue, static initialization, and a state machine's *factory* (which has no IL
-  body).
+- **Not a sampling profiler.** It measures every function's body exactly, and is blind to
+  the rest: the scanner's per-character work before a body is entered, the `main`
+  prologue, static initialization (a body per file since 2026-12-09, under a name the
+  profiler does not list), and a state machine's *factory* (which has no IL body).
 - **Not free.** A measurement costs two clock calls and one hash per *body entry* - `xmlKind`
   at millions of calls pays it millions of times - so a `--profile` build is slower than a clean
   one by construction. Read *shares* of the big lines, and *call counts* everywhere.

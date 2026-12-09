@@ -398,17 +398,6 @@ fun Emitter.sretEligible(fn: *CgFn): Bool {
     return true
 }
 
-// Every name under `node`, whatever position: the static-initializer walk, whose callees
-// are spelled by a path the IL rewrite does not reach.
-fun Emitter.sretMarkAllNames(node: *AstXmlNode, used: *Dictionary<Str, Bool>): Unit {
-    if (xmlKind(node) == AstNodeCategory.ExprName) {
-        used.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
-    }
-    for (*child in node.Children) {
-        this.sretMarkAllNames(child, used)
-    }
-}
-
 // A bare name anywhere in the program or prelude that is not a call's callee: a function
 // held as a value. Held functions keep the by-value signature (`std::function` and the
 // emitter's forwarding overloads convert against it), so the ABI cannot change under them.
@@ -567,14 +556,6 @@ fun Emitter.collectSretFns(): Unit {
         // A file-level static's initializer is spelled by the statics emitter, a path the
         // IL call rewrite does not touch: a name a static initializer *calls* keeps its
         // by-value ABI - every name in it, callee or not.
-        for (*decl in xmlDecls(input.module)) {
-            if (decl.name == AstNodeKind.Var) {
-                val init: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.Init)
-                if (!xmlIsEmpty(init)) {
-                    this.sretMarkAllNames(init, used)
-                }
-            }
-        }
     }
     var byName: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     var bareOf: Dictionary<Str, Str> = Dictionary<Str, Str>()

@@ -505,7 +505,11 @@ Int ns1_stain(Str label);
 
 // File-level static storage (specs/statics.md): initialized before main's body.
 void simse_initStatics() {
-    ns1_pool = List<Str>();
+    {
+        List<Str> _sm_base1;
+        _sm_base1 = List<Str>();
+        ns1_pool = _sm_base1;
+    }
 }
 
 template <class T>

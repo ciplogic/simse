@@ -26,6 +26,17 @@ fun IlExtractor.ilCalleeIsCallableLocal(name: Str): Bool {
     return !xmlIsEmpty(this.ilCallableOf(typeNode))
 }
 
+// Whether `name` is a file-level static of *callable* type: a call by that bare name goes
+// through its value the same way - a static shadows every same-named declaration for a
+// read, and a call is no different.
+fun IlExtractor.ilCalleeIsCallableStatic(name: Str): Bool {
+    val declared: AstXmlNode = this.staticTypeNode(name)
+    if (xmlIsEmpty(declared)) {
+        return false
+    }
+    return !xmlIsEmpty(this.ilCallableOf(declared))
+}
+
 fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
     val hasDst: Bool = dst >= 0
@@ -116,6 +127,15 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
                 IlOpKind.GetField,
                 ilOps3(field, this.varIndex("self"), this.poolIndex(calleeName))
             )
+            callName = this.out.vars[field].name
+        } else if (this.ilCalleeIsCallableStatic(calleeName)) {
+            // A call through a callable *static* (`handler(hit, event)` on a file-level
+            // variable): its value is read into a slot and the call goes through that, the
+            // shape a captured callable takes just above. The name used to stand as a
+            // function's, spelled unqualified, and C++ refused it.
+            val staticType: AstXmlNode = this.staticTypeNode(calleeName)
+            val field: Int = this.freshSlot(ilTypeText(staticType), staticType)
+            this.emit(IlOpKind.GetStatic, ilOps2(field, this.poolIndex(calleeName)))
             callName = this.out.vars[field].name
         }
     }

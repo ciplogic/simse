@@ -45,9 +45,11 @@ ns1_Defaults ns1_Defaults_instance{};
 
 // package app:  fun main(): Int { ... }
 void simse_initStatics() {                 // emitted before main, called first
-    ns1_requests = 0;
+    {
+        ns1_requests = 0;
     ns1_Defaults_instance.retries = 3;
-    ns1_Defaults_instance.label = "simse";
+        ns1_Defaults_instance.label = "simse";
+    }
 }
 
 int main() {
@@ -127,6 +129,65 @@ Accesses: `requests` -> `ns1_requests`; `Defaults.retries` ->
 `ns1_Defaults_instance.retries`; `Cache<Int>.count` ->
 `ns1_Cache_instance<Int>().count`. Prefixing follows the package rules
 (`impl_specs/rtl-abi.md`).
+
+## The initializer is a body
+
+Each file-level variable's initializer is spelled from the IL, as a function's own
+expressions are (`impl_specs/linear-form-plan.md`, step 14). It used to be spelled from the
+syntax alone (`expr` on the initializer), which gave it none of the lowering a body gets -
+a lambda in one was `unsupported: a lambda outside a closure construction`, and a union
+class's construction was refused - and which kept a call resolved by name in the emitter a
+second time.
+
+`emitStaticInit` (`src/codegen/CgEmitType.kt`) makes each initializer the statement
+`name = initializer` (`cgStaticInitStmt`) and gives each **file's** statements to
+`cgStaticInitBody`: the stages `emitFunction` runs, in its order - the lowering, the type
+pass, the finishing, `emitBodyAt` - on a declaration made for the body (no parameters, no
+receiver, at the file's first initializer; the destructor's is the precedent,
+`emitUninit`). The text is spelled in a block of its own inside `simse_initStatics()`:
+
+```cpp
+// val base: Int = 40   val xs: List<Int> = listOf(1, 2, 3)   val box: Box = Box(5)
+void simse_initStatics() {
+    {
+        ns1_Box _sm_base2;
+        List<Int> _sm_base1;
+        ns1_base = 40;
+        _sm_base1 = List<Int>{1, 2, 3};
+        ns1_xs = _sm_base1;
+        _sm_base2 = ns1_Box{5};
+        ns1_box = _sm_base2;
+    }
+}
+```
+
+- **One block per file.** Each body is extracted on its own and numbers its temporaries from
+  the first, so in one scope two files' would meet. The block is also what keeps a report
+  true: the body's file is the one its initializers stand in.
+- **What a body gets, an initializer gets.** A literal or a name is spelled exactly as
+  before; a call's value goes through a declared temporary first, because a call's result
+  stays one (`impl_specs/linear-form-plan.md`, step 5). A lambda is a closure class, and its
+  omitted parameter types come from the variable's declared type as a local's come from the
+  local's; a union class is constructed through its `initByValue` arm.
+- **A static of callable type is called through its value.** `handler(2)` on a file-level
+  `handler: (Int) -> Int` used to be spelled `handler(2)`, unqualified, and C++ refused it;
+  the extraction reads the static into a slot and calls through it, as it does for a
+  captured callable (`ilCalleeIsCallableStatic`).
+- **A function an initializer calls takes the ABI its calls give it.** `collectSretFns`
+  (`src/codegen/CgCore.kt`) used to keep every name an initializer mentions by value,
+  because the by-name spelling could not spell the out-parameter form. On the compiler's
+  own tree 15 functions take it now.
+- **The emitter asks `ilCallSurface` in one place.** The rule is asked at the extraction and
+  read from the call's record; the emitter's own tables no longer ask it
+  (`callSurfaceFromSyntax` is gone), and neither is the spelling of a list literal from
+  syntax (`listLiteralText`) - the extraction's `Pack` spells `listOf(...)` in an
+  initializer as it does in a body.
+- **The order is today's.** The initializers stand in the pass in the order they did, which
+  is all the language promises about them (`specs/statics.md`, "Initialization").
+
+`stress/statics-init` pins the lambda, the union class's construction, the call through the
+callable static and the rest with an emission golden; the previous compiler refuses it.
+`stress/statics-list`, `stress/enum-toint` and `stress/statics-member` keep their answers.
 
 ## When a file-level variable folds to its literal
 

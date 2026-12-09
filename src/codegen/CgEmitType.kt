@@ -74,7 +74,14 @@ fun Emitter.needsStaticInit(): Bool {
 // language owns the order; a program must not depend on one static initializing before
 // another. The resource table is built first: `Resources` is an API over it, not a program
 // static, so a static initializer that reads a resource sees the install already done.
-fun Emitter.emitStaticInit(): Unit {
+//
+// The initializers are bodies (`cgStaticInitBody`): each file's, as the statements
+// `name = initializer`, lowered, typed, finished and spelled from the IL as any function's
+// body is. They used to be spelled from the syntax alone (`expr` on the initializer), which
+// gave them none of the lowering a body gets - a lambda in one was refused - and kept a call
+// spelled by name here after the extraction had already decided it. One body per file, in
+// today's order, so a report names the file its initializer stands in.
+fun Emitter.emitStaticInit(facts: *SemFacts): Unit {
     if (!this.needsStaticInit()) {
         return
     }
@@ -86,6 +93,10 @@ fun Emitter.emitStaticInit(): Unit {
             "resourcesInstall(__sm_stringTable, __sm_stringCount, __sm_resourceIndex, __sm_resourceCount);"
         )
     }
+    var group: List<AstXmlNode> = List<AstXmlNode>()
+    var groupFile: Str = ""
+    var groupAt: *AstXmlNode = * xmlMissingNode
+    var measured: Bool = false
     for (*entry in this.statics) {
         if (entry.prelude && !this.staticReached(entry)) {
             continue
@@ -94,18 +105,87 @@ fun Emitter.emitStaticInit(): Unit {
         if (xmlIsEmpty(init)) {
             continue
         }
-        this.curFile = entry.file
-        val storage: Str = this.qualify(entry.packageName, xmlAttr(entry.decl, AstNodeAttributeKind.Name))
-        val exprText: Str = this.expr(init, 0, xmlChildPtr(entry.decl, AstNodeKind.Type))
-        this.line(
-            1,
-            `@storage = @exprText;`
-        )
+        if (group.size() > 0 && entry.file != groupFile) {
+            this.cgStaticInitBody(*group, groupFile, groupAt, facts, !measured)
+            if (this.failed) {
+                return
+            }
+            measured = true
+            group = List<AstXmlNode>()
+        }
+        if (group.size() == 0) {
+            groupFile = entry.file
+            groupAt = init
+        }
+        group.append(cgStaticInitStmt(entry, init))
+    }
+    if (group.size() > 0) {
+        this.cgStaticInitBody(*group, groupFile, groupAt, facts, !measured)
         if (this.failed) {
             return
         }
     }
     this.line(0, "}")
+}
+
+// The name of the init function, which is no package's: `qualify` leaves it as it stands.
+val cgStaticInitSymbol: Str = "simse_initStatics"
+
+// `name = initializer`: the statement a file-level variable's initializer is in the init body -
+// the shape the hoisting gives a local's (`linHoistSlots`).
+fun cgStaticInitStmt(entry: *CgStatic, init: *AstXmlNode): AstXmlNode {
+    val line: Int = xmlLine(init)
+    val column: Int = xmlColumn(init)
+    var stmt: AstXmlNode = linStmt(AstNodeCategory.StmtAssign, line, column)
+    stmt.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Op, "="))
+    xmlAddChild(stmt, linName(AstNodeKind.Target, xmlAttr(entry.decl, AstNodeAttributeKind.Name), line, column))
+    xmlAddChild(stmt, linRole(init, AstNodeKind.Value))
+    return stmt
+}
+
+// One file's initializers, as a body: the stages every body goes through, in the order
+// `emitFunction` runs them, and their text spelled in a block of its own inside the function
+// above. The body has no declaration of its own, so one is made for it - no parameters, no
+// receiver, positioned at the file's first initializer - and the destructor's is the
+// precedent (`emitUninit`). The block is what keeps the bodies apart: each is extracted on
+// its own and numbers its temporaries from the first, so in one scope they would meet.
+fun Emitter.cgStaticInitBody(
+    stmts: *List<AstXmlNode>, file: Str, at: *AstXmlNode, facts: *SemFacts, measure: Bool
+): Unit {
+    var decl: AstXmlNode =
+        AstXmlNode(AstNodeKind.Function, AstNodeCategory.Function, List<AstNodeAttribute>(), Array<AstXmlNode>())
+    decl.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Line, xmlLine(at).toString()))
+    decl.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Column, xmlColumn(at).toString()))
+    decl.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, cgStaticInitSymbol))
+    var fn: CgFn = CgFn(
+        decl, xmlEmptyNode(), file, List<Str>(), false, "", false,
+        cgStaticInitSymbol, false, true, false, 0, ""
+    )
+    this.curFile = file
+    this.curDecl = decl
+    this.curSretOut = ""
+    this.curReturnType = xmlEmptyNode()
+    this.setActiveTypeParams(List<Str>())
+    this.setActiveConstraints(*decl)
+    this.machineIter = false
+    this.beginScope(*fn, NameKind.Value, xmlEmptyNode())
+    val where: Str = `the file-level initializers in @file`
+    var lowered: List<AstXmlNode> = linLowerForEmission(stmts, where)
+    val semantics: SemBody = SemBody(
+        decl, List<Str>(), xmlEmptyNode(), xmlEmptyNode(),
+        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
+    )
+    var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
+    lowered = semInferTypes(lowered, facts, semantics, inferred)
+    val finalBody: List<AstXmlNode> = linFinishForEmission(
+        lowered,
+        this.cgReservedNames(*decl, false, false),
+        `statics:@file`
+    )
+    this.dumpIl(*fn, *decl, *finalBody, facts, *inferred)
+    this.line(1, "{")
+    this.emitBodyAt(this.ilFunctionFor(*fn, *decl, facts, inferred), finalBody, file, 2, measure)
+    this.line(1, "}")
 }
 
 // Every aggregate the program declares, named before any is defined: packages are

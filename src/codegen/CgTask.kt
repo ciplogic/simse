@@ -756,7 +756,7 @@ fun Emitter.run(): Res<Str> {
     }
     cgStepNext(CgStep.Initializers)
     this.sections.begin("init")
-    this.emitStaticInit()
+    this.emitStaticInit(facts)
     if (this.failed) {
         return Res<Str>.err(this.error)
     }

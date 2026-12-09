@@ -120,10 +120,11 @@ its item here retires.
   literal the way the extraction's `Pack` does, `List<Int>{1, 2}`, typed as the extraction
   types it - the argument the call wrote, else its first element's type, as in
   `listOf(10, 20).size()` - and, where the elements' types are nothing the rules can
-  name, from the variable's declaration. `stress/statics-list` pins it. What stays open
-  is the path itself: an initializer gets none of the lowering a body gets - a lambda in
-  one is still `unsupported: a lambda outside a closure construction`
-  (`impl_specs/linear-form-plan.md`, step 8, the static initializer).
+  name, from the variable's declaration. `stress/statics-list` pins it. The path itself
+  is closed too (2026-12-09): an initializer is a body now (`impl_specs/statics.md`, "The
+  initializer is a body"), so a lambda in one is a closure and a union class's
+  construction goes through its arm - `stress/statics-init` pins both - and the spelling
+  added for the literal is gone with the path.
 
 ## The `native` boundary's own hazards
 

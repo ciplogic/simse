@@ -444,7 +444,9 @@ Int ns1_generic();
 
 // File-level static storage (specs/statics.md): initialized before main's body.
 void simse_initStatics() {
-    ns1_saved = nullptr;
+    {
+        ns1_saved = nullptr;
+    }
 }
 
 template <class T>

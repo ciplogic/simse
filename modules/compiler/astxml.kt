@@ -172,8 +172,9 @@ enum class AstNodeAttributeKind {
     // A call the IL emitter rebuilt from a `Call` instruction (`ilCallNode`,
     // impl_specs/linear-form-plan.md step 8): the value is the callee's index into the
     // body's method records (`IlBody.methods`), so the emitter reads what the extraction
-    // resolved instead of resolving the call again from the name. A call spelled from
-    // syntax - a file-level static's initializer, which has no IL - carries none.
+    // resolved instead of resolving the call again from the name. A call node the
+    // emitter builds itself for a spelling - a construction's, a `Res` arm's - carries
+    // none.
     // Appended last, so the values already in use do not move.
     IlCallRecord
 }

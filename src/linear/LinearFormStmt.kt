@@ -269,6 +269,18 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
                 this.into(slot, value)
                 return
             }
+            // A lambda written into a static converts into the static's declared type, as one
+            // written into a local converts into the local's (`into(slot, ...)` hands the
+            // slot's type over): that type is where an omitted parameter type comes from.
+            if (xmlKind(value) == AstNodeCategory.ExprLambda) {
+                val staticType: AstXmlNode = this.staticTypeNode(name)
+                if (!xmlIsEmpty(staticType)) {
+                    val temp: Int = this.freshSlotText("?")
+                    this.lambdaOf(value, temp, staticType, xmlEmptyNode())
+                    this.emit(IlOpKind.SetStatic, ilOps2(this.poolIndex(name), temp))
+                    return
+                }
+            }
             this.emit(IlOpKind.SetStatic, ilOps2(this.poolIndex(name), this.operandOf(value)))
             return
         }

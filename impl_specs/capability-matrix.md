@@ -7531,3 +7531,41 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `foldConst` leaves an operation between literals that only `foldAll`'s next round folds, and
   `mergeLocals` runs first. Verified: `bun tools/stress.js` - **200/200**, then **200/200
   with the walk and the verifier on**; the corpus **200**, goldens **44**.
+
+- **A file-level variable's initializer is a body (the linear-form plan's step 14).** It was
+  spelled from the syntax alone (`emitStaticInit` called `expr` on the initializer), which
+  gave it none of the lowering a body gets - `unsupported: a lambda outside a closure
+  construction` at a lambda, `unsupported: construct a union class in a 'var'/'val'
+  declaration` at a union class's construction - and which was the one path left asking the
+  call rule a second time, with the emitter's tables (`callSurfaceFromSyntax`). *The count,
+  first:* the compiler's own roots hold 97 initializers (55 with a call or a construction,
+  38 literals, 4 other), the corpus 42 (17, 17, 8), and none holds a lambda. The default had
+  guessed the ones with no call might be cheaper left as they were; it is the other way
+  round - a literal and a name are byte-identical from the IL, and a call's value goes
+  through a declared temporary (a call's result stays one, step 5) - so all go through.
+  *The build:* each file's initializers are the statements `name = initializer`
+  (`cgStaticInitStmt`), run by `cgStaticInitBody` through the lowering, the type pass, the
+  finishing and `emitBodyAt`, on a declaration made for the body (the destructor's is the
+  precedent), spelled in a block of its own inside `simse_initStatics()`. *The block is
+  load-bearing:* a first cut used the function's own scope, and the compiler could not
+  compile itself - each body numbers its temporaries from the first, so `Bool _sm_base1`
+  met `List<Str> _sm_base1` (39 bodies on the tree). *Three holes the pin opened*
+  (`stress/statics-init`): a lambda written into a static had no type to convert into -
+  `assign`'s static arm hands it the static's declared type (`staticTypeNode`) as a local's
+  arm hands the slot's; a call through a static of callable type was spelled by bare name
+  and C++ refused it (`C3861`, on main too) - the extraction reads the value into a slot
+  (`ilCalleeIsCallableStatic`); and `collectSretFns` kept every name an initializer mentions
+  by value - 15 functions on the tree take the out-parameter ABI now. *Gone:*
+  `callSurfaceFromSyntax`, `Emitter.callSurface` (a probe found no member call left without
+  a record, in the corpus and the tree, either walk), `listLiteralText` and
+  `listLiteralType` (part 6's syntax spelling of the literal; the `Pack` spells it),
+  `sretMarkAllNames`. *Found, and left:* `expr` still spells by name the call nodes the
+  emitter builds itself (1,489 on the compiler's roots: constructions 1,322, the `Res`/`Opt`
+  arm builders 161). *What moved:* on the tree 44 hunks, 144 lines out and 341 in - the pass
+  100 to 282 lines (39 blocks; 43 stores byte-identical, 55 through a temporary) and the 15
+  signatures; six goldens (`borrow-provenance`, `escape-params`, `global-ptr-list`,
+  `minui-layout`, `pure-function`, `statics-member`), every line the block or a call's
+  temporary. *Time:* nine pairs at parity (wall medians 13,224 against 13,095 ms on a
+  machine in use); 39 bodies more. Verified: `bun tools/stress.js` - **201/201**, then
+  **201/201 with the walk and the verifier on**; the corpus **201**, goldens **45**; the
+  bootstrap 118,193 lines.

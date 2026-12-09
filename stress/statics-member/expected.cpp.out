@@ -534,10 +534,12 @@ Int ns1_scoreValue();
 
 // File-level static storage (specs/statics.md): initialized before main's body.
 void simse_initStatics() {
-    ns1_late = 0;
-    ns1_budget = 3;
-    ns1_score = 0;
-    ns1_ratio = 3;
+    {
+        ns1_late = 0;
+        ns1_budget = 3;
+        ns1_score = 0;
+        ns1_ratio = 3;
+    }
 }
 
 template <class T>

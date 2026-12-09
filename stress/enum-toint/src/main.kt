@@ -35,7 +35,8 @@ fun ptrOf(): *Color {
     return *current
 }
 
-// A file-level static's initializer is spelled from syntax, with no IL: the same conversion.
+// A file-level static's initializer is a body (impl_specs/statics.md, "The initializer is a
+// body"): the same conversion, from the extraction's own record.
 val fromGlobal: Int = current.toInt()
 val fromMember: Int = Color.Green.toInt()
 val pe: *Color = *current
