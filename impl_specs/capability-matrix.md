@@ -7496,3 +7496,13 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   own emission is byte-identical under the fix (118,108 lines; its sources never hit the
   hole). Verified: `bun tools/stress.js` - **199/199**, then **199/199 with the walk and the
   verifier on**.
+
+- **The flattening's jump-name collection stays as it is (step 13's fifth candidate, ended by
+  the stop rule).** `flattenPass` (`src/linear/Simplify.kt`) collects the jump names of every
+  item of every list, and only `linSpliceIsSafe` reads them, for the items before a block that
+  holds a declaration. *Read* (a throwaway instrumentation): the whole collection costs 36 to
+  46 ms on the compiler's own roots - 383,704 items in 37,563 lists - and 46 ms with every
+  module, 4% of the flattening and 1.2% of the finishing; a lazy collection would still need
+  102,303 of the items (27%), so under 1% of the finishing is to be had where the plan's stop
+  rule is 3%. Not built. (The probe's first reading said 0 ms - its counter was folded to its
+  initial literal by the hole closed just above.)

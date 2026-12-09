@@ -317,10 +317,11 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   folds read a statement before they rebuild it (`foldHasWork`, `src/optimizations/FoldExprs.kt`:
   179,949 statements read on the compiler's own roots, 57 rebuilt) - the optimizer's stage 22%,
   the finishing 10%. This machine's fast and slow cores read 1.7x apart, so a reading is only
-  compared with its own pairs. Left in the step: the flattening's jump-name collection (a
-  candidate, gated on its probe) and one commit that moves goldens - the fold walk writes back
-  one statement's folds a run (a shared latch; `impl_specs/fold-math.md` records the fix), which
-  hides folds behind a merge (`Str.toInt`).
+  compared with its own pairs. The step's last candidate ended by its stop rule (the
+  flattening's whole jump-name collection is 1.2% of the finishing, and a lazy one would still
+  need 27% of its items). What follows the step is one commit that moves goldens - the fold
+  walk writes back one statement's folds a run (a shared latch; `impl_specs/fold-math.md`
+  records the fix), which hides folds behind a merge (`Str.toInt`).
 - The single amalgamated translation unit is 3.87 MB of C++ (118,145 lines, measured
   December 2026 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
   after its sixth; 117,149 after its fifth; 117,099 after its

@@ -29,7 +29,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | corpus | 199 cases, emission goldens on 43; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
 | the compiler's own C++ | **0** `auto`; 3.87 MB, 118,145 lines (December 2026, after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
-| the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three commits since are byte-identical and take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
+| the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
 
@@ -230,11 +230,11 @@ enforced. Every default a step took is written under it.
 *What is left, in order (2026-12-06; each is its section below).* Steps 13, 14, then 9 -
 steps 10 to 12 are in:
 
-1. **13. The finishing's loop.** Compile time only, emission byte-identical. Its first four
-   commits are in (the `time` topic reads the loop; the outer schedule, 17% off; the optimizer's
-   reads/writes table and inner schedule, 15% more off; the expression folds read before they
-   rebuild, the optimizer 22% off); candidate 5 stays a candidate until its probe shows the
-   finishing at least 3% off.
+1. **13. The finishing's loop.** Compile time only, emission byte-identical. It is in: its
+   first four commits (the `time` topic reads the loop; the outer schedule, 17% off; the
+   optimizer's reads/writes table and inner schedule, 15% more off; the expression folds read
+   before they rebuild, the optimizer 22% off), and its fifth candidate ended by the stop rule
+   (the flattening's jump-name collection: under 1% of the finishing to be had).
    - **After it, and not byte-identical: the fold walk writes back every statement's folds.**
      Built once as part of the fourth commit and set aside when it moved the emission (under
      the fourth commit's record). One commit; its gate is the corpus twice and every line it
@@ -1681,6 +1681,16 @@ configurations, and the fixed point holds.
    `linSpliceIsSafe` reads it, after it has found a declaration in the block. *Bound:* a
    fifth of the flattening by the call-tree profile - which flatters a function called
    459,000 times - so 50 ms at the most.
+
+   *Probe (2026-12-09), and the candidate ends by the stop rule.* A throwaway instrumentation
+   on the tree as the fourth commit and the fold fix left it: the whole collection costs **36
+   to 46 ms** on the compiler's own roots - 383,704 items in 37,563 lists - and 46 ms with
+   every module (403,294 items). That is 4% of the flattening and 1.2% of the finishing at the
+   machine's slow reading (the finishing read 2,788 to 3,451 ms there), and a lazy collection
+   would still need 102,303 of the items, 27% - so at most about 29 ms are to be had, about 12
+   ms where the finishing reads 900 ms: under 1% of it, where the stop rule is 3%. Not built.
+   (The probe's first reading said `0 ms`: its counter was a file-level variable written from a
+   data class's member, which the compiler folded to its initial literal - the hole below.)
 
    *Found by (5)'s probe, and closed first (2026-12-09):* a file-level variable was folded to
    its initial literal at every read when only a class's *member function* wrote it, shadowed
