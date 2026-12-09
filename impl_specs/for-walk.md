@@ -324,3 +324,107 @@ The index is the counter's distance from the bound now, `_sm_i - walk.from`
 `stress/for-template`'s golden moved by exactly that, and nothing else. `stress/for-walk`
 pins `3..6` as `0:3 1:4 2:5 3:6`, seen printing `3:3 4:4 5:5 6:6` on the published
 compiler.
+
+## The walk on the form: the finding and the proof, traced (2026-12-09)
+
+Status: **the finding and the proof are in, under `--diagnostics walk`; nothing is
+rewritten.** This is `impl_specs/linear-form-plan.md` step 9's second commit, first
+half: the walk read off the body's ops instead of the syntax, so that the tree-level
+twin (`forWalkAt`, `bpSpanStableNode`, the `_sm_for` prefix) can go. The flag
+`--for-walk` still runs the tree-level walk, and the emission is byte-identical to
+before this landed - every stress case, with its own compiler arguments.
+
+`src/linear/ForWalkIl.kt` runs where the extraction ends, on every body - a function's,
+a machine's, a flattened one's, a closure's - and prints one line per loop:
+
+```text
+[diagnostics:walk] forWalkIl file=... line=... walked kind=span form=indexed placement=fields root= self.xs
+[diagnostics:walk] forWalkIl file=... line=... refused call: unplaced append kind=span form=value placement=slots root= vals
+```
+
+**What it finds.** The step as the loop's first op: a `Call` of two arguments whose
+callee writes its second, right before the jump on its answer. The machine is what the
+call that defines it built from what is iterated (one argument: the span, the range).
+No name is read. The template comes in two placements, both found by the same ops:
+
+- *slots* - a plain body: `SetVar c, -1` (indexed), `Label`, `Call ok, tryAdvance, m,
+  x`, `IfFalse ok, exit`;
+- *fields* - a body the flattening made (`impl_specs/yield.md`, `async.md`), where
+  every named local is a field of the state object: the machine is a field, read
+  through its address each step (`FieldAddr m, self, "_sm_forN"`); the counter is a
+  field (read, bumped, written back); the step fills the loop variable's field through
+  a `GetField` slot that stands for it (`x` is `self->x`).
+
+The indexed form is recognized in both, a body that always leaves has no header label,
+and an `if` whose then-branch ends in the loop puts the loop's exit label past the
+else-branch - all three were wrong in a first cut.
+
+**What it proves.** The storage the span borrows, as a key: a slot (`5`), a field of one
+(`5.items`), an element (`5.items.[]`), a file-level variable (`@name`). Two storages
+overlap when one is a place inside the other. So `total = ...` in a flattened body
+(`SetField self, "total"`) is no write of `self.xs`, and a loop over `box.items`
+survives `box.other = 7`: the tree-level's root for either is the whole object, which
+is the one place the op-level is deliberately *less* strict. The key is found through
+the chain that bound the span - the conversion's address, a copy, a store into a field
+- so a flattened body's `_sm_expr<n>` field leads back to what it borrows.
+
+The gates, each refusal naming its op: the storage defined or written; a field of it
+written; a store through an address of it; an element of its container written
+(`grid[i] = v` under a loop over `grid[i]`); a call no record names; **a callee no
+table places** (`IlMethod.unplaced`); a written position holding it; a closure
+capturing it; an address or a handle of it kept. Element writes through the storage
+itself are stable, as above.
+
+**The callee no table places is the finding this half rests on.** The tree-level's
+`bpSpanStableNode` refuses a call whose callee is in none of `bpTrustedNames`,
+`bpMutatesNames` and `bpWritesNames`, and that looked like noise: an op-level reader has
+each call's record, with its write mask. It is not noise. A callee in no table can
+write a file-level variable that is the loop's root - the compiler's own
+`sourceGenEmit` iterates `sourceGenState.requests` while its callees append to it - or
+mutate a value parameter no mask names. So the record carries the fact
+(`IlMethod.unplaced`, `impl_specs/linear-il.md`), and the proof refuses such a callee
+whatever its operands. The machine's own step is in no table either, and is placed by
+what it is: the contract at the call site.
+
+**The ops that are the loop.** Which ops the gates read, cost the most to get right,
+because a flattened body is not a plain one:
+
+- the ops *reached forward from the header* - fall-through and the jumps that stay
+  inside the loop's extent, a `return` a stop. Code the header never reaches is not
+  read, though it stands between the header and the exit label (the else-branch
+  above);
+- together with the ops that *reach a jump back to the header* - the natural loop.
+
+A yield is a `return`. The body's part before one is reached from the header and never
+reaches the back edge; the part after it - the label the next call resumes at - reaches
+the back edge and is never reached from the header inside the function; and a resume
+jumps to the header from *before* it, which is the back edge itself when the yield was
+the body's last statement. Either set alone left loops traced "walked" with none of
+their ops proved; the plain span from header to exit label swept else-branches in.
+The extent is the exit label's op, or - where the exit is threaded into an enclosing
+loop's header, the loop being the last thing that loop's body does - the enclosing
+loop's exit label. A loop with no op named past its header keeps its machine. A part
+after a yield that only leaves the loop is in neither set, by design: nothing of the
+loop runs after it.
+
+**The two walks, traced on the same sources** (decisions paired by file and line; the
+numbers and the hazards are listed under step 9 of the plan):
+
+| | walked by both | refused by both | neither | tree-level alone | op-level alone |
+| --- | --- | --- | --- | --- | --- |
+| the compiler's own tree, 824 loops | 480 | 332 | 7 | 5 refused | 0 |
+| the stress corpus, 195 cases | 128 | 13 | 58 | 22 refused | 1 refused |
+
+No loop is walked on the form that the tree-level refuses for a stability reason. The
+tree-level's 5 on the tree are `this.<field>` roots with a sibling call or another
+field appended to - precise storages, and records that are final where the tree-level
+asks its tables before the borrow fixpoint fills them. Its 22 in the corpus are
+`body-empty-or-yields`: the tree-level's rewrite runs before the flattening and cannot
+run on a body that yields, where the form reads the flattened loop like any other. The
+op-level's one is a `suspend fun` calling one inside its loop - two names the lowering
+makes up (`<f>Task`, `<f>_smResult`) that no table places yet.
+
+**What is owed next:** the rewrite itself, under its own flag, in both placements - a
+`continue`, and a resume that jumps to the header, go to the counter's step; the two
+synthesized callees placed; the two walks' emission read against each other where both
+walk; then the twin and the prefix go, and the decision table's yield row is re-read.

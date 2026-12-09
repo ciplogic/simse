@@ -943,9 +943,10 @@ fun Analyzer.forWalkAt(container: *AstXmlNode, stmts: *List<AstXmlNode>, index: 
         // The copy-vs-tree probe reads the container at the statement's *shifted* slot: the
         // list's `index` is short by every statement an earlier walk or hoist inserted.
         val containerDiag: Str = semaWalkContainerChildName(container, index + shift)
+        val lineDiag: Str = semaTraceLine(machineDecl)
         diagTrace(
             "sema",
-            `forWalk before file=@fileDiag stmtsName=@machineName containerName=@containerDiag kids=@kidsDiag init=@initDiag wrap=@wrap`
+            `forWalk before file=@fileDiag line=@lineDiag stmtsName=@machineName containerName=@containerDiag kids=@kidsDiag init=@initDiag wrap=@wrap`
         )
     }
     val realDecl: *AstXmlNode = semaWalkStmtAt(container, index + shift)

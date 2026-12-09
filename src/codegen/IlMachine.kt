@@ -561,6 +561,11 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     diagStageStart()
     val unit: IlUnit = ilExtractUnit(info, body, file)
     diagStageEnd(CompileStage.Extract)
+    // `--diagnostics walk`: the for-walk's finding and proof read off the body's ops
+    // (src/linear/ForWalkIl.kt), one line per loop. A trace only - nothing is rewritten.
+    if (diagOn("walk")) {
+        ilForLoopsTrace(*unit)
+    }
     // The pass checks (`--verify-il`, src/linear/VerifyIl.kt): the form's own findings are
     // taken as extracted, and each pass answers for any it adds.
     var baseline: List<List<Str>> = List<List<Str>>()

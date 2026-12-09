@@ -7587,3 +7587,47 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   commit was built (`spanOfStr(v)` on a `StrView` answers the view; it stays a call,
   `ilSpanBorrowsStorage`); a literal source is an operand, not a slot. Verified:
   `bun tools/stress.js` - **201/201**, then **201/201 with the walk and the verifier on**.
+
+- **The for-walk on the form: the finding and the proof, traced (the linear-form plan's
+  step 9, its second commit, first half).** The walk's tree-level twin
+  (`forWalkAt`, `bpSpanStableNode`, the `_sm_for` prefix) decides on the syntax before
+  types exist; `src/linear/ForWalkIl.kt` is its replacement's first half - it finds each
+  loop by its ops and proves it, and rewrites nothing. Under `--diagnostics walk`, on
+  every body after the extraction, one line per loop (`forWalkIl file= line= walked |
+  other | refused <why> kind= form= placement= root=`). *Finding, with no name read:* the
+  step as the loop's first op (a `Call` of two arguments whose callee writes its second,
+  before the jump on its answer); the machine from the call that defines it; the indexed
+  form by the counter the template set to -1 and the body bumps; the header optional. The
+  template's two placements - slots in a plain body, fields of the state object in one the
+  flattening made (the machine read through its address, the counter read-bumped-written,
+  the loop variable's field written through a `GetField` slot) - are one shape to it.
+  *Proving:* storages as keys (a slot, a field of one, an element, a file-level variable;
+  overlap at a `.`), found through the chain that bound the span; the gates refuse a
+  rebind, a field written, a store through an address, an element of the container, a call
+  no record names, an unplaced callee, a written position, a closure's capture, a kept
+  address or handle. *The record carries what the proof needed:* `IlMethod.unplaced`
+  (`ilCallUnplaced`; the machine's step is placed by the contract at the call site) - the
+  syntax's "refuse a call in no table" is load-bearing: a callee in no table can write a
+  file-level variable that is the loop's root (`sourceGenEmit` over
+  `sourceGenState.requests`). *The ops that are the loop:* reached forward from the header
+  (a return a stop) together with those that reach a jump back - a yield is a return, and
+  a resume jumps to the header from before it. *Three wrong first cuts, each caught by a
+  hazards program written to compute its expectation by hand* (`build/probe13/` is not
+  kept; the shapes are under `impl_specs/for-walk.md`, "The walk on the form"): the
+  natural loop alone, and the span to the exit label alone, each traced loops "walked"
+  with none of their ops proved or swept an else-branch in; the exit label was looked up
+  after the step only; and the counter's bump was never matched (a binary operator's text
+  is a pool index, not a literal - 261 corpus loops read as the value form, every
+  `for ((v, i) in xs)` among them, invisible until the rewrite would have read it).
+  *The two walks on the same sources*, decisions paired by file and line: the compiler's
+  own tree, 824 in both - **480** walked by both, **332** refused by both, 7 neither, 5
+  refused by the tree-level and walked here (`this.<field>` roots with a sibling call or
+  another field appended to: precise storages, final records), **0** the other way; the
+  corpus, 195 cases - **128**, **13**, 58, 22 (bodies that yield or are empty, which the
+  tree-level's rewrite cannot run on) and 1 (a `suspend fun` calling one: `<f>Task` and
+  `<f>_smResult`, names the lowering makes up). Emission byte-identical to the landed
+  compiler on all 195 cases, each with its own compiler arguments. Verified:
+  `bun tools/stress.js` - **201/201**, then **201/201 with the walk and the verifier on**;
+  the bootstrap 121,211 lines. *Owed:* the rewrite under its own flag, in both
+  placements; the suspension's two synthesized callees placed; then the twin and the
+  prefix go.

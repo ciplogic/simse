@@ -58,6 +58,18 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
 - **Text is a pool index**: a string literal, a field name, an operator spelling
   (`"+"`), a native's symbol. A callee is **not** here - it has its own table (below) -
   so a call operand is never ambiguous with a string.
+- **A call's record says what the callee writes, and whether that is known at all.**
+  Beyond the signature the sketch shows, `IlMethod` carries what a proof on the form
+  asks of a call: the positions the callee writes (`writes`), whether it grows its
+  receiver (`grows`), which `places` it fills, and the `surface` it is spelled by. And
+  `unplaced` (2026-12-09): the borrow fixpoint could not place the callee - it is not a
+  construction, not proved to write nothing under its own name, not `mutates`-marked,
+  and has no write signature (`ilCallUnplaced`). Such a callee may write what no mask
+  names - a file-level variable that is a loop's root, a value parameter it mutates
+  through - so a proof that rests on the masks refuses it whatever its operands
+  (`src/linear/ForWalkIl.kt`), as the walk of the syntax did. The dump prints
+  `:unplaced` on the record. A mask of all zeros is a statement; `unplaced` is the
+  absence of one.
 - **An opcode is an enum, not a string** (`IlOpKind`), and the signature table is keyed
   by it: a row *is* its `IlOpKind`, so `ilSignature(kind)` indexes the table and reading
   a row's operand kinds is a lookup, not a search over spellings. The spelling

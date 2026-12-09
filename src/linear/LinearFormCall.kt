@@ -481,6 +481,9 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     // slot (`tryAdvance(current: *TItem)`, the one method the `Yieldable` surface
     // names), whatever the element's own type spells.
     var writesMask: Str = ""
+    // Whether the machine contract is what answers: no table places the step, and none
+    // has to - the record carries the contract (`IlMethod.unplaced`).
+    var machineStep: Bool = false
     if (receiverCall) {
         writesMask = ilWritesOf(calleeName, List<Int>(), this.out, target)
         if (recvSlot >= 0 && argNodes.size() == 1
@@ -493,6 +496,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             // The machine contract wins over whatever the name tables answered: the
             // generated surface's one method fills the caller's out slot.
             writesMask = "1"
+            machineStep = true
         }
     }
     var placesMask: Str = ""
@@ -596,7 +600,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             this.methodIndex(
                 calleeName, IlMethodKind.Method, -1, returnType, fullTypes, recvIsValue, "", "",
                 writesMask, ilCallGrows(calleeName, target), placesMask, surface,
-                spellingAt, spellingNativeAt
+                spellingAt, spellingNativeAt,
+                ilCallUnplaced(calleeName, AstNodeCategory.ExprMember, surface) && !machineStep
             )
         )
         operands.append(recvSlot)
@@ -626,7 +631,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
                 this.typeIndex(this.baseText(lhs), this.calleeToType(lhs)),
                 returnType, argTypes, true, "", "",
                 ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target), placesMask,
-                surface, -1, -1
+                surface, -1, -1, ilCallUnplaced(calleeName, xmlKind(callee), surface)
             )
         )
         i = 0
@@ -695,7 +700,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         this.methodIndex(
             callName, IlMethodKind.Function, -1, returnType, argTypes, true, targetPackage, nativeSymbol,
             ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask,
-            surface, -1, -1
+            surface, -1, -1, ilCallUnplaced(callName, xmlKind(callee), surface)
         )
     )
     i = 0

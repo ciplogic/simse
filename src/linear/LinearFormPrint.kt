@@ -356,6 +356,9 @@ fun printIlBody(body: *IlBody): Str {
         if (!method.writes.isEmpty()) {
             text = text + ":writes=" + method.writes
         }
+        if (method.unplaced) {
+            text = text + ":unplaced"
+        }
         methods.append(text)
         i++
     }

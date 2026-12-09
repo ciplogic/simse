@@ -96,7 +96,7 @@ it with the source.
 
 `--diagnostics <topics>` is the one flag for tracing the compiler through its stages: a
 comma-separated topic list - `driver`, `parse`, `gen`, `borrow`, `escape`, `sema`,
-`async`, `lowering`, `il`, `codegen`, `time`, or `all` - prints per-stage lines on stderr.
+`async`, `lowering`, `il`, `walk`, `codegen`, `time`, or `all` - prints per-stage lines on stderr.
 `time` prints one line at the end, in milliseconds: the compile's stages (reading and
 parsing, generators, the rewrites before the analysis, analysis, emission), the
 emission's steps (collection, tables, types, statics, prototypes, initializers, bodies,
@@ -111,7 +111,10 @@ build's wall time moves by a few per cent between two layouts of the same source
 place-promoted, span-hoisted, walked or refused and why); `borrow`/`escape` bridge to
 what `--showBorrow`/`--showEscape` report; `lowering` prints each body's statement head
 after every linear stage, and how many rounds the stages took over that body; `il`
-counts and dumps the extracted IL; `codegen` follows the
+counts and dumps the extracted IL; `walk` prints, for every `for` a body holds, the
+walk's decision read off the IL's ops - walked, another machine, or refused and by which
+op (`impl_specs/for-walk.md`, "The walk on the form"; a trace only, nothing rewritten);
+`codegen` follows the
 emitter's sections. `--showBorrow`/`--showEscape` stay the standalone per-decision views.
 Trace text is built only when the topic is on (`diagOn` guards) - the flag-off path pays
 nothing.

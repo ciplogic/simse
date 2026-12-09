@@ -185,7 +185,15 @@ data class IlMethod(
 // call's arity and whose receiver unifies with the receiver slot's type. An index into the
 // facts' native extensions for the name (`SemFacts.nativeExtensions`), which the emitter
 // fills from its own table, in order. -1 when none does and for every other record kind.
-    var nativeAt: Int
+    var nativeAt: Int,
+
+// Whether the callee is a call the borrow fixpoint could not place: not a construction,
+// not proved to write nothing under its own name, not `mutates`-marked, with no write
+// signature of its own (`ilCallUnplaced`; `ilWritesOf` reads the same three tables). Such a
+// callee may write what no mask names - a file-level variable, a value parameter it mutates
+// through - so the for-walk refuses it whatever its operands (`ForWalkIl.kt`), as the walk
+// of the syntax did (`bpSpanWalk`).
+    var unplaced: Bool
 )
 
 // One instruction. An operand's meaning is its opcode's operand kind: an index into a table,

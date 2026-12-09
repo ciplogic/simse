@@ -637,7 +637,8 @@ fun IlExtractor.operatorMethod(
     val writes: Str = ilWritesOf(name, argTypes, this.out, target)
     return this.methodIndex(
         name, IlMethodKind.Method, -1, returnType, argTypes, recvIsValue, "", "", writes,
-        ilCallGrows(name, target), "", IlCallSurface.Declared, at, -1
+        ilCallGrows(name, target), "", IlCallSurface.Declared, at, -1,
+        ilCallUnplaced(*name, AstNodeCategory.ExprMember, IlCallSurface.Declared)
     )
 }
 

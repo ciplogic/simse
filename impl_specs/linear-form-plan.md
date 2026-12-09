@@ -990,6 +990,114 @@ a literal source (`spanOfStr("a")`) is an operand and not a slot, which the chec
 type off. *Verified:* `bun tools/stress.js` - **201/201** with the emission goldens, then
 **201/201 with the walk and the verifier on**. The bootstrap is 118,380 lines.
 
+*The second commit's first move, the trace (2026-12-09) - the decisions the tree-level
+walk makes today, which an op-level twin has to answer for as sets* (`--for-walk
+--diagnostics sema`). *The walk:* the corpus's own programs walk **130** loops and refuse
+**94** - `receiver-neither-range-nor-span` 56, `body-empty-or-yields` 22,
+`span-unstable-body` 13, `receiver-type-unknown` 3; the compiler's own tree walks **483**
+and refuses **345** - `span-unstable-body` 338, `receiver-neither-range-nor-span` 7. *The
+binding* (`hoistSpan`): the corpus's own programs bind **88** spans and refuse **120** (a
+template, the receiver or a static 61, a pointer root whose loop is not immobile 25,
+storage not stable in the loop 24, no span view 6, an index read under a deref 4); the tree
+binds **274** and refuses **597** (348, 44, 180, 1, 24). *Counted as the second commit's
+first half recounted them (2026-12-09): each decision line once, the prelude's left out,
+on the sources as of that commit. The count the first move wrote down - 687 walked and 277
+refused in the corpus, 799 spans bound - took the prelude's four decisions again for every
+case: each case's trace repeats `src/rtl/resources.kt:66,77` and
+`src/rtl/rtl.kt:88,733`.* *What a `for` is as ops* - what the twin
+finds the loop by, with the walk off: the preheader `Addr`, `SpanOf`, `Call m, iterValues,
+span`; then `Label`, `Call ok, tryAdvance, m, x`, `IfFalse ok, exit`, the body, `Goto`
+back, the exit label. `continue` is a jump to the header label and `break` one to the exit
+label, and the walk moves neither: the counter's `SetVar 0` replaces the `iterValues` call,
+and `len`, the comparison, the element's `GetIndex` and the step replace `tryAdvance`. The
+indexed form adds `SetVar c, -1` before the label and `c = c + 1`, `at = c` at the body's
+start; a range's machine is built from a slot typed `Range`, with no span under it. *The
+gate that is the work:* `span-unstable-body` is 337 of the tree's 344 refusals, and it is
+`bpSpanStableNode` - a walk of the *syntax* against name tables (`bpTrustedNames`,
+`bpMutatesNames`, `bpWritesNames`) that refuses a call it cannot place. An op-level twin
+reads the same facts off each call's record (`writes`, `grows`), so it can be at least as
+strict; that the two answer the same for every loop is the set the twin is deleted on.
+*The order it is built in:* find and classify with no rewrite, until the found sets match;
+the gates, until the refused sets match; the rewrite under its own flag, until its emission
+reads as the tree-level walk's; then the twin and the prefix go. *Corrected by the first
+half (2026-12-09):* "at least as strict" needed one fact the record did not carry - that
+no table places the callee at all - and "the refused sets match" is not the bar: the two
+differ where the op-level is the more careful reader (below).
+
+*The second commit, first half (2026-12-09) - the walk on the form finds each loop and
+proves it, and rewrites nothing.* `src/linear/ForWalkIl.kt` runs where the extraction
+ends (`emitBodyAt`), on every body a function's, a machine's, a flattened one's or a
+closure's, under `--diagnostics walk`: one line per loop - where it stands, what it
+iterates, the form, and the decision, every refusal naming its op. *What it finds:* the
+step as the loop's first op - a `Call` of two arguments that writes its second, right
+before the jump on its answer - and the machine built from what is iterated by the call
+that defines it. No name is read. The template comes in **two placements**. In a plain
+body the machine, the counter and the loop variable are slots. A body the flattening made
+keeps every named local in a field of the state object: the machine is a field, read
+through its address each step (`FieldAddr`), the counter is a field (read, bumped,
+written back), and the step fills the loop variable's field through a `GetField` slot
+standing for it. Both are found by the same ops, and the indexed form (`for ((v, i) in
+xs)`) in both: the counter is what the template set to -1 before the header and the body's
+first ops bump. A body that always leaves has no header label. *What it proves:* the
+storage the span borrows, and nothing else - as a key: a slot (`5`), a field of one
+(`5.items`), an element (`5.items.[]`), a file-level variable (`@name`); two overlap when
+one is a place inside the other. So `total = ...` in a flattened body (`SetField self,
+"total"`) is no write of `self.xs`, and a loop over `box.items` survives `box.other = 7`:
+the tree-level's root for either is the whole object. The key is found through the chain
+that bound the span - the conversion's address, a copy, a store into a field - so a
+flattened body's `_sm_expr<n>` field leads to what it borrows. The gates: the storage
+defined or written, a field of it written, a store through an address of it, an element of
+its container written; a call no record names; **a callee no table places**; a written
+position holding it; a closure capturing it; an address or a handle of it kept. *The
+record says which callees are unplaced* (`IlMethod.unplaced`, `ilCallUnplaced`) - the
+finding the first half is built on: the tree-level's "a callee in no table - refuse" is
+not noise. A callee in no table can write a file-level variable that is the loop's root
+(`sourceGenEmit` iterates `sourceGenState.requests` while its callees append to it), or
+mutate a value parameter no mask names; and of the tree's own 404 refusals by a call,
+213 are plain callees and 166 member callees in no table. The op-level refuses them
+whatever their operands, as the syntax did. *The ops that are the loop* cost the most to
+get right, and three cuts were wrong in ways a hazard caught: (1) the ops that reach a
+jump back - the natural loop - is not the loop in a flattened body. A yield is a return,
+so the body's part before one never reaches the back edge, and a resume jumps to the
+header from before it, which is the back edge when the yield was the body's last
+statement: loops were traced "walked" with none of their ops proved. (2) The span from
+the header to the exit label is complete and not precise: a `for` that ends a
+then-branch has its exit label past the else-branch, which it swept in. So both sets -
+those reached forward from the header (a return a stop) and those that reach a jump back
+- and the extent is the exit label's op, or the enclosing loop's where the exit is
+threaded into its header. (3) The exit label's lookup stopped at the step, so a threaded
+exit read as the body's end. A loop with no op named past its header keeps its machine.
+A part after a yield that only leaves the loop is in neither set, by design: nothing of
+the loop runs after it. *Two smaller findings:* a binary operator's text is a pool index
+and not a literal, so the bump was never matched and every indexed loop read as the
+value form (261 loops in the corpus's traces, all "value") - invisible while nothing
+read the counter, and wrong for every `for ((v, i) in xs)` the moment the rewrite did;
+and a flattened body writes `box.other = 7` through `&self.box` - an address of the
+root's container, refused as kept, which the tree-level refuses too. *The two walks
+traced on the same sources* (the tree-level: `--for-walk --diagnostics sema`; decisions
+paired by file and line): **the compiler's own tree - 824 in both: 480 walked by both,
+332 refused by both, 7 neither, 5 refused by the tree-level and walked here, 0 the other
+way.** The 5 are `CgEmitType.kt`'s loops over `this.<field>` that call a sibling method
+or append to another field - precise storages, and records that are final (the tree-level
+asks its tables before the borrow fixpoint fills them). Four are the prelude's, analyzed
+and not emitted as plain bodies; five are `modules/linq/linq.kt`'s generic loops, which
+the tree-level never decided. **The corpus - 195 cases: 128 walked by both, 13 refused by
+both, 58 neither, 22 refused by the tree-level alone and 1 by the op-level alone.** The
+22 are `body-empty-or-yields`: the tree-level's rewrite runs before the flattening and
+cannot run on a body that yields, where the op-level reads the flattened loop like any
+other. The 1 is `stress/yield-for:127`, a `suspend fun` calling one inside its loop: the
+lowering spells the call as `<f>Task` and `<f>_smResult(handle)`, two names it makes up
+(`Task.kt`) that no table places. **Hazards, each expectation by hand:** 16 in a plain
+body - 5 walked by both, 9 refused by both, 2 refused by the tree-level and walked here
+(`box.other = 7` under a loop over `box.items`; `byRef(&vals)`, whose ops are the
+implicit `byRef(vals)`'s and whose callee is proved to write nothing); 11 in flattened
+bodies - 5 walked by both, 6 refused by both; 23 around a yield inside the loop - the 11
+safe ones walked, the 12 hazardous ones refused, a rebind before a yield, after one and
+inside an `if` before one included. *Still owed before the twin goes:* the rewrite, under
+its own flag, in both placements (a `continue`, and a resume that jumps to the header,
+go to the counter's step); the suspension's two synthesized callees placed; and the two
+walks' emission read against each other where both walk.
+
 ### 10. The two views that outlive their storage (S; two commits)
 
 Two programs compile and read a frame that is gone. Both are on record as known and not

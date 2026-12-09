@@ -636,6 +636,26 @@ fun ilWritesOf(name: *Str, argTypes: *List<Int>, il: *IlBody, target: *AstXmlNod
     return mask
 }
 
+// Whether the callee is a call the borrow fixpoint could not place - the three tables
+// `ilWritesOf` reads, in its order, none of them answering. Such a callee may write what no
+// mask names, so a proof that rests on the masks refuses it (`ForWalkIl.kt`). A construction
+// is placed by what it is: its arguments are copied into its fields (`bpIsConstruct`).
+fun ilCallUnplaced(name: *Str, calleeKind: AstNodeCategory, surface: IlCallSurface): Bool {
+    if (surface == IlCallSurface.ArmBuilder) {
+        return false
+    }
+    if (calleeKind == AstNodeCategory.ExprName && (bpKnownTypes.has(name) || bpBuiltinType(name))) {
+        return false
+    }
+    if (bpWritesNames.getPtr(name) != null) {
+        return false
+    }
+    if (bpCallTrusted(name, *bpTrustedNames)) {
+        return false
+    }
+    return !bpMutatesNames.has(name)
+}
+
 // Whether a declaration's parameter type is a handle: the callee may write through it.
 fun ilDeclParamIsHandle(typeNode: *AstXmlNode): Bool {
     val kind: AstNodeCategory = xmlKind(typeNode)
