@@ -3,7 +3,8 @@
 // Constant globals, substituted at their use sites, and the program-wide analysis that decides
 // which one (`Emitter.run`, before any body). A global becomes its literal only when nothing in
 // the program writes it, takes its address, binds the name, or passes it to a function with a
-// handle parameter - the AST does not record what a name resolved to.
+// handle parameter - the AST does not record what a name resolved to. "The program" is walked
+// whole: a class's member functions bind, write and borrow as top-level ones do.
 
 package optimizations
 import compiler
@@ -106,40 +107,43 @@ fun foldGlobalScanDecls(module: *AstXmlNode): Unit {
     for (*decl in module.Children) {
         if (decl.name == AstNodeKind.Var) {
             foldGlobalCandidate(decl, *linGlobalScan.candidates, *linGlobalScan.names)
-            continue
-        }
-        if (decl.name != AstNodeKind.Function) {
-            continue
-        }
-        for (*param in decl.Children) {
-        if (param.name != AstNodeKind.Param) {
-            continue
-        }
-        val paramType: *AstXmlNode = xmlChildPtr(param, AstNodeKind.Type)
-        if (!xmlIsEmpty(paramType) && foldIsHandleType(paramType)) {
-            linGlobalScan.handleFns.insert(xmlAttr(decl, AstNodeAttributeKind.Name), true)
-            continue
         }
     }
-    }
+    foldGlobalScanHandleFns(module)
 }
 
-// The names a body binds, at any depth (lambda bodies included).
-fun foldGlobalScanBinds(node: *AstXmlNode): Unit {
-    if (xmlKind(node) == AstNodeCategory.StmtVarDecl) {
-        linGlobalScan.bound.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
-    }
-    if (node.name == AstNodeKind.Param) {
-        linGlobalScan.bound.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
+// Every function with a handle parameter, at any depth: a class's member function takes one as
+// a top-level function does. The table is keyed by the function's name, and a member is reached
+// through its class.
+fun foldGlobalScanHandleFns(node: *AstXmlNode): Unit {
+    if (node.name == AstNodeKind.Function) {
+        for (*param in node.Children) {
+            if (param.name != AstNodeKind.Param) {
+                continue
+            }
+            val paramType: *AstXmlNode = xmlChildPtr(param, AstNodeKind.Type)
+            if (!xmlIsEmpty(paramType) && foldIsHandleType(paramType)) {
+                linGlobalScan.handleFns.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
+            }
+        }
     }
     for (*child in node.Children) {
-        foldGlobalScanBinds(child)
+        foldGlobalScanHandleFns(child)
     }
 }
 
-// What one body says about the globals: writes, source-level borrows, and handle-passing calls.
-fun foldGlobalScanBody(node: *AstXmlNode): Unit {
+// What one node says about the globals, over the whole module: every function's body, a class's
+// member functions included, and a file-level initializer too. The walk used to cover a module's
+// top-level functions alone, and `stress/statics-member` is what that answered - a member's
+// write, its shadowing parameter or local, and a name handed to it through a pointer parameter
+// were all invisible, so every read of the name became its initial literal.
+fun foldGlobalScanNode(node: *AstXmlNode): Unit {
     val kind: AstNodeCategory = xmlKind(node)
+    // The names a body binds, at any depth (lambda bodies included): a local or a parameter of
+    // that name is what the name means there.
+    if (kind == AstNodeCategory.StmtVarDecl || node.name == AstNodeKind.Param) {
+        linGlobalScan.bound.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
+    }
     if (kind == AstNodeCategory.StmtAssign) {
         var targetName: Str = xmlAttr(node, AstNodeAttributeKind.Name)
         val target: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Target)
@@ -166,23 +170,24 @@ fun foldGlobalScanBody(node: *AstXmlNode): Unit {
                 linGlobalScan.addressed.insert(xmlAttr(recv, AstNodeAttributeKind.Name), true)
             }
         }
-    }
-    if (kind == AstNodeCategory.ExprCall) {
         foldGlobalScanCall(node)
     }
     for (*child in node.Children) {
-        foldGlobalScanBody(child)
+        foldGlobalScanNode(child)
     }
 }
 
-// Every `ExprName` argument of a call to a function known to take a handle.
+// Every `ExprName` argument of a call to a function known to take a handle - a member call too:
+// `box.setAt(score)` hands `score`'s address to `setAt` exactly as `setAt(score)` would.
 fun foldGlobalScanCall(call: *AstXmlNode): Unit {
     val callee: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
     if (xmlIsEmpty(callee)) {
         return
     }
     val calleeKind: AstNodeCategory = xmlKind(callee)
-    if (calleeKind != AstNodeCategory.ExprName && calleeKind != AstNodeCategory.ExprGenericName) {
+    if (calleeKind != AstNodeCategory.ExprName && calleeKind != AstNodeCategory.ExprGenericName
+        && calleeKind != AstNodeCategory.ExprMember
+    ) {
         return
     }
     if (!linGlobalScan.handleFns.has(xmlAttr(callee, AstNodeAttributeKind.Name))) {
@@ -196,19 +201,10 @@ fun foldGlobalScanCall(call: *AstXmlNode): Unit {
     }
 }
 
-// Every function body of one module; runs after `foldGlobalScanDecls` has seen them all.
+// Every body of one module, a class's member functions included; runs after
+// `foldGlobalScanDecls` has seen them all.
 fun foldGlobalScanBodies(module: *AstXmlNode): Unit {
-    for (*decl in module.Children) {
-        if (decl.name != AstNodeKind.Function) {
-            continue
-        }
-        foldGlobalScanBinds(decl)
-        for (*child in decl.Children) {
-        if (child.name == AstNodeKind.Body) {
-            foldGlobalScanBody(child)
-        }
-    }
-    }
+    foldGlobalScanNode(module)
 }
 
 // The candidates left standing, as the table the passes read.

@@ -7471,3 +7471,28 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   on**. *Found and set aside:* with each statement's folds written back (the latch
   `impl_specs/fold-math.md` makes fresh per child) the emission moves - a dozen places, all
   folds the old order lost - which is a commit of its own.
+
+- **A file-level variable is no longer folded past a class's member function.** The analysis
+  that decides which names are constant (`src/optimizations/FoldGlobals.kt`: a name is its
+  literal only while nothing writes it, takes its address, binds it, or passes it to a function
+  with a handle parameter) walked a module's top-level functions alone, so a *member* function's
+  write, a member's parameter or local that shadowed the name, and a name handed to a member
+  function through a pointer parameter were all invisible - and every read of the name became
+  its initial literal. Three shapes answered wrong on the compiler before the fix: `late =
+  late + 1` in a member emitted `ns1_late = 1;` (`0` where the program says `2`); a parameter
+  and a local named like a constant read as the constant (`return budget + budget` emitted
+  `return 6;` for a parameter of `7`, and a local of `50` answered `3`); and `box.setAt(score)`
+  handed the callee a temporary's address (`0` for `5`). Found by a timing probe for step 13's
+  fifth candidate, whose own counter read `0`. *The rule:* one walk over the whole module -
+  every function's body, a class's member functions included, and a file-level initializer -
+  marks bound names, writes, addresses and borrows; the handle table takes every function at
+  any depth; and the borrow rule reaches a member call. The analysis stays by name over the
+  whole program (one binding anywhere retires the name everywhere), which is why it had been
+  hiding: `x.toString()` marks a name addressed and a name passed to any function with a
+  pointer parameter marks it borrowed, so the first probes printed the right answer by
+  accident. `stress/statics-member` pins the three shapes with expectations computed by hand,
+  the previous compiler answering `late: 0` - and the fold that still reaches a member
+  (`return 4;`), with an emission golden; the corpus **199**, goldens **43**. The compiler's
+  own emission is byte-identical under the fix (118,108 lines; its sources never hit the
+  hole). Verified: `bun tools/stress.js` - **199/199**, then **199/199 with the walk and the
+  verifier on**.

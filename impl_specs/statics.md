@@ -128,6 +128,27 @@ Accesses: `requests` -> `ns1_requests`; `Defaults.retries` ->
 `ns1_Cache_instance<Int>().count`. Prefixing follows the package rules
 (`impl_specs/rtl-abi.md`).
 
+## When a file-level variable folds to its literal
+
+A file-level `val` or `var` of a simple type (`Str`, `Bool`, `Char`, the `Int*`
+widths, the `Float*` ones) whose initializer is a literal is a candidate for
+`foldGlobalRule` (`src/optimizations/FoldGlobals.kt`): every read of the name
+becomes the literal. It stays one only while nothing in the program writes it,
+takes its address (a method call's receiver among them - it is handed over as
+`T* self`), binds the name (a parameter or a local of that name is what the name
+means there), or passes it to a function that takes a handle. The analysis is by
+name over the whole program, because the AST does not record what a name
+resolved to - so one binding anywhere retires the name everywhere.
+
+"The whole program" is the whole module: every function's body, a class's member
+functions included, and a file-level initializer. The walk used to cover the
+top-level functions alone, so three things a member does were invisible to it - a
+write, a parameter or local that shadows the name, and a name handed to a member
+function through a pointer parameter - and every read of such a name became its
+initial literal: `late = late + 1` in a member emitted `ns1_late = 1;`, a
+parameter named like a constant read as the constant. `stress/statics-member`
+pins the three shapes, and the fold that still reaches a member.
+
 ## Slices
 
 Each slice keeps the five differentials byte-identical and the bootstrap fixed point intact,

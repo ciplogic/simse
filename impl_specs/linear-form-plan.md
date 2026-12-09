@@ -26,7 +26,7 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 198 cases, emission goldens on 42; the bootstrap fixed point holds both ways |
+| corpus | 199 cases, emission goldens on 43; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,905 bodies, 127,372 ops, 29 op kinds; **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
 | the compiler's own C++ | **0** `auto`; 3.87 MB, 118,145 lines (December 2026, after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three commits since are byte-identical and take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
@@ -1681,6 +1681,16 @@ configurations, and the fixed point holds.
    `linSpliceIsSafe` reads it, after it has found a declaration in the block. *Bound:* a
    fifth of the flattening by the call-tree profile - which flatters a function called
    459,000 times - so 50 ms at the most.
+
+   *Found by (5)'s probe, and closed first (2026-12-09):* a file-level variable was folded to
+   its initial literal at every read when only a class's *member function* wrote it, shadowed
+   its name, or took it through a pointer parameter - the analysis that decides which names
+   are constant (`FoldGlobals.kt`) walked a module's top-level functions alone. The probe's own
+   counter read `0` where the source said `linProbeFlUs + ...`. Three shapes answered wrong on
+   the compiler before the fix (`0` for `2`, `6` and `3` for `14` and `50`, `0` for `5`);
+   `stress/statics-member` pins them, the walk covers the whole module now, and the compiler's
+   own emission is byte-identical under the fix - its sources never hit the hole. The corpus is
+   **199**.
 
 *Stop rule:* (3) to (5) are candidates with bounds, and none of them was built. Each is one
 commit whose first reading is its own probe; a probe that shows less than 3% of the

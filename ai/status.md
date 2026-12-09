@@ -275,6 +275,19 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   body, would not have fired on the plan's own example (the indirect call is in a plain
   one); the use as a value is where it is refused (`stress/diagnostic-task-value`). A call's
   callee is not that, and a local that shadows the name is its own.
+- A file-level variable is not folded past a class's member function. The analysis that
+  decides which names are constant (`src/optimizations/FoldGlobals.kt`) walked a module's
+  top-level functions alone, so a write made in a member, a member's parameter or local that
+  shadowed the name, and a name handed to a member function through a pointer parameter were
+  all invisible - and every read of the name became its initial literal: `late = late + 1` in
+  a member emitted `ns1_late = 1;`, and `return budget + budget` emitted `return 6;` for a
+  parameter of `7`. It hid because the analysis is by name over the whole program: `x.toString()`
+  marks a name addressed and a name passed to any function with a pointer parameter is marked
+  borrowed, so a probe that prints the variable directly answers right. `stress/statics-member`
+  pins the three shapes (`0` where the program says `2`, on the previous compiler) and the
+  fold that still reaches a member; one walk covers the whole module now, and the compiler's
+  own emission is byte-identical - its sources never hit the hole (`impl_specs/statics.md`).
+  Found by a timing probe whose own counter read `0`.
 - What is left of the plan is ordered (`impl_specs/linear-form-plan.md`, "The order of work",
   2026-12-05), and it began with two miscompiles that were on record and not rejected; both
   are closed, step 10's two commits, and the right program that did not build after them,
