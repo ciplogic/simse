@@ -250,6 +250,7 @@ IndexAddr        dst=Var, base=Var, index=Value   # the address of a[i] (`ldelem
 FieldAddr        dst=Var, base=Var, name=Text     # the address of a.f (`ldflda`)
 GetStatic        dst=Var, name=Text               # an enum member or a file-level var
 GetStaticAddr    dst=Var, name=Text               # the *address* of a file-level var
+SpanOf           dst=Var, m=Method, src=Value     # a span over `src`'s storage (`spanOf(c)`)
 SetStatic        name=Text, value=Value
 
 Call             dst=Var, callee=Method, args...=Value      # x = f(a, b)

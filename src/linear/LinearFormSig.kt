@@ -61,7 +61,9 @@ fun makeIlSignatures(): List<IlSignature> {
         IlSignature(IlOpKind.Unsupported, "Var,Text"),
         // The address of a slot, one operation (`impl_specs/linear-form-plan.md`, step 3b):
         // what the conversion to a `*T` parameter spelled through a `Deref` over a value.
-        IlSignature(IlOpKind.Addr, "Var,Var")
+        IlSignature(IlOpKind.Addr, "Var,Var"),
+        // The span conversion: a destination, the conversion's record, the address it borrows.
+        IlSignature(IlOpKind.SpanOf, "Var,Method,Value")
     )
     return table
 }
@@ -106,7 +108,8 @@ fun makeIlOpKindTexts(): List<Str> {
         "ReturnVoid",
         "Lambda",
         "Unsupported",
-        "Addr"
+        "Addr",
+        "SpanOf"
     )
     return texts
 }
@@ -117,6 +120,48 @@ fun ilOpKindText(kind: IlOpKind): Str {
         return "?"
     }
     return ilOpKindTexts[index]
+}
+
+// The ops laid out as a `Call` is - a destination, the method record, the arguments:
+// `Call` itself, and the span conversion (`SpanOf`), which is spelled as the call it
+// replaces. A pass that reads a call's record or its arguments asks this, so the
+// conversion is treated as the call it is spelled as.
+fun ilCallLike(kind: IlOpKind): Bool {
+    return kind == IlOpKind.Call || kind == IlOpKind.SpanOf
+}
+
+// A span type: `Span<T>`, or the name `StrView` it is written as over a string's bytes.
+fun ilIsSpanType(typeNode: *AstXmlNode): Bool {
+    val kind: AstNodeCategory = xmlKind(typeNode)
+    if (kind == AstNodeCategory.TypeGeneric) {
+        return xmlAttr(typeNode, AstNodeAttributeKind.Name) == "Span"
+    }
+    return kind == AstNodeCategory.TypeNamed
+        && xmlAttr(typeNode, AstNodeAttributeKind.Name) == "StrView"
+}
+
+// Whether a resolved declaration is a span conversion - `spanOf(c)`, `spanOfArray(c)`,
+// `spanOfStr(c)` in src/rtl: a borrow of one container through its address, answering a
+// span over it. Read off the declaration's shape, not its name or its package: a `borrow`
+// or a `data` function, one parameter, a pointer; a span answered.
+fun ilIsSpanConversion(decl: *AstXmlNode): Bool {
+    if (xmlIsEmpty(decl)) {
+        return false
+    }
+    if (xmlAttr(decl, AstNodeAttributeKind.IsBorrow) != "true"
+        && xmlAttr(decl, AstNodeAttributeKind.IsPure) != "true"
+    ) {
+        return false
+    }
+    val params: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Param)
+    if (params.size() != 1) {
+        return false
+    }
+    val paramType: *AstXmlNode = xmlChildPtr(params[0], AstNodeKind.Type)
+    if (xmlKind(paramType) != AstNodeCategory.TypePointer) {
+        return false
+    }
+    return ilIsSpanType(xmlChildPtr(decl, AstNodeKind.ReturnType))
 }
 
 // An opcode's signature: the table is in `IlOpKind` order, so the row *is* the opcode.
@@ -348,6 +393,10 @@ fun ilWritesDestination(kind: IlOpKind): Bool {
         }
 
         IlOpKind.Call -> {
+            return true
+        }
+
+        IlOpKind.SpanOf -> {
             return true
         }
 
@@ -608,7 +657,7 @@ fun IlExtractor.ilCallGrows(name: *Str, target: *AstXmlNode): Bool {
 // The method record a call-like op names, or null (`CallIndirect` names a slot, and a
 // construction names a type - neither carries a mask).
 fun ilMethodOf(il: *IlBody, op: *IlOp): *IlMethod {
-    if (op.kind != IlOpKind.Call && op.kind != IlOpKind.CallVoid) {
+    if (!ilCallLike(op.kind) && op.kind != IlOpKind.CallVoid) {
         return null
     }
     val at: Int = ilReuseMethodIndex(op)

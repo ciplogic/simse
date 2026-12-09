@@ -1086,7 +1086,7 @@ fun Emitter.ilOpValueNode(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int
             return this.ilBorrowNode(place, depth)
         }
 
-        IlOpKind.Call, IlOpKind.CallVoid -> {
+        IlOpKind.Call, IlOpKind.CallVoid, IlOpKind.SpanOf -> {
             return this.ilCallNode(il, frame, op)
         }
 

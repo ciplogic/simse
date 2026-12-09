@@ -95,7 +95,7 @@ fun ilPromoteUseSafe(il: *IlBody, op: *IlOp, j: Int, argEscape: *List<Bool>): Bo
         val dstType: AstXmlNode = ilVarType(il, op.operands[0])
         return !xmlIsEmpty(dstType) && !ilIsHandleType(dstType)
     }
-    if (kind == IlOpKind.Call || kind == IlOpKind.CallVoid) {
+    if (ilCallLike(kind) || kind == IlOpKind.CallVoid) {
         val base: Int = ilReuseArgBase(kind)
         if (j < base) {
             return false
@@ -437,7 +437,7 @@ fun ilPromoteRefs(il: *IlBody, facts: *SemFacts, fresh: *Dictionary<Str, Bool>):
         var argEscape: List<Bool> = List<Bool>(slots, false)
         for (oneOp in il.ops) {
             val aop: *IlOp = *oneOp
-            if (aop.kind == IlOpKind.Call || aop.kind == IlOpKind.CallVoid) {
+            if (ilCallLike(aop.kind) || aop.kind == IlOpKind.CallVoid) {
                 val at: Int = ilReuseMethodIndex(aop)
                 if (at >= 0 && at < il.methods.size()) {
                     val base: Int = ilReuseArgBase(aop.kind)
@@ -473,7 +473,7 @@ fun ilPromoteRefs(il: *IlBody, facts: *SemFacts, fresh: *Dictionary<Str, Bool>):
             // The operand still counts as a use and is still escape-checked below: a
             // callee that retains what it writes (`leak`) makes the handle unsafe to
             // promote whatever it wrote.
-            if (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid) {
+            if (ilCallLike(op.kind) || op.kind == IlOpKind.CallVoid) {
                 val at: Int = ilReuseMethodIndex(op)
                 if (at >= 0 && at < il.methods.size() && !il.methods[at].grows) {
                     val base: Int = ilReuseArgBase(op.kind)

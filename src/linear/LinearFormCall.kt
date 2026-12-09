@@ -703,6 +703,13 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         operands.append(args[i])
         i++
     }
+    // A span conversion is the same operands under their own opcode: the borrow is the
+    // operation, and the passes read it there (`SpanOf`). A value dropped spells the call,
+    // and so does the identity - a source that is a span already.
+    if (hasDst && ilIsSpanConversion(*target) && this.ilSpanBorrowsStorage(*args)) {
+        this.emit(IlOpKind.SpanOf, operands)
+        return
+    }
     this.emitCall(hasDst, operands)
 }
 
@@ -719,6 +726,20 @@ fun IlExtractor.ilIsUnionCtor(callee: *AstXmlNode, paramOwner: AstXmlNode): Bool
         return false
     }
     return xmlAttr(callee, AstNodeAttributeKind.Name) == xmlAttr(paramOwner, AstNodeAttributeKind.Name)
+}
+
+// Whether a span conversion's one argument is storage it borrows: an address, or a literal
+// (whose storage the frame makes). A value that is a span already is the identity
+// conversion - `spanOfStr(v)` on a `v: StrView` - which borrows nothing new.
+fun IlExtractor.ilSpanBorrowsStorage(args: *List<Int>): Bool {
+    if (args.size() != 1) {
+        return false
+    }
+    if (args[0] < 0) {
+        return true
+    }
+    val typeNode: AstXmlNode = ilVarType(this.out, args[0])
+    return xmlIsEmpty(typeNode) || xmlKind(typeNode) == AstNodeCategory.TypePointer
 }
 
 fun IlExtractor.emitCall(hasDst: Bool, operands: *List<Int>): Unit {

@@ -7569,3 +7569,21 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   machine in use); 39 bodies more. Verified: `bun tools/stress.js` - **201/201**, then
   **201/201 with the walk and the verifier on**; the corpus **201**, goldens **45**; the
   bootstrap 118,193 lines.
+
+- **`SpanOf`: the span conversions are one operation (the linear-form plan's step 9, its
+  first commit).** `spanOf(c)`, `spanOfArray(c)` and `spanOfStr(c)` were spelled as calls
+  and recognized by name - 1,800 `Call` ops on the compiler's own roots, 11% of its 16,340
+  calls, each on an `Addr` of what it borrows. They are `SpanOf dst, method, src` now: the
+  operands the call had under their own opcode (`LinearFormSig.kt`: the row, the dump,
+  `ilWritesDestination`), spelled by the emitter through the arm `Call` takes, so the
+  emission is byte-identical - the tree plain and with the walk (118,380 lines), the 130
+  corpus cases that emit and the reports of the 71 that do not, each pair `cmp`-equal against
+  the landed compiler; the 45 goldens unmoved. `ilIsSpanConversion` reads the declaration's
+  shape (a `borrow` or `data` function, one pointer parameter, a span answered), not a name.
+  The passes that read a call's record or arguments (`ReusePure`, `ReuseExprs`,
+  `PromoteRefs`, the verifier's argument count) ask `ilCallLike` and treat the op as the
+  call it spells. The always-on structural check states the op's own fact - one argument,
+  an address; a span for the destination - and found the identity conversion while the
+  commit was built (`spanOfStr(v)` on a `StrView` answers the view; it stays a call,
+  `ilSpanBorrowsStorage`); a literal source is an operand, not a slot. Verified:
+  `bun tools/stress.js` - **201/201**, then **201/201 with the walk and the verifier on**.

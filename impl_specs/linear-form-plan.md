@@ -5,7 +5,8 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
 level; the static initializer, as step 14). What is left is ordered under "The order of work" (2026-12-06) - step 13, 14 and 9.
-The first two are in (2026-12-09); 9 is what is left. It began with the two miscompiles that were on record and not rejected, both closed by
+The first two are in (2026-12-09), and 9 is one commit in; its other two are what is
+left. It began with the two miscompiles that were on record and not rejected, both closed by
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
 beside it; a task's returned view is refused at the `return`), with the right program that
 did not build, closed by step 11 (a container argument to a `suspend fun`), and with step 12,
@@ -27,8 +28,9 @@ against the code; both are settled below ("What reading the code corrected", the
 | | |
 | --- | --- |
 | corpus | 201 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
-| the compiler's own IL | 1,984 bodies, 130,780 ops, 30 op kinds (the `--showLinearRepresentation` dump, December 2026, after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.87 MB, 118,193 lines (December 2026, after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
+| the compiler's own IL | 1,988 bodies, 130,998 ops, 31 op kinds - 1,800 of them `SpanOf` (the `--showLinearRepresentation` dump, December 2026, after step 9's first commit; 1,984 bodies, 130,780 ops and 30 kinds after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
+| the compiler's own C++ | **0** `auto`; 3.88 MB, 118,380 lines (December 2026, after step 9's first commit; 3.87 MB and 118,193
+lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
 | the bench suite | 16 Simse rows; the `for` template's new step shape measured at parity with the old |
@@ -274,7 +276,8 @@ steps 10 to 12 are in:
    cheapest to read beside one that does not.
 2. **14. The static initializer goes through the IL.** Step 8's last part. *In
    (2026-12-09); the record is under the step.*
-3. **9. `SpanOf`, and the proofs on the form.**
+3. **9. `SpanOf`, and the proofs on the form.** *One commit in (2026-12-09); the record is
+   under the step.*
 
 *Step 12 is in, seven commits (2026-12-05 and 06), in the order's rule:* a machine in a task
 (and a generator over a later one) - a struct goes after the structs its fields name by
@@ -950,6 +953,42 @@ publishes the conversions before the rewrite runs; the step says which when it i
 task's result that views the
 task's own storage stays refused: that is the borrow rule (`src/rtl/Span.kt`), not a slot
 question.
+
+*The first move, the count (2026-12-09) - before anything was built.* By the IL
+(`--showLinearRepresentation`, the compiler's roots): the three span conversions were
+**1,799 `Call` ops** - `spanOf` 867, `spanOfStr` 808, `spanOfArray` 124 - 11% of the
+compiler's 16,340 calls, each on an address of what
+it borrows (4,276 `Addr` and 149 `GetStaticAddr` in all); index reads were **835** and
+writes **87**, their span-ness read off the base slot's type at the spelling. And **nine
+places decide by a template's name prefix**: `_sm_for` at seven (the parser's id, and the
+recognition of it in `Sema.kt`, `SemaCall.kt`, `BorrowParams.kt`, `Yield.kt` and
+`Task.kt`), `_sm_walk` and `_sm_span` one each. So the first commit is the op alone:
+`SpanOf dst, method, src`, laid out as the `Call` it replaces and spelled as that call -
+the emission is byte-identical and the corpus's goldens are the proof - and what it adds
+is that the opcode says the borrow, which a pass reads without the callee's name.
+
+*The first commit is in (2026-12-09) - `SpanOf`, emission byte-identical.* The op's
+operands are the `Call`'s: the destination, the conversion's record, its one argument.
+`ilIsSpanConversion` reads the shape off the resolved declaration, not its name or its
+package - a `borrow` or a `data` function, one pointer parameter, a span answered - and
+the emitter spells the op through the arm `Call` takes (`ilCallNode`). *The IL:* on the
+compiler's roots all 1,800 conversions are `SpanOf` ops and none is a `Call` (1,799
+before the commit; one stands in the commit's own code); the dump
+prints each as the call it spells (`_sm_expr3 = spanOf(_sm_base1)`). *"Byte-identical" is
+three readings*, each pair `cmp`-equal against the landed compiler on the same sources:
+the compiler's own tree, plain and with the walk (118,380 lines); the emission of the 130
+corpus cases that emit; the reports of the 71 that do not. The 45 goldens did not move.
+*What the op cost:* the passes that read a call's record or its arguments ask `ilCallLike`
+now - both reuse passes, the reference promotion, the verifier's argument count, the dump -
+and treat the conversion as the call it is spelled as, so nothing is reused or promoted
+that was not before; the opcode's own uses are the next two commits. *The always-on
+structural check states the op's fact* - one argument, an address; a span for the
+destination - and it fired once while the commit was built, on a shape the first cut had
+wrong: `spanOfStr(v)` on a `v: StrView` is the *identity* (an overload that answers the
+view itself), not a borrow of storage, so it stays the call (`ilSpanBorrowsStorage`); and
+a literal source (`spanOfStr("a")`) is an operand and not a slot, which the check reads no
+type off. *Verified:* `bun tools/stress.js` - **201/201** with the emission goldens, then
+**201/201 with the walk and the verifier on**. The bootstrap is 118,380 lines.
 
 ### 10. The two views that outlive their storage (S; two commits)
 

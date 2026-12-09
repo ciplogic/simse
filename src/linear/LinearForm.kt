@@ -107,8 +107,15 @@ enum class IlOpKind {
 // The address of a slot, as one operation: the conversion's answer to a `*T` parameter
 // (`impl_specs/linear-form-plan.md`, step 3b) - what a `Deref` over a value spelled, now
 // said instead of spelled. The emitter writes `&slot` or `simse_addressOf(...)` by the
-// operand's kind, the text the `Deref`-over-a-value spelled.
-    Addr
+    // operand's kind, the text the `Deref`-over-a-value spelled.
+    Addr,
+
+// A span over a container's storage - `spanOf(c)`, `spanOfArray(c)`, `spanOfStr(c)` - as
+// one operation (`impl_specs/linear-form-plan.md`, step 9). Laid out as a `Call` with one
+// argument - the destination, the conversion's record, the address the span borrows - and
+// spelled as that call; what the opcode adds is the borrow itself, which a pass reads
+// without asking the callee's name.
+    SpanOf
 }
 
 data class IlVar(var name: Str, var typeIndex: Int, var kind: IlVarKind)

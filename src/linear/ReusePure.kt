@@ -53,14 +53,14 @@ fun ilReuseDst(op: *IlOp): Int {
 
 // A call-like instruction: one that names a callee (or a function slot) and reads arguments.
 fun ilReuseIsCallLike(kind: IlOpKind): Bool {
-    return kind == IlOpKind.Call || kind == IlOpKind.CallVoid || kind == IlOpKind.CallIndirect
+    return ilCallLike(kind) || kind == IlOpKind.CallVoid || kind == IlOpKind.CallIndirect
             || kind == IlOpKind.CallIndirectVoid || kind == IlOpKind.CallCtor
 }
 
 // The index of the callee's method entry for a call-like op, or -1 when the op names none (the
 // indirect forms - an unknown callee is a refusal, never a "safe").
 fun ilReuseMethodIndex(op: *IlOp): Int {
-    if (op.kind == IlOpKind.Call && op.operands.size() > 1) {
+    if (ilCallLike(op.kind) && op.operands.size() > 1) {
         return op.operands[1]
     }
     if (op.kind == IlOpKind.CallVoid && op.operands.size() > 0) {
@@ -104,7 +104,7 @@ data class IlReuseHit(
 )
 
 fun ilReuseHit(il: *IlBody, pure: *Dictionary<Str, Bool>, op: *IlOp): IlReuseHit {
-    if (op.kind != IlOpKind.Call || op.operands.size() != 3) {
+    if (!ilCallLike(op.kind) || op.operands.size() != 3) {
         return IlReuseHit("", -1, -1)
     }
     val methodIndex: Int = op.operands[1]
@@ -145,7 +145,7 @@ fun ilReuseKey(callee: *Str, arg: Int): Str {
 // bodies have no such call, and the scans below are not free.
 fun ilReuseHasCall(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
     for (*op in il.ops) {
-        if (op.kind != IlOpKind.Call || op.operands.size() < 2) {
+        if (!ilCallLike(op.kind) || op.operands.size() < 2) {
             continue
         }
         val methodIndex: Int = op.operands[1]

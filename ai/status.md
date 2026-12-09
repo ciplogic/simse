@@ -348,8 +348,18 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   literal from syntax, are gone; what it still spells by name are the call nodes it builds
   itself (1,489 on the tree: constructions, the `Res`/`Opt` arm builders). Time is at parity
   over nine pairs (`impl_specs/statics.md`, "The initializer is a body").
-- The single amalgamated translation unit is 3.87 MB of C++ (118,193 lines, measured
-  December 2026 after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145
+- A span conversion is an operation. `spanOf(c)`, `spanOfArray(c)` and `spanOfStr(c)` were
+  calls like any other - 1,800 on the compiler's own tree, 11% of its calls - each recognized
+  by its callee's name; they are `SpanOf dst, method, src` now (the linear-form plan's step 9,
+  its first commit), read off the resolved declaration's shape and spelled as the call each
+  was. The emission is byte-identical: the tree plain and with the walk, the 130 corpus cases
+  that emit and the reports of the 71 that do not, the 45 goldens. The identity conversion
+  (`spanOfStr(v)` on a view) stays a call - the structural check found it while the commit
+  was built, which is what an op's own check is for. The for-walk and the span binding still
+  run on the syntax, deciding by a template's name prefix at nine places; moving them onto the
+  op is the step's other two commits.
+- The single amalgamated translation unit is 3.88 MB of C++ (118,380 lines, measured
+  December 2026 after step 9's first commit; 3.87 MB and 118,193 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145
   after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
   after its sixth; 117,149 after its fifth; 117,099 after its
   fourth; 3.82 MB and 116,736

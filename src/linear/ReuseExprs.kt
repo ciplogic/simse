@@ -54,7 +54,7 @@ fun ilReuseExprOp(kind: IlOpKind): Bool {
 // (an append reallocs), so an address computed before one does not name the same storage
 // after it - `append` borrows the list, it is not pure.
 fun ilReuseCallOp(kind: IlOpKind): Bool {
-    return kind == IlOpKind.Call || kind == IlOpKind.CallVoid
+    return ilCallLike(kind) || kind == IlOpKind.CallVoid
             || kind == IlOpKind.CallIndirect || kind == IlOpKind.CallIndirectVoid
             || kind == IlOpKind.CallCtor
 }
@@ -66,7 +66,7 @@ fun ilReuseCallOp(kind: IlOpKind): Bool {
 // mark is the author's word the body writes nothing.
 fun ilReusePureCall(il: *IlBody, pure: *Dictionary<Str, Bool>, op: *IlOp): Bool {
     var methodIndex: Int = -1
-    if (op.kind == IlOpKind.Call && op.operands.size() > 1) {
+    if (ilCallLike(op.kind) && op.operands.size() > 1) {
         methodIndex = op.operands[1]
     } else if (op.kind == IlOpKind.CallVoid && op.operands.size() > 0) {
         methodIndex = op.operands[0]

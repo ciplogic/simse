@@ -148,10 +148,10 @@ fun ilVerifyStructure(il: *IlBody): Str {
         }
         // A call's argument count against its method record: the record counts the
         // receiver as its first argument, and the op carries it first among its slots.
-        if (problem == "" && (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid)) {
+        if (problem == "" && (ilCallLike(op.kind) || op.kind == IlOpKind.CallVoid)) {
             var methodAt: Int = 0
             var first: Int = 1
-            if (op.kind == IlOpKind.Call) {
+            if (ilCallLike(op.kind)) {
                 methodAt = 1
                 first = 2
             }
@@ -164,6 +164,27 @@ fun ilVerifyStructure(il: *IlBody): Str {
                     val wantText: Str = method.argCount.toString()
                     val givenText: Str = given.toString()
                     problem = `a call of '@name' with @givenText argument(s) where its record says @wantText`
+                }
+            }
+        }
+        // A span conversion is what its opcode says: one argument, the address of what the
+        // span borrows; a destination that is a span.
+        if (problem == "" && op.kind == IlOpKind.SpanOf) {
+            if (op.operands.size() != 3) {
+                problem = "a span conversion with other than one argument"
+            } else {
+                // The argument is a literal where the source is (`spanOfStr("a")`), and
+                // then it is no slot to read a type off.
+                val argSlot: Int = op.operands[2]
+                val dstType: AstXmlNode = ilVarType(il, op.operands[0])
+                if (argSlot >= 0) {
+                    val argType: AstXmlNode = ilVarType(il, argSlot)
+                    if (!xmlIsEmpty(argType) && xmlKind(argType) != AstNodeCategory.TypePointer) {
+                        problem = "a span conversion whose argument is not an address"
+                    }
+                }
+                if (!xmlIsEmpty(dstType) && !ilIsSpanType(*dstType)) {
+                    problem = "a span conversion whose destination is not a span"
                 }
             }
         }
@@ -206,7 +227,7 @@ fun ilVerifyDefs(il: *IlBody, op: *IlOp, defs: *List<Int>): Unit {
             defs.append(d)
         }
     }
-    if (op.kind != IlOpKind.Call && op.kind != IlOpKind.CallVoid) {
+    if (!ilCallLike(op.kind) && op.kind != IlOpKind.CallVoid) {
         return
     }
     var j: Int = ilReuseArgBase(op.kind)

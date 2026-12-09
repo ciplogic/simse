@@ -162,8 +162,8 @@ fun ilOpComment(body: *IlBody, op: *IlOp): Str {
             return `@ilPoolTextText8 = @ilVarNameText36`
         }
 
-        IlOpKind.Call, IlOpKind.CallVoid -> {
-            val hasDst: Bool = kind == IlOpKind.Call
+        IlOpKind.Call, IlOpKind.CallVoid, IlOpKind.SpanOf -> {
+            val hasDst: Bool = ilCallLike(kind)
             var dst: Str
             if (hasDst) {
                 dst = ilVarName(body, ilOperandAt(operands, 0)) + " = "
