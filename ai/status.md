@@ -152,6 +152,11 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   extraction and read by the emitter, which no longer resolves `a + b`, `a == b` or
   `x[i]` at every spelling. The last call spelled from syntax was a static initializer's;
   an initializer is a body now (step 14, below).
+- The oracle asks a binary expression's operands once (2026-12-19). Its rule for `a + b`
+  inferred the left operand's type three times and the right one's again per operator
+  candidate, so one concatenation took time exponential in its pieces - 246 ms at six,
+  72 s at nine - in the emitter's reach walk, which asks at every `+`. `stress/concat-pieces`
+  pins it: over 120 s before, 153 ms after; the emission is byte-identical.
 - An opcode's operand tokens are split once (`ilOperandTokenTable`): `ilOperandKind` split
   the signature string on every question, and the passes ask it about every operand of
   every instruction. Found while timing the operator record above, which cost about 1% for
@@ -409,8 +414,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`task-chain`: one loop, walked, three machines kept): over the corpus's 131 cases that
   emit the tree-level walk made the emission 1,976
   lines shorter than with the walk off, this one makes it 189 longer. Owed next.
-- The single amalgamated translation unit is 3.97 MB of C++ (121,754 lines, measured
-  December 2026 after the switch - the tree-level walk's 1,098 lines gone; 4.21 MB and 122,852 lines after step 9's second commit, second half - 1,595 of them the walk's
+- The single amalgamated translation unit is 3.97 MB of C++ (121,747 lines, measured
+  December 2026 after the oracle infers a binary expression's operands once; 121,754
+  lines after the switch - the tree-level walk's 1,098 lines gone; 4.21 MB and 122,852 lines after step 9's second commit, second half - 1,595 of them the walk's
   rewrite, run only under its flag; 121,257 after the verifier's blocks were made to end
   at every jump; 121,211 and 4.15 MB after step 9's second commit, first half - 2,831 of them the walk's finder
   and proof, run only when its topic is on; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145

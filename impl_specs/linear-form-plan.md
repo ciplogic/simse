@@ -27,9 +27,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 202 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
+| corpus | 203 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,988 bodies, 130,998 ops, 31 op kinds - 1,800 of them `SpanOf` (the `--showLinearRepresentation` dump, December 2026, after step 9's first commit; 1,984 bodies, 130,780 ops and 30 kinds after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.97 MB, 121,754 lines (December 2026, after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
+| the compiler's own C++ | **0** `auto`; 3.97 MB, 121,747 lines (December 2026, after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
@@ -659,6 +659,21 @@ path comments. *The cost is the checker's questions going through overload resol
 the self-transpile reads 3,622 against 3,726 ms (min of seven alternating runs), **+2.9%**
 - 6.2% before the frame was cached. The compiler's own C++ is 110,730 lines (3.63 MB).
 The record is `impl_specs/capability-matrix.md`.
+
+*Found while debugging, and fixed (2026-12-19) - the oracle asked the same question again
+per rule.* A concatenation of k pieces took time exponential in k: 246 ms at six, 72 s at
+nine, and a ten-piece one did not finish in nine minutes. The stage was the emitter's
+collection (`--diagnostics time`: 7,406 of 7,422 ms at eight pieces): its reach walk asks
+at every `+` whether an operand is a string (`reachOperandStringy`), and the oracle's rule
+for `a + b` inferred the left operand's type three times and the right one's again per
+operator candidate - once to find a declared operator, again for the wider numeric type,
+again for the result. Each operand is inferred once now (`operatorBinaryReturn` takes the
+types). `stress/concat-pieces` pins it: over 120 s before, 153 ms after; eight, nine, ten
+and sixteen pieces at about 150 ms, where the compiler before took 7.5 s, 72 s and more
+than nine minutes; and the other nested shapes probed - calls in calls, a right-nested
+sum, a chain of call results - take under 200 ms at depths 16 and 24. The emission is
+byte-identical: every corpus case, with the walk off and on, and the compiler's own
+sources.
 
 ### 8. Calls are spelled from a record (L)
 

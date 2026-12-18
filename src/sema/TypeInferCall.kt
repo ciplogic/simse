@@ -398,9 +398,10 @@ fun SemInfer.operatorGetReturn(recvExpr: *AstXmlNode, indexNode: *AstXmlNode): A
 // `a < b`/`a == b`/`a + b` for a left operand whose type declares the operator
 // (specs/functions.md): the expression's type is the operator's return type - Bool for the
 // comparisons and `equals` by contract, whatever `plus` answers for `+`. Empty when no
-// operator matches: the built-in rule decides then.
-fun SemInfer.operatorBinaryReturn(name: *Str, lhsExpr: *AstXmlNode, rhsExpr: *AstXmlNode): AstXmlNode {
-    val recv: AstXmlNode = this.resolveAlias(semPointee(this.infer(lhsExpr)))
+// operator matches: the built-in rule decides then. The operands' types are the caller's
+// to infer, once: `ExprBinary`'s rule.
+fun SemInfer.operatorBinaryReturn(name: *Str, lhsType: AstXmlNode, rhsType: AstXmlNode): AstXmlNode {
+    val recv: AstXmlNode = this.resolveAlias(semPointee(lhsType))
     if (xmlIsEmpty(recv)) {
         return xmlEmptyNode()
     }
@@ -428,7 +429,7 @@ fun SemInfer.operatorBinaryReturn(name: *Str, lhsExpr: *AstXmlNode, rhsExpr: *As
         }
         if (fn.templateParams.size() > 0) {
             var argTypes: List<AstXmlNode> = List<AstXmlNode>()
-            argTypes.append(this.infer(rhsExpr))
+            argTypes.append(rhsType)
             semBindCallArgs(fn.decl, xmlEmptyNode(), *argTypes, *fn.templateParams, *bindings)
         }
         val result: AstXmlNode = semSubstitute(ret, bindings, fn.templateParams)
@@ -1102,11 +1103,17 @@ fun SemInfer.infer(e: *AstXmlNode): AstXmlNode {
                 return semNamedType("Bool")
             }
             // A declared operator answers the expression's type (`a + b` is `a.plus(b)`,
-            // specs/functions.md); the built-in rule below answers the operands.
+            // specs/functions.md); the built-in rule below answers the operands. Each
+            // operand's type is inferred once, here: asked for again by each rule below,
+            // a left-nested chain cost three times its tail per `+` - the emitter's reach
+            // walk, which asks at every node, took 72 s over nine pieces
+            // (`stress/concat-pieces`).
+            val lhsType: AstXmlNode = this.infer(xmlChildPtr(e, AstNodeKind.Lhs))
+            val rhsType: AstXmlNode = this.infer(xmlChildPtr(e, AstNodeKind.Rhs))
             val operatorName: Str = semBinaryOperatorName(op)
             if (operatorName != "") {
                 val operatorType: AstXmlNode = this.operatorBinaryReturn(
-                    operatorName, xmlChildPtr(e, AstNodeKind.Lhs), xmlChildPtr(e, AstNodeKind.Rhs)
+                    operatorName, lhsType, rhsType
                 )
                 if (!xmlIsEmpty(operatorType)) {
                     return operatorType
@@ -1118,14 +1125,11 @@ fun SemInfer.infer(e: *AstXmlNode): AstXmlNode {
             // else answers the left operand as a *value* - a handle operand is read
             // through to its pointee, and returning the handle itself would make the
             // emitter declare every slot for `a + b` as one.
-            val wider: AstXmlNode = semWiderNumeric(
-                this.infer(xmlChildPtr(e, AstNodeKind.Lhs)),
-                this.infer(xmlChildPtr(e, AstNodeKind.Rhs))
-            )
+            val wider: AstXmlNode = semWiderNumeric(lhsType, rhsType)
             if (!xmlIsEmpty(wider)) {
                 return wider
             }
-            return semPointee(this.infer(xmlChildPtr(e, AstNodeKind.Lhs)))
+            return semPointee(lhsType)
         }
     }
     // A lambda's type comes from the callable type it is used against (the emitter's

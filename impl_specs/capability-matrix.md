@@ -7740,3 +7740,30 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   **202/202** with the emission goldens, **202/202** with `--for-walk --verify-il`; the
   compiler's own sources under the walk and the verifier, no report; the bootstrap
   121,754 lines.
+
+- **The type oracle asks a binary expression's operands once** (2026-12-19). Found while
+  debugging: the compiler's time in one concatenation was exponential in its pieces -
+  246 ms at six, 966 at seven, 7.5 s at eight, 72 s at nine, and ten did not finish in
+  nine minutes. The stage was the emitter's collection (`--diagnostics time`: 7,406 of
+  7,422 ms at eight): its reach walk asks the oracle at every `+` whether an operand is
+  a string (`reachOperandStringy`), and the oracle's rule for `a + b` inferred the left
+  operand's type three times and the right one's again per operator candidate - once to
+  find a declared operator (`operatorBinaryReturn`), again for the wider numeric type,
+  again for the result - with no memo, so a left-nested chain cost three times its tail
+  per `+`. Each operand is inferred once now, and `operatorBinaryReturn` takes the types.
+  *The case, `stress/concat-pieces`:* twenty literals in a line, names and call results
+  between literals, a balanced tree four levels deep, and a twelve-piece initializer; its
+  expected output by hand. On the compiler before it did not finish in two minutes; 153 ms
+  after. The generated programs: 150 ms at eight pieces, 145 at nine, 147 at ten, 152 at
+  sixteen. *Other nested shapes probed* (calls in calls, a right-nested sum, a chain of
+  call results, nested string calls): under 200 ms at depths 16 and 24. The reach walk
+  still asks once per node and each answer costs its subtree, so it is square in the
+  pieces. Emission byte-identical to the landed compiler: all 132 corpus cases that
+  emit, with the walk off and with it on, the reports of the 71 that do not, and the
+  compiler's own sources both ways; the self-transpile at parity (6,028 against 6,019
+  ms). *Found next to it, and older:* the compiler dies of a stack overflow on deeply
+  nested syntax - about sixty nested `+` terms, or a hundred and twenty nested calls or
+  `if`s, with the default 1 MB stack (`0xC00000FD`, no diagnostic; the compiler before
+  reaches it too). The entry after this one is that. Verified: `bun tools/stress.js` -
+  **203/203** with the emission goldens, **203/203** with `--for-walk --verify-il`; the
+  bootstrap 121,747 lines.
