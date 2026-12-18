@@ -242,19 +242,34 @@ fun ilVerifyDefs(il: *IlBody, op: *IlOp, defs: *List<Int>): Unit {
     }
 }
 
+// Whether control leaves an op otherwise than by falling into the next: the three jumps and
+// the two returns. A conditional jump also falls through - what follows it is the run after.
+fun ilVerifyLeaves(kind: IlOpKind): Bool {
+    return kind == IlOpKind.Goto || kind == IlOpKind.IfTrue || kind == IlOpKind.IfFalse
+        || kind == IlOpKind.Return || kind == IlOpKind.ReturnVoid
+}
+
 // The reads no write reaches on every path, as keys (`<slot>:<line>`), in op order.
 //
-// The blocks are the runs between labels. The sets are flat - block `b`'s slots live at
-// `b * slots` - and every block but the entry starts holding every slot: the analysis
-// intersects, so it must start from the top and shrink. A block nothing reaches is
-// skipped, so its emptiness neither poisons a join nor reports.
+// The blocks are the runs with one way in: they start at a label, and where an op is one
+// control leaves by - a jump carries the state where *it* stands to its target, and what the
+// run defined after it is not on that path. A block that ran on to the next label gave the
+// jump the state at the label instead, with it everything defined after the jump: a
+// flattened body's entry dispatch jumps from the top of its first run to each resume label,
+// and the slots its preheader writes below it then read as written on the resume path,
+// where nothing wrote them.
+//
+// The sets are flat - block `b`'s slots live at `b * slots` - and every block but the entry
+// starts holding every slot: the analysis intersects, so it must start from the top and
+// shrink. A block nothing reaches is skipped, so its emptiness neither poisons a join nor
+// reports.
 fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
     val slots: Int = il.vars.size()
     val ops: Int = il.ops.size()
     if (slots == 0 || ops == 0) {
         return
     }
-    // Where each label stands, as an op index; a label past the first op starts a block.
+    // Where each label stands, as an op index, and where each block starts.
     var labelPos: List<Int> = List<Int>(il.labels.size(), -1)
     var blockOf: List<Int> = List<Int>(ops, 0)
     var starts: List<Int> = List<Int>()
@@ -274,6 +289,10 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
             }
         }
         blockOf[i] = blockId
+        if (ilVerifyLeaves(op.kind) && i + 1 < ops && il.ops[i + 1].kind != IlOpKind.Label) {
+            blockId++
+            starts.append(i + 1)
+        }
         i++
     }
     val blocks: Int = blockId + 1
@@ -327,8 +346,9 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
         }
     }
     var reachBlock: List<Bool> = List<Bool>(blocks, false)
-    var edgeFrom: List<Int> = List<Int>()
-    var edgeTo: List<Int> = List<Int>()
+    // Each block's predecessors, as they are recorded from the ops that run: a join reads
+    // its own, and not every edge of the body.
+    var preds: List<List<Int>> = List<List<Int>>(blocks, List<Int>())
     var b: Int = 0
     while (b < blocks) {
         reachBlock[b] = reachOp[starts[b]]
@@ -338,12 +358,10 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
     while (i < ops) {
         if (reachOp[i]) {
             if (nextOf[i] >= 0 && blockOf[nextOf[i]] != blockOf[i]) {
-                edgeFrom.append(blockOf[i])
-                edgeTo.append(blockOf[nextOf[i]])
+                preds[blockOf[nextOf[i]]].append(blockOf[i])
             }
             if (branchOf[i] >= 0 && blockOf[branchOf[i]] != blockOf[i]) {
-                edgeFrom.append(blockOf[i])
-                edgeTo.append(blockOf[branchOf[i]])
+                preds[blockOf[branchOf[i]]].append(blockOf[i])
             }
         }
         i++
@@ -383,19 +401,17 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
                     }
                     k++
                 }
-                var e: Int = 0
-                while (e < edgeFrom.size()) {
-                    if (edgeTo[e] == b) {
-                        val from: Int = edgeFrom[e] * slots
-                        k = 0
-                        while (k < slots) {
-                            if (meet[k] && !outSet[from + k]) {
-                                meet[k] = false
-                            }
-                            k++
+                var p: Int = 0
+                while (p < preds[b].size()) {
+                    val from: Int = preds[b][p] * slots
+                    k = 0
+                    while (k < slots) {
+                        if (meet[k] && !outSet[from + k]) {
+                            meet[k] = false
                         }
+                        k++
                     }
-                    e++
+                    p++
                 }
                 // Through the block: what it defines adds to what reaches it.
                 k = 0

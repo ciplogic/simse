@@ -7631,3 +7631,34 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the bootstrap 121,211 lines. *Owed:* the rewrite under its own flag, in both
   placements; the suspension's two synthesized callees placed; then the twin and the
   prefix go.
+
+- **The verifier's blocks end where control leaves them** (the plan's step 4, corrected
+  2026-12-18). `ilVerifyFindings` split a body into blocks at its labels only, and a
+  jump in the middle of a block carried the state at the block's *end* to its target -
+  with it everything the run defined after the jump. A flattened body has that shape
+  throughout: its entry dispatch jumps from the top of its first run to each resume
+  label, and the slots its preheader writes below it read as written on the resume path,
+  where nothing wrote them. *Found by the for-walk's rewrite on the form* (the entry
+  after this one): an indexed `Range` loop in a generator, its range reached through the
+  address of its field, taken once before the loop - after the first yield the loop read
+  through a slot that held nothing, and `stress/for-walk-form` answered `20` for
+  `20 31 42` with `--verify-il` silent. *The fix is one rule:* a block also ends after
+  an op control leaves by - the three jumps and the two returns - so a jump carries the
+  state where it stands, and the fall-through of a conditional jump is the run after it.
+  Each block keeps its own predecessors now, instead of every block scanning every edge
+  of the body on every round; there are more blocks to join. *Seen catching it*, as
+  step 4's two mutations were seen: the rewrite before its fix, built on the same
+  sources - `'ns1_rangeYield_yieldable::advance' line 319: '_sm_base8' is read where no
+  write reaches it on every path - first after the for-walk'`, exit 1, and nothing else
+  in that program. *What the sound model sees in the form as extracted, which is the
+  program's own:* the compiler's tree carried 13 bodies with 19 unwritten reads; 14 with
+  21 now - `prettySymbol`'s bare `var digits: Str`, read by `digits.size()` on the path
+  where the loop's body never ran, the empty string its author meant. The corpus's own
+  programs carry none under either model. *What it reports a pass created:* **0**, over
+  the corpus's 196 cases with the walk off and with the syntax's walk, and over the
+  compiler's own sources with the walk on the form. *Time:* medians of five interleaved
+  runs on the compiler's own sources with the walk on the form and the verifier on -
+  13.6 s before, 13.5 s after, the verifier's share under the noise. Emission is not
+  touched: the change is inside `--verify-il`. Verified: `bun tools/stress.js` -
+  **201/201** with the emission goldens, then **201/201 with the syntax's walk and the
+  verifier on**; the fixed point both ways.

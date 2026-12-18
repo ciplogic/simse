@@ -483,6 +483,19 @@ is a rewrite, and this is what makes a rewrite that breaks a body name the pass 
 it - in the last stage a miscompile took the compiler itself down, and the only tool left
 was the published bootstrap.
 
+*Corrected (2026-12-18) - the blocks are not only the labels.* The analysis split a
+body at its labels, and a jump inside a block took the block's end state to its target,
+so a flattened body's dispatch - a jump from the top of its first run - saw the
+preheader's writes, which stand below it in the same run. The for-walk's rewrite found
+it (step 9): a `Range` loop in a generator read its range through a slot the resume
+never set, `stress/for-walk-form` answered `20` for `20 31 42`, and the verifier was
+silent. A block ends after every jump and return now, and each block keeps its own
+predecessors. Seen catching that rewrite before its fix; 0 reports over the corpus and
+the tree otherwise; the form as extracted gains two unwritten reads on the tree,
+`prettySymbol`'s bare `digits`, and none in the corpus; the time is unchanged (medians
+13.6 s and 13.5 s, five interleaved runs). The record is in
+`impl_specs/capability-matrix.md`.
+
 ### 5. Fold typed single-use temporaries (S-M)
 
 `ilFolded` folds a typed temporary too when its one definition is pure and its one use is in

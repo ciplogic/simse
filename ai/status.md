@@ -115,7 +115,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   role) and `&place` is the out argument for every callee, by signature; and under
   `--verify-il` every op-level pass answers for any read it leaves without a write on some
   path (`src/linear/VerifyIl.kt`) - the findings are the form's own as extracted, so a pass
-  is named only for what it adds. Step 5 is in: a typed temporary folds at its use when its
+  is named only for what it adds; its blocks end at every jump and return (2026-12-18),
+  so a flattened body's resume paths are read as they are. Step 5 is in: a typed temporary
+  folds at its use when its
   one definition is pure, nothing comes between it and its one read, and the read is a read
   (`ilTypedTempFolds`) - for a scalar or a handle; a record's copy stays a named object,
   because folding it moved bench `graph` by 15% on this machine's fast cores and nothing
