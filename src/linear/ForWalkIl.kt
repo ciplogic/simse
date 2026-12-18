@@ -46,9 +46,11 @@ data class IlForLoop(
     var element: Int,
 
     // The loop: its header label (-1 when the body always leaves and the flattening dropped
-    // it with its back edge), and its step - the first op of the body, the condition.
+    // it with its back edge), its step - the first op of the body, the condition - and the
+    // first op of the group the step closes: what stands between the header and the step.
     var headAt: Int,
     var stepAt: Int,
+    var groupAt: Int,
 
     // The indexed form (`for ((v, i) in xs)`): the counter, which op `counterInitAt` set to -1
     // before the header and the body's first ops bump. A slot (`counter`), or the field
@@ -62,7 +64,7 @@ data class IlForLoop(
     // A flattened body keeps the machine in the field `machineObject.machineField` - op
     // `machineStoreAt` puts it there - and the step fills the field
     // `elementObject.elementField` through the slot standing for it. Each -1 where the loop's
-    // own is a slot. The proof reads the first three; the rewrite reads them all.
+    // own is a slot.
     var machineStoreAt: Int,
     var machineObject: Int,
     var machineField: Int,
@@ -184,7 +186,7 @@ fun ilForLoopAt(il: *IlBody, stepAt: Int): IlForLoop {
     val step: IlOp = il.ops[stepAt]
     var loop: IlForLoop = IlForLoop(
         -1, step.operands[2], step.operands[2], step.operands[0], step.operands[3], -1, stepAt,
-        -1, -1, -1, -1, -1, -1, -1, -1, -1
+        stepAt, -1, -1, -1, -1, -1, -1, -1, -1, -1
     )
     var at: Int = stepAt - 1
     while (at >= 0) {
@@ -211,6 +213,7 @@ fun ilForLoopAt(il: *IlBody, stepAt: Int): IlForLoop {
         }
         break
     }
+    loop.groupAt = at + 1
     if (at >= 0 && il.ops[at].kind == IlOpKind.Label) {
         loop.headAt = at
     }
@@ -1043,6 +1046,12 @@ fun ilForRefusal(
     if (!known) {
         return "loop: its ops are not named by the layout"
     }
+    // A flattened body's value form: the walk's counter is a slot of its own there, and a
+    // slot does not survive a yield, which is a return (`ForWalkRewrite.kt`). The indexed
+    // form's counter is the template's field and does.
+    if (loop.machineObject >= 0 && !ilForIndexed(loop) && ilForReturns(il, inside)) {
+        return "counter: no field to keep it across the loop's yield"
+    }
     if (source.kind == IlForSourceKind.Range) {
         return ""
     }
@@ -1063,6 +1072,20 @@ fun ilForRefusal(
         i++
     }
     return ""
+}
+
+// Whether any op of the loop returns.
+fun ilForReturns(il: *IlBody, inside: *List<Bool>): Bool {
+    var i: Int = 0
+    while (i < il.ops.size()) {
+        if (inside[i]
+            && (il.ops[i].kind == IlOpKind.Return || il.ops[i].kind == IlOpKind.ReturnVoid)
+        ) {
+            return true
+        }
+        i++
+    }
+    return false
 }
 
 // A storage's key spelled with its slot's name (`0.xs` as `self.xs`).

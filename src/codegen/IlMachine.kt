@@ -562,7 +562,7 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     val unit: IlUnit = ilExtractUnit(info, body, file)
     diagStageEnd(CompileStage.Extract)
     // `--diagnostics walk`: the for-walk's finding and proof read off the body's ops
-    // (src/linear/ForWalkIl.kt), one line per loop. A trace only - nothing is rewritten.
+    // (src/linear/ForWalkIl.kt), one line per loop.
     if (diagOn("walk")) {
         ilForLoopsTrace(*unit)
     }
@@ -571,6 +571,15 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     var baseline: List<List<Str>> = List<List<Str>>()
     if (ilVerify()) {
         baseline = ilVerifyBaseline(*unit)
+    }
+    // `--for-walk-il`: each loop the proof accepts becomes the counter walk
+    // (src/linear/ForWalkRewrite.kt). A pass like the three after it, and checked like one:
+    // what it adds is its own against the extraction's.
+    if (ilForWalk()) {
+        ilForWalkApply(*unit, info.facts)
+        if (ilVerify()) {
+            ilVerifyStage(*unit, *baseline, "the for-walk")
+        }
     }
     diagStageStart()
     this.ilFuseConcatUnit(unit)

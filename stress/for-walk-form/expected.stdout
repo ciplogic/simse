@@ -1,0 +1,30 @@
+value: 30
+0:0 2:4 4:16 6:36 
+indexed sum: 56
+jumps: 0134
+pointer: 0=11 1=12 2=13 3=14 
+pointer indexed: 88
+until: 01234
+range indexed: 0=3 1=4 2=5 3=6 
+empty: 0
+one: 4
+range jumps: 235
+nested: 66
+none: []
+one element: [0:7 ]
+always breaks: 00r
+arm text: 01
+arm true: 6
+arm text: 01
+arm false: 60
+sumThen: 8 
+indexedYield: 3 101 204 
+valueYield: 3 1 4 
+indexedContinue: 3 4 
+totalIndexed: 9
+totalOf: 10
+rangeYield: 20 31 42 
+pointerThen: 21 
+pointerYield: 5 7 9 
+overPointer: 17
+rangeThen: 10 

@@ -167,6 +167,9 @@ this proposal inherits.
   `--for-walk`, comparing what each program prints and no golden (`stress.js`:
   `--compiler-arg`, `--work-sub`, `--no-emission-golden`; the twin's `walk` step). Its
   first whole run was 163 of 164 - "The indexed range's index", below.
+- `--for-walk-il` is the same walk read off the IL's ops instead of the syntax (the
+  last section): off by default too, beside `--for-walk` until the switch. Its case,
+  `for-walk-form`, carries the flag with an expected output and no golden.
 
 ## Measurement and acceptance
 
@@ -428,3 +431,130 @@ makes up (`<f>Task`, `<f>_smResult`) that no table places yet.
 `continue`, and a resume that jumps to the header, go to the counter's step; the two
 synthesized callees placed; the two walks' emission read against each other where both
 walk; then the twin and the prefix go, and the decision table's yield row is re-read.
+
+## The walk on the form: the rewrite (2026-12-18)
+
+Status: **each loop the proof accepts is rewritten, under `--for-walk-il`.** The second
+half of the plan's step 9 (`src/linear/ForWalkRewrite.kt`). The flag stands beside the
+syntax's `--for-walk`, not in its place: the two are read against each other below, and
+the syntax's goes in the next commit. With the flag off the emission is byte-identical
+to the compiler before it.
+
+**What a loop becomes.** The machine and its step go; what is left is the counter walk:
+
+```text
+    c = -1                      the value form's counter, a slot of the walk's
+Label H
+    c = c + 1                   bumped first, where the step stood
+    ok = c < s.len
+    IfFalse ok, E
+    x = s[c]                    (the pointer form: x = s.atPtr(c))
+    ... the body, as it was ...
+    Goto H
+Label E
+```
+
+The counter is bumped at the *top* of the header, so a `continue` - a jump to the
+header label - lands before the bump, and no jump is retargeted. The test stands where
+the step stood and keeps its answer's slot and its exit label, so every `break`
+threaded into that label is as it was. A body that always leaves has no header: the
+bump, the test, the element, the body, once. In the indexed form the counter is the
+template's own (`_sm_index<n>`, set to -1 before the loop, bumped to the element's
+index) and the user's index binds from it after the test, as it did. A `Range` is the
+same walk with the value made where the element is read: `x = from + c`, tested
+`x <= to`, the index counting iterations from 0.
+
+**The element read.** It is the span's `get` operator with its record, as the extraction
+stamps an index syntax (`ilForGetDecl`: the first `get` that is not native, is declared
+an operator, and whose receiver takes the span's type, both through their aliases). The
+emitter spells it through the span's pointer where the slot is typed the `Span` itself,
+and the operator's call where an alias typed it: `for (ch in "abc")` iterates a
+`StrView`, and a raw `[` is not a read of a `Span` in C++ (the first cut emitted
+`_sm_expr1[_sm_iw]` for it, and six corpus cases did not compile). Whether the loop
+binds the element's *place* is read off what the machine yields, not off a name: the
+declaration's `..*T` against `..T`, with the arguments the construction bound
+(`ilForYieldedNode`). A list of pointers read by value is the value form, since there
+the pointer *is* the machine's own argument (`ilForYieldsPlace`). The pointer form
+reads through `atPtr`, by a record built like the extraction builds one.
+
+**A body the flattening made.** A yield is a return, and the next call resumes at a
+label: at the header when the yield was the body's last statement, or inside the body.
+So nothing the loop reads inside the header may live in a slot the preheader filled:
+
+- the indexed form's counter is the template's *field* - read, bumped and written back
+  at the top of the header;
+- the span is read from its field at the top of the header, on every entry;
+- a range is reached through the address of its field, and the address is taken again
+  at the top of the header;
+- the value form's counter is a slot of the walk's own, which a resume would find
+  unset: the proof refuses that form in a flattened body while the loop holds a return
+  (`counter: no field to keep it across the loop's yield`; 28 loops in the corpus's
+  traces). A loop that completes before its yield is walked like any other.
+
+The state object keeps the machine's field and the span's field, written once and never
+read again. The slots the machine left - the machine, the address of its field, the
+address of the span's field - lose their declarations.
+
+**Three things the form taught the rewrite, each a wrong emission first.**
+*The element's type is not where the step's record says.* In a plain body the step's
+slot has it. In a flattened body the record says `?`, and the slot that stood for the
+variable's field has none; the type pass's table has it for a generator, and for a task
+nothing does - a task's state class is synthesized, and is not a declared type. What
+the machine yields is the first word now, and it holds in every placement. *A type's
+text can be in the table with no node behind it* - `Int`, first named by a callee's
+argument type in a body that declares no `Int` - and a slot typed by that index alone
+is declared `auto`: the walk's `ilForType` gives the text its first node, as the
+frame's own rule has it. *The verifier's blocks were only the labels*, so the
+flattened range above passed `--verify-il` and failed at run time; a block ends after
+every jump and return now (`impl_specs/capability-matrix.md`).
+
+**`stress/for-walk-form`** runs every form and the shapes around a loop. Its expected
+output is by hand, and it is what the machine path prints too. The value and the indexed
+form with `continue` and `break`; the pointer form, plain and indexed, writing through;
+`until`, `..`, the indexed range, an empty one and one element; nested loops, an empty
+list and a one-element list, loops that always break, a loop ending an `if` arm; a
+generator with the loop before the yield, a yield inside an indexed loop, an indexed
+range with one, the indexed pointer form with one, a `continue` before a yield, and the
+value form with one inside (refused); a `suspend fun` with an indexed loop; a span
+behind a pointer. On the compiler before the commit it fails on the flag, which that
+compiler does not know.
+
+**The two walks, read against each other.** The same loop from each:
+
+```text
+_sm_walk1 = simse_spanOf(&vals);       _sm_expr3 = simse_spanOf(&vals);
+_sm_i1 = 0;                            _sm_iw = -1;
+L3:;                                   L3:;
+_sm_expr3 = _sm_walk1.len;             _sm_iw = _sm_iw + 1;
+_sm_expr1 = _sm_i1 < _sm_expr3;        _sm_expr1 = _sm_iw < _sm_expr3.len;
+if (!(_sm_expr1)) goto L4;             if (!(_sm_expr1)) goto L4;
+_sm_expr3 = (_sm_walk1.ptr[_sm_i1]);   x = (_sm_expr3.ptr[_sm_iw]);
+_sm_i1 = _sm_i1 + 1;                   total = total + x;
+total = total + _sm_expr3;             goto L3;
+goto L3;                               L4:;
+L4:;
+```
+
+Left, the syntax's walk; right, the walk on the form. One span, one counter, the length
+read in the header, the element through the span's pointer - the shape the measurement
+was taken on. The new walk bumps at the top and copies no span. The three programs
+written for the syntax's walk (`for-walk`, `for-walk-pointer`, `for-walk-yield`) give
+their expected output under `--for-walk-il`, and `for-walk-form` gives its own under
+either walk and under both.
+
+**The numbers, on the final build.** The corpus's own programs, 196 cases: **232** loops
+the walk reads - **137** rewritten (99 value and 26 indexed in a plain body, 6 value and
+6 indexed in a flattened one), **30** refused (28 the counter across a yield, 2 a call
+no table places), **65** not its shape, **0** kept by the rewrite. The compiler's own
+sources: 836 - **489** rewritten, 335 refused (334 a call, 1 an escape), 12 not its
+shape. Verified: `bun tools/stress.js` - **202/202** with the emission goldens, then
+**202/202 with the syntax's walk and the verifier on**, then **202/202 with
+`--for-walk-il --verify-il`**; the emission byte-identical to the landed compiler with
+the walk off, on all 196 cases and on the compiler's own sources.
+
+**What is owed next:** the switch - `--for-walk` runs this walk, the twin and the prefix
+go, and the walk's cases are re-pinned; then the measurement on the new form, which is
+what decides whether the walk is ever a default. Left open, so it is not found twice:
+the value form's counter in a flattened body would need a field of the state object to
+cross a yield; and the two names a call to a `suspend fun` is spelled through
+(`<f>Task`, `<f>_smResult`) are in no table, so a loop that makes one is refused.

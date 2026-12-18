@@ -1111,6 +1111,48 @@ its own flag, in both placements (a `continue`, and a resume that jumps to the h
 go to the counter's step); the suspension's two synthesized callees placed; and the two
 walks' emission read against each other where both walk.
 
+*The second commit, second half (2026-12-18) - the walk on the form rewrites each loop it
+proves, under `--for-walk-il`* (`src/linear/ForWalkRewrite.kt`; the shapes are under
+`impl_specs/for-walk.md`, "The walk on the form: the rewrite"). A pass like the three
+after it, and checked like one: the verifier's findings are compared with the form's own
+after it. *The counter is bumped at the top of the header*, where the step stood, so a
+`continue` - and a flattened body's resume, which jumps to the header - lands before the
+bump and no jump is retargeted; in the indexed form it is the template's own counter.
+The test keeps its answer's slot and its exit label. *The element's type is what the
+machine yields* - its declaration's `..*T` against `..T`, with the arguments the
+construction bound - which tells a read by value from a read of the element's place with
+no name read, and is the only word that holds in every placement: in a flattened body
+the step's record says `?` and the slot that stood for the variable's field has no type,
+and a task's state class is synthesized, not a declared type to read a field's type
+from. *The read is the span's `get` operator with its record*, as an index syntax's is: a
+`StrView` is not a `Span` to the emitter's direct rule, and a raw `[` on one is not C++.
+*What a flattened body taught, each a wrong emission first:* (1) A type's text can be in
+the table with no node behind it - `Int`, first named by a callee's argument - and a slot
+typed by that index alone is an `auto`; the walk gives the text its first node. (2) The
+verifier's blocks were only the labels, so a slot the preheader filled read as written
+after a resume: an indexed `Range` loop in a generator answered `20` for `20 31 42` under
+`--verify-il`, silent. A block ends after every jump now (step 4's correction), and the
+header reads on every entry what it needs - the span from its field, a range's address
+taken again. (3) The value form's counter is a slot of the walk's own, so a flattened
+body walks that form only while the loop holds no return: 28 loops in the corpus's
+traces, which the syntax's rewrite leaves to the machine as well (it refuses a body
+that yields). *Read against the syntax's walk:* the
+same loop - one span, one counter, the length in the header, the element through the
+pointer; this one bumps at the top and copies no span. The syntax's three cases give
+their expected output under this walk, and the new case under either and under both.
+*The numbers, on the final build:* the corpus's own programs, 196 cases - 232 loops read,
+**137** rewritten (125 in a plain body, 12 in a flattened one), 30 refused, 65 not its
+shape, 0 kept by the rewrite; the compiler's own sources - 836, **489** rewritten, 335
+refused, 12 not its shape. *The case, `stress/for-walk-form`:* every form and the shapes
+around a loop, its expectation by hand and the machine path's. Its five flattened shapes
+were added after a first validation pass had said the corpus was green - the first of
+them is the one that was wrong. Verified: `bun tools/stress.js` - **202/202** with the
+emission goldens, **202/202** with the syntax's walk and the verifier, **202/202** with
+`--for-walk-il --verify-il`; the emission byte-identical to the landed compiler with the
+walk off, on 196 cases and on the compiler's own sources. *Still owed before the twin
+goes:* the switch itself - the walk's cases re-pinned, and the measurement on the new
+form - and the suspension's two synthesized callees placed.
+
 ### 10. The two views that outlive their storage (S; two commits)
 
 Two programs compile and read a frame that is gone. Both are on record as known and not

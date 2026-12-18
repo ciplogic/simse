@@ -362,6 +362,13 @@ fun main(args: List<Str>): Int {
                 semaSetForWalk(true)
             }
 
+            // The for-walk on the form (src/linear/ForWalkRewrite.kt): the same walk, found and
+            // proved after the extraction from the loop's own ops. Beside `--for-walk` until
+            // the two are read against each other and the syntax's goes.
+            "--for-walk-il" -> {
+                ilSetForWalk(true)
+            }
+
             // The assignability check off (src/sema/TypeCheck.kt, impl_specs/linear-form-plan.md
             // step 1b): the compiler compares an argument against its parameter, an initializer,
             // an assignment and a return against their declared types, and a member against its
@@ -452,7 +459,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--for-walk-il] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 

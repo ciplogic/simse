@@ -70,6 +70,16 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
   (`src/linear/ForWalkIl.kt`), as the walk of the syntax did. The dump prints
   `:unplaced` on the record. A mask of all zeros is a statement; `unplaced` is the
   absence of one.
+- **A type's text can be in the table with no node behind it** (2026-12-18). The frame
+  registers a text for a callee's argument type, a machine's class, a record's word,
+  with an empty node, and takes the first node that comes for that text (`typeIndex`).
+  The dump prints the text either way, and the text is what a backend spells a
+  declaration from - a slot typed by such an index alone is declared `auto`. A pass that
+  types a slot of its own making gives the text its node (`ilForType`,
+  `src/linear/ForWalkRewrite.kt`). And a machine's step says `?` for the element it
+  writes: what the machine *yields* is the type - its declaration's `..T`, with the
+  arguments the construction bound - and it holds where nothing on the body does, a
+  task's state class being synthesized and no declared type.
 - **An opcode is an enum, not a string** (`IlOpKind`), and the signature table is keyed
   by it: a row *is* its `IlOpKind`, so `ilSignature(kind)` indexes the table and reading
   a row's operand kinds is a lookup, not a search over spellings. The spelling

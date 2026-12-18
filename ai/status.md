@@ -360,8 +360,8 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   was built, which is what an op's own check is for. The span binding still runs on the
   syntax; the for-walk's finding and proof read the ops now (next), and its rewrite is the
   step's other commit.
-- The for-walk's finding and proof read the form, and rewrite nothing yet (step 9's second
-  commit, first half). Under `--diagnostics walk`, `src/linear/ForWalkIl.kt` runs on every
+- The for-walk's finding and proof read the form (step 9's second commit, first half; the
+  rewrite is the next bullet). Under `--diagnostics walk`, `src/linear/ForWalkIl.kt` runs on every
   body after the extraction and prints one line per `for`: where it stands, what it iterates,
   the form, and the decision, each refusal naming its op (`impl_specs/for-walk.md`, "The
   walk on the form"). It reads no name - the loop is the step as its first op, the machine
@@ -378,8 +378,21 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   flattened one, a yield inside the loop - catch three wrong first cuts, each a loop traced
   "walked" with none of its ops proved. The emission is byte-identical: all 195 corpus
   cases, each with its own compiler arguments.
-- The single amalgamated translation unit is 4.15 MB of C++ (121,211 lines, measured
-  December 2026 after step 9's second commit, first half - 2,831 of them the walk's finder
+- The for-walk on the form rewrites each loop it proves (step 9's second commit, second
+  half), under `--for-walk-il` - beside the syntax's `--for-walk` until the switch. The
+  loop loses its machine and becomes the counter walk: the counter is bumped at the top
+  of the header, so a `continue` and a flattened body's resume need no retargeted jump;
+  the value, indexed, pointer and range forms, in a plain body and in a flattened one,
+  where the header reads on every entry what the preheader used to hold (the span from
+  its field, a range's address again, the indexed counter from its field) - a value-form
+  loop that holds a yield is refused there, its counter being a slot
+  (`impl_specs/for-walk.md`, "The walk on the form: the rewrite"). In the corpus's own
+  programs 137 loops are rewritten and 30 refused; with the flag off the emission is
+  byte-identical. `stress/for-walk-form` runs every form, its expectation by hand.
+- The single amalgamated translation unit is 4.21 MB of C++ (122,852 lines, measured
+  December 2026 after step 9's second commit, second half - 1,595 of them the walk's
+  rewrite, run only under its flag; 121,257 after the verifier's blocks were made to end
+  at every jump; 121,211 and 4.15 MB after step 9's second commit, first half - 2,831 of them the walk's finder
   and proof, run only when its topic is on; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145
   after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh; 117,265
   after its sixth; 117,149 after its fifth; 117,099 after its
