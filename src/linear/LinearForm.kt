@@ -191,8 +191,7 @@ data class IlMethod(
 // not proved to write nothing under its own name, not `mutates`-marked, with no write
 // signature of its own (`ilCallUnplaced`; `ilWritesOf` reads the same three tables). Such a
 // callee may write what no mask names - a file-level variable, a value parameter it mutates
-// through - so the for-walk refuses it whatever its operands (`ForWalkIl.kt`), as the walk
-// of the syntax did (`bpSpanWalk`).
+// through - so the for-walk refuses it whatever its operands (`ForWalkIl.kt`).
     var unplaced: Bool
 )
 

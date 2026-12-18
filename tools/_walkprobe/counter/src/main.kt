@@ -1,7 +1,7 @@
 package walk_counter
 
 // The for-walk probe, counter leg (impl_specs/for-walk.md, variant B): the same scan as the
-// machine leg, spelled the way `forWalkAt` lowers it - the span bound once, a counter over
+// machine leg, spelled the way the for-walk lowers it - the span bound once, a counter over
 // `span.ptr[i]`, the element read before the counter steps.
 
 import kit

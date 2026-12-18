@@ -27,9 +27,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 201 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
+| corpus | 202 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,988 bodies, 130,998 ops, 31 op kinds - 1,800 of them `SpanOf` (the `--showLinearRepresentation` dump, December 2026, after step 9's first commit; 1,984 bodies, 130,780 ops and 30 kinds after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.88 MB, 118,380 lines (December 2026, after step 9's first commit; 3.87 MB and 118,193
+| the compiler's own C++ | **0** `auto`; 3.97 MB, 121,754 lines (December 2026, after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
@@ -1152,6 +1152,36 @@ emission goldens, **202/202** with the syntax's walk and the verifier, **202/202
 walk off, on 196 cases and on the compiler's own sources. *Still owed before the twin
 goes:* the switch itself - the walk's cases re-pinned, and the measurement on the new
 form - and the suspension's two synthesized callees placed.
+
+*The third commit (2026-12-18) - `--for-walk` is the walk on the form, and the tree-level
+walk goes* (`impl_specs/for-walk.md`, "The switch"). `--for-walk-il`, which kept the two
+apart, goes with it, and deleted with it: `forWalkAt`, its flag, the id helper, its node
+builders and its call in `promoteForLoops` - 613 lines of `src/sema/SemaCall.kt`, 1,098
+of the compiler's own C++. The helpers it shared with the span hoist and the name
+simplifier stay, the ones named for it renamed (`semaRenameNode`, `semaRenameAll`,
+`semaPosAttrs`, `semaNameExpr`). With the flag off the emission is byte-identical: the
+131 corpus cases that emit and the reports of the 71 that do not. *One golden moved,*
+`for-template`'s, the one case that carries the flag with a golden: five walked loops in
+the shape above and one refused, read hunk by hunk and copied over by hand. *What the
+reading found:* the machine is still emitted. The tree-level walk removed the call from
+the syntax, and the emitter's reach is a fixpoint over the syntax
+(`collectProgramNames`), run before the body pass, where the walk on the form is. A
+machine every loop of which is walked stays in the file, and a name reaches its whole
+family (`stress/task-chain`: one loop, walked, three machines kept). Over the corpus's
+131 cases that emit, with the walk on: the tree-level walk
+1,976 lines under the walk off, this one 189 over - three lines a value-form loop where
+the machine had two, and the machines left behind. *The step's accept - `--for-walk` measured on the
+new form - is taken:* the bench suite twice each way with the tree-level walk run through
+the same twin, and the self-transpile in nine triples. `sum` 200 / 213 off, 126 / 159 and
+154 / 129 walked; particles 405 / 495, 393 / 386, 393 / 409 - the old ledger's cost is
+not there; the self-transpile 6,008 ms off, 5,857 and 5,845 walked, faster than off in
+all eighteen runs. `push` read +12% in the table and is parity by a controlled probe
+(the record is in `impl_specs/for-walk.md`). The walk stays off by default: the flip
+waits for the Linux twin, and for the reach - a default-on walk would make every program
+bigger while the machines stay. *Still owed in this step:* the emitter's reach over the
+walked form (next commit); the `_sm_for` prefix - the 94 names and the 34 prefixes go,
+a template part an operand; the span binding as `ilSpanHoist`, its stability proof a
+dataflow; the suspension's two synthesized callees placed.
 
 ### 10. The two views that outlive their storage (S; two commits)
 

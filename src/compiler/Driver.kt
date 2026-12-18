@@ -353,19 +353,12 @@ fun main(args: List<Str>): Int {
                 bpSetNoBorrow(true)
             }
 
-            // The for-walk on (src/sema/SemaCall.kt, impl_specs/for-walk.md): a `for` whose
-            // machine is the span's own lowers as the flat counter walk the auto-vectorizers
-            // flatten. Off by default - the measured verdict keeps it opt-in: the flat scalar
-            // scans vectorize and move, the struct pointer walks pay for the atPtr binding
-            // (impl_specs/for-walk.md, the flag-on table).
+            // The for-walk on (src/linear/ForWalkIl.kt, ForWalkRewrite.kt,
+            // impl_specs/for-walk.md): a `for` whose machine is the span's own becomes the
+            // flat counter walk the auto-vectorizers flatten - each loop found and proved off
+            // its ops after the extraction, then rewritten. Off by default: the measured
+            // verdict keeps it opt-in (impl_specs/for-walk.md, "Measurement and acceptance").
             "--for-walk" -> {
-                semaSetForWalk(true)
-            }
-
-            // The for-walk on the form (src/linear/ForWalkRewrite.kt): the same walk, found and
-            // proved after the extraction from the loop's own ops. Beside `--for-walk` until
-            // the two are read against each other and the syntax's goes.
-            "--for-walk-il" -> {
                 ilSetForWalk(true)
             }
 
@@ -459,7 +452,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--for-walk-il] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 

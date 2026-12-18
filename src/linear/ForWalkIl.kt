@@ -9,8 +9,8 @@
 // each call's record, and which ops are the loop's. Nothing is read off a name, so a loop
 // written to the template's shape is found too, and answered for by the same gates.
 //
-// It traces today, under `--diagnostics walk`, and rewrites nothing: the rewrite is the
-// linear-form plan's next commit, built on the finding and the proof that are here.
+// Under `--diagnostics walk` it traces each decision, one line per loop; the rewrite of what
+// it proved is `ForWalkRewrite.kt`.
 //
 // The template comes in two placements. In a plain body the machine, the counter and the loop
 // variable are slots. A body the flattening made (impl_specs/yield.md, async.md) keeps every
@@ -1174,7 +1174,7 @@ fun ilForLoopsTraceBody(il: *IlBody, closures: *List<IlClosure>): Unit {
         val lineDiag: Str = il.lines[loops[i].stepAt].toString()
         diagTrace(
             "walk",
-            `forWalkIl file=@fileDiag line=@lineDiag @decision kind=@kind form=@form placement=@placement root=@roots`
+            `forWalk file=@fileDiag line=@lineDiag @decision kind=@kind form=@form placement=@placement root=@roots`
         )
         i++
     }

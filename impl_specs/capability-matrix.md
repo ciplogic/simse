@@ -7705,3 +7705,38 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   bootstrap 122,852 lines. *Owed:* the switch - `--for-walk` runs this walk, the twin
   and the prefix go, the walk's cases are re-pinned - and the measurement on the new
   form; the suspension's two synthesized callees placed.
+
+- **`--for-walk` is the walk on the form, and the tree-level walk goes** (the linear-form
+  plan's step 9, its third commit; 2026-12-18; `impl_specs/for-walk.md`, "The switch").
+  One walk: the flag runs the finding, the proof and the rewrite on the body's ops
+  (`src/linear/ForWalkIl.kt`, `ForWalkRewrite.kt`), `--for-walk-il` is gone, and with it
+  the tree-level walk - `forWalkAt`, its flag, the id helper, its node builders, its call
+  in `promoteForLoops`, 613 lines of `src/sema/SemaCall.kt` - and 1,098 lines of the
+  compiler's own C++. The helpers it shared with the span hoist and the name simplifier
+  stay; the ones named for the walk say what they do (`semaRenameNode`, `semaRenameAll`,
+  `semaPosAttrs`, `semaNameExpr`). *With the flag off the emission is byte-identical:*
+  the 131 corpus cases that emit and the reports of the 71 that do not. *One golden
+  moved,* `for-template`'s - the one case with the flag and a golden - read hunk by
+  hunk: each walked loop the counter walk, the refused loop its machine. *The reading
+  found what the switch costs:* a walked loop's machine is still emitted. The emitter's
+  reach is a fixpoint over the syntax (`collectProgramNames`) and it runs before the body
+  pass, where the walk is; the tree-level walk had removed the call before the fixpoint
+  saw it. Over the corpus's 131 cases that emit, with the walk on, the tree-level walk
+  stood 1,976 lines under the walk off and this one stands 189 over - the walk's shape is
+  three lines a value-form loop where the machine had two, and the rest is the machines
+  left behind - and a
+  name reaches its whole family (`task-chain`: one loop, walked, three machines kept). Owed next. *Measured on the form, the step's
+  accept* (`bench/run.js` against its twin, medium sizes, reps 3, two rounds each,
+  interleaved by whole runs; the tree-level walk is main's compiler through the same
+  twin): `sum` 200 / 213 ms off, 126 / 159 and 154 / 129 walked; particles 405 / 495,
+  393 / 386 and 393 / 409 - the old ledger's cost is not there; the self-transpile in
+  nine triples 6,008, 5,857 and 5,845, faster than off in all eighteen runs. `push` read
+  +12% in the table; the same program emitted three ways and run interleaved twelve
+  rounds at the row's size gives 176.5 / 179 / 177 - parity, and the counter's shape
+  (the bump at the top of the header) makes no difference when changed by hand. *A
+  probe's lesson:* the harness rewrites the size line (`// BENCH_N`); a hand probe that
+  keeps the source's size times other loops. The walk stays off by default - the flip
+  waits for the Linux twin and for the reach. Verified: `bun tools/stress.js` -
+  **202/202** with the emission goldens, **202/202** with `--for-walk --verify-il`; the
+  compiler's own sources under the walk and the verifier, no report; the bootstrap
+  121,754 lines.

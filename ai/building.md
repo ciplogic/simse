@@ -108,13 +108,13 @@ took, each stage's runs and the runs that changed something, and the four stages
 It is the way to time a compile-time change, since the whole
 build's wall time moves by a few per cent between two layouts of the same source. The
 `sema` topic names every rewrite (which `for` was span-converted, promoted,
-place-promoted, span-hoisted, walked or refused and why); `borrow`/`escape` bridge to
+place-promoted, span-hoisted or refused and why); `borrow`/`escape` bridge to
 what `--showBorrow`/`--showEscape` report; `lowering` prints each body's statement head
 after every linear stage, and how many rounds the stages took over that body; `il`
 counts and dumps the extracted IL; `walk` prints, for every `for` a body holds, the
 walk's decision read off the IL's ops - walked, another machine, or refused and by which
-op (`impl_specs/for-walk.md`, "The walk on the form"); under `--for-walk-il` each walked
-loop is then rewritten, and one the rewrite keeps says why (`forWalkIl kept ...`);
+op (`impl_specs/for-walk.md`, "The walk on the form"); under `--for-walk` each walked
+loop is then rewritten, and one the rewrite keeps says why (`forWalk kept ...`);
 `codegen` follows the
 emitter's sections. `--showBorrow`/`--showEscape` stay the standalone per-decision views.
 Trace text is built only when the topic is on (`diagOn` guards) - the flag-off path pays
@@ -134,8 +134,8 @@ nothing.
 ./simse.exe --root my/src -o a.cpp --verify-il                        # after every op-level pass, the
                                                                       # body's unwritten reads against the
                                                                       # form's own: one a pass added fails
-./simse.exe --root my/src -o a.cpp --for-walk-il --diagnostics walk    # the for-walk on the form: each loop it
-                                                                      # proves rewritten, each decision a line
+./simse.exe --root my/src -o a.cpp --for-walk --diagnostics walk          # the for-walk: each loop it proves rewritten,
+                                                                      # each decision a line
 ./simse.exe --root src --root modules -o unborrowed.cpp --no-borrow                    # the auto-borrow rewrite off (params and for)
 ./simse.exe --root src --root modules -o noescape.cpp --no-escape                      # the escape-parameter analysis off (promotion's call rules)
 ./simse.exe --root stress/when-strings/src -o when.cpp                  # the when-over-strings lowering

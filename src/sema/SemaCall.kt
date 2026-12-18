@@ -695,49 +695,12 @@ fun Analyzer.spanForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     }
 }
 
-// ---- the for-walk (impl_specs/for-walk.md) -------------------------------------------------
+// ---- helpers of the `for` rewrites and the span hoist ---------------------------------------
 //
-// `--for-walk`: a `for` whose machine is the span's own lowers as the flat counter walk the
-// auto-vectorizers flatten - the span bound once where the machine was declared, a counter
-// from 0, the element read through `span.ptr[i]` *before* the counter steps (so `continue`
-// lands after the step, `for.md`'s own lesson), `span.len` the condition. The contract: the
-// walk inlines only the span's own machine, never a bypass of somebody's iteration - a
-// generator's `..T`, a user type's `iterValues`, a Range, a linq chain, a Dictionary, a
-// yielding body, an unstable root, or the flag off all keep the machine, byte for byte.
-
-var semaForWalkFlag: Bool = false
-
-fun semaForWalk(): Bool {
-    return semaForWalkFlag
-}
-
-fun semaSetForWalk(value: Bool): Unit {
-    semaForWalkFlag = value
-}
-
-// The id the parser's template embedded in a `_sm_` name (`_sm_for12` is 12), or -1: the
-// walk's slots are named after it (`_sm_walk12`, `_sm_i12`), so two walks never collide.
-fun semaForTemplateId(name: *Str): Int {
-    if (!name.startsWith("_sm_for")) {
-        return -1
-    }
-    var id: Int = 0
-    var digits: Bool = false
-    var i: Int = 7
-    while (i < name.size()) {
-        val ch: Int = Int(name[i])
-        if (ch < 48 || ch > 57) {
-            return -1
-        }
-        id = id * 10 + (ch - 48)
-        digits = true
-        i++
-    }
-    if (!digits) {
-        return -1
-    }
-    return id
-}
+// The `for` template's element binding, read by the `for` promotion and by the lowering's
+// last pass; the insert the span hoist makes before its loop; a renamed node's `Name`; a
+// named expression with a position. The for-walk itself is made on the linear form
+// (src/linear/ForWalkIl.kt, impl_specs/for-walk.md).
 
 // A node's line for a trace: the number, or `?` when the node carries none - a missing
 // position shows as one instead of reading as a line.
@@ -760,449 +723,6 @@ fun Analyzer.semaPromoRefuse(pass: Str, candidate: Str, reason: Str, at: *AstXml
     }
 }
 
-// One refused walk, traced: the reason names the gate, the file, the line and the template
-// name of the `for` (`at` is the machine declaration the desugar wrote in its place).
-// `--diagnostics sema` prints it; the machine keeps the loop either way.
-fun Analyzer.semaWalkRefuse(reason: Str, machineName: Str, at: *AstXmlNode): Int {
-    val fileDiag: Str = this.file
-    val lineDiag: Str = semaTraceLine(at)
-    diagTrace(
-        "sema",
-        `forWalk refuse @reason file=@fileDiag line=@lineDiag template=@machineName`
-    )
-    return 0
-}
-
-// One `for` (the machine declaration's statement slot): every gate runs before the first
-// mutation, so a refused walk leaves the machine exactly as the desugar wrote it. The
-// container is the statement list's node: the walk takes over the template's own slots in
-// place - the machine declaration becomes the span's, the out slot (`_sm_item<n>`, right
-// after it) becomes the value form's counter and is dropped by the indexed form, whose
-// `_sm_index<n>` is the counter - and `shift` is the offset between a statement's place in
-// `stmts` and its slot in the container (the statements earlier walks in this list
-// inserted). Answers the change in the statement count: 0, or -1 when a slot is dropped.
-fun Analyzer.forWalkAt(container: *AstXmlNode, stmts: *List<AstXmlNode>, index: Int, shift: Int): Int {
-    val machineDecl: *AstXmlNode = *stmts[index]
-    if (xmlKind(machineDecl) != AstNodeCategory.StmtVarDecl) {
-        return 0
-    }
-    val machineName: Str = xmlAttr(machineDecl, AstNodeAttributeKind.Name)
-    val id: Int = semaForTemplateId(*machineName)
-    if (id < 0) {
-        return 0
-    }
-    val init: *AstXmlNode = xmlChildPtr(machineDecl, AstNodeKind.Init)
-    if (xmlKind(init) != AstNodeCategory.ExprCall) {
-        return this.semaWalkRefuse("init-not-a-call", machineName, machineDecl)
-    }
-    val callee: *AstXmlNode = xmlChildPtr(init, AstNodeKind.Callee)
-    if (xmlKind(callee) != AstNodeCategory.ExprMember) {
-        return this.semaWalkRefuse("callee-not-a-member", machineName, machineDecl)
-    }
-    val wrap: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-    // Both wraps walk - the flag's contract is "a span every time". The measured tradeoff
-    // (impl_specs/for-walk.md, the flag-on table) stands behind it: the counter walk wins
-    // on the flat scalar scans and loses on the struct pointer walks - where MSVC's
-    // optimizer pattern-matches the machine's `while (advance()) { p = m.current }` into
-    // one base register with paired loads/stores, and none of the direct spellings
-    // (counter over atPtr, running pointer, a current slot) reproduce that form. The
-    // machine keeps a container `for` only where the walk cannot prove correct - a yielding
-    // body, a root the loop rebinds.
-    val receiver: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
-
-    // The wrap's receiver type decides the arm: a `Range` (`for i in a until b`) is spelled
-    // through the yieldable machinery but is semantically the counter - the walk is its own
-    // machine body, and the bounds are copied values, so no stability proof exists to run.
-    // A span (a `StrView` reaches it through the alias) walks with the stability proof its
-    // borrowed buffer needs.
-    val receiverType: AstXmlNode = this.iteratedType(receiver)
-    if (xmlIsEmpty(receiverType)) {
-        return this.semaWalkRefuse("receiver-type-unknown", machineName, machineDecl)
-    }
-    val outer: AstXmlNode = this.semaReceiverOuter(receiverType)
-    val outerName: Str = xmlAttr(outer, AstNodeAttributeKind.Name)
-    val isRange: Bool = xmlKind(outer) == AstNodeCategory.TypeNamed && outerName == "Range"
-    if (!isRange
-        && (xmlKind(outer) != AstNodeCategory.TypeGeneric || outerName != "Span")
-    ) {
-        return this.semaWalkRefuse("receiver-neither-range-nor-span", machineName, machineDecl)
-    }
-
-    // The root the span's stability is proved on: `spanForAt`'s conversion call over a place
-    // chain (a plain name, `this.items`, `box.parts` - `placeRootName` walks to the chain's
-    // root), or a span value named outright. "" when no root can be named - a receiver whose
-    // storage is a call's result: the walk's slot copies the span the way the machine's did,
-    // and nothing in the body can name - so rebind or move - storage no name reaches. The
-    // proof runs only where a name exists to check.
-    var root: Str = ""
-    if (!isRange) {
-        if (xmlKind(receiver) == AstNodeCategory.ExprCall) {
-            root = this.placeRootName(xmlChildPtr(receiver, AstNodeKind.Arg))
-        } else {
-            root = this.placeRootName(receiver)
-        }
-    }
-
-    // The element the walk hands out, from the machine the wrap builds - `E`.
-    val machine: AstXmlNode = this.oracleType(init)
-    if (xmlKind(machine) != AstNodeCategory.TypeYield) {
-        return this.semaWalkRefuse("machine-type-unknown", machineName, machineDecl)
-    }
-    val element: AstXmlNode = this.semaYieldElement(machine)
-    if (xmlIsEmpty(element)) {
-        return this.semaWalkRefuse("element-type-unknown", machineName, machineDecl)
-    }
-
-    val loopIndex: Int = this.forLoopIndex(stmts, index)
-    if (loopIndex < 0) {
-        return this.semaWalkRefuse("loop-not-found", machineName, machineDecl)
-    }
-    val loop: *AstXmlNode = *stmts[loopIndex]
-    val cond: *AstXmlNode = xmlChildPtr(loop, AstNodeKind.Cond)
-    if (xmlKind(cond) != AstNodeCategory.ExprCall
-        || !bpMachineStep(xmlChildPtr(cond, AstNodeKind.Callee))
-    ) {
-        return this.semaWalkRefuse("condition-not-advance", machineName, machineDecl)
-    }
-    val bodyNode: *AstXmlNode = xmlChildPtr(loop, AstNodeKind.Body)
-    if (xmlIsEmpty(bodyNode) || semaBodyYields(bodyNode)) {
-        return this.semaWalkRefuse("body-empty-or-yields", machineName, machineDecl)
-    }
-    val body: List<AstXmlNode> = xmlChildren(bodyNode, AstNodeKind.Stmt)
-    if (body.size() == 0) {
-        return this.semaWalkRefuse("body-prefix-shape", machineName, machineDecl)
-    }
-
-    // The body prefix, by shape: the element binding reads the slot the step filled
-    // (`val x = _sm_item<n>`); in the indexed form the counter bump sits before it and the
-    // index binding after.
-    val counterName: Str = "_sm_index" + id.toString()
-    var elementAt: Int = 0
-    if (semaForElementBinding(body[0], machineName) == "") {
-        if (body.size() < 3 || xmlKind(body[0]) != AstNodeCategory.StmtAssign
-            || semaForElementBinding(body[1], machineName) == ""
-        ) {
-            return this.semaWalkRefuse("counter-slot-missing", machineName, machineDecl)
-        }
-        elementAt = 1
-    }
-    val indexed: Bool = elementAt == 1
-    if (indexed) {
-        // The indexed form's counter declaration is the template's `_sm_index<n>`, two
-        // statements past the machine (the out slot sits between); the walk's counter takes
-        // it over.
-        if (index + 2 >= stmts.size()) {
-            return this.semaWalkRefuse("counter-slot-mismatch", machineName, machineDecl)
-        }
-        val counterDecl: *AstXmlNode = *stmts[index + 2]
-        if (xmlKind(counterDecl) != AstNodeCategory.StmtVarDecl
-            || xmlAttr(counterDecl, AstNodeAttributeKind.Name) != counterName
-        ) {
-            return this.semaWalkRefuse("counter-slot-mismatch", machineName, machineDecl)
-        }
-    }
-
-    // Storage stability for the root - the span hoist's proof (`bpSpanStableNode`): no
-    // rebind of the root, no escape, no mutating call on it. Element writes through the walk
-    // variable are stable - they write *through* the buffer, they do not move it. A range
-    // needs no proof: its slot is a copied value, its bounds travel with it. A span over an
-    // unnamed source (a call's result) has no name to check - and nothing in the body can
-    // reach that storage to move it.
-    if (!isRange && root != "") {
-        if (!bpSpanStableNode(cond, root)) {
-            return this.semaWalkRefuse("span-unstable", machineName, machineDecl)
-        }
-        var at: Int = 0
-        while (at < body.size()) {
-            if (!bpSpanStableNode(body[at], root)) {
-                val stmtDiag: Str = xmlKindText(xmlKind(body[at]))
-                val fileDiag2: Str = this.file
-                val lineDiag2: Str = semaTraceLine(loop)
-                diagTrace(
-                    "sema",
-                    `forWalk unstable stmt@at @stmtDiag file=@fileDiag2 line=@lineDiag2 template=@machineName root=@root`
-                )
-                return this.semaWalkRefuse("span-unstable-body", machineName, machineDecl)
-            }
-            at++
-        }
-    }
-
-    // ---- the gates hold; the rewrite ----
-    //
-    // Every edit goes through the *tree's* nodes - pointers into the container's own
-    // children arrays, the `xmlChildPtr` pattern every working pass uses. The `stmts` list
-    // is a copy (`xmlChildren` appends element copies): an attribute write or an array
-    // rebuild on one of its elements lands nowhere, which is exactly what the
-    // `--diagnostics sema` trace catches as `stmtsName != containerName`. The inserts
-    // rebuild arrays, so they run *last*, after the node edits they would detach.
-    if (diagOn("sema")) {
-        val fileDiag: Str = this.file
-        val kidsDiag: Str = machineDecl.Children.count().toString()
-        val initDiag: Str = xmlKindText(xmlKind(init))
-        // The copy-vs-tree probe reads the container at the statement's *shifted* slot: the
-        // list's `index` is short by every statement an earlier walk or hoist inserted.
-        val containerDiag: Str = semaWalkContainerChildName(container, index + shift)
-        val lineDiag: Str = semaTraceLine(machineDecl)
-        diagTrace(
-            "sema",
-            `forWalk before file=@fileDiag line=@lineDiag stmtsName=@machineName containerName=@containerDiag kids=@kidsDiag init=@initDiag wrap=@wrap`
-        )
-    }
-    val realDecl: *AstXmlNode = semaWalkStmtAt(container, index + shift)
-    if (xmlIsEmpty(realDecl)) {
-        return 0
-    }
-    val realLoop: *AstXmlNode = semaWalkStmtAt(container, loopIndex + shift)
-    if (xmlIsEmpty(realLoop)) {
-        return 0
-    }
-    val realBody: *AstXmlNode = xmlChildPtr(realLoop, AstNodeKind.Body)
-    if (xmlIsEmpty(realBody)) {
-        return 0
-    }
-    val realElement: *AstXmlNode = semaWalkStmtAt(realBody, elementAt)
-    if (xmlIsEmpty(realElement)) {
-        return 0
-    }
-    var realBump: *AstXmlNode = *xmlMissingNode
-    var realIndexDecl: *AstXmlNode = *xmlMissingNode
-    if (indexed) {
-        realBump = semaWalkStmtAt(realBody, 0)
-        realIndexDecl = semaWalkStmtAt(realBody, 2)
-    }
-
-    val line: Int = xmlLine(machineDecl)
-    val column: Int = xmlColumn(machineDecl)
-    val walkName: Str = "_sm_walk" + id.toString()
-    val stepName: Str = "_sm_i" + id.toString()
-
-    // The machine declaration becomes the walk's span slot, in place: the wrap is dropped,
-    // its receiver - the span expression - becomes the initializer, and the declared type is
-    // the receiver's own span type node - the call-site-bound `Span<List<Int>>`, not a
-    // rebuilt `Span<element>` (a generic body leaves the machine's inner element a raw `T`,
-    // which no C++ spelling takes).
-    semaWalkRename(realDecl, walkName)
-    var spanType: AstXmlNode = receiverType
-    spanType.name = AstNodeKind.Type
-    semaWalkSetChild(realDecl, AstNodeKind.Type, spanType)
-    var spanInit: AstXmlNode = *receiver
-    spanInit.name = AstNodeKind.Init
-    semaWalkSetChild(realDecl, AstNodeKind.Init, spanInit)
-
-    // The indexed form's `_sm_index<id>` slot becomes the walk's counter - at 0 over a span,
-    // at the range's first bound over a range. The template's `-1`-and-pre-increment
-    // disappears: the walk's counter *is* the index. The value form's counter is inserted
-    // after the slot, below.
-    if (indexed) {
-        val realCounter: *AstXmlNode = semaWalkStmtAt(container, index + 2 + shift)
-        if (xmlIsEmpty(realCounter)) {
-            return 0
-        }
-        semaWalkRename(realCounter, stepName)
-        semaWalkSetChild(realCounter, AstNodeKind.Init, semaWalkCounterInit(isRange, walkName, line, column))
-    }
-
-    // The condition: the counter against the span's length, or the range's last bound
-    // (inclusive - `until` folds to it in `Int.until`). Both are the machine's own loop
-    // condition, read before its loop.
-    var condMember: Str = "len"
-    var condOp: Str = "<"
-    if (isRange) {
-        condMember = "to"
-        condOp = "<="
-    }
-    semaWalkSetChild(
-        realLoop, AstNodeKind.Cond,
-        semaWalkBinaryExpr(
-            condOp,
-            semaWalkNameExpr(stepName, line, column),
-            semaWalkMemberExpr(walkName, condMember, line, column),
-            line, column
-        )
-    )
-
-    // The element binds at the counter - read-then-step. A span indexes the slot: the writer
-    // spells a span index through its pointer directly (`span.ptr[i]`), where an index whose
-    // receiver is the extracted `ptr` temp spells `(*p)[i]` - the borrowed-container read,
-    // wrong for a container element (`Str[i]` is the `Char`). The `*v` wrap binds through
-    // `atPtr` - the machine's own spelling (`current = atPtr(...)`): the call answers the
-    // element's *place* for every element type, and a write through it reaches the
-    // container. A range's element *is* the counter - the machine's `yield i`, verbatim.
-    var indexRead: AstXmlNode = semaWalkIndexExpr(
-        semaWalkNameExpr(walkName, line, column),
-        semaWalkNameExpr(stepName, line, column),
-        line, column
-    )
-    if (wrap == "iter") {
-        indexRead = semaWalkCall1(walkName, "atPtr", stepName, line, column)
-    }
-    if (isRange) {
-        indexRead = semaWalkNameExpr(stepName, line, column)
-    }
-    semaWalkSetChild(realElement, AstNodeKind.Init, indexRead)
-    if (isRange) {
-        var elementType: AstXmlNode = element
-        elementType.name = AstNodeKind.Type
-        semaWalkSetChild(realElement, AstNodeKind.Type, elementType)
-    } else {
-        val outerArgs: List<AstXmlNode> = xmlChildren(outer, AstNodeKind.TypeArg)
-        if (outerArgs.size() == 1) {
-            var elementType: AstXmlNode = outerArgs[0]
-            if (wrap == "iter") {
-                // The `*v` form binds the element's place: the declared type is the pointer.
-                elementType = semPointerOf(elementType)
-            }
-            elementType.name = AstNodeKind.Type
-            semaWalkSetChild(realElement, AstNodeKind.Type, elementType)
-        }
-    }
-
-    if (indexed) {
-        // The bump retargets to the walk's counter, in place; the index binding reads it.
-        semaWalkRenameNames(realBump, counterName, stepName)
-        var indexInit: AstXmlNode = semaWalkNameExpr(stepName, line, column)
-        if (isRange) {
-            // Over a span the counter starts at 0 and *is* the iteration's index. Over a
-            // range it starts at the range's own first bound and is the element, so the
-            // index - which counts iterations from 0 whatever the range (`specs/functions.md`)
-            // - is the counter's distance from that bound. Bound to the counter itself, an
-            // indexed `7..9` hands out index 7 (`stress/for-walk`, `ranges`).
-            indexInit = semaWalkBinaryExpr(
-                "-",
-                semaWalkNameExpr(stepName, line, column),
-                semaWalkMemberExpr(walkName, "from", line, column),
-                line, column
-            )
-        }
-        semaWalkSetChild(realIndexDecl, AstNodeKind.Init, indexInit)
-        // The template's order is bump, element, index - a `-1` counter pre-incremented
-        // before a `current` the machine had already filled. The walk reads through the
-        // counter, so it must read *first*: element, index binding, then the step - or
-        // element 0 is skipped and the last iteration reads past the span (`for.md`'s
-        // own read-then-step lesson, in the order it was learned).
-        semaWalkReorderIndexedBody(realBody)
-    } else {
-        // The step precedes the user body: `continue` jumps to the condition, so the
-        // counter has already moved.
-        semaStmtInsertAfter(
-            realBody, 0,
-            semaWalkAssignStmt(
-                semaWalkNameExpr(stepName, line, column),
-                semaWalkBinaryExpr(
-                    "+",
-                    semaWalkNameExpr(stepName, line, column),
-                    semaWalkIntLit(1, line, column),
-                    line, column
-                ),
-                line, column
-            )
-        )
-    }
-
-    // The out slot, last - a container rebuild, after the node edits it would detach. The
-    // value form's counter takes its place: the one statement the walk needs that the
-    // template used not to provide, and now does. The indexed form has `_sm_index<n>` for
-    // its counter and drops the slot - nothing reads it once the condition and the binding
-    // are the walk's.
-    if (indexed) {
-        semaWalkReplaceStmtAt(container, index + 1 + shift, xmlEmptyNode())
-    } else {
-        semaWalkReplaceStmtAt(
-            container, index + 1 + shift,
-            semaWalkCounterDecl(stepName, isRange, walkName, line, column)
-        )
-    }
-
-    if (diagOn("sema")) {
-        val fileDiag: Str = this.file
-        val afterNameDiag: Str = xmlAttr(realDecl, AstNodeAttributeKind.Name)
-        val afterKidsDiag: Str = realDecl.Children.count().toString()
-        val afterInitDiag: Str = xmlKindText(xmlKind(xmlChildPtr(realDecl, AstNodeKind.Init)))
-        val afterContainerDiag: Str = semaWalkContainerChildName(container, index + shift)
-        diagTrace(
-            "sema",
-            `forWalk after file=@fileDiag realName=@afterNameDiag containerName=@afterContainerDiag kids=@afterKidsDiag init=@afterInitDiag`
-        )
-    }
-    if (indexed) {
-        return -1
-    }
-    return 0
-}
-
-// The `ordinal`-th `Stmt` child of a statement container, as a pointer into the container's
-// own children array - the tree's node, not a copy. The `xmlChildPtr` shape, for statements:
-// every mutation of the statement must go through one of these (`forWalkAt`'s comment).
-fun semaWalkStmtAt(parent: *AstXmlNode, ordinal: Int): *AstXmlNode {
-    var seen: Int = -1
-    for (*child in parent.Children) {
-        if (child.name == AstNodeKind.Stmt) {
-            seen++
-            if (seen == ordinal) {
-                return child
-            }
-        }
-    }
-    return * xmlMissingNode
-}
-
-// The indexed walk's statement order, rebuilt: [bump, element, index] becomes
-// [element, index, bump], the rest untouched. A container-children rebuild, the
-// `semaStmtInsertAfter` mechanics.
-fun semaWalkReorderIndexedBody(body: *AstXmlNode): Unit {
-    var bump: AstXmlNode = xmlEmptyNode()
-    var element: AstXmlNode = xmlEmptyNode()
-    var indexDecl: AstXmlNode = xmlEmptyNode()
-    var rest: List<AstXmlNode> = List<AstXmlNode>()
-    var seen: Int = -1
-    for (*child in body.Children) {
-        if (child.name != AstNodeKind.Stmt) {
-            var kept: AstXmlNode = child
-            rest.append(kept)
-            continue
-        }
-        seen++
-        if (seen == 0) {
-            bump = child
-        } else if (seen == 1) {
-            element = child
-        } else if (seen == 2) {
-            indexDecl = child
-        } else {
-            var kept: AstXmlNode = child
-            rest.append(kept)
-        }
-    }
-    if (xmlIsEmpty(bump) || xmlIsEmpty(element) || xmlIsEmpty(indexDecl)) {
-        return
-    }
-    var kids: List<AstXmlNode> = List<AstXmlNode>()
-    kids.append(element)
-    kids.append(indexDecl)
-    kids.append(bump)
-    for (*kept in rest) {
-        kids.append(kept)
-    }
-    body.Children = kids.toArray()
-}
-
-// The `index`-th `Stmt` child of a statement container, by name - the copy-vs-tree probe:
-// a rewrite through the statement list must show up here, or the list's nodes are not the
-// tree's.
-fun semaWalkContainerChildName(container: *AstXmlNode, index: Int): Str {
-    var seen: Int = -1
-    for (*child in container.Children) {
-        if (child.name == AstNodeKind.Stmt) {
-            seen++
-            if (seen == index) {
-                return xmlAttr(child, AstNodeAttributeKind.Name)
-            }
-        }
-    }
-    return "<none>"
-}
-
 // The `for` template's element binding: `val x = _sm_item<n>`, the slot its machine's step
 // fills (ParserStmt.parseFor). The binding's name when `stmt` is one for `machineName`,
 // empty when it is not - the one definition of the shape the walk and the `for` promotion
@@ -1223,10 +743,8 @@ fun semaForElementBinding(stmt: *AstXmlNode, machineName: Str): Str {
 
 // The `for` template's element binding in its *machine* form - `val x = _sm_item<n>`, the
 // initializer naming the out slot itself - answers that slot's name, empty for any other
-// statement. The walk rewrites this same statement's initializer (an index, an element's
-// place, a range's counter) and that binding is a copy, so it answers nothing there: what
-// reads it is the lowering's last pass, which folds the binding into its slot
-// (`linMergeForElements`, impl_specs/linear-form-plan.md step 6).
+// statement. What reads it is the lowering's last pass, which folds the binding into its
+// slot (`linMergeForElements`, impl_specs/linear-form-plan.md step 6).
 fun semaForElementSlot(stmt: *AstXmlNode): Str {
     if (xmlKind(stmt) != AstNodeCategory.StmtVarDecl) {
         return ""
@@ -1242,12 +760,9 @@ fun semaForElementSlot(stmt: *AstXmlNode): Str {
     return initName
 }
 
-// `fresh` into a statement container right after the `index`-th Stmt child - the walk's
-// counter declaration or its step, standing where the template's would have. The container's
-// Children block is rebuilt whole (the parser's own template writes several statements); the
-// `Stmt` count matches the statement list the caller walked, in order.
-// The statement *before* the ordinal-th `Stmt` child lands (`index` < 0 prepends): the
-// span binding's insert, in front of its loop.
+// `fresh` into a statement container, before the `index`-th `Stmt` child (`index` < 0
+// prepends): the span binding's insert, in front of its loop. The container's Children block
+// is rebuilt whole; the `Stmt` count matches the statement list the caller walked, in order.
 fun semaStmtInsertBefore(container: *AstXmlNode, index: Int, fresh: AstXmlNode): Unit {
     var kids: List<AstXmlNode> = List<AstXmlNode>()
     var seen: Int = -1
@@ -1272,50 +787,8 @@ fun semaStmtInsertBefore(container: *AstXmlNode, index: Int, fresh: AstXmlNode):
     container.Children = kids.toArray()
 }
 
-fun semaStmtInsertAfter(container: *AstXmlNode, index: Int, fresh: AstXmlNode): Unit {
-    var kids: List<AstXmlNode> = List<AstXmlNode>()
-    var seen: Int = -1
-    var inserted: Bool = false
-    for (*child in container.Children) {
-        kids.append(child)
-        if (child.name == AstNodeKind.Stmt) {
-            seen++
-            if (seen == index) {
-                kids.append(fresh)
-                inserted = true
-            }
-        }
-    }
-    if (!inserted) {
-        kids.append(fresh)
-    }
-    container.Children = kids.toArray()
-}
-
-// The `index`-th `Stmt` child of a statement container, swapped for `fresh` - or dropped
-// when `fresh` is empty. A container-children rebuild, the `semaStmtInsertAfter` mechanics,
-// and like every rebuild it runs *last*: the node edits a rebuild would detach are the
-// statements' own, and the copies the rebuild keeps carry them.
-fun semaWalkReplaceStmtAt(container: *AstXmlNode, index: Int, fresh: AstXmlNode): Unit {
-    var kids: List<AstXmlNode> = List<AstXmlNode>()
-    var seen: Int = -1
-    for (*child in container.Children) {
-        if (child.name == AstNodeKind.Stmt) {
-            seen++
-            if (seen == index) {
-                if (!xmlIsEmpty(fresh)) {
-                    kids.append(fresh)
-                }
-                continue
-            }
-        }
-        kids.append(child)
-    }
-    container.Children = kids.toArray()
-}
-
-// The node's `Name` attribute, swapped (the walk's slots rename the template's in place).
-fun semaWalkRename(node: *AstXmlNode, name: Str): Unit {
+// The node's `Name` attribute, swapped.
+fun semaRenameNode(node: *AstXmlNode, name: Str): Unit {
     var attrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
     for (*attr in node.attributes) {
         if (attr.name == AstNodeAttributeKind.Name) {
@@ -1328,128 +801,31 @@ fun semaWalkRename(node: *AstXmlNode, name: Str): Unit {
     node.attributes = attrs
 }
 
-// Every plain name under `node` that reads `from` reads `to` instead - the indexed form's
-// bump statement, whose only names are the template counter's.
-fun semaWalkRenameNames(node: *AstXmlNode, from: Str, to: Str): Unit {
+// Every plain name under `node` that reads `from` reads `to` instead.
+fun semaRenameAll(node: *AstXmlNode, from: Str, to: Str): Unit {
     if (xmlKind(node) == AstNodeCategory.ExprName
         && xmlAttr(node, AstNodeAttributeKind.Name) == from
     ) {
-        semaWalkRename(node, to)
+        semaRenameNode(node, to)
     }
     for (*child in node.Children) {
-        semaWalkRenameNames(child, from, to)
+        semaRenameAll(child, from, to)
     }
 }
 
-// The node's child in `role`, replaced whole; appended (and role-named) when absent. A
-// role-named child in the wrong seat is invisible to `xmlChildPtr` - the seat *and* the role
-// are the rewrite's business (the v3 lesson, impl_specs/typed-il.md).
-fun semaWalkSetChild(node: *AstXmlNode, role: AstNodeKind, child: AstXmlNode): Unit {
-    var named: AstXmlNode = child
-    named.name = role
-    var at: Int = 0
-    while (at < node.Children.count()) {
-        if (node.Children[at].name == role) {
-            node.Children[at] = named
-            return
-        }
-        at++
-    }
-    xmlAddChild(node, named)
-}
-
-// The walk's synthetic nodes. The `for` token's position on every one, a role name on every
-// child (a role-less child is invisible to `xmlChildPtr`, and the extractor drops it
-// silently); a fresh node per site - the tree shares nothing between uses.
-
-fun semaWalkPos(line: Int, column: Int): List<AstNodeAttribute> {
+// A position as a node's attributes carry it, and a plain name expression with that
+// position: a fresh node per site - the tree shares nothing between uses.
+fun semaPosAttrs(line: Int, column: Int): List<AstNodeAttribute> {
     var attrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Line, line.toString()))
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Column, column.toString()))
     return attrs
 }
 
-fun semaWalkNameExpr(text: Str, line: Int, column: Int): AstXmlNode {
-    var attrs: List<AstNodeAttribute> = semaWalkPos(line, column)
+fun semaNameExpr(text: Str, line: Int, column: Int): AstXmlNode {
+    var attrs: List<AstNodeAttribute> = semaPosAttrs(line, column)
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, text))
     return AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprName, attrs, Array<AstXmlNode>())
-}
-
-fun semaWalkIntLit(value: Int, line: Int, column: Int): AstXmlNode {
-    var attrs: List<AstNodeAttribute> = semaWalkPos(line, column)
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.Text, value.toString()))
-    return AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprIntLit, attrs, Array<AstXmlNode>())
-}
-
-fun semaWalkMemberExpr(target: Str, field: Str, line: Int, column: Int): AstXmlNode {
-    var attrs: List<AstNodeAttribute> = semaWalkPos(line, column)
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, field))
-    var member: AstXmlNode = AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprMember, attrs, Array<AstXmlNode>())
-    semaWalkSetChild(member, AstNodeKind.Receiver, semaWalkNameExpr(target, line, column))
-    return member
-}
-
-// `<target>.<method>(<arg>)` - the walk's `atPtr` read, every child role-named.
-fun semaWalkCall1(target: Str, method: Str, arg: Str, line: Int, column: Int): AstXmlNode {
-    var member: AstXmlNode = semaWalkMemberExpr(target, method, line, column)
-    var call: AstXmlNode = AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprCall, semaWalkPos(line, column), Array<AstXmlNode>())
-    semaWalkSetChild(call, AstNodeKind.Callee, member)
-    semaWalkSetChild(call, AstNodeKind.Arg, semaWalkNameExpr(arg, line, column))
-    return call
-}
-
-fun semaWalkIndexExpr(receiver: AstXmlNode, index: AstXmlNode, line: Int, column: Int): AstXmlNode {
-    var node: AstXmlNode = AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprIndex, semaWalkPos(line, column), Array<AstXmlNode>())
-    semaWalkSetChild(node, AstNodeKind.Receiver, receiver)
-    semaWalkSetChild(node, AstNodeKind.Index, index)
-    return node
-}
-fun semaWalkBinaryExpr(op: Str, lhs: AstXmlNode, rhs: AstXmlNode, line: Int, column: Int): AstXmlNode {
-    var attrs: List<AstNodeAttribute> = semaWalkPos(line, column)
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.Op, op))
-    var node: AstXmlNode = AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprBinary, attrs, Array<AstXmlNode>())
-    semaWalkSetChild(node, AstNodeKind.Lhs, lhs)
-    semaWalkSetChild(node, AstNodeKind.Rhs, rhs)
-    return node
-}
-
-fun semaWalkAssignStmt(target: AstXmlNode, value: AstXmlNode, line: Int, column: Int): AstXmlNode {
-    var attrs: List<AstNodeAttribute> = semaWalkPos(line, column)
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.Op, "="))
-    var node: AstXmlNode = AstXmlNode(AstNodeKind.Stmt, AstNodeCategory.StmtAssign, attrs, Array<AstXmlNode>())
-    semaWalkSetChild(node, AstNodeKind.Target, target)
-    semaWalkSetChild(node, AstNodeKind.Value, value)
-    return node
-}
-
-// `var <name>: Int = 0` - the walk's counter over a span, standing where the template's
-// stood.
-fun semaWalkIntDecl(name: Str, line: Int, column: Int): AstXmlNode {
-    var attrs: List<AstNodeAttribute> = semaWalkPos(line, column)
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.IsVar, "true"))
-    var node: AstXmlNode = AstXmlNode(AstNodeKind.Stmt, AstNodeCategory.StmtVarDecl, attrs, Array<AstXmlNode>())
-    var intAttrs: List<AstNodeAttribute> = semaWalkPos(line, column)
-    intAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, "Int"))
-    xmlAddChild(node, AstXmlNode(AstNodeKind.Type, AstNodeCategory.TypeNamed, intAttrs, Array<AstXmlNode>()))
-    semaWalkSetChild(node, AstNodeKind.Init, semaWalkIntLit(0, line, column))
-    return node
-}
-
-// The walk counter's initializer: 0 over a span, the range's first bound over a range
-// (`i = walk.from` - the machine's own `var i: Int = this.from`).
-fun semaWalkCounterInit(isRange: Bool, walkName: Str, line: Int, column: Int): AstXmlNode {
-    if (isRange) {
-        return semaWalkMemberExpr(walkName, "from", line, column)
-    }
-    return semaWalkIntLit(0, line, column)
-}
-
-// The counter declaration for the value form's insert, per arm.
-fun semaWalkCounterDecl(name: Str, isRange: Bool, walkName: Str, line: Int, column: Int): AstXmlNode {
-    var node: AstXmlNode = semaWalkIntDecl(name, line, column)
-    semaWalkSetChild(node, AstNodeKind.Init, semaWalkCounterInit(isRange, walkName, line, column))
-    return node
 }
 
 fun Analyzer.semaReceiverNameMatches(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *List<Str>): Bool {
@@ -1588,8 +964,8 @@ fun Analyzer.checkExtensionCallArity(call: *AstXmlNode): Unit {
 fun Analyzer.promoteForLoops(container: *AstXmlNode, stmts: *List<AstXmlNode>): Unit {
     var i: Int = 0
     // The statements this list's passes have inserted into the container so far (the span
-    // bindings, the for-walk's counters): every insert moves the container slot of every
-    // later statement in this list.
+    // bindings): every insert moves the container slot of every later statement in this
+    // list.
     var shift: Int = 0
     while (i < stmts.size()) {
         val stmt: *AstXmlNode = *stmts[i]
@@ -1615,12 +991,6 @@ fun Analyzer.promoteForLoops(container: *AstXmlNode, stmts: *List<AstXmlNode>): 
             this.promoteForAt(stmts, i)
             this.promotePlaceAt(stmts, i)
             shift = shift + this.hoistSpanAt(container, stmts, i, shift)
-        }
-        // The for-walk is its own flag, not the borrow rewrite: when the contract holds, the
-        // span's own machine lowers as the flat counter walk (impl_specs/for-walk.md); when
-        // it does not - or the flag is off - the machine stands, byte for byte.
-        if (semaForWalk()) {
-            shift = shift + this.forWalkAt(container, stmts, i, shift)
         }
         i++
     }
@@ -1905,7 +1275,7 @@ fun semaSpanImmobile(node: *AstXmlNode): Bool {
 
 // `var _sm_span<n>: <spanType> = <conversion>(root)` - the binding, built for insertion
 // before the loop. The declared type is the conversion call's own inferred type (the
-// call-site-bound `Span<...>`, the for-walk slot's rule); the Type child stays empty
+// call-site-bound `Span<...>`); the Type child stays empty
 // when that type cannot be named, and the caller keeps the declaration-free rewrite.
 fun Analyzer.semaSpanBinding(
     root: Str, conversion: Str, rootType: AstXmlNode, line: Int, column: Int
@@ -1921,7 +1291,7 @@ fun Analyzer.semaSpanBinding(
         // body is in scope where the binding lives).
         val element: AstXmlNode = semWrapElement(this.semaReceiverOuter(rootType))
         if (!xmlIsEmpty(element)) {
-            var genericAttrs: List<AstNodeAttribute> = semaWalkPos(line, column)
+            var genericAttrs: List<AstNodeAttribute> = semaPosAttrs(line, column)
             genericAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, "Span"))
             spanType = AstXmlNode(
                 AstNodeKind.Type, AstNodeCategory.TypeGeneric, genericAttrs, Array<AstXmlNode>()
@@ -1931,7 +1301,7 @@ fun Analyzer.semaSpanBinding(
             xmlAddChild(spanType, argNode)
         }
     }
-    var attrs: List<AstNodeAttribute> = semaWalkPos(line, column)
+    var attrs: List<AstNodeAttribute> = semaPosAttrs(line, column)
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.IsVar, "true"))
     var decl: AstXmlNode = AstXmlNode(
@@ -2054,9 +1424,9 @@ fun Analyzer.hoistSpanAt(
                 this.semaPromoRefuse("hoistSpan", root, "binding type unknown", loop)
                 bind = false
             } else {
-                // The insert goes through the tree's own container (`forWalkAt`'s rule:
-                // the `stmts` list is a copy, so only a container insert lands), before
-                // the loop, accounted in the caller's `shift`.
+                // The insert goes through the tree's own container (the `stmts` list is a
+                // copy, so only a container insert lands), before the loop, accounted in
+                // the caller's `shift`.
                 semaStmtInsertBefore(container, index + shift, binding)
                 val slot: Str = semaSpanBindingName(*binding)
                 this.semaSpanRewrite(*cond, root, conversion, slot)
@@ -2205,7 +1575,7 @@ fun Analyzer.semaSpanRewrite(node: *AstXmlNode, root: Str, conversion: Str, slot
 // between uses).
 fun semaSpanBuffer(root: Str, conversion: Str, line: Int, column: Int, slot: Str): AstXmlNode {
     if (slot != "") {
-        return semaWalkNameExpr(slot, line, column)
+        return semaNameExpr(slot, line, column)
     }
     var callAttrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
     callAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, conversion))

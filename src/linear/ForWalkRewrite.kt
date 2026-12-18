@@ -1,10 +1,8 @@
 // ForWalkRewrite.kt
 //
-// The for-walk's rewrite on the form (impl_specs/for-walk.md; impl_specs/linear-form-plan.md,
-// step 9) - `--for-walk-il`, beside the syntax's `--for-walk` until the two are read against
-// each other and the syntax's goes.
-//
-// A loop the proof accepts (`ForWalkIl.kt`) loses its machine and becomes the counter walk:
+// The for-walk's rewrite (impl_specs/for-walk.md; impl_specs/linear-form-plan.md, step 9) -
+// `--for-walk`: a loop the proof accepts (`ForWalkIl.kt`) loses its machine and becomes the
+// counter walk.
 //
 //     Label H
 //     c = c + 1                    the counter, bumped first
@@ -50,7 +48,7 @@ import parser
 
 import sema
 
-// `--for-walk-il`: the for-walk on the form. Off unless the driver asks.
+// `--for-walk`: the for-walk. Off unless the driver asks.
 var ilForWalkFlag: Bool = false
 
 fun ilForWalk(): Bool {
@@ -243,7 +241,7 @@ fun ilForWalkBody(il: *IlBody, closures: *List<IlClosure>, facts: *SemFacts): In
                 } else {
                     val fileDiag: Str = il.file
                     val lineDiag: Str = il.lines[loops[i].stepAt].toString()
-                    diagTrace("walk", `forWalkIl kept file=@fileDiag line=@lineDiag @kept`)
+                    diagTrace("walk", `forWalk kept file=@fileDiag line=@lineDiag @kept`)
                 }
             }
             i++

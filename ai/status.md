@@ -379,7 +379,8 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   "walked" with none of its ops proved. The emission is byte-identical: all 195 corpus
   cases, each with its own compiler arguments.
 - The for-walk on the form rewrites each loop it proves (step 9's second commit, second
-  half), under `--for-walk-il` - beside the syntax's `--for-walk` until the switch. The
+  half), under `--for-walk-il` - beside the syntax's `--for-walk` until the switch (the
+  next bullet). The
   loop loses its machine and becomes the counter walk: the counter is bumped at the top
   of the header, so a `continue` and a flattened body's resume need no retargeted jump;
   the value, indexed, pointer and range forms, in a plain body and in a flattened one,
@@ -389,8 +390,27 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`impl_specs/for-walk.md`, "The walk on the form: the rewrite"). In the corpus's own
   programs 137 loops are rewritten and 30 refused; with the flag off the emission is
   byte-identical. `stress/for-walk-form` runs every form, its expectation by hand.
-- The single amalgamated translation unit is 4.21 MB of C++ (122,852 lines, measured
-  December 2026 after step 9's second commit, second half - 1,595 of them the walk's
+- `--for-walk` is the walk on the form, and there is one walk (step 9's third commit).
+  The tree-level walk is deleted - `forWalkAt`, its flag, its node builders and its call
+  in `promoteForLoops`, 613 lines of `src/sema/SemaCall.kt` - with the flag that kept the
+  two apart, `--for-walk-il`. The helpers it shared with the span hoist and the name
+  simplifier stay; the ones named for it say what they do (`semaRenameNode`,
+  `semaRenameAll`, `semaPosAttrs`, `semaNameExpr`). `--diagnostics walk` traces the walk
+  (`forWalk ...`), `--diagnostics sema` no longer does. With the flag off the emission is
+  byte-identical: the 131 corpus cases that emit and the reports of the 71 that do not.
+  One emission golden moved, `for-template`'s, and was read hunk by hunk
+  (`impl_specs/for-walk.md`, "The switch"). *Measured on the form*, the step's accept
+  (the bench suite twice each way, the self-transpile in nine triples): `sum` 200 / 213
+  ms off against 154 / 129 walked, the self-transpile 6,008 against 5,845 - the
+  tree-level walk stood at 126 / 159 and 5,857; particles, that walk's cost, at parity.
+  The walk stays off by default. *Found by that
+  reading:* a walked loop's machine is still emitted - the emitter's reach is a fixpoint
+  over the syntax, computed before the body pass - and a name reaches its whole family
+  (`task-chain`: one loop, walked, three machines kept): over the corpus's 131 cases that
+  emit the tree-level walk made the emission 1,976
+  lines shorter than with the walk off, this one makes it 189 longer. Owed next.
+- The single amalgamated translation unit is 3.97 MB of C++ (121,754 lines, measured
+  December 2026 after the switch - the tree-level walk's 1,098 lines gone; 4.21 MB and 122,852 lines after step 9's second commit, second half - 1,595 of them the walk's
   rewrite, run only under its flag; 121,257 after the verifier's blocks were made to end
   at every jump; 121,211 and 4.15 MB after step 9's second commit, first half - 2,831 of them the walk's finder
   and proof, run only when its topic is on; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145

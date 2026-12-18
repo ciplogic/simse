@@ -596,6 +596,51 @@ Bool tryAdvance(Span_iterValues_yieldable<T>* self, T* out) {
 
 template <class T>
 Span_iterValues_yieldable<T> iterValues(Span<T>* self);
+template <class T>
+struct Span_iter_yieldable {
+    Int branch{};
+    T* current{};
+    Span<T>* _sm_self{};
+    Int i{};
+    Int len{};
+};
+
+template <class T>
+Bool advance(Span_iter_yieldable<T>* self) {
+    Int _sm_base5;
+    Bool _sm_expr1;
+    T* _sm_expr2;
+    if (self->branch == -1) goto L2;
+    if (self->branch == 1) goto LY1;
+    self->i = 0;
+    _sm_base5 = size(self->_sm_self);
+    self->len = _sm_base5;
+    L1:;
+    _sm_expr1 = self->i < self->len;
+    if (!(_sm_expr1)) goto L2;
+    _sm_expr2 = atPtr(self->_sm_self, self->i);
+    self->current = _sm_expr2;
+    self->branch = 1;
+    return true;
+    LY1:;
+    self->i = self->i + 1;
+    goto L1;
+    L2:;
+    self->branch = -1;
+    return false;
+}
+
+template <class T>
+Bool tryAdvance(Span_iter_yieldable<T>* self, T** out) {
+    if (!advance(self)) {
+        return false;
+    }
+    *out = self->current;
+    return true;
+}
+
+template <class T>
+Span_iter_yieldable<T> iter(Span<T>* self);
 void initByValue(Str* self);
 Int strCountDigits(Int64 value);
 void strAddInt(Char* target, Int64 value, Int count);
@@ -834,6 +879,13 @@ Span_iterValues_yieldable<T> iterValues(Span<T>* self) {
     machine.branch = 0;
     return machine;
 }
+template <class T>
+Span_iter_yieldable<T> iter(Span<T>* self) {
+    Span_iter_yieldable<T> machine{};
+    machine._sm_self = self;
+    machine.branch = 0;
+    return machine;
+}
 void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
@@ -1064,29 +1116,27 @@ int main(int argc, char** argv) {
         simse_argIndex = simse_argIndex + 1;
     }
     Char* __sm_catP;
-    Int _sm_base2, _sm_base3, _sm_i1, _sm_expr1, v, i, _sm_i2, _sm_v_2, _sm_i_2, _sm_i3, _sm_i_3,
-        _sm_index4, _sm_i_4, _sm_i5, _sm_expr34, _sm_expr35, cells, _sm_i7, r, _sm_i6, _sm_expr44,
-        _sm_expr45, _sm_expr46;
-    List<Int> xs, ys, _sm_expr38, _sm_expr39, row;
-    Str out, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr47;
-    Span<Int> _sm_walk1, _sm_expr22, _sm_walk5, _sm_walk6;
+    Int _sm_iw_1, _sm_iw, _sm_base2, _sm_base3, _sm_index1, i, _sm_index2, _sm_i_2, _sm_index4, _sm_i_4,
+        _sm_expr28, _sm_expr33, _sm_expr34, cells, _sm_index7, r, c, _sm_index6, _sm_expr44, _sm_expr45;
+    List<Int> xs, ys, _sm_expr37, _sm_expr38;
+    Str out, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr46;
+    Span<Int> _sm_expr1, _sm_expr21, _sm_expr30, _sm_expr41;
     Bool _sm_expr2;
-    Range _sm_walk2, _sm_walk3;
+    Range _sm_expr9, _sm_expr17;
     Span_iterValues_yieldable<Int> _sm_for4;
-    Int* p;
     List<List<Int>> grid;
-    Span<List<Int>> _sm_walk7;
+    Span<List<Int>> _sm_expr39;
     xs = List<Int>{10, 20, 30, 40};
     out = __sm_stringTable[7];
-    _sm_walk1 = simse_spanOf(&xs);
-    _sm_i1 = 0;
+    _sm_expr1 = simse_spanOf(&xs);
+    Int v;
+    _sm_index1 = -1;
     L1:;
-    _sm_expr1 = _sm_walk1.len;
-    _sm_expr2 = _sm_i1 < _sm_expr1;
+    _sm_index1 = _sm_index1 + 1;
+    _sm_expr2 = _sm_index1 < _sm_expr1.len;
     if (!(_sm_expr2)) goto L2;
-    v = (_sm_walk1.ptr[_sm_i1]);
-    i = _sm_i1;
-    _sm_i1 = _sm_i1 + 1;
+    i = _sm_index1;
+    v = (_sm_expr1.ptr[_sm_index1]);
     _sm_expr2 = i == 1;
     if (_sm_expr2) goto L1;
     _sm_expr4 = toString(simse_addressOf(i));
@@ -1116,16 +1166,15 @@ int main(int argc, char** argv) {
     simse_println((out), stdout);
     out = __sm_stringTable[7];
     _sm_base2 = 0;
-    _sm_walk2 = until(simse_addressOf(_sm_base2), 3);
-    _sm_i2 = _sm_walk2.from;
+    _sm_expr9 = until(simse_addressOf(_sm_base2), 3);
+    Int _sm_v_2;
+    _sm_index2 = -1;
     L5:;
-    _sm_expr1 = _sm_walk2.to;
-    _sm_expr2 = _sm_i2 <= _sm_expr1;
+    _sm_index2 = _sm_index2 + 1;
+    _sm_v_2 = _sm_expr9.from + _sm_index2;
+    _sm_expr2 = _sm_v_2 <= _sm_expr9.to;
     if (!(_sm_expr2)) goto L6;
-    _sm_v_2 = _sm_i2;
-    _sm_expr1 = _sm_walk2.from;
-    _sm_i_2 = _sm_i2 - _sm_expr1;
-    _sm_i2 = _sm_i2 + 1;
+    _sm_i_2 = _sm_index2;
     _sm_expr4 = toString(simse_addressOf(_sm_i_2));
     _sm_expr5.resize(out.size() + _sm_expr4.size());
     __sm_catP = simse_str_data(&_sm_expr5);
@@ -1155,14 +1204,14 @@ int main(int argc, char** argv) {
     simse_println((out), stdout);
     out = __sm_stringTable[7];
     _sm_base3 = 0;
-    _sm_walk3 = rangeTo(simse_addressOf(_sm_base3), 3);
-    _sm_i3 = _sm_walk3.from;
+    _sm_expr17 = rangeTo(simse_addressOf(_sm_base3), 3);
+    _sm_iw = -1;
+    Int _sm_i_3;
     L9:;
-    _sm_expr1 = _sm_walk3.to;
-    _sm_expr2 = _sm_i3 <= _sm_expr1;
+    _sm_iw = _sm_iw + 1;
+    _sm_i_3 = _sm_expr17.from + _sm_iw;
+    _sm_expr2 = _sm_i_3 <= _sm_expr17.to;
     if (!(_sm_expr2)) goto L10;
-    _sm_i_3 = _sm_i3;
-    _sm_i3 = _sm_i3 + 1;
     _sm_expr4 = toString(simse_addressOf(_sm_i_3));
     _sm_expr5.resize(out.size() + _sm_expr4.size());
     __sm_catP = simse_str_data(&_sm_expr5);
@@ -1179,8 +1228,8 @@ int main(int argc, char** argv) {
     simse_println((out), stdout);
     out = __sm_stringTable[7];
     ys = List<Int>{1, 2};
-    _sm_expr22 = simse_spanOf(&ys);
-    _sm_for4 = iterValues(simse_addressOf(_sm_expr22));
+    _sm_expr21 = simse_spanOf(&ys);
+    _sm_for4 = iterValues(simse_addressOf(_sm_expr21));
     Int _sm_v_3;
     _sm_index4 = -1;
     L11:;
@@ -1211,26 +1260,26 @@ int main(int argc, char** argv) {
     std::memcpy(__sm_catP, _sm_expr8.data(), _sm_expr8.size());
     __sm_catP = __sm_catP + _sm_expr8.size();
     *__sm_catP = (char) (' ');
-    _sm_expr1 = simse_lenOf(ys);
-    _sm_expr2 = _sm_expr1 > 4;
+    _sm_expr28 = simse_lenOf(ys);
+    _sm_expr2 = _sm_expr28 > 4;
     if (_sm_expr2) goto L12;
     goto L11;
     L12:;
     simse_println((out), stdout);
     out = __sm_stringTable[7];
-    _sm_walk5 = simse_spanOf(&xs);
-    _sm_i5 = 0;
+    _sm_expr30 = simse_spanOf(&xs);
+    _sm_iw_1 = -1;
+    Int* p;
     L15:;
-    _sm_expr1 = _sm_walk5.len;
-    _sm_expr2 = _sm_i5 < _sm_expr1;
+    _sm_iw_1 = _sm_iw_1 + 1;
+    _sm_expr2 = _sm_iw_1 < _sm_expr30.len;
     if (!(_sm_expr2)) goto L16;
-    p = atPtr(simse_addressOf(_sm_walk5), _sm_i5);
-    _sm_i5 = _sm_i5 + 1;
-    _sm_expr1 = *p;
-    *p = _sm_expr1 + 5;
-    _sm_expr34 = *p;
-    _sm_expr35 = _sm_expr34 * 2;
-    _sm_expr4 = toString(simse_addressOf(_sm_expr35));
+    p = atPtr(simse_addressOf(_sm_expr30), _sm_iw_1);
+    _sm_expr28 = *p;
+    *p = _sm_expr28 + 5;
+    _sm_expr33 = *p;
+    _sm_expr34 = _sm_expr33 * 2;
+    _sm_expr4 = toString(simse_addressOf(_sm_expr34));
     _sm_expr5.resize(out.size() + _sm_expr4.size());
     __sm_catP = simse_str_data(&_sm_expr5);
     std::memcpy(__sm_catP, out.data(), out.size());
@@ -1244,36 +1293,35 @@ int main(int argc, char** argv) {
     goto L15;
     L16:;
     simse_println((out), stdout);
-    _sm_expr38 = List<Int>{1, 2};
-    _sm_expr39 = List<Int>{3, 4, 5};
-    grid = List<List<Int>>{_sm_expr38, _sm_expr39};
+    _sm_expr37 = List<Int>{1, 2};
+    _sm_expr38 = List<Int>{3, 4, 5};
+    grid = List<List<Int>>{_sm_expr37, _sm_expr38};
     cells = 0;
-    _sm_walk7 = simse_spanOf(&grid);
-    _sm_i7 = 0;
+    _sm_expr39 = simse_spanOf(&grid);
+    List<Int> row;
+    _sm_index7 = -1;
     L17:;
-    _sm_expr1 = _sm_walk7.len;
-    _sm_expr2 = _sm_i7 < _sm_expr1;
+    _sm_index7 = _sm_index7 + 1;
+    _sm_expr2 = _sm_index7 < _sm_expr39.len;
     if (!(_sm_expr2)) goto L18;
-    row = (_sm_walk7.ptr[_sm_i7]);
-    r = _sm_i7;
-    _sm_i7 = _sm_i7 + 1;
-    _sm_walk6 = simse_spanOf(&row);
-    _sm_i6 = 0;
+    r = _sm_index7;
+    row = (_sm_expr39.ptr[_sm_index7]);
+    _sm_expr41 = simse_spanOf(&row);
+    _sm_index6 = -1;
     L19:;
-    _sm_expr1 = _sm_walk6.len;
-    _sm_expr2 = _sm_i6 < _sm_expr1;
+    _sm_index6 = _sm_index6 + 1;
+    _sm_expr2 = _sm_index6 < _sm_expr41.len;
     if (!(_sm_expr2)) goto L17;
-    _sm_expr1 = (_sm_walk6.ptr[_sm_i6]);
-    _sm_expr34 = _sm_i6;
-    _sm_i6 = _sm_i6 + 1;
-    _sm_expr44 = _sm_expr1 * 10;
-    _sm_expr45 = cells + _sm_expr44;
-    _sm_expr46 = _sm_expr45 + r;
-    cells = _sm_expr46 + _sm_expr34;
+    _sm_expr28 = _sm_index6;
+    c = (_sm_expr41.ptr[_sm_index6]);
+    _sm_expr33 = c * 10;
+    _sm_expr44 = cells + _sm_expr33;
+    _sm_expr45 = _sm_expr44 + r;
+    cells = _sm_expr45 + _sm_expr28;
     goto L19;
     L18:;
-    _sm_expr47 = toString(simse_addressOf(cells));
-    simse_println((_sm_expr47), stdout);
+    _sm_expr46 = toString(simse_addressOf(cells));
+    simse_println((_sm_expr46), stdout);
     simse_println((__sm_stringTable[1]), stdout);
 }
 

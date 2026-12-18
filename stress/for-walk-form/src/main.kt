@@ -1,9 +1,9 @@
 package for_walk_form
 
-// The for-walk on the form (impl_specs/for-walk.md, `--for-walk-il`): the loop is found and
-// proved after the extraction, by its own ops, and rewritten there. This case runs every
-// form the rewrite makes and every shape around a loop it has to keep straight, with the
-// outputs the machine path gives:
+// The for-walk (impl_specs/for-walk.md, `--for-walk`): the loop is found and proved after
+// the extraction, by its own ops, and rewritten there. This case runs every form the rewrite
+// makes and every shape around a loop it has to keep straight, with the outputs the machine
+// path gives:
 //
 //   * the value form and the indexed form, in a plain body;
 //   * `continue` and `break` in both - the counter is bumped at the top of the header, so a

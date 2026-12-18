@@ -2,9 +2,11 @@ package fixtures
 
 // Every shape the `for` desugar takes (ParserStmt.parseFor: a machine, an out slot
 // `_sm_item<n>` its `tryAdvance` fills, and the loop variable bound off that slot), with the
-// for-walk on (`compiler-args`) so the walked and the machine-driven forms are both
-// exercised: the value form's walk takes the slot over as its counter, the indexed form's
-// drops it and uses `_sm_index<n>`, and a loop the walk refuses keeps the machine.
+// for-walk on (`compiler-args`; `expected.cpp.out` is its emission) so the walked and the
+// machine-driven forms are both exercised: a walked loop keeps the template's counter -
+// `_sm_index<n>` in the indexed form, a slot of the walk's own in the value form - set to -1,
+// bumped at the top of the header and tested against the span's length, the element read
+// through the span's pointer; a loop the walk refuses keeps the machine.
 //
 // `continue` jumps to the condition, so the indexed form pre-increments as the body's first
 // statement - the index skipped here is 1, not 2. `break` leaves at the index shown.

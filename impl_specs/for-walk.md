@@ -9,6 +9,10 @@ generator's `..T`, a user type's `iterValues`, a `Dictionary`, a `SteppedRange` 
 machine branches on the step's sign) - keeps the machine, byte for byte. The refusals
 that remain are correctness, not preference: a yielding body, a root the loop rebinds.
 
+Since 2026-12-18 the walk is made on the linear form and `--for-walk` runs it ("The
+switch", the last section). The sections from "Why" to "The indexed range's index"
+describe the tree-level walk that was - kept for what it measured and what it taught.
+
 ## Why
 
 `for` over a container is the span machine (`impl_specs/for.md`): the parser's desugar
@@ -157,19 +161,19 @@ this proposal inherits.
 
 - **off (the default)**: the desugar is exactly today's, byte for byte - the checked-in
   emission goldens, the published bootstrap chain and the fixed point are untouched;
-- **on**: new stress cases carry the flag in their `compiler-args` with their own
-  `expected.cpp.out` goldens - `for-walk` (value and indexed forms), `for-walk-pointer`
+- **on**: the walk's own stress cases carry the flag in their `compiler-args` with their
+  expected outputs - `for-walk` (value and indexed forms), `for-walk-pointer`
   (the `*v` form, a write through the loop variable reaches the container), and
   `for-walk-yield` pinning the *keep-the-machine* side of the contract: a generator
-  receiver and a yielding body must come out unchanged by the pass;
+  receiver and a yielding body must come out unchanged by the pass; `for-template`
+  carries it with an emission golden;
 - the loop (`bun tools/iterate.js --full` - the dotnet twin's pool) validates the default
   path, and since 2026-11-27 the flag path too: the whole corpus once more with
   `--for-walk`, comparing what each program prints and no golden (`stress.js`:
   `--compiler-arg`, `--work-sub`, `--no-emission-golden`; the twin's `walk` step). Its
   first whole run was 163 of 164 - "The indexed range's index", below.
-- `--for-walk-il` is the same walk read off the IL's ops instead of the syntax (the
-  last section): off by default too, beside `--for-walk` until the switch. Its case,
-  `for-walk-form`, carries the flag with an expected output and no golden.
+- `for-walk-form` carries the flag with `--verify-il` and an expected output by hand: every
+  form the rewrite makes and the shapes around a loop.
 
 ## Measurement and acceptance
 
@@ -553,8 +557,95 @@ shape. Verified: `bun tools/stress.js` - **202/202** with the emission goldens, 
 the walk off, on all 196 cases and on the compiler's own sources.
 
 **What is owed next:** the switch - `--for-walk` runs this walk, the twin and the prefix
-go, and the walk's cases are re-pinned; then the measurement on the new form, which is
+go, and the walk's cases are re-pinned (the switch is in: the next section; the prefix is
+still owed); then the measurement on the new form, which is
 what decides whether the walk is ever a default. Left open, so it is not found twice:
 the value form's counter in a flattened body would need a field of the state object to
 cross a yield; and the two names a call to a `suspend fun` is spelled through
 (`<f>Task`, `<f>_smResult`) are in no table, so a loop that makes one is refused.
+
+## The switch: `--for-walk` is the walk on the form (2026-12-18)
+
+Status: **in.** There is one walk. `--for-walk` runs the one on the form - the finding
+and the proof (`src/linear/ForWalkIl.kt`) and the rewrite of what they accept
+(`src/linear/ForWalkRewrite.kt`) - and `--for-walk-il`, which kept the two apart, is
+gone. The tree-level walk is deleted with it: `forWalkAt`, its flag, the id helper, its
+node builders and its call in `promoteForLoops`, 613 lines of `src/sema/SemaCall.kt` -
+and the compiler's own C++ is 1,098 lines shorter. The helpers it shared with the span
+hoist and the name simplifier stay (`semaForElementBinding`, `semaForElementSlot`,
+`semaStmtInsertBefore`, `semaTraceLine`, `semaPromoRefuse`), and the ones that carried
+"walk" in their name say what they do (`semaRenameNode`, `semaRenameAll`,
+`semaPosAttrs`, `semaNameExpr`). `--diagnostics sema` traces no walk; `--diagnostics
+walk` traces the one there is, as `forWalk ...`.
+
+**With the flag off the emission is byte-identical** to the compiler before the switch:
+the 131 corpus cases that emit, each with its own compiler arguments, and the reports of
+the 71 that do not.
+
+**The golden that moved, read.** One case carries the flag with an emission golden,
+`stress/for-template`, and it moved as the sections above say it must: each of its five
+walked loops is the counter walk - the counter set to -1, bumped at the top of the
+header, tested against the span's length, the element through the span's pointer, a
+`continue` jumping to the label before the bump - and the refused loop (the body grows
+what it iterates) keeps its machine. The case's comment described the old walk's slots
+and says what the walk does now; the golden was copied over by hand from what was read.
+
+**What the reading found: the machine is still emitted.** In the same file the pointer
+form's machine - `Span_iter_yieldable`, its `advance`, `tryAdvance` and `iter`, 52 lines -
+stands though nothing builds it. The tree-level walk removed the call from the syntax;
+the emitter's reach is a fixpoint over the syntax (`collectProgramNames`) and it runs
+before the body pass, where the walk on the form is. So a machine every loop of which is
+walked stays in the file - and a name reaches its whole family: `stress/task-chain` has
+one loop, walked, and keeps three machines it no longer builds - `Range`'s,
+`SteppedRange`'s and `Span`'s, all named `iterValues` - with their `advance`,
+`tryAdvance`, `size` and `simse_lenOf`. Over the corpus's 131 cases that emit, with the
+walk on: the tree-level walk stood 1,976 lines under the walk off; this one stands 189
+over. The walk's own shape is a small part of that - a walked loop in the value form has
+three lines where the machine had two, the counter's start, its bump and the test (the
+indexed form keeps the template's own counter) - the rest is what was left behind. On the
+compiler's own sources, where 335 loops are refused and keep the machine, the walk takes
+1,588 lines out and puts 2,361 in. **Owed next: the emitter's reach has to see the walked
+form.**
+
+**Measured on the form** - the step's accept (`impl_specs/linear-form-plan.md`, step 9).
+`bench/run.js` against the walk's twin, medium sizes, reps 3, two rounds each,
+interleaved by whole runs; the tree-level walk is main's compiler at the commit before,
+through the same twin. The simse column, ms:
+
+| row | off (r1 / r2) | the tree-level walk | the walk on the form |
+| --- | --- | --- | --- |
+| sum (flat Int scan, value form) | 200 / 213 | 126 / 159 | 154 / 129 |
+| push (a struct walk, `*p`, then an indexed scan) | 127 / 125 | 127 / 129 | 140 / 143 |
+| strlist | 226 / 275 | 230 / 223 | 237 / 231 |
+| records | 348 / 357 | 352 / 349 | 353 / 360 |
+| words | 1081 / 1015 | 1033 / 971 | 1084 / 1136 |
+| particles (struct walk, `*p`) | 405 / 495 | 393 / 386 | 393 / 409 |
+| blur (no container `for`) | 263 / 272 | 254 / 294 | 280 / 257 |
+| **the self-transpile** (nine triples, medians) | 6,008 | 5,857 | **5,845** |
+
+- **The walk on the form wins where the tree-level one won.** `sum` by 23-39% (that one:
+  25-37%); the self-transpile by 2.7% (that one: 2.5%) - faster than the walk off in all
+  eighteen runs, nine pairs and nine triples (the pairs alone: 5,946 against 5,775).
+- **It does not pay where that one paid.** Particles, the old ledger's cost (8-15%), is
+  parity or better here: 405 / 495 against 393 / 409.
+- **The rest is noise.** Strlist, records, words and blur move both ways, and the C++
+  rows with them.
+- **`push` in the table is not a cost.** Its two rounds read 140 / 143 against 127 /
+  129, and were read before they were believed. The same program emitted three ways and
+  built with the harness's flags, run interleaved twelve rounds at the row's size:
+  **176.5 / 179 / 177 ms** (off, the tree-level walk, this walk) - parity. The row is
+  the harness's noisiest: run through it alone three times, one binary gave 115, 151
+  and 161. Nor is the counter's shape what a loop pays for: its two loops changed by
+  hand into the tree-level walk's shape - 0 before the loop, the bump after the read -
+  give 178.5, 178 and 179. (A hand probe takes the size line with it - the harness
+  rewrites `// BENCH_N`; a first probe kept 1,000,000 and timed loops sixteen times
+  smaller.)
+
+**The verdict.** The ledger is the tree-level walk's or better on every row read. The
+flag stays off by default, for two reasons that are not speed: the flip was always
+pending the Linux twin, and while the machine is still emitted a default-on walk would
+make every program bigger, not smaller. Both are owed - the reach first, then the twin.
+
+**What is owed next:** the emitter's reach over the walked form; the `_sm_for` prefix (a
+fact on the node); the span binding on the form (`ilSpanHoist`); the suspension's two
+synthesized callees placed.

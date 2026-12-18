@@ -300,8 +300,8 @@ fun linHoistSlots(body: *List<AstXmlNode>): LinLowered {
 // scoped and typed `x` on the template as written, and every declaration has a name of its
 // own (`linRenameShadowed`), so the slot can simply *be* `x`: it takes the loop variable's
 // name where it is declared, the step fills it under that name, and the binding is gone -
-// one declaration and no copy for the hoisting that follows. A binding the walk rewrote (its
-// initializer an index or the counter, not the slot) is a copy and stays (`semaForElementSlot`).
+// one declaration and no copy for the hoisting that follows. A binding with any other
+// initializer is not the template's machine form and stays (`semaForElementSlot`).
 //
 // A statement list is walked with its blocks: a block's binding names a slot *this* list
 // declares, since the template's loop and its slot are siblings; the block's own statements
@@ -347,14 +347,14 @@ fun linMergeElementBlock(
         if (!xmlIsEmpty(slotDecl)) {
             val loopName: Str = linFoldElementBinding(block, itemName)
             if (loopName != "") {
-                semaWalkRename(slotDecl, loopName)
+                semaRenameNode(slotDecl, loopName)
                 if (top != null) {
                     for (*sibling in top) {
-                        semaWalkRenameNames(sibling, itemName, loopName)
+                        semaRenameAll(sibling, itemName, loopName)
                     }
                 } else {
                     for (*sibling in nested.Children) {
-                        semaWalkRenameNames(sibling, itemName, loopName)
+                        semaRenameAll(sibling, itemName, loopName)
                     }
                 }
             }

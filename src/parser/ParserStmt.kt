@@ -456,7 +456,7 @@ fun Parser.parseYield(): AstXmlNode {
 // element, which no parse knows. The checker and the type pass give it one at the
 // declaration, from the machine declared just above it (`forItemMachine`). Its name
 // is its own prefix and not `_sm_for`'s - the readers of the template tell a machine from
-// its slot by the name (`semaIsForTemplateName`, `semaForTemplateId`).
+// its slot by the name (`semaIsForTemplateName`, `forItemMachine`).
 //
 // The index pre-increments as the body's *first* statement, not in the condition:
 // `continue` jumps to the condition, so a bump at the end of the body would miss that
