@@ -25,6 +25,15 @@ From the repository root:
 g++ -std=c++20 -O2 -DNDEBUG -I. ../simse_bootstrap/builds/simse_bootstrap.cpp -o simse
 ```
 
+The compiler needs a large stack: it walks nested syntax recursively, and with 1 MB it
+dies on about sixty nested `+` terms (a stack overflow, no diagnostic). The Windows
+build links a 64 MB reserve in (`build.js`); here the limit is the shell's, so raise it
+for the shell that runs the compiler:
+
+```sh
+ulimit -s 65536      # 64 MB; the 8 MB many shells give compiles about 240 nested terms
+```
+
 That `simse` is a complete compiler. Check the fixed point (the property that makes the
 published file a *bootstrap* and not a snapshot): the compiler it produced must transpile
 `src` and `modules` back into the same bytes.

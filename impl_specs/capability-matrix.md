@@ -7767,3 +7767,32 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   reaches it too). The entry after this one is that. Verified: `bun tools/stress.js` -
   **203/203** with the emission goldens, **203/203** with `--for-walk --verify-il`; the
   bootstrap 121,747 lines.
+
+- **The compiler is linked with a 64 MB stack** (2026-12-19). Found next to the entry
+  before: the compiler dies of a stack overflow on deeply nested syntax - with the
+  linker's default 1 MB, at about sixty nested `+` terms (thirty `n + k` pairs), or a
+  hundred and twenty nested calls, indexings or `if`s. `0xC00000FD`, no diagnostic, the
+  Windows exit code read with `cmd /v:on /c "... & echo !errorlevel!"`; the compiler
+  before reaches it in 169 ms, and it was not seen because smaller concatenations took
+  minutes first (the entry before). The last trace line is the emission's start: the
+  emitter's reach walk recurses on a body's expressions, and asks the oracle, which
+  recurses again, frame upon frame - each wide, a slot per temporary live for the whole
+  function. *Measured by patching the reserve into copies of one binary* (the optional
+  header's `SizeOfStackReserve`, no rebuild):
+
+  | stack | nested `+` terms | nested calls, `if`s |
+  | --- | --- | --- |
+  | 1 MB | dies at 60 | die at 120 |
+  | 8 MB | die at 800 | die at 1,500 |
+  | 64 MB | 3,000 compile (39 s) | 1,500 compile (under a second) |
+
+  So the reserve is the fix: `/F67108864` in `build.js` (`STACK_BYTES`), in
+  `tools/bootstrap.js`, and in the command `docs/getting-started.md` gives for a build by
+  hand; on Linux the shell's limit stands in (`ulimit -s 65536`,
+  `docs/building-on-linux.md`). A reserve nobody touches costs address space. *The case,
+  `stress/deep-nesting`:* three hundred operands in one sum, two hundred calls in calls,
+  two hundred `if`s, the expected output by hand; on the compiler before, "transpile
+  failed". The time is square in the depth in some pass (3,000 terms: 39 s) - not
+  touched here. Emission unchanged: the flag is the linker's. Verified: `bun
+  tools/stress.js` - **204/204** with the emission goldens, **204/204** with `--for-walk
+  --verify-il`; the bootstrap unchanged at 121,747 lines.

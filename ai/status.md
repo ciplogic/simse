@@ -157,6 +157,12 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   candidate, so one concatenation took time exponential in its pieces - 246 ms at six,
   72 s at nine - in the emitter's reach walk, which asks at every `+`. `stress/concat-pieces`
   pins it: over 120 s before, 153 ms after; the emission is byte-identical.
+- The compiler is linked with a 64 MB stack (2026-12-19). It walks nested syntax
+  recursively in every pass, and with the linker's default 1 MB it died at about sixty
+  nested `+` terms, or a hundred and twenty nested calls or `if`s - a stack overflow, no
+  diagnostic (`ai/building.md`, "The compiler's stack"). `stress/deep-nesting` pins the
+  depth: three thousand nested terms compile now. A build by hand has to keep the flag
+  (`docs/getting-started.md`); on Linux the shell's limit stands in.
 - An opcode's operand tokens are split once (`ilOperandTokenTable`): `ilOperandKind` split
   the signature string on every question, and the passes ask it about every operand of
   every instruction. Found while timing the operator record above, which cost about 1% for

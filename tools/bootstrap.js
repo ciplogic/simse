@@ -170,7 +170,9 @@ function main() {
   const compile = timed(`${BOOTSTRAP_LABEL} -> simse_boot.exe`, cl, [
     // `/bigobj` is not optional here either (build.js says why): the amalgamation is one
     // translation unit, and the object file outgrew the COFF section limit.
-    "/nologo", "/std:c++20", "/EHsc", "/bigobj", "/W3", "/I" + REPO,
+    // `/F` is the compiler's stack reserve, 64 MB (build.js, `STACK_BYTES`, says why): the
+    // compiler built here walks the compiler's own sources, which nest.
+    "/nologo", "/std:c++20", "/EHsc", "/bigobj", "/W3", "/I" + REPO, "/F67108864",
     ...(opts.debug ? ["/MDd", "/Od", "/Zi"]
         : opts.fast ? ["/MD", "/O1", "/DNDEBUG"]
             : ["/MD", "/O2", "/Ob3", "/DNDEBUG"]),

@@ -56,13 +56,15 @@ nothing else - no `simse.exe`, no previous build, no build script. That is what 
 the language self-hosting rather than a claims file.
 
 ```bat
-cl /nologo /std:c++20 /EHsc /O2 /Ob3 /DNDEBUG /MD /W3 /I. ^
+cl /nologo /std:c++20 /EHsc /O2 /Ob3 /DNDEBUG /MD /W3 /I. /F67108864 ^
    ..\simse_bootstrap\builds\simse_bootstrap.cpp ^
    /Fe:simse.exe
 ```
 
 One translation unit - the amalgamated compiler - plus the RTL headers under
-`src/rtl/` that the amalgamation includes. The generated symbols it uses
+`src/rtl/` that the amalgamation includes. `/F67108864` is the compiler's stack, 64 MB:
+the compiler walks nested syntax recursively, and with the default 1 MB it dies on about
+sixty nested `+` terms (a stack overflow, no diagnostic). Keep it in a build by hand. The generated symbols it uses
 (`simse_native_readFile`, `simse_listFiles`, `simse_writeFile`,
 `simse_pathCanonical`, `simse_eprintln`, `simse_nowMillis`, ...) are not linked
 in from a second file: their C++ lives in the resource sections

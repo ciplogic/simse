@@ -196,8 +196,19 @@ function compileFlags(opts) {
   if (opts.pdb) flags.push("/Zi", "/DEBUG");
   else if (!opts.release && !opts.fast) flags.push("/Zi");
   if (opts.release && opts.lto) flags.push("/GL");
+  flags.push(`/F${STACK_BYTES}`);
   return flags;
 }
+
+// The stack the compiler runs on, as a linker reserve (`/F` is cl's spelling of the
+// linker's `/STACK`). The compiler walks a body's expressions and statements recursively,
+// in every pass, and its frames are wide - a slot per temporary, live for the whole
+// function - so the default 1 MB overflowed at about sixty nested `+` terms, or a hundred
+// and twenty nested calls or `if`s: a stack overflow, 0xC00000FD, with no diagnostic
+// (`stress/deep-nesting`). With 64 MB three thousand nested terms compile. A reserve
+// nobody touches costs address space and nothing else, so every amalgamation this script
+// links gets it (`tools/bootstrap.js` links the published one the same way).
+const STACK_BYTES = 64 * 1024 * 1024;
 
 // Whether `compiler` is older than the prelude sources. The prelude is a *directory
 // read at run time* (`src/rtl/*.kt`), so an older compiler sees a new declaration it

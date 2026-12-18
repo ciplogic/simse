@@ -92,6 +92,15 @@ that file byte for byte — the check that catches emitted C++ which depends on 
 emitted it. When the change is visible in the emitted C++, refresh the published file and commit
 it with the source.
 
+**The compiler's stack.** The compiler walks a body's expressions and statements
+recursively, in every pass, and its frames are wide: with the linker's default 1 MB it
+died at about sixty nested `+` terms, or a hundred and twenty nested calls or `if`s - a
+stack overflow (`0xC00000FD`), no diagnostic. It is linked with a 64 MB reserve
+(`build.js`'s `/F67108864`, `tools/bootstrap.js` too, and in the command
+`docs/getting-started.md` gives for a build by hand); on Linux the shell's limit stands
+in (`ulimit -s`, `docs/building-on-linux.md`). `stress/deep-nesting` pins the depth:
+three hundred operands in one sum, two hundred calls in calls, two hundred `if`s.
+
 ## Debug views (all print to stderr, C++ output unchanged)
 
 `--diagnostics <topics>` is the one flag for tracing the compiler through its stages: a
