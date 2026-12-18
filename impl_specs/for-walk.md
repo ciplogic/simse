@@ -557,8 +557,8 @@ shape. Verified: `bun tools/stress.js` - **202/202** with the emission goldens, 
 the walk off, on all 196 cases and on the compiler's own sources.
 
 **What is owed next:** the switch - `--for-walk` runs this walk, the twin and the prefix
-go, and the walk's cases are re-pinned (the switch is in: the next section; the prefix is
-still owed); then the measurement on the new form, which is
+go, and the walk's cases are re-pinned (the switch is in: the next section; the prefix
+went after it, `impl_specs/for.md`); then the measurement on the new form, which is
 what decides whether the walk is ever a default. Left open, so it is not found twice:
 the value form's counter in a flattened body would need a field of the state object to
 cross a yield; and the two names a call to a `suspend fun` is spelled through
@@ -646,6 +646,8 @@ flag stays off by default, for two reasons that are not speed: the flip was alwa
 pending the Linux twin, and while the machine is still emitted a default-on walk would
 make every program bigger, not smaller. Both are owed - the reach first, then the twin.
 
-**What is owed next:** the emitter's reach over the walked form; the `_sm_for` prefix (a
-fact on the node); the span binding on the form (`ilSpanHoist`); the suspension's two
-synthesized callees placed.
+**What is owed next:** the emitter's reach over the walked form; the span binding on the
+form (`ilSpanHoist`); the suspension's two synthesized callees placed. The `_sm_for`
+prefix is paid (2026-12-19): the template's parts are facts on its nodes now, and no
+reader decides by a name's spelling (`impl_specs/for.md`,
+`impl_specs/capability-matrix.md`).

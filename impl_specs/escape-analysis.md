@@ -206,10 +206,11 @@ The rule is the simplest one that is sound, and it refuses by default - *unsure 
   (pure) or `borrow` (read-only, the weaker of the two - `specs/functions.md`) - and is **proved**
   from the body by the borrow-clean fixpoint below for one that has a body, so a plain helper is
   trusted too. A *construction* (`Point(1, 2)`) is not a call on the parameter and is allowed;
-- **the `for` lowering's machine step is trusted** (`_sm_for<n>.advance()`, `bpMachineStep`): the
-  prefix is the compiler's own and a machine can only come from an `iterValues`/`iter` call in the
-  same body, so the call that built it has already been weighed and `advance` reads the container it was
-  built over;
+- **the `for` lowering's machine step is trusted** (`_sm_for<n>.tryAdvance(...)`,
+  `bpMachineStep`): the step's callee carries the template's stamp (`ForTemplate = "step"`,
+  `impl_specs/for.md`), which a program never writes, and a machine can only come from an
+  `iterValues`/`iter` call in the same body, so the call that built it has already been
+  weighed and the step reads the container it was built over;
 - **a call to a callable-by-value parameter of the enclosing declaration is not a call at all**
   (`bpCallableParams`): the callee is the caller's own function value, and a signature whose every
   parameter is a value cannot name a place through which to write - the most it can touch is the

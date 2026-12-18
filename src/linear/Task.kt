@@ -997,7 +997,7 @@ data class TskMachinery(
                 if (!linIsSlotName(name)) {
                     val typeNode: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Type)
                     if (xmlIsEmpty(typeNode)) {
-                        if (name.startsWith("_sm_for")) {
+                        if (semaIsForMachine(stmt)) {
                             this.fail("suspend: a `for` over a machine cannot cross a suspension; collect the values into a `List` first")
                             return
                         }

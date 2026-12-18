@@ -1242,7 +1242,7 @@ data class YldMachinery(
                         // A local that lives across a yield must be a field, and a field
                         // needs a type (the type pass spells it). A `for` machine type has no
                         // spelling (`..T` is not a value type).
-                        if (name.startsWith("_sm_for")) {
+                        if (semaIsForMachine(stmt)) {
                             var message: Str = "yield: a `for` over a machine cannot cross a yield "
                             message.appendStr("(the machine a call creates has no type to make a ")
                             message.appendStr("field of); collect the values into a `List` first")

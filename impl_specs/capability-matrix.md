@@ -7796,3 +7796,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   touched here. Emission unchanged: the flag is the linker's. Verified: `bun
   tools/stress.js` - **204/204** with the emission goldens, **204/204** with `--for-walk
   --verify-il`; the bootstrap unchanged at 121,747 lines.
+
+- **A template part is a fact on the node, not a spelling** (the linear-form plan's step
+  9, its fourth commit; 2026-12-19; `impl_specs/for.md`). The `for` desugar's parts were
+  recognized by the spellings of the names the parser made for them - `_sm_for<n>`,
+  `_sm_item<n>` - at nine places. The parser stamps each part where it makes it now:
+  `ForTemplate` is `machine`, `slot`, `binding` or `step` (the step call's callee), and
+  `ForMachine` carries the machine's name on the slot and on the binding. *The readers:*
+  the `for` promotion, the span conversion and the iterable check (`semaIsForMachine`);
+  the element binding and the lowering's fold of it (`semaForElementBinding`,
+  `semaForElementSlot`); the checker's and the type pass's typing of the slot; the borrow
+  pass's trusted step (`bpMachineStep`, by the stamp where it read the receiver's prefix);
+  the two flattenings' "a `for` cannot cross a yield or a suspension". *One reader had
+  only a name:* the borrow pass's provenance classified a use of the slot by its machine,
+  which `forItemMachine` gave it from the spelling - now the slot's *declaration* takes
+  its machine's class (`bpClassifyDecl`), the machine being declared right above it, and
+  every use reads that. The names stay (unique, and `_sm_` the compiler's);
+  `forItemMachine` and `semaIsForTemplateName` are gone, and of step 1's 34 prefix
+  literals four remain, each asking whether a name is the compiler's own at all.
+  *Emission byte-identical* to the landed compiler: the 133 corpus cases that emit, with
+  the walk off and with it on, the reports of the 71 that do not, and the compiler's own
+  sources both ways. Verified: `bun tools/stress.js` - **204/204** with the emission
+  goldens, **204/204** with `--for-walk --verify-il`; the bootstrap 121,724 lines.

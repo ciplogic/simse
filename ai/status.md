@@ -163,6 +163,13 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   diagnostic (`ai/building.md`, "The compiler's stack"). `stress/deep-nesting` pins the
   depth: three thousand nested terms compile now. A build by hand has to keep the flag
   (`docs/getting-started.md`); on Linux the shell's limit stands in.
+- The `for` template's parts are facts on its nodes (2026-12-19; the linear-form plan's
+  step 9). The parser stamps the machine's declaration, its out slot, the loop variable's
+  binding and the step call (`ForTemplate`, `ForMachine`), and the nine readers ask the
+  node - the `for` promotion, the typing of the slot, the borrow pass's provenance and its
+  trusted step, the flattenings' refusals - where they read the `_sm_for`/`_sm_item`
+  spellings. The names stay; nothing decides by them (`impl_specs/for.md`). The emission
+  did not move.
 - An opcode's operand tokens are split once (`ilOperandTokenTable`): `ilOperandKind` split
   the signature string on every question, and the passes ask it about every operand of
   every instruction. Found while timing the operator record above, which cost about 1% for
@@ -420,8 +427,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`task-chain`: one loop, walked, three machines kept): over the corpus's 131 cases that
   emit the tree-level walk made the emission 1,976
   lines shorter than with the walk off, this one makes it 189 longer. Owed next.
-- The single amalgamated translation unit is 3.97 MB of C++ (121,747 lines, measured
-  December 2026 after the oracle infers a binary expression's operands once; 121,754
+- The single amalgamated translation unit is 3.97 MB of C++ (121,724 lines, measured
+  December 2026 after the `for` template's parts became facts on its nodes; 121,747 lines
+  after the oracle infers a binary expression's operands once; 121,754
   lines after the switch - the tree-level walk's 1,098 lines gone; 4.21 MB and 122,852 lines after step 9's second commit, second half - 1,595 of them the walk's
   rewrite, run only under its flag; 121,257 after the verifier's blocks were made to end
   at every jump; 121,211 and 4.15 MB after step 9's second commit, first half - 2,831 of them the walk's finder

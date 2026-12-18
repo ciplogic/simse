@@ -866,11 +866,13 @@ fun Analyzer.analyzeStmt(stmt: *AstXmlNode): Unit {
             }
             if (xmlIsEmpty(type) && xmlIsEmpty(init)) {
                 // A `for` template's out slot (`var _sm_item<n>`, ParserStmt.parseFor): the
-                // element of the machine declared right above it. The binding that follows
-                // reads the slot, so the loop variable is typed here as `m.current` was.
-                val slotMachine: Str = forItemMachine(xmlAttr(stmt, AstNodeAttributeKind.Name))
-                if (slotMachine != "") {
-                    val machine: Opt<ValueBinding> = this.lookupValue(slotMachine)
+                // element of the machine declared right above it, which the template names
+                // on the slot (`ForMachine`). The binding that follows reads the slot, so
+                // the loop variable is typed here as `m.current` was.
+                if (xmlAttr(stmt, AstNodeAttributeKind.ForTemplate) == "slot") {
+                    val machine: Opt<ValueBinding> = this.lookupValue(
+                        xmlAttr(stmt, AstNodeAttributeKind.ForMachine)
+                    )
                     if (machine.hasValue()) {
                         type = semaMachineElement(machine.value().type)
                     }

@@ -74,8 +74,8 @@ machine's protocol, and the slot it fills is all the template reads:
 
 The out slot `_sm_item<n>` is declared with neither a type nor an initializer - its type is
 the machine's element, which no parse knows - and the checker and the type pass each give it
-one at the declaration: the element of the machine declared right above it
-(`forItemMachine`, `semaMachineElement`). With that, `_sm_for1` is the machine, `_sm_item1`
+one at the declaration: the element of the machine the template names on it (`ForMachine`,
+`semaMachineElement`). With that, `_sm_for1` is the machine, `_sm_item1`
 is `Int`, `v` is `Int`, and every temporary the linear pass made from them is typed too. The
 emitter needs no new IL op for the slot (a frame slot like any local; the call takes its
 address at the spelling, `CgCall`), and the machine has no `value()` to
@@ -84,17 +84,30 @@ return, return into `v` - `impl_specs/yield.md`, "One protocol"). `TypeKind::Yie
 substitutes like a pointer does (`substituteBindings`), or a generic function's `..T` loses its
 element type before reaching that rule.
 
+**The template's parts are facts on its nodes, not spellings** (2026-12-19). The names
+above are still the names - they have to be unique, and `_sm_` is the compiler's - but
+nothing decides by them. The parser stamps each part where it makes it
+(`ParserStmt.parseFor`; `modules/compiler/astxml.kt`): `ForTemplate` is `machine` on the
+machine's declaration, `slot` on the out slot, `binding` on the loop variable's value
+binding and `step` on the step call's callee, and `ForMachine` carries the machine's name
+on the slot and on the binding. Nine readers asked the prefixes before - the `for`
+promotion, the span conversion and the iterable check (`semaIsForMachine`), the element
+binding (`semaForElementBinding`, `semaForElementSlot`), the two typing passes, the borrow
+pass's provenance and its trusted step, and the two flattenings' "a `for` cannot cross a
+yield/suspension" - and the emission did not move by a byte
+(`impl_specs/capability-matrix.md`).
+
 The slot is also where the borrow pass reads a loop's reach. For the pointer wrap it holds an
 address *into the iterated storage*, so a write through the loop variable is a write into a
-by-value parameter: `bpClassifyPlace` gives the slot the classification of its machine, which
-is what a read of the machine's `current` carried by construction
-(`stress/borrow-for-pointer`).
+by-value parameter: `bpClassifyDecl` gives the slot, at its declaration, the classification
+of the machine declared right above it, which is what a read of the machine's `current`
+carried by construction (`stress/borrow-for-pointer`).
 
 ## What the compiler says about a `for`
 
 The parser cannot tell what a `for` iterates, so sema's checker (`Analyzer::checkForIterable`)
-uses the recognizable machine name (`_sm_for<n>`, the lowering's `_sm_expr<n>` convention) and
-the invisible `iterValues()`/`iter()` wrap: a known receiver that is neither a machine, a type
+asks the declaration for the template's stamp (`ForTemplate = "machine"`) and reads the
+invisible `iterValues()`/`iter()` wrap: a known receiver that is neither a machine, a type
 with an `iterValues`, nor a container with a span view (below) is the error - at the `for`,
 naming the type the user wrote, not the generated call:
 

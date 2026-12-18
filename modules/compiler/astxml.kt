@@ -176,7 +176,19 @@ enum class AstNodeAttributeKind {
     // emitter builds itself for a spelling - a construction's, a `Res` arm's - carries
     // none.
     // Appended last, so the values already in use do not move.
-    IlCallRecord
+    IlCallRecord,
+
+    // The `for` desugar's own parts (ParserStmt.parseFor), stamped where they are made
+    // and read where a decision used to be made from the `_sm_for`/`_sm_item` prefixes:
+    // `machine` on the declaration of the machine, `slot` on the out slot its step
+    // fills, `binding` on the loop variable's value binding, `step` on the step call's
+    // callee. A template part is a fact on the node, not a spelling
+    // (impl_specs/linear-form-plan.md, step 9). Appended last, for the same reason.
+    ForTemplate,
+
+    // The machine a `for` template part belongs to - its declaration's name, on the
+    // slot and on the binding (`ForTemplate`). Appended last, for the same reason.
+    ForMachine
 }
 
 // What a node is - the schema's `kind` - as against its role (`AstNodeKind`, where it

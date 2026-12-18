@@ -136,29 +136,6 @@ fun Parser.refExprAt(operand: *ExprNode, pos: SourcePos): ExprNode {
     return ExprNode(node, pos.line, pos.column)
 }
 
-// The machine whose step fills a `for` template's out slot: `_sm_item3` is the slot of
-// `_sm_for3` (ParserStmt.parseFor). Empty for any other name. The slot is declared with no
-// type and no initializer of its own, so whoever has to say what it holds - its type, or
-// which storage it reaches - asks this for the machine.
-fun forItemMachine(name: *Str): Str {
-    if (!name.startsWith("_sm_item")) {
-        return ""
-    }
-    val id: Str = name.substr(8, name.size() - 8)
-    if (id.size() == 0) {
-        return ""
-    }
-    var i: Int = 0
-    while (i < id.size()) {
-        val ch: Int = Int(id[i])
-        if (ch < 48 || ch > 57) {
-            return ""
-        }
-        i++
-    }
-    return "_sm_for" + id
-}
-
 // `<receiver>.<method>(<arg>)`, for a receiver that is an expression rather than a name
 // (`x in c` is `c.contains(x)`, `a..b` is `a.rangeTo(b)`).
 fun Parser.receiverCall1At(receiver: *ExprNode, method: *Str, arg: *ExprNode, pos: SourcePos): ExprNode {

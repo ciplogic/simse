@@ -449,6 +449,33 @@ fun bpParamIndexes(fn: *AstXmlNode, method: Bool): Dictionary<Str, Int> {
 // Whether the declaration has a receiver at position 0 (`bpParamIndexes` gave `this` the
 // slot): a place aliased to *it* is storage the caller passes as `T* self` whatever this
 // pass decides, so a write reaching it never threatens a borrowed parameter.
+// The storage a declared local reaches: its initializer's class (`bpClassifyPlace`), or -
+// for a `for` template's out slot (`ForTemplate = "slot"`, ParserStmt.parseFor) - its
+// machine's, which the template declares right above it. The slot holds what the machine's
+// step wrote into it, so it reaches whatever the machine reaches: for the pointer wrap an
+// element's place *in the iterated storage* - a write through the loop variable is a write
+// into a by-value parameter, and the parameter must stay by value
+// (`stress/borrow-for-pointer`). The slot is declared with no initializer, so on its own
+// it is storage the body owns; what fills it is not. This is the provenance a read of the
+// machine's `current` carried by construction.
+fun bpClassifyDecl(
+    decl: *AstXmlNode, init: *AstXmlNode, fresh: *Dictionary<Str, Bool>,
+    alias: *Dictionary<Str, Int>, params: *Dictionary<Str, Int>, types: *Dictionary<Str, Bool>
+): Int {
+    if (xmlAttr(decl, AstNodeAttributeKind.ForTemplate) == "slot") {
+        val machine: Str = xmlAttr(decl, AstNodeAttributeKind.ForMachine)
+        val machineAt: *Int = alias.getPtr(machine)
+        if (machineAt != null) {
+            return *machineAt
+        }
+        if (fresh.has(machine)) {
+            return bpSlotFresh
+        }
+        return bpSlotOther
+    }
+    return bpClassifyPlace(init, fresh, alias, params, types)
+}
+
 fun bpHasReceiver(fn: *AstXmlNode, method: Bool): Bool {
     if (!xmlIsEmpty(xmlChildPtr(fn, AstNodeKind.Receiver))) {
         return true
@@ -465,6 +492,9 @@ fun bpHasReceiver(fn: *AstXmlNode, method: Bool): Bool {
 // classified from its arguments - `leak(p)` hands back `p`'s storage, and `strBytes(x)` a
 // view into `x`, so the arguments' positions are the result's position. A construction
 // copies what it is given, so it is fresh regardless.
+//
+// A *declaration* is classified by `bpClassifyDecl`, its initializer's class or - for a
+// `for` template's out slot - its machine's.
 fun bpClassifyPlace(
     node: *AstXmlNode, fresh: *Dictionary<Str, Bool>, alias: *Dictionary<Str, Int>,
     params: *Dictionary<Str, Int>, types: *Dictionary<Str, Bool>
@@ -484,24 +514,6 @@ fun bpClassifyPlace(
         if (alias.has(name)) {
             val at: *Int = alias.getPtr(name)
             return *at
-        }
-        val stepMachine: Str = forItemMachine(name)
-        if (stepMachine != "") {
-            // A `for` template's out slot (`_sm_item<n>`) holds what its machine's step
-            // wrote into it, so it reaches whatever the machine reaches: for the pointer
-            // wrap an element's place *in the iterated storage* - a write through the loop
-            // variable is a write into a by-value parameter, and the parameter must stay by
-            // value (`stress/borrow-for-pointer`). The slot is declared with no initializer,
-            // so on its own it is storage the body owns; what fills it is not. This is the
-            // provenance a read of the machine's `current` carried by construction.
-            val machineAt: *Int = alias.getPtr(stepMachine)
-            if (machineAt != null) {
-                return *machineAt
-            }
-            if (fresh.has(stepMachine)) {
-                return bpSlotFresh
-            }
-            return bpSlotOther
         }
         if (fresh.has(name)) {
             return bpSlotFresh
@@ -653,8 +665,8 @@ fun bpPureWalk(
         // does reach. A static shadowed by the name stays out of both.
         val declared: Str = xmlAttr(node, AstNodeAttributeKind.Name)
         if (!statics.has(declared)) {
-            val cls: Int = bpClassifyPlace(
-                xmlChildPtr(node, AstNodeKind.Init), out.fresh, out.alias, params, types
+            val cls: Int = bpClassifyDecl(
+                node, xmlChildPtr(node, AstNodeKind.Init), out.fresh, out.alias, params, types
             )
             if (cls == bpSlotFresh) {
                 out.fresh.insert(declared, true)
@@ -1024,8 +1036,8 @@ fun bpProvWalk(
     if (kind == AstNodeCategory.StmtVarDecl) {
         val declared: Str = xmlAttr(node, AstNodeAttributeKind.Name)
         if (!statics.has(declared)) {
-            val cls: Int = bpClassifyPlace(
-                xmlChildPtr(node, AstNodeKind.Init), fresh, alias, params, types
+            val cls: Int = bpClassifyDecl(
+                node, xmlChildPtr(node, AstNodeKind.Init), fresh, alias, params, types
             )
             if (cls == bpSlotFresh) {
                 fresh.insert(declared, true)
@@ -1543,13 +1555,13 @@ fun bpCallableParams(fn: *AstXmlNode): Dictionary<Str, Bool> {
 }
 
 // The `for` lowering's machine step (impl_specs/for.md): the desugar declares a local named
-// `_sm_for<n>` and steps it with `_sm_for<n>.tryAdvance(&_sm_item<n>)`. The prefix is the
-// compiler's own (a program's lowering never writes `_sm_`), and a machine can only come from
-// `iterValues`/`iter` in the same body - so the call that built it has already been weighed,
-// and the step reads the container it was built over. The slot it fills is the template's
-// own (`_sm_item<n>`), never a parameter of the enclosing declaration, so the write through
-// the pointer argument imposes nothing either. Trusting the step is what lets a body with a
-// `for` borrow.
+// `_sm_for<n>` and steps it with `_sm_for<n>.tryAdvance(&_sm_item<n>)`, and stamps the
+// step's callee (`ForTemplate = "step"`, ParserStmt.parseFor). The stamp is the compiler's
+// own (a program never writes it), and a machine can only come from `iterValues`/`iter` in
+// the same body - so the call that built it has already been weighed, and the step reads
+// the container it was built over. The slot it fills is the template's own, never a
+// parameter of the enclosing declaration, so the write through the pointer argument
+// imposes nothing either. Trusting the step is what lets a body with a `for` borrow.
 fun bpMachineStep(callee: *AstXmlNode): Bool {
     if (xmlKind(callee) != AstNodeCategory.ExprMember) {
         return false
@@ -1557,11 +1569,7 @@ fun bpMachineStep(callee: *AstXmlNode): Bool {
     if (xmlAttr(callee, AstNodeAttributeKind.Name) != "tryAdvance") {
         return false
     }
-    val recv: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
-    if (xmlKind(recv) != AstNodeCategory.ExprName) {
-        return false
-    }
-    return xmlAttr(recv, AstNodeAttributeKind.Name).startsWith("_sm_for")
+    return xmlAttr(callee, AstNodeAttributeKind.ForTemplate) == "step"
 }
 
 // ---- the decision -----------------------------------------------------------

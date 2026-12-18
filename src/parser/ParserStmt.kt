@@ -454,9 +454,10 @@ fun Parser.parseYield(): AstXmlNode {
 //
 // The slot is declared with neither a type nor an initializer: its type is the machine's
 // element, which no parse knows. The checker and the type pass give it one at the
-// declaration, from the machine declared just above it (`forItemMachine`). Its name
-// is its own prefix and not `_sm_for`'s - the readers of the template tell a machine from
-// its slot by the name (`semaIsForTemplateName`, `forItemMachine`).
+// declaration, from the machine declared just above it. The template's parts are facts
+// on its nodes (`ForTemplate`, `ForMachine`), stamped where they are made below: the
+// readers of the template ask the node, never the name's spelling (`semaIsForMachine`,
+// `semaForElementSlot`).
 //
 // The index pre-increments as the body's *first* statement, not in the condition:
 // `continue` jumps to the condition, so a bump at the end of the body would miss that
@@ -525,10 +526,15 @@ fun Parser.parseFor(out: *List<AstXmlNode>): Bool {
         wrap = "iter"
     }
     val iterated: ExprNode = this.iterCall(machine, pos, wrap)
-    out.append(this.varDeclNode(machineName, true, this.emptyNode(), iterated, pos))
+    var machineDecl: AstXmlNode = this.varDeclNode(machineName, true, this.emptyNode(), iterated, pos)
+    machineDecl.attributes.append(AstNodeAttribute(AstNodeAttributeKind.ForTemplate, "machine"))
+    out.append(machineDecl)
     // The slot the step fills: no type and no initializer of its own - typed at this
     // declaration from the machine above it (the template's comment).
-    out.append(this.varDeclNode(itemName, true, this.emptyNode(), this.emptyExpr(), pos))
+    var slotDecl: AstXmlNode = this.varDeclNode(itemName, true, this.emptyNode(), this.emptyExpr(), pos)
+    slotDecl.attributes.append(AstNodeAttribute(AstNodeAttributeKind.ForTemplate, "slot"))
+    slotDecl.attributes.append(AstNodeAttribute(AstNodeAttributeKind.ForMachine, machineName))
+    out.append(slotDecl)
     if (withIndex) {
         val counterInit: ExprNode = this.intLiteralAt(-1, pos)
         out.append(this.varDeclNode(counterName, true, this.namedTypeNode("Int", pos), counterInit, pos))
@@ -542,7 +548,10 @@ fun Parser.parseFor(out: *List<AstXmlNode>): Bool {
         loop.append(this.assignNode(target, value, pos))
     }
     val stepValue: ExprNode = this.nameExprAt(itemName, pos)
-    loop.append(this.varDeclNode(valueName, false, this.emptyNode(), stepValue, pos))
+    var binding: AstXmlNode = this.varDeclNode(valueName, false, this.emptyNode(), stepValue, pos)
+    binding.attributes.append(AstNodeAttribute(AstNodeAttributeKind.ForTemplate, "binding"))
+    binding.attributes.append(AstNodeAttribute(AstNodeAttributeKind.ForMachine, machineName))
+    loop.append(binding)
     if (withIndex) {
         val counterRef: ExprNode = this.nameExprAt(counterName, pos)
         loop.append(this.varDeclNode(indexName, false, this.emptyNode(), counterRef, pos))
@@ -554,6 +563,9 @@ fun Parser.parseFor(out: *List<AstXmlNode>): Bool {
         this.nameExprAt(machineName, pos), "tryAdvance",
         this.refExprAt(this.nameExprAt(itemName, pos), pos), pos
     )
+    // The step's callee says what it is (`step`): the borrow pass trusts it by that.
+    val stepCallee: *AstXmlNode = xmlChildPtr(*step.node, AstNodeKind.Callee)
+    stepCallee.attributes.append(AstNodeAttribute(AstNodeAttributeKind.ForTemplate, "step"))
     out.append(this.whileNode(step, loop, pos))
     return true
 }

@@ -425,12 +425,14 @@ fun SemInfer.stmt(stmtNode: AstXmlNode): AstXmlNode {
             val name: Str = xmlAttr(stmtNode, AstNodeAttributeKind.Name)
             if (xmlIsEmpty(typeNode) && xmlIsEmpty(init)) {
                 // A `for` template's out slot (`var _sm_item<n>`, ParserStmt.parseFor): the
-                // element of the machine declared right above it. Declared with no type and
-                // no initializer of its own, so - like an inferred local - it is annotated
-                // here, and the declaration spells its type from this pass on.
-                val slotMachine: Str = forItemMachine(name)
-                if (slotMachine != "") {
-                    typeNode = semaMachineElement(this.lookup(slotMachine))
+                // element of the machine declared right above it, which the template names
+                // on the slot (`ForMachine`). Declared with no type and no initializer of
+                // its own, so - like an inferred local - it is annotated here, and the
+                // declaration spells its type from this pass on.
+                if (xmlAttr(stmtNode, AstNodeAttributeKind.ForTemplate) == "slot") {
+                    typeNode = semaMachineElement(
+                        this.lookup(xmlAttr(stmtNode, AstNodeAttributeKind.ForMachine))
+                    )
                     if (!xmlIsEmpty(typeNode)) {
                         this.mark(name, typeNode)
                         if (this.spellable(typeNode)) {

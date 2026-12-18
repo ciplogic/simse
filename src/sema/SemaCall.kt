@@ -508,11 +508,12 @@ fun semPointerOf(pointee: AstXmlNode): AstXmlNode {
 
 // `for` is lowered into the declaration of the machine it iterates (`_sm_for<n>`,
 // impl_specs/for.md), whose initializer is an invisible `iterValues()`/`iter()` wrap:
-// the template names are the marker, and something is iterable when that wrap
-// resolves. Reporting here names the user's line rather than the generated statement.
+// the template's stamp on the declaration is the marker, and something is iterable when
+// that wrap resolves. Reporting here names the user's line rather than the generated
+// statement.
 fun Analyzer.checkForIterable(stmt: *AstXmlNode): Unit {
     val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
-    if (xmlIsEmpty(init) || !semaIsForTemplateName(xmlAttr(stmt, AstNodeAttributeKind.Name))) {
+    if (xmlIsEmpty(init) || !semaIsForMachine(stmt)) {
         return
     }
     if (xmlKind(init) != AstNodeCategory.ExprCall) {
@@ -648,7 +649,7 @@ fun Analyzer.spanForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
         return
     }
     val machineName: Str = xmlAttr(machineDecl, AstNodeAttributeKind.Name)
-    if (!semaIsForTemplateName(*machineName)) {
+    if (!semaIsForMachine(machineDecl)) {
         return
     }
     val init: *AstXmlNode = xmlChildPtr(machineDecl, AstNodeKind.Init)
@@ -724,18 +725,21 @@ fun Analyzer.semaPromoRefuse(pass: Str, candidate: Str, reason: Str, at: *AstXml
 }
 
 // The `for` template's element binding: `val x = _sm_item<n>`, the slot its machine's step
-// fills (ParserStmt.parseFor). The binding's name when `stmt` is one for `machineName`,
-// empty when it is not - the one definition of the shape the walk and the `for` promotion
-// both read.
+// fills (ParserStmt.parseFor). The binding's name when `stmt` is the one for `machineName`
+// and still reads the slot by name, empty when it is not - the one definition of the shape
+// the `for` promotion reads. The template stamps the binding (`ForTemplate`, `ForMachine`).
 fun semaForElementBinding(stmt: *AstXmlNode, machineName: Str): Str {
     if (xmlKind(stmt) != AstNodeCategory.StmtVarDecl) {
         return ""
     }
-    val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
-    if (xmlKind(init) != AstNodeCategory.ExprName) {
+    if (xmlAttr(stmt, AstNodeAttributeKind.ForTemplate) != "binding") {
         return ""
     }
-    if (forItemMachine(xmlAttr(init, AstNodeAttributeKind.Name)) != machineName) {
+    if (xmlAttr(stmt, AstNodeAttributeKind.ForMachine) != machineName) {
+        return ""
+    }
+    val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
+    if (xmlKind(init) != AstNodeCategory.ExprName) {
         return ""
     }
     return xmlAttr(stmt, AstNodeAttributeKind.Name)
@@ -744,20 +748,21 @@ fun semaForElementBinding(stmt: *AstXmlNode, machineName: Str): Str {
 // The `for` template's element binding in its *machine* form - `val x = _sm_item<n>`, the
 // initializer naming the out slot itself - answers that slot's name, empty for any other
 // statement. What reads it is the lowering's last pass, which folds the binding into its
-// slot (`linMergeForElements`, impl_specs/linear-form-plan.md step 6).
+// slot (`linMergeForElements`, impl_specs/linear-form-plan.md step 6). The template
+// stamps the binding (`ForTemplate = "binding"`); a binding whose initializer was
+// rewritten - the pointer wrap's, an index or a place - is no longer this shape.
 fun semaForElementSlot(stmt: *AstXmlNode): Str {
     if (xmlKind(stmt) != AstNodeCategory.StmtVarDecl) {
+        return ""
+    }
+    if (xmlAttr(stmt, AstNodeAttributeKind.ForTemplate) != "binding") {
         return ""
     }
     val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
     if (xmlKind(init) != AstNodeCategory.ExprName) {
         return ""
     }
-    val initName: Str = xmlAttr(init, AstNodeAttributeKind.Name)
-    if (forItemMachine(*initName) == "") {
-        return ""
-    }
-    return initName
+    return xmlAttr(init, AstNodeAttributeKind.Name)
 }
 
 // `fresh` into a statement container, before the `index`-th `Stmt` child (`index` < 0
@@ -1004,7 +1009,7 @@ fun Analyzer.promoteForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
         return
     }
     val machineName: Str = xmlAttr(machineDecl, AstNodeAttributeKind.Name)
-    if (!semaIsForTemplateName(*machineName)) {
+    if (!semaIsForMachine(machineDecl)) {
         return
     }
     val init: *AstXmlNode = xmlChildPtr(machineDecl, AstNodeKind.Init)

@@ -29,7 +29,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 204 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,988 bodies, 130,998 ops, 31 op kinds - 1,800 of them `SpanOf` (the `--showLinearRepresentation` dump, December 2026, after step 9's first commit; 1,984 bodies, 130,780 ops and 30 kinds after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.97 MB, 121,747 lines (December 2026, after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
+| the compiler's own C++ | **0** `auto`; 3.97 MB, 121,724 lines (December 2026, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
@@ -1194,9 +1194,29 @@ all eighteen runs. `push` read +12% in the table and is parity by a controlled p
 (the record is in `impl_specs/for-walk.md`). The walk stays off by default: the flip
 waits for the Linux twin, and for the reach - a default-on walk would make every program
 bigger while the machines stay. *Still owed in this step:* the emitter's reach over the
-walked form (next commit); the `_sm_for` prefix - the 94 names and the 34 prefixes go,
-a template part an operand; the span binding as `ilSpanHoist`, its stability proof a
-dataflow; the suspension's two synthesized callees placed.
+walked form (next commit); the `_sm_for` prefix (the fourth commit, below); the span
+binding as `ilSpanHoist`, its stability proof a dataflow; the suspension's two synthesized
+callees placed.
+
+*The fourth commit (2026-12-19) - a template part is a fact on the node, not a spelling.*
+The `for` desugar's parts were recognized by the spellings of the names the parser made
+for them - `_sm_for<n>`, `_sm_item<n>` - at nine places: the `for` promotion, the span
+conversion and the iterable check (`semaIsForTemplateName`), the element binding
+(`semaForElementBinding`, `semaForElementSlot`, through `forItemMachine`), the checker's
+and the type pass's typing of the slot, the borrow pass's provenance (`bpClassifyPlace`,
+by the slot's name) and its trusted step (`bpMachineStep`, by the receiver's prefix), and
+the two flattenings' "a `for` cannot cross a yield or a suspension". The parser stamps
+each part where it makes it now (`ForTemplate`: `machine`, `slot`, `binding`, `step`;
+`ForMachine`: the machine's name on the slot and the binding), and every reader asks the
+node; the slot's provenance is its machine's *at its declaration* (`bpClassifyDecl`),
+where it was read off the name at each use. The names stay - unique, and `_sm_` the
+compiler's - and `forItemMachine` and `semaIsForTemplateName` are gone. Of step 1's 34
+prefix literals four remain, each asking whether a name is the compiler's own at all
+(`_sm_` twice: the span hoist's roots, a place's names; `_sm_expr`; `_sm_ctor`), and the
+94 names are step 8's. *Emission byte-identical:* the 133 corpus cases that emit, with the
+walk off and with it on, the reports of the 71 that do not, and the compiler's own sources
+both ways. Verified: `bun tools/stress.js` - **204/204** with the emission goldens,
+**204/204** with `--for-walk --verify-il`.
 
 ### 10. The two views that outlive their storage (S; two commits)
 

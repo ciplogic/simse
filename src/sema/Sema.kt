@@ -207,10 +207,10 @@ fun semaUnifyReceiver(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *Li
     return false
 }
 
-// Whether a name is one the `for` desugaring made: the `_sm_for1`/`_sm_index1`
-// counters, which are not a user's to take.
-fun semaIsForTemplateName(name: *Str): Bool {
-    return name.startsWith("_sm_for")
+// Whether a declaration is the machine a `for` desugaring made (`_sm_for1`,
+// ParserStmt.parseFor): the template's own fact on the node, not the name's spelling.
+fun semaIsForMachine(decl: *AstXmlNode): Bool {
+    return xmlAttr(decl, AstNodeAttributeKind.ForTemplate) == "machine"
 }
 
 // The element a machine's type hands out - the `Inner` of its `..T`, read through a handle
