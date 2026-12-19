@@ -8084,3 +8084,19 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   6,233 ms against 6,297 and median 6,423 against 6,568 with it on). Verified:
   `bun tools/stress.js` - **212/212** with the emission goldens, **212/212** with
   `--for-walk --verify-il`; the bootstrap 124,557 lines.
+- **`shr` places: the three u64 arithmetic natives are marked `borrow`** (2026-12-19; the
+  linear-form plan's step 9, its fourteenth commit; `impl_specs/for-walk.md`, of that name).
+  Two loops - `gzCrc32`'s `for (byte in bytes)`, in `gzip` and in `zip` - were refused by
+  the for-walk as `call: unplaced shr`: four declarations share the name, and `UInt64.shr`,
+  a body-less native with no mark, blocked it in the borrow analysis. `UInt64.shr`, `uDiv`
+  and `uMod`, each one `uint64_t` operation writing only its result, are `borrow fun` now,
+  as `listOf` is: the name is trusted with an empty mask and the loops walk. The mark is the
+  reference promotion's word too, so `gzCrc32`'s and its callers' `List` and `Str`
+  parameters are passed by reference where they were copied: with the walk off the emission
+  moves in `gzip`, in `zip` and in the compiler's own sources (+727 -724, 124,560 lines),
+  everywhere else byte-identical and every output kept. `stress/for-walk-callee` is new, its
+  golden the emission without the machine. 11 of the 213 cases keep a prelude machine, from
+  13. The self-transpile, each compiler in its own tree, is a little ahead (minimum 3,811 ms
+  against 3,858 and median 3,849 against 3,917, the walk off; minimum 3,922 ms against 3,981
+  and median 3,950 against 4,000). Verified: `bun tools/stress.js` - **213/213** with the
+  emission goldens, **213/213** with `--for-walk --verify-il`; the bootstrap 124,560 lines.

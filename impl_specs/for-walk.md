@@ -1244,9 +1244,10 @@ move and no other*:
 A program's own generators are machines too, and stay; `for-walk-suspend`'s last one is its
 loop that calls `setFirstTask`, refused for that. Over the 139 cases of the ledger the walk
 stands at 230,503 lines against 233,945 with it off - 3,442 under, where it stood 3,172
-under. By the walk's trace, 332 loops are read: 214 walked, 100 another machine's, 18
-refused - 16 a callee no table places, 2 a callee writing the storage. No loop is refused
-for its counter. 13 of the 212 cases keep a prelude machine, from 17.
+under. By the walk's trace, over the 211 cases before its own, 332 loops are read: 214
+walked, 100 another machine's, 18 refused - 16 a callee no table places, 2 a callee writing
+the storage. No loop is refused for its counter. 13 of the 212 cases keep a prelude machine,
+from 17.
 
 **The case, `stress/for-walk-counter`:** a generator over a list, one over a range and a
 generic one, each `for (x in xs) yield f(x)`; one with two loops and one with a loop in a
@@ -1273,3 +1274,57 @@ against 6,517; with it on, minimum 6,233 ms against 6,297 and median 6,423 again
 
 **Owed next:** the callees no table places - 16 loops in 10 cases; the span binding as
 `ilSpanHoist`, its stability proof a dataflow; then the flip, with the Linux twin.
+## `shr` places: the three u64 arithmetic natives are marked `borrow` (2026-12-19)
+
+**What was wrong.** The walk's proof asks of every call in a loop what the callee writes,
+and refuses the loop as `call: unplaced <name>` when no table places the callee. Sixteen
+loops in ten cases were refused so - five names with three causes, read from the sources:
+
+| Callee | Loops | Why no table places it |
+| --- | --- | --- |
+| `shr` | 2: `gzCrc32`'s `for (byte in bytes)`, in `gzip` and in `zip` | Four declarations share the name. Three have pure bodies; `UInt64.shr` is a body-less native with no mark, and one unmarked body-less declaration blocks the whole name (`bpBlockedNames`, `src/parser/BorrowParams.kt`), so the three never commit. |
+| `f` | 5: `List.forEach`'s `for (x in this) { f(x) }` and the linq operators' loops | A callable parameter: nothing is declared as `f`. |
+| `layoutNode`, `moveNode`, `xmlMapElement` | 3 each: each function's own `for (kid in kids)` | Recursive, and a proof needs its own entry. They write through `f: *Frame`: placed, their loops would be refused still. |
+
+**The rule, for `shr`: an author's mark.** `UInt64.shr`, `uDiv` and `uMod` are one
+`uint64_t` operation each, writing only the result (`modules/unsafe/_res.md`, the `u64`
+section's bodies). They are `borrow fun` now (`modules/unsafe/api.kt`), as `listOf` and
+`memCompare` are. A body-less declaration takes the mark (`src/parser/ParserDecl.kt`), and
+`bpCollectDecls` seeds a marked declaration's name as trusted, body or not: blocked no more,
+`shr` is trusted with an empty mask, and the two loops walk.
+
+**What the mark moves with the walk off.** Not the two loops only. `borrow` is also the
+reference promotion's word that a callee does not retain its arguments
+(`src/linear/PromoteRefs.kt`): with it the proof carries through `gzCrc32` and its callers,
+whose `List` and `Str` parameters are passed by reference where they were copied -
+`void ns2_gzCrc32(ns3_UInt32* _sm_out, List<Int>* bytes)`. So the emission moves in `gzip`
+(+222 -190), in `zip` (+111 -108) and in the compiler's own sources, which carry the gzip
+module (+727 -724; 124,560 lines, from 124,557). Read, and behaviour kept: the harness's
+213, `gzip`'s and `zip`'s outputs among them.
+
+**Read on the corpus** - main's tree at `d1e6a3b` against the worktree's, each compiler in
+its own, since the prelude and the modules are read from the tree a compiler runs in
+(`all19.sh`). *With the walk off, byte-identical* in the other 137 cases that emit, in the
+new one, and in the reports of the 73 that do not. *With it on, two files move*: `gzip`
+4,724 to 4,705 and `zip` 5,514 to 5,466 - each loses its last prelude machine. Over the 140
+cases of the ledger the walk stands at 232,423 lines against 236,034 with it off - 3,611
+under, where it stood 3,493 under. By the walk's trace, 346 loops are read over the 213
+cases: 225 walked, 105 another machine's, 16 refused - 14 a callee no table places, 2 a
+callee writing the storage. 11 cases keep a prelude machine: `escape-callable`,
+`for-template`, `for-walk-suspend`, `generic-callable`, `linq`, `minui-dispatch`,
+`minui-layout`, `minui-xml`, `ranges`, `trailing-lambda`, `yieldable-receiver`.
+
+**The case, `stress/for-walk-callee`:** `gzCrc32`'s shape, reduced to the call - a plain
+function's `for (byte in bytes)` whose body shifts a `UInt32` right - with three
+expectations by hand: 16777214, 65532 and 0. On the compiler before, the loop is refused at
+its line and `Span_iterValues_yieldable` is in the file; its golden is the emission without
+it.
+
+**Measured.** Each compiler in its own tree, in nine alternating pairs each way, main's
+first in a pair: with the walk off, minimum 3,811 ms against 3,858 and median 3,849 against
+3,917; with it on, minimum 3,922 ms against 3,981 and median 3,950 against 4,000 - a little
+ahead, as fewer copies would make it.
+
+**Owed next:** `f`, a callable parameter, placed where its record is made - five loops in
+five cases, none with a golden; the three recursive functions gain no loop; the span binding
+as `ilSpanHoist`, its stability proof a dataflow; then the flip, with the Linux twin.

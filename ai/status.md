@@ -573,8 +573,21 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   off, 6,233 against 6,297 with it on, in nine alternating pairs each). Verified:
   `bun tools/stress.js` - **212/212** with the emission goldens, **212/212** with
   `--for-walk --verify-il`.
-- The single amalgamated translation unit is 4.07 MB of C++ (124,557 lines, measured
-  December 2026 after the value form's counter is a field in a flattened body; 4.06 MB,
+- `shr` places: the three u64 arithmetic natives are marked `borrow` (step 9's fourteenth
+  commit; `impl_specs/for-walk.md`, of that name). Two loops were refused by the for-walk as
+  `call: unplaced shr` because a body-less `UInt64.shr` without a mark blocked the name; the
+  native and its two siblings are `borrow fun` now, as `listOf` is, and the loops walk. The
+  mark is the reference promotion's word too, so with the walk off the emission moves where
+  `gzCrc32`'s callers' parameters are passed by reference instead of copied - in `gzip`, in
+  `zip` and in the compiler's own sources - everywhere else byte-identical and every output
+  kept. `stress/for-walk-callee` pins it; 11 of the 213 cases keep a prelude machine, from
+  13. The self-transpile, each compiler in its own tree, is a little ahead (minimum 3,811 ms
+  against 3,858 with the walk off, 3,922 against 3,981 with it on, in nine alternating pairs
+  each). Verified: `bun tools/stress.js` - **213/213** with the emission goldens,
+  **213/213** with `--for-walk --verify-il`.
+- The single amalgamated translation unit is 4.07 MB of C++ (124,560 lines, measured
+  December 2026 after `shr` places, the u64 arithmetic natives marked `borrow`; 4.07 MB,
+  124,557 lines after the value form's counter is a field in a flattened body; 4.06 MB,
   124,402 lines after a generator's and a task's bodies are planned; 4.06 MB, 124,278 lines
   after the second collection's seed is a name the first collection had; 4.06 MB, 124,286
   lines after the verifier reads a state object's fields; 4.03 MB, 123,428 lines after a

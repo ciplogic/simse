@@ -316,14 +316,21 @@ data class UInt64(var bits: Int64) {
 // program's generated `UInt64` landed in. The bodies live in resources rather
 // than the class so a program that never divides unsigned never compiles
 // unsigned division.
+//
+// The three arithmetic ones are `borrow`: each writes only the result it
+// returns. A body-less declaration without the mark blocks its whole name in
+// the borrow analysis (`bpBlockedNames`, src/parser/BorrowParams.kt), and
+// `shr` is declared three times more, with bodies - so a loop that shifted a
+// `UInt32` right was refused by the for-walk as `call: unplaced shr`
+// (impl_specs/for-walk.md, "The callees no table places").
 @SmGen("res", "u64", "simse_u64_shr")
-fun shr(this: UInt64, count: Int): UInt64
+borrow fun shr(this: UInt64, count: Int): UInt64
 
 @SmGen("res", "u64", "simse_u64_uDiv")
-fun uDiv(this: UInt64, other: UInt64): UInt64
+borrow fun uDiv(this: UInt64, other: UInt64): UInt64
 
 @SmGen("res", "u64", "simse_u64_uMod")
-fun uMod(this: UInt64, other: UInt64): UInt64
+borrow fun uMod(this: UInt64, other: UInt64): UInt64
 
 @SmGen("res", "u64", "simse_u64_toString")
 fun toString(this: UInt64): Str
