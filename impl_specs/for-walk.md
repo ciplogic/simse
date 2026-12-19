@@ -797,3 +797,49 @@ walk off, minimum 3,930 ms against 3,847 and median 3,973 against 3,878; with th
 **What stays, by rule:** a wrap with one call outside the plan keeps its family, and the
 loops of what is not planned - prelude bodies, file-level initializers, destructors, tasks -
 keep their machines. *Owed next:* that plan; the flip, with the Linux twin.
+
+## The index nothing reads (2026-12-19)
+
+**What was wrong** - under `--for-walk` only, since the second commit's second half. In a
+flattened body the rewrite found the index binding by its offset: the two ops after the
+write-back, `bindAt = stepAt + 6`, and put the element after them. The finding makes the
+indexed form there by the counter alone - the template's field, read, bumped and written
+back - which stands whether or not the syntax's index is read; and the flattening leaves no
+binding to an index nothing reads. So the element went wherever the fifth op after the step
+stood:
+
+- after the body's first read of the loop variable, a step late - a task summing `1 2 3` and
+  adding `1` answered `4` for `7`, a generator `0 1 2` for `1 2 3`; `--verify-il` says
+  nothing there, its finding being of slots;
+- past an inner loop's label, which a resume jumps to: a read of the walk's slots after the
+  return had dropped them - a generator with a `while` in its body crashed, and this one the
+  verifier names (`'_sm_sw' is read where no write reaches it on every path`).
+
+Found while placing the suspension's callees (owed in this step), which lets the walk into
+loops a suspension stands in: neither shape needs one.
+
+**The rule.** The binding is asked for by what it is (`ilForBindAt`): the counter's field
+read into a slot again and stored on into a field of the same object, the two ops right
+after the write-back. Found, the element follows it, as before. Not found, the element
+follows the test itself - nothing of the body stands before it, and the loop variable's
+field is written as the step wrote it, before anything reads it. A plain body does not
+change: its counter is found through its binding (`ilForCounter`), so a loop whose index
+nothing reads is the value form there, with the walk's own counter - three lines more, and
+right.
+
+**Read on the corpus** - main's compiler at `8f9eb98` against this one: with the walk off,
+byte-identical everywhere - the 134 corpus cases that emit, the reports of the 73 that do
+not, and the compiler's own sources; with the walk on, no case moved: no corpus case has a
+flattened loop whose index nothing reads but the new one.
+
+**The case, `stress/for-walk-index`:** a generator with a `while` in its body and the yield
+inside it; a generator over a range; one with the index read, the element after the binding,
+as before; a plain body, the value form; a task reading the variable first; a task with an
+inner loop. Each expectation by hand. On the compiler before, it fails at the verifier's two
+findings.
+
+**Owed:** a verifier finding for a field read before its write on a resume's path.
+
+**Measured.** The self-transpile is at parity, in nine alternating pairs each way: with the
+walk off, minimum 3,903 ms against 4,040 and median 3,959 against 4,104; with it on, 3,946
+against 4,076 and 4,009 against 4,139.

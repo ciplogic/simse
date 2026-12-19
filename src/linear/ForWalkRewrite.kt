@@ -629,8 +629,8 @@ fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *Se
         if (flat) {
             bumpFrom = loop.stepAt + 2
             bumpTo = loop.stepAt + 4
-            bindAt = loop.stepAt + 6
             counter = il.ops[bumpFrom + 1].operands[0]
+            bindAt = ilForBindAt(il, loop, bumpTo)
         } else {
             bumpFrom = loop.stepAt + 2
             bumpTo = loop.stepAt + 2
@@ -809,7 +809,10 @@ fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *Se
         }
         if (i == last + 1) {
             ilForPut(*ops, *lines, *cols, jump, atLine, atCol)
-            if (!indexed) {
+            // The value form's element, and the indexed form's where no binding stands to
+            // take it after itself: the loop variable's field, written before anything of
+            // the body reads it.
+            if (!indexed || bindAt < 0) {
                 ilForEmitElement(il, *slots, *ops, *lines, *cols, line, col)
             }
             i++
@@ -849,6 +852,37 @@ fun ilForLeftHas(left: *List<Int>, slot: Int): Bool {
         }
     }
     return false
+}
+
+// The index binding of a flattened body: the counter's field read into a slot again and
+// stored on into a field of the same object, the two ops right after the write-back - asked
+// by what they are, not by where they stand. The template makes a binding for the syntax's
+// index (`for ((x, i) in xs)`), and the flattening leaves none to an index nothing reads: the
+// counter is still the template's field there, so the loop is the indexed form all the same,
+// and the answer is -1 - the element follows the test itself, where nothing of the body
+// stands before it. (Read by its offset instead, the binding was whatever came fifth after
+// the step: a generator's first read of the loop variable, answered a step late; an inner
+// loop's label, and the element inside that loop - a read of the walk's slots after a resume
+// had dropped them.) The slot form's binding is the finding's own (`ilForCounter` reads it
+// right after the bump, and no binding there is no counter: the value form, with its own).
+fun ilForBindAt(il: *IlBody, loop: *IlForLoop, bumpTo: Int): Int {
+    val readAt: Int = bumpTo + 1
+    if (readAt + 1 >= il.ops.size()) {
+        return -1
+    }
+    val read: IlOp = il.ops[readAt]
+    if (read.kind != IlOpKind.GetField || read.operands.size() < 3
+        || read.operands[1] != loop.counterObject || read.operands[2] != loop.counterField
+    ) {
+        return -1
+    }
+    val write: IlOp = il.ops[readAt + 1]
+    if (write.kind != IlOpKind.SetField || write.operands.size() < 3
+        || write.operands[0] != loop.counterObject || write.operands[2] != read.operands[0]
+    ) {
+        return -1
+    }
+    return readAt + 1
 }
 
 // The declarations, in a flattened body, of the slots the machine left - the machine the

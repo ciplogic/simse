@@ -1269,6 +1269,26 @@ Verified: `bun tools/stress.js` - **207/207** with the emission goldens, **207/2
 the initializers' own loops; the span binding as `ilSpanHoist`, its stability proof a
 dataflow; the suspension's two synthesized callees placed.
 
+*The seventh commit (2026-12-19) - the element reaches the loop variable before the body reads
+it* (`impl_specs/for-walk.md`, "The index nothing reads"). Found while placing the
+suspension's callees: in a flattened body the rewrite read the index binding by its offset -
+the two ops after the write-back - and the finding makes the indexed form there by the
+counter alone, which stands whether or not the index is read. An index nothing reads has no
+binding, and the element went wherever the fifth op after the step stood: after the body's
+first read of the loop variable, a step late (a task answered `4` for `7`; a generator `0 1
+2` for `1 2 3`, which the verifier does not see - its finding is of slots), or past an inner
+loop's label, into a read of the walk's slots after a resume (a crash; this one the verifier
+names). The binding is asked for by what it is now (`ilForBindAt`), and with none the
+element follows the test itself. *With the walk off the emission is byte-identical*, and
+with it on no corpus case moved: `stress/for-walk-index` is the first with the shape, and it
+fails on the compiler before. The self-transpile is at parity (minimum 3,903 ms against
+4,040 in nine alternating pairs, the walk off; 3,946 against 4,076 with it on). Verified:
+`bun tools/stress.js` - **208/208** with the emission goldens, **208/208** with
+`--for-walk --verify-il`. *Still owed in this step:* the suspension's two synthesized callees
+placed (next commit); the plan for the prelude bodies' and the initializers' own loops; the
+span binding as `ilSpanHoist`, its stability proof a dataflow; a verifier finding for a field
+read before its write on a resume's path.
+
 ### 10. The two views that outlive their storage (S; two commits)
 
 Two programs compile and read a frame that is gone. Both are on record as known and not

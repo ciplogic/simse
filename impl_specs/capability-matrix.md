@@ -7930,3 +7930,23 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the walk off; 3,959 against 3,947 with it on). Verified: `bun tools/stress.js` -
   **207/207** with the emission goldens, **207/207** with `--for-walk --verify-il`; the
   bootstrap 123,240 lines.
+- **The walked loop's element reaches the loop variable before the body reads it**
+  (2026-12-19; the linear-form plan's step 9, its seventh commit; `impl_specs/for-walk.md`,
+  "The index nothing reads"). In a flattened body the rewrite read the index binding by
+  its offset - the two ops after the write-back - and the finding makes the indexed form
+  there by the counter alone, which stands whether or not the index is read. An index
+  nothing reads has no binding, and the element went wherever the fifth op after the step
+  stood: after the body's first read of the loop variable, a step late (a task answered
+  `4` for `7`; a generator `0 1 2` for `1 2 3`, unseen by `--verify-il`, whose finding is
+  of slots), or past an inner loop's label, into a read of the walk's slots after a resume
+  (a crash; this one the verifier names). Under `--for-walk` only. The binding is asked
+  for by what it is now (`ilForBindAt`), and with none the element follows the test itself;
+  a plain body is as it was, an unread index making the value form there. Found while
+  placing the suspension's callees. *With the walk off the emission is byte-identical* -
+  the 134 corpus cases that emit, the reports of the 73 that do not, and the compiler's own
+  sources; *with it on no corpus case moved.* `stress/for-walk-index` pins both shapes,
+  each expectation by hand, and fails on the compiler before. Owed: a verifier finding
+  for a field read before its write on a resume's path. The self-transpile is at parity
+  (minimum 3,903 against 4,040 ms in nine alternating pairs, the walk off; 3,946 against
+  4,076 with it on). Verified: `bun tools/stress.js` - **208/208** with the emission
+  goldens, **208/208** with `--for-walk --verify-il`; the bootstrap 123,309 lines.

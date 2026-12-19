@@ -481,8 +481,21 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   against 3,947 with it on, in nine alternating pairs each). Verified: `bun
   tools/stress.js` - **207/207** with the emission goldens, **207/207** with `--for-walk
   --verify-il`.
-- The single amalgamated translation unit is 4.03 MB of C++ (123,240 lines, measured
-  December 2026 after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines
+- The walked loop's element reaches the loop variable before the body reads it (step 9's
+  seventh commit; `impl_specs/for-walk.md`, "The index nothing reads"). In a flattened body
+  the rewrite read the index binding by its offset, and an index nothing reads has none: the
+  element landed after the body's first read of the variable - a step late, a task answering
+  `4` for `7`, unseen by the verifier, whose finding is of slots - or inside an inner loop,
+  past a label a resume jumps to. The binding is asked for by what it is now, and with none
+  the element follows the test. With the walk off the emission is byte-identical; with it on
+  no corpus case moved. `stress/for-walk-index` pins it, each expectation by hand; found
+  while placing the suspension's callees (next). The self-transpile is at parity (minimum
+  3,903 ms against 4,040 with the walk off, 3,946 against 4,076 with it on, in nine
+  alternating pairs each). Verified: `bun tools/stress.js` - **208/208** with the emission
+  goldens, **208/208** with `--for-walk --verify-il`.
+- The single amalgamated translation unit is 4.03 MB of C++ (123,309 lines, measured
+  December 2026 after the walked loop's element is placed by what stands there; 4.03 MB,
+  123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines
   after the emitter's reach over the walked form; 3.99 MB, 122,111 lines
   after the checker reports a local used before its declaration; 121,783
   lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724
