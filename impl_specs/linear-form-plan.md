@@ -1289,6 +1289,32 @@ placed (next commit); the plan for the prelude bodies' and the initializers' own
 span binding as `ilSpanHoist`, its stability proof a dataflow; a verifier finding for a field
 read before its write on a resume's path.
 
+*The eighth commit (2026-12-19) - the suspension's two synthesized callees placed*
+(`impl_specs/for-walk.md`, "The suspension's callees"). The task lowering spells a
+suspending call as `<f>Task(args)`, `tasksSuspendAt`, a `return`, a resume label and
+`<f>_smResult(handle)`, and the protocol's three natives beside them - names no table
+placed, each call's record `unplaced`, every loop a suspension stood in refused. They are
+placed where they are made now (`TaskCallees.kt`), and the proof reads the table for a
+record that says `unplaced`: the factory by the three tables a call's record reads, so what
+it writes is what `f` writes; the reader writes nothing; a protocol call writes its task. A
+loop with a suspension in it is walked or refused as the same call would be without
+`suspend`; the value form keeps its machine, its counter being a slot the `return` drops. A
+walked step is right across the resume because its header re-reads the span from its field
+and the counter is the template's field - and the first probe of it found the seventh
+commit's shape. *With the walk off the emission is byte-identical*, and with it on one case
+moved, the new one: `stress/for-walk-suspend`, seven steps walked and two refused, its
+golden the emission. The corpus's suspending loops are the value form's in flattened bodies,
+refused now by the counter's rule as before by the unplaced callee. *Surveyed with it:* 24
+of the 209 cases keep a prelude machine with the walk on - 45 refused loops in 14, 68 not of
+the walk's shape in 8, and 116 wraps outside the plan in 15, among them the prelude's own
+`resourcesGet` and `resourcesHas`, walked, their machine kept in every case that reaches
+them. The self-transpile is at parity (minimum 3,705 ms against 3,852 in nine alternating
+pairs, the walk off; 4,038 against 4,185 with it on). Verified: `bun tools/stress.js` -
+**209/209** with the emission goldens, **209/209** with `--for-walk --verify-il`. *Still owed
+in this step:* the prelude bodies' plan first, then a generator's and a task's; the value
+form's counter a field in a flattened body; the span binding as `ilSpanHoist`, its stability
+proof a dataflow; a verifier finding for a field read before its write on a resume's path.
+
 ### 10. The two views that outlive their storage (S; two commits)
 
 Two programs compile and read a frame that is gone. Both are on record as known and not

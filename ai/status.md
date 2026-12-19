@@ -493,8 +493,23 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   3,903 ms against 4,040 with the walk off, 3,946 against 4,076 with it on, in nine
   alternating pairs each). Verified: `bun tools/stress.js` - **208/208** with the emission
   goldens, **208/208** with `--for-walk --verify-il`.
-- The single amalgamated translation unit is 4.03 MB of C++ (123,309 lines, measured
-  December 2026 after the walked loop's element is placed by what stands there; 4.03 MB,
+- The suspension's two synthesized callees are placed (step 9's eighth commit;
+  `impl_specs/for-walk.md`, "The suspension's callees"). The task lowering spells a
+  suspending call as `<f>Task(args)` and `<f>_smResult(handle)` beside the protocol's three
+  natives - names no table placed, so the proof refused every loop a suspension stood in.
+  They are placed where they are made, by what the callee writes, and a loop with a
+  suspension in it is walked or refused as the same call would be without `suspend`; the
+  value form keeps its machine. With the walk off the emission is byte-identical; with it on
+  one case moved, the new `stress/for-walk-suspend`, its golden the emission. *Surveyed:* 24
+  of the 209 cases keep a prelude machine with the walk on - refused loops, loops not of the
+  walk's shape, and loops outside the plan, among them the prelude's own `resourcesGet` and
+  `resourcesHas`, walked, their machine kept in every case that reaches them. The
+  self-transpile is at parity (minimum 3,705 ms against 3,852 with the walk off, 4,038
+  against 4,185 with it on, in nine alternating pairs each). Verified: `bun tools/stress.js`
+  - **209/209** with the emission goldens, **209/209** with `--for-walk --verify-il`.
+- The single amalgamated translation unit is 4.03 MB of C++ (123,407 lines, measured
+  December 2026 after the suspension's two synthesized callees are placed; 4.03 MB,
+  123,309 lines after the walked loop's element is placed by what stands there; 4.03 MB,
   123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines
   after the emitter's reach over the walked form; 3.99 MB, 122,111 lines
   after the checker reports a local used before its declaration; 121,783

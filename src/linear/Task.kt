@@ -347,6 +347,9 @@ data class TskMachinery(
     }
 
     fun run(body: *List<AstXmlNode>): TskTask {
+        // The protocol's calls this lowering makes are placed for the for-walk's proof
+        // (`TaskCallees.kt`), as a suspension's two callees are where it is made.
+        tskPlaceProtocol()
         val task: TskTask = TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode())
         // A literal a call takes by address is a declared local before the fields are
         // collected, so it is a field (`yldBindAddressedLiterals`): a view of it that a field
@@ -1066,7 +1069,7 @@ data class TskMachinery(
         out.append(tskVoidReturn())
     }
 
-    // `h = <f>_smNew(args); tasksSuspendAt(h, k); return; LTk:; <target> = <f>_smResult(h);
+    // `h = <f>Task(args); tasksSuspendAt(h, k); return; LTk:; <target> = <f>_smResult(h);
     // tasksReleaseHandle(h); h = null;`
     //
     // The target is a *field* of the task: the value is written after the resume label, so
@@ -1082,6 +1085,9 @@ data class TskMachinery(
             this.fail("suspend: a suspension's callee must be a plain function name")
             return
         }
+        // The two names made below are placed for the for-walk's proof (`TaskCallees.kt`):
+        // the reader of the child's answer here, the factory once its arguments stand.
+        tskPlaceSuspension(calleeName)
         this.suspensions++
         val at: Int = this.suspensions
         val handleName: Str = tskHandleField(at)
@@ -1161,6 +1167,9 @@ data class TskMachinery(
             }
             position++
         }
+        // Placed by what the callee writes, with the arguments as they stand here
+        // (`tskPlaceFactory`, TaskCallees.kt).
+        tskPlaceFactory(*calleeName, args.size())
         val factoryCall: AstXmlNode = yldCall(linName(AstNodeKind.Callee, calleeName + "Task", 0, 0), args)
         out.append(yldAssign(yldThisMember(handle), factoryCall))
         out.append(

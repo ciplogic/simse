@@ -843,3 +843,85 @@ findings.
 **Measured.** The self-transpile is at parity, in nine alternating pairs each way: with the
 walk off, minimum 3,903 ms against 4,040 and median 3,959 against 4,104; with it on, 3,946
 against 4,076 and 4,009 against 4,139.
+
+## The suspension's callees (2026-12-19)
+
+**What was wrong.** The task lowering spells a suspending call as `<f>Task(args)`, then
+`tasksSuspendAt(handle, at)`, a `return`, a resume label and `<f>_smResult(handle)`, and
+`tasksFinish` and `tasksReleaseHandle` beside them (`Task.kt`, `rtl/tasks.kt`). None of the
+names is a declaration's and none is in the borrow fixpoint's tables, every call's IL record
+said `unplaced`, and the proof refused each loop a suspension stood in - `call: unplaced
+oneTask`.
+
+**The rule** (`src/linear/TaskCallees.kt`). They are placed where they are made, in a table
+by name (`tskCalleeWrites`), which the proof reads for a record that says `unplaced`
+(`ilForOpRefusal`). The factory is placed as its callee is, by the three tables a call's
+record reads and in their order (`ilCallUnplaced`, `ilWritesOf`): the mask the fixpoint
+proved of `f`, nothing for a callee proved to write nothing, the receiver for one marked
+`mutates`. It runs `f`'s body with the arguments as the borrow rewrite left them, so what it
+writes is what `f` writes. A callee no table places leaves the factory unplaced, as the
+tables leave its own call, and the proof refuses the loop as before. The result reader takes
+the handle by value and writes nothing. A protocol call writes a task - the one it is handed
+through its handle, position 0, or the current one - and the run loop's own state; nothing
+of the program's. The calls' records are as they were: the emitter spelled these calls by
+them before the table existed, and what they write is the proof's question alone.
+
+**A loop with a suspension in it now** is walked or refused as the same call would be
+without `suspend`. Walked: a callee taking nothing, one reading the walked list through a
+pointer, one suspending itself, one taking the index by value. Refused: a callee writing an
+element of the walked list (`setFirstTask writes a position holding it`); a callee the
+fixpoint could not place - one whose body only calls a mutator - and, with it, a callee that
+only calls that one (`unplaced`). The value form keeps its machine: its counter would be a
+slot of the walk's own, which the suspension's `return` drops.
+
+**Why a walked step is right across the resume.** What a resume needs is in fields - the
+template's counter, the span, the loop variable - and the header re-reads the span from its
+field on every entry; a resume jumps to the header, so nothing it reads is missing. The
+first probe of this found the unread index (the section before): the element stood inside an
+inner loop, past the label a resume jumps to. A `continue`, a `break` and a `return` around a
+resume were probed each on its own, with an inner loop, two suspensions in an iteration and
+a source that suspends.
+
+**The case, `stress/for-walk-suspend`:** seven steps walked - the callee taking nothing, one
+reading the walked list, an inner `while` with the suspension inside it, `break`,
+`continue` and `return` around a resume, two suspensions in an iteration with the index
+passed on - and two refused, with their machines. Its golden is the emission: the answers
+are the machine form's, which is the point. It fails on the compiler before, at the first
+walked step's first line.
+
+**Read on the corpus** - main's compiler at `8616dcc` against this one. With the walk off,
+byte-identical everywhere: the 136 corpus cases that emit, the reports of the 73 that do
+not, and the compiler's own sources. With the walk on, one case moved, the new one (2,822
+to 2,823 lines, +49 -48), and none other: the corpus's suspending loops are the value form's
+in flattened bodies - `yield-for:118` and `:127` - refused before by the unplaced callee and
+now by the counter's rule, so their files are as they were. Over the 136 cases the walk
+stands at 225,593 lines against 227,872 with it off.
+
+**What keeps a prelude machine in the file with the walk on** - 24 of the 209 cases, by
+three reasons, each read off the walk's trace (`--diagnostics walk`), the reach's
+(`--diagnostics codegen`) and the emitted file:
+
+- *A loop the proof refuses* - 45 loops in 14 cases. 27 are the value form in a flattened
+  body, `counter: no field to keep it across the loop's yield` (`yield-for` 12,
+  `yield-span` 8, `task-machine` 4, `for-walk-form` 2, `for-walk-suspend` 1); 16 call a
+  callee no table places - `shr`, `layoutNode`, `moveNode`, `xmlMapElement`, and `f`, a
+  function value, which is `forEach`'s own loop; 2 call a callee that writes the storage.
+- *A loop not of the walk's shape* - 68 in 8 cases: a stepped range (`0 until 10 step 2`,
+  `1..9 step 3`), `downTo`, a string's.
+- *A loop outside the plan* - 116 wraps in 15 cases, of three kinds. The prelude's own
+  bodies: `resourcesGet` and `resourcesHas` are walked and keep `Span_iterValues_yieldable`
+  in every case that reaches them, their wraps counting outside - `resources` and
+  `resources-binary` 8 each, `resources-compileonly` 4, `strings` 3, every loop in them
+  walked; `forEach`'s loop is refused, by its callee. A generator's (`for-walk-form` 9,
+  `yield-span` 6, `for-walk-index` 3) and a task's (`for-walk-form` and `for-walk-suspend`
+  10 each, `for-walk-index` 5): walked where the proof accepts them, and the machine's class
+  is written with the prototype all the same.
+
+**Owed next:** the prelude bodies' plan first - the smallest of the three, and every program
+that reaches the resource table pays for it now; then a generator's and a task's. The value
+form's counter a field in a flattened body. A verifier finding for a field read before its
+write on a resume's path.
+
+**Measured.** The self-transpile is at parity, in nine alternating pairs each way: with the
+walk off, minimum 3,705 ms against 3,852 and median 3,892 against 4,037; with it on, 4,038
+against 4,185 and 4,101 against 4,223.

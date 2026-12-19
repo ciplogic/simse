@@ -974,15 +974,25 @@ fun ilForOpRefusal(
         if (method == null) {
             return "call: no record"
         }
+        // What the callee writes is its record's mask - or, for a callee the tables did not
+        // place, the mask it was placed with where it was made: the suspension's two
+        // synthesized callees (`tskCalleeWrites`, TaskCallees.kt).
+        val name: Str = method.name
+        var writes: Str = method.writes
         if (method.unplaced) {
-            return "call: unplaced " + method.name
+            val placed: *Str = tskCalleeWrites.getPtr(name)
+            if (placed == null) {
+                return "call: unplaced " + name
+            }
+            writes = *placed
         }
-        var j: Int = ilReuseArgBase(op.kind)
+        val base: Int = ilReuseArgBase(op.kind)
+        var j: Int = base
         while (j < op.operands.size()) {
-            if (ilOperandIsOut(il, op, j)
+            if (ilWritesHas(*writes, j - base)
                 && ilForTouches(il, op.operands[j], storages, cache, progress)
             ) {
-                return "call: " + method.name + " writes a position holding it"
+                return "call: " + name + " writes a position holding it"
             }
             j++
         }

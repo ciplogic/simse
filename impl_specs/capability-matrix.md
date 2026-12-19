@@ -7950,3 +7950,29 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   (minimum 3,903 against 4,040 ms in nine alternating pairs, the walk off; 3,946 against
   4,076 with it on). Verified: `bun tools/stress.js` - **208/208** with the emission
   goldens, **208/208** with `--for-walk --verify-il`; the bootstrap 123,309 lines.
+- **The suspension's two synthesized callees are placed** (2026-12-19; the linear-form
+  plan's step 9, its eighth commit; `impl_specs/for-walk.md`, "The suspension's callees").
+  The task lowering spells a suspending call as `<f>Task(args)`, then `tasksSuspendAt`, a
+  `return`, a resume label and `<f>_smResult(handle)`, and the protocol's three natives
+  beside them - names no table placed, every call's IL record `unplaced`, every loop a
+  suspension stood in refused by the for-walk's proof. They are placed where they are made
+  (`src/linear/TaskCallees.kt`), by what the callee writes: the factory as its callee is,
+  by the three tables a call's record reads; the reader of the answer writes nothing; a
+  protocol call writes its task. A loop with a suspension in it is walked or refused as
+  the same call would be without `suspend`; the value form keeps its machine, its counter
+  being a slot the suspension's `return` drops. A walked step is right across the resume
+  because its header re-reads the span from its field and the counter is the template's
+  field. *With the walk off the emission is byte-identical* - the 136 corpus cases that
+  emit, the reports of the 73 that do not, and the compiler's own sources; *with it on one
+  case moved*, the new `stress/for-walk-suspend` (2,822 to 2,823 lines), whose golden is
+  the emission and which fails on the compiler before. *Surveyed with it:* 24 of the 209
+  cases keep a prelude machine with the walk on - 45 refused loops in 14 cases (27 the
+  value form in a flattened body), 68 loops not of the walk's shape in 8, and 116 wraps
+  outside the plan in 15, among them the prelude's own `resourcesGet` and `resourcesHas`,
+  walked and keeping `Span_iterValues_yieldable` in every case that reaches them. Owed
+  next: the prelude bodies' plan, then a generator's and a task's; the value form's counter
+  a field in a flattened body; a verifier finding for a field read before its write. The
+  self-transpile is at parity (minimum 3,705 against 3,852 ms in nine alternating pairs,
+  the walk off; 4,038 against 4,185 with it on). Verified: `bun tools/stress.js` -
+  **209/209** with the emission goldens, **209/209** with `--for-walk --verify-il`; the
+  bootstrap 123,407 lines.
