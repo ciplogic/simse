@@ -1,22 +1,22 @@
 # The linear form: the plan for the next session
 
-Written 2026-12-19, at the end of the session that landed step 9's tenth to thirteenth
+Written 2026-12-19, at the end of the session that landed step 9's tenth to fourteenth
 commits, for the session that continues the work. The design, the decisions and every commit's
 record are in `linear-form-plan.md`; the walk's own record is in `for-walk.md`. This file says
 where the work stands, what to do next and how. It is replaced when its work is in.
 
-Read this file first, then step 9 of `linear-form-plan.md` (its thirteen commit paragraphs are
+Read this file first, then step 9 of `linear-form-plan.md` (its fourteen commit paragraphs are
 the record of what is described below), then `ai/contributing.md` for the rules.
 
 ## Where the work stands
 
-- The last commit that changes the compiler is `5ef4cea`; `main` and `origin/main` are it with
-  this file's own commit on top. The published bootstrap is `8401e99` (124,557 lines) and
+- The last commit that changes the compiler is `9792bf9`; `main` and `origin/main` are it with
+  this file's own commit on top. The published bootstrap is `707faf4` (124,560 lines) and
   equals main's emission of itself. The full loop is green there, run before this file was
-  written: `bun tools/iterate.js --full` - 212/212 with the goldens, 212/212 with
+  written: `bun tools/iterate.js --full` - 213/213 with the goldens, 213/213 with
   `--for-walk --verify-il`, the fixed point holding.
 - Steps 0 to 8 and 10 to 14 of the plan are in. Step 9 - `SpanOf`, and the proofs on the
-  form - is thirteen commits in:
+  form - is fourteen commits in:
 
   | | Commit | |
   | --- | --- | --- |
@@ -33,94 +33,76 @@ the record of what is described below), then `ai/contributing.md` for the rules.
   | 11 | `d65613b` | the second collection's seed is a name the first collection had |
   | 12 | `2b7a2ed` | a generator's and a task's bodies are planned |
   | 13 | `5ef4cea` | the value form's counter is a field in a flattened body |
+  | 14 | `9792bf9` | the u64 arithmetic natives are marked `borrow`, and `shr` places |
 
 - The walk is still off by default: `--for-walk` turns it on. The flip waits for the Linux
   twin of the loop.
-- With the walk on, over the 139 corpus cases that emit: 230,503 lines against 233,945 with
-  it off. The compiler's own output is the same both ways. The corpus is 212 cases, 49 with
+- With the walk on, over the 140 corpus cases that emit: 232,423 lines against 236,034 with
+  it off. The compiler's own output is the same both ways. The corpus is 213 cases, 50 with
   an emission golden.
-- No loop is refused for its counter and no wrap counts outside the plan. 13 of the 212
+- No loop is refused for its counter and no wrap counts outside the plan. 11 of the 213
   cases still hold a prelude machine with the walk on, for three reasons; by the walk's
-  trace, each loop of a file and line counted once, 332 read - 214 walked, 100 another
-  machine's, 18 refused. The first is the work left in this step:
+  trace, each loop of a file and line counted once, 346 read - 225 walked, 105 another
+  machine's, 16 refused:
 
   | Reason | Loops | Cases |
   | --- | --- | --- |
-  | A callee no table places: `call: unplaced <name>` | 16 in 10 | `gzip`, `zip` (`shr`); `escape-callable`, `generic-callable`, `trailing-lambda`, `linq`, `yieldable-receiver` (`f`); `minui-dispatch`, `minui-layout`, `minui-xml` (`layoutNode`, `moveNode`, `xmlMapElement`) |
-  | Not of the walk's shape: a stepped range, a machine's own iteration | 100 | `ranges`, and beside the others in `linq`, `yieldable-receiver`, `yield-for`, `yield-span`, `task-machine`, `for-walk-form` |
+  | A callee no table places: `call: unplaced <name>` | 14 in 8 | `f`, a callable parameter: `escape-callable`, `generic-callable`, `trailing-lambda`, `linq`, `yieldable-receiver`; `layoutNode`, `moveNode`, `xmlMapElement`, recursive: `minui-dispatch`, `minui-layout`, `minui-xml` |
+  | Not of the walk's shape: a stepped range, a machine's own iteration | 105 | `ranges`, and beside the others in `linq`, `yieldable-receiver`, `yield-for`, `yield-span`, `task-machine`, `for-walk-form` |
   | A callee writing the walked storage | 2 | `for-template` (`append`), `for-walk-suspend` (`setFirstTask`) |
 
-## The next piece: the callees no table places
+## The next piece: `f`, a callable parameter - and whether it can be placed at all
 
-**What is wrong.** The walk's proof asks of every call inside a loop what the callee writes,
-and a callee no table places may write what no mask names. `ilForOpRefusal`
-(`src/linear/ForWalkIl.kt`, its `call:` lines) refuses the loop as `call: unplaced <name>`
-when the callee's record is `unplaced` and `tskCalleeWrites` has no mask for it. The 16 loops
-are five names with three causes, read from the sources (a reading, not yet run against):
+**What is left of the callees no table places.** Fourteen loops, in two shapes.
 
-| Callee | Loops | The refused loop | Why no table places it |
-| --- | --- | --- | --- |
-| `shr` | 2 | `gzCrc32`'s `for (byte in bytes)`, `modules/gzip/api.kt:360` - in `gzip`, and in `zip`, which calls `gzCrc32` | Four declarations share the name. `UInt8.shr`, `UInt16.shr` and `UInt32.shr` have pure bodies; `UInt64.shr` (`modules/unsafe/api.kt:319`) is a body-less native with no mark, and one unmarked body-less declaration blocks the whole name (`bpBlockedNames`, `src/parser/BorrowParams.kt`). |
-| `f` | 5 | `List.forEach`'s `for (x in this) { f(x) }` (`src/rtl/rtl.kt:87`), `mapAll`, and the linq operators' loops over a machine (`modules/linq/linq.kt`) | A callable parameter: nothing is declared as `f`, so no table can carry it. |
-| `layoutNode`, `moveNode`, `xmlMapElement` | 3 each | each function's own `for (kid in kids)`: `modules/minui/tree.kt:372`, `tree.kt:496`, `modules/minui/xml.kt:254` | Recursive. A name is committed only when every declaration of it attributes, and its proof needs its own entry (`bpInferWrites`). They write through `f: *Frame` - position 0. |
+- *`f`, five loops.* The refused loop is a callee's: `List.forEach`'s
+  `for (x in this) { f(x) }` (`src/rtl/rtl.kt:87`), the linq operators' loops over a machine
+  (`modules/linq/linq.kt`, `select` near line 41), and `mapAll` in `generic-callable`'s own
+  source. `f` is a callable parameter: nothing is declared as `f`, so no table can carry it.
+- *`layoutNode`, `moveNode`, `xmlMapElement`, three loops each.* Recursive, each in its own
+  `for (kid in kids)`, and each writing through `f: *Frame` - position 0. Placed, their loops
+  would be refused still: no loop is gained. A least fixed point on masks in `bpInferWrites`
+  (`src/parser/BorrowParams.kt:800`), a self-call reading as "writes its own mask", would
+  give the refusal its precise reason and place them at other call sites; it is a change to
+  the fixpoint, wants a reading of its own, and may be left.
 
-**How the tables are filled.** One entry function, `bpBorrowParams` (`BorrowParams.kt:2245`),
-runs before sema (`src/compiler/Driver.kt:719`) and fills four globals
-(`BorrowParams.kt:1622-1643`): `bpKnownTypes`; `bpMutatesNames`, from an author's `mutates`
-mark; `bpWritesNames`, from a `borrow` or `data` mark or a proved body; `bpTrustedNames`.
-`ilCallUnplaced` (`src/linear/LinearFormSig.kt:643`) asks them in that order when the
-extraction stamps a call's record (`src/linear/LinearFormCall.kt:604`, `:634`, `:703`). The
-walk reads the result in emission, long after.
+**Why `f` is not `shr`.** The fourteenth commit's mark worked because the callee had a
+declaration to mark. Here the proof stands inside the callee - `forEach`'s body - and the
+body that runs is the caller's lambda, which is not in the body being proved. The signature
+says `x` is passed by value, so `f(x)` cannot write through `x`; a lambda may still write
+what it captures, and the walk already knows a closure can take an address of the loop's
+storage (`escape: captured by a closure`, `src/linear/ForWalkIl.kt` near line 961) - refused
+today only for a closure built *inside* the loop, while this one is built in the caller.
 
-**The model for a new placing.** The eighth commit placed the suspension's two synthesized
-callees: `tskCalleeWrites` (`src/linear/TaskCallees.kt:34`) maps a callee's name to its mask,
-is written where the callee is made (`tskPlaceSuspension`, `tskPlaceFactory`, the latter
-deriving the mask from the same tables in `ilCallUnplaced`'s order), and is read only at the
-refusal. A placing is one insert, done before the walk reads the body.
+**The first move: a reading, before any change.** Whether a lambda in Simse can capture an
+address of a storage that the caller also iterates - the specs under `specs/`, the closure
+lowering (`yldStampClosures`, `src/linear/Yield.kt`), and a probe: a list passed to
+`forEach` by pointer while the lambda appends to it.
 
-**In the order of the gain.**
+- *If it can*, `f` placed by its signature alone is unsound: `xs.forEach { ... }` whose
+  lambda grows `xs` would walk a loop whose storage the callee rebinds. Then `f` stays
+  refused by rule - a sound refusal - and the step's work left is below.
+- *If it cannot* - a lambda captures by value only, or its captures are declared where it is
+  built - the mask is the signature's handle-typed positions, placed where the record is
+  stamped (`src/linear/LinearFormCall.kt` reads the signature off the slot, near line 279),
+  with the floor `ilWritesOf` gives a callee with no declaration (`src/linear/LinearFormSig.kt`,
+  near line 624) where the lambda writes a file-level static. The model for a placing is the
+  eighth commit's `tskCalleeWrites` (`src/linear/TaskCallees.kt:34`): a name's mask, written
+  where the callee is made, read only at the refusal.
 
-1. *`shr`: an author's mark, and nothing new.* `UInt64.shr`, `uDiv` and `uMod` are one
-   `uint64_t` operation each, writing only the result (`modules/unsafe/_res.md`, the `u64`
-   section's bodies). Mark the three as `listOf` is - `borrow fun`, `src/rtl/rtl.kt:120`; the
-   exact shape exists in `src/rtl/intrinsics.kt:23`, `borrow fun memCompare` under its
-   `@SmGen` - at `modules/unsafe/api.kt:319-327`. A body-less declaration takes the mark
-   (`src/parser/ParserDecl.kt:139-162`) and `bpCollectDecls` seeds a marked declaration's name
-   as trusted, body or not (`BorrowParams.kt:224-227`); the name is never blocked then. The
-   mark's one other reader is the escape analysis, which counts the arguments unretained, as
-   `listOf`'s does. The two loops walk: every other callee of `gzCrc32`'s loop places already.
-   Pin it with a small case - `gzCrc32`'s shape, a `for (byte in bytes)` whose body shifts a
-   `UInt32` right, with `--module modules/unsafe` in its arguments as `stress/unsafe` has;
-   the golden the emission without `Span_iterValues_yieldable` - and count the machine
-   classes `gzip` and `zip` lose. With the walk off, watch `gzip` and `zip` in `all18`: the
-   mark's effect on the escape analysis may move their emission, and the record must say so
-   if it does. The compiler's own emission should not move - the mark is the analysis's, not
-   the emission's - so the bootstrap may stay as it is.
-2. *`f`: a callable parameter, placed where its record is made.* The extractor reads the
-   function's signature off the slot when it stamps the call (`LinearFormCall.kt:279-303`,
-   read again). The mask is the signature's handle-typed positions - the floor `ilWritesOf`
-   gives a callee with no declaration (`LinearFormSig.kt:624-636`) and an unplaced callee is
-   denied, since it may write a file-level variable that is the loop's root
-   (`for-walk.md`, the walk's proof). Place it with that floor, then, unless the lambda's body
-   writes a file-level static; a closure built inside the loop that captures the storage is
-   refused already (`ForWalkIl.kt:961-969`). Five cases move; none carries a golden.
-3. *The three recursive functions: no loop gained.* Placed with the mask `0`, their loops are
-   refused still - they write the container they iterate. A least fixed point on masks in
-   `bpInferWrites`, a self-call reading as "writes its own mask", would give the refusal its
-   precise reason and place them at other call sites. It is a change to the fixpoint, and
-   wants a reading of its own before it is taken; it may be left.
+**Pins.** None of the five cases carries a golden: compare their emission before and after
+with `build/probe13/all18.sh`, and count `^struct .*yieldable`. A new case is the proof's
+own: a list iterated while a lambda appends to it must be refused, or - if the language
+forbids the capture - must fail to transpile.
 
-**Pins.** `gzip` and `zip` have no golden: count `^struct .*yieldable` in
-`build/probe13/all18/<case>.on.new.cpp` before and after.
-
-**What it gives.** Seven loops, and `gzip` and `zip` leave the table above. 11 cases would
-keep a prelude machine.
+**What it gives, if it can be done.** Five loops, five cases leave the table; six cases
+would keep a prelude machine.
 
 ## After it, in the order I would take them
 
 1. *The span binding as `ilSpanHoist`, its stability proof a dataflow* - the plan's own text
    under step 9.
-2. Not planned: the 100 loops not of the walk's shape. The contract keeps a real iterator's
+2. Not planned: the 105 loops not of the walk's shape. The contract keeps a real iterator's
    machine (`for-walk.md`).
 3. Then the plan is worked through but for the flip: the walk on by default, when the twin of
    the loop can run the corpus on Linux (`ai/building.md`).
@@ -151,16 +133,24 @@ What this tree adds to it:
   main's compiler on every corpus case and on the compiler's own sources (it must be
   byte-identical), every case that moves with the walk on, the size ledger, the harness
   twice, and nine timing pairs each way.
-- **Its parts:** `all18.sh <absolute exe>` (the per-case comparison),
-  `size16.sh ./relative/exe` (the ledger), `ab18.sh` (timing), `ab18on.sh` (the walk-on
-  series alone, into `ab18_on.txt`), `survey24.sh <exe>` (the walk's trace over the corpus,
-  each loop of a case once by file, line and decision, into `survey24.txt`),
-  `procs.ps1` (what is still running), `crlf.py <files>` (every source and document is CRLF;
-  the editor writes LF), `cl1.mjs <dir>` (compile `<dir>/out.cpp` as the harness does).
+- **Its parts:** `all18.sh <absolute exe>` (the per-case comparison, both compilers in the
+  worktree's tree), `size16.sh ./relative/exe` (the ledger), `ab18.sh` (timing, both
+  series), `ab18off.sh` and `ab18on.sh` (one series alone, into `ab18_off.txt` and
+  `ab18_on.txt`), `survey24.sh <exe>` (the walk's trace over the corpus, each loop of a case
+  once by file, line and decision, into `survey24.txt`; `survey25.sh` the same in main's
+  tree), `all19.sh` (a module's change: main's tree against the worktree's, each compiler in
+  its own) and `ab19.sh` (its timing), `procs.ps1` (what is still running), `crlf.py <files>`
+  (every source and document is CRLF; the editor writes LF), `cl1.mjs <dir>` (compile
+  `<dir>/out.cpp` as the harness does).
 - All of these are untracked, in the worktree's ignored `build/probe13/`, with its paths
   written into them. Nothing there is recovered once cleaned.
 - Never two validations at once: they write the same files. Stopping a background command
   does not stop its scripts - ask `procs.ps1`, and wait for `done`.
+- **A change in a module's source** (`modules/**`) is read by every compiler from the tree
+  it runs in: two compilers run from one tree compare nothing. `all19.sh` and `ab19.sh`
+  keep each in its own. The fourteenth commit's mark moved the walk-off emission through
+  the reference promotion, the compiler's own included: read every difference, and let the
+  harness speak for behaviour.
 - **The bootstrap's lines** are the new compiler's own emission of the compiler's sources,
   walk off - `build/probe13/simse_<xy>.exe` with the roots `ab18.sh` names, `wc -l` on the
   output - not the validation log's `self walk-off size`, which is main's compiler's
@@ -179,7 +169,8 @@ What this tree adds to it:
   reading. An investigation of the next item and a review of the diff under validation
   (read-only: no builds, no compilers) both paid for themselves.
 - **The machine has two speeds, and the cause was not found.** A self-transpile took 4.0 s,
-  8.3 s and 6.2 s in one day. Both compilers of a pair see one state, so a pair compares
+  8.3 s and 6.2 s in one day, and it changed inside one series: a series whose nine pairs
+  span two of them is taken again, alone. Both compilers of a pair see one state, so a pair compares
   either way; the absolute numbers of two series may then differ twofold, and the records
   say so where they stand. Three timed self-transpiles tell which state it is in: `prio.ps1
   -Exe C:/code/simse/simse.exe -Out <file> -Priority Normal`.
