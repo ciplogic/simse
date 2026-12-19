@@ -152,6 +152,19 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   extraction and read by the emitter, which no longer resolves `a + b`, `a == b` or
   `x[i]` at every spelling. The last call spelled from syntax was a static initializer's;
   an initializer is a body now (step 14, below).
+- A local is visible only from its declaration onward (2026-12-19). The renamer named a
+  whole statement list before walking it, so a use that stood before a shadowing local
+  was renamed with it and read the local - which the emitted C++ declares at the top of
+  the function, uninitialized: `val count = count + 1` after a parameter `count` returned
+  the parameter plus nothing, a block's `val total = 40` was folded into the outer
+  `total`'s constant, and a file-level val or a function was rejected where a local of
+  its name was declared later (`stress/local-scope` pins the shapes: eight errors before,
+  the expected nine lines now). The rename answers from where a declaration stands, and it
+  runs at the front of the lowering, before the rounds that fold by name
+  (`impl_specs/linear-lowering.md`). A local read before its declaration - a program the
+  language refuses - is no longer bound to the hoisted slot silently: the emitted name
+  is left as written, and in the shapes probed `cl.exe` reports it; the compiler's own
+  report for it is owed.
 - The oracle asks a binary expression's operands once (2026-12-19). Its rule for `a + b`
   inferred the left operand's type three times and the right one's again per operator
   candidate, so one concatenation took time exponential in its pieces - 246 ms at six,
@@ -427,8 +440,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`task-chain`: one loop, walked, three machines kept): over the corpus's 131 cases that
   emit the tree-level walk made the emission 1,976
   lines shorter than with the walk off, this one makes it 189 longer. Owed next.
-- The single amalgamated translation unit is 3.97 MB of C++ (121,724 lines, measured
-  December 2026 after the `for` template's parts became facts on its nodes; 121,747 lines
+- The single amalgamated translation unit is 3.98 MB of C++ (121,783 lines, measured
+  December 2026 after a local became visible only from its declaration onward; 121,724
+  lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines
   after the oracle infers a binary expression's operands once; 121,754
   lines after the switch - the tree-level walk's 1,098 lines gone; 4.21 MB and 122,852 lines after step 9's second commit, second half - 1,595 of them the walk's
   rewrite, run only under its flag; 121,257 after the verifier's blocks were made to end

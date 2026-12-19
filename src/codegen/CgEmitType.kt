@@ -170,18 +170,15 @@ fun Emitter.cgStaticInitBody(
     this.machineIter = false
     this.beginScope(*fn, NameKind.Value, xmlEmptyNode())
     val where: Str = `the file-level initializers in @file`
-    var lowered: List<AstXmlNode> = linLowerForEmission(stmts, where)
+    val reserved: List<Str> = this.cgReservedNames(*decl, false, false)
+    var lowered: List<AstXmlNode> = linLowerForEmission(stmts, where, *reserved)
     val semantics: SemBody = SemBody(
         decl, List<Str>(), xmlEmptyNode(), xmlEmptyNode(),
         List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
     )
     var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
     lowered = semInferTypes(lowered, facts, semantics, inferred)
-    val finalBody: List<AstXmlNode> = linFinishForEmission(
-        lowered,
-        this.cgReservedNames(*decl, false, false),
-        `statics:@file`
-    )
+    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved, `statics:@file`)
     this.dumpIl(*fn, *decl, *finalBody, facts, *inferred)
     this.line(1, "{")
     this.emitBodyAt(this.ilFunctionFor(*fn, *decl, facts, inferred), finalBody, file, 2, measure)

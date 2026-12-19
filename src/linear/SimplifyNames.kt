@@ -29,7 +29,15 @@ fun simBoundNames(body: *AstXmlNode, bound: List<Str>): List<Str> {
 data class SimRenamer(
     var scopes: List<SimRenameScope>,
 
-    var used: Dictionary<Str, Bool>
+    var used: Dictionary<Str, Bool>,
+
+// Whether a name no scope in the walk binds - a use that stands before any declaration of
+// it - counts as used from that use on. `linRenameShadowed` wants it (at the lowering's front
+// and in the finishing): a later declaration of that name would else take the use with it,
+// and the use means what the enclosing scopes bind (specs/declarations.md, "Hoisting"). The
+// use-def cache's rename (`LinUseDefs.rename`) runs on a body whose names are unique already
+// and wants none of it.
+    var seesFree: Bool
 ) {
     // The innermost scope that renames this name, if any: "" when none does.
     fun renamedTo(name: *Str): Str {
@@ -58,35 +66,54 @@ data class SimRenamer(
         return candidate
     }
 
-    // One statement list: name its own declarations first - a use may stand before the
-    // declaration it means, and the scope answers for the whole list either way - then
-    // rewrite the list with that scope pushed.
+    // Whether a list enclosing the one being walked declares `name` anywhere in it. The
+    // enclosing declaration keeps the name then and this one gives way: which of two carries
+    // the suffix is the file's order, as it was when a list was named before it was walked.
+    fun enclosingDeclares(name: *Str): Bool {
+        var i: Int = this.scopes.size() - 2
+        while (i >= 0) {
+            val scope: *SimRenameScope = *this.scopes[i]
+            if (scope.declared.has(name)) {
+                return true
+            }
+            i--
+        }
+        return false
+    }
+
+    // One statement list, in order: a declaration is named where it stands and answers from
+    // there on, and its initializer is rewritten before it answers (`val x = x + 1` names what
+    // `x` meant before). A use that stands before the declaration of its name in this list is
+    // not that declaration's: it is what the scopes up to there bind, so it is left alone.
     fun inList(stmts: *List<AstXmlNode>): List<AstXmlNode> {
-        var scope: SimRenameScope = SimRenameScope(Dictionary<Str, Str>())
-        var emitted: List<Str> = List<Str>()
-        for (*stmt in stmts) {
-            var name: Str = ""
-            if (xmlKind(stmt) == AstNodeCategory.StmtVarDecl) {
-                val original: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
-                name = original
-                if (this.used.has(original)) {
+        var scope: SimRenameScope = SimRenameScope(Dictionary<Str, Str>(), Dictionary<Str, Bool>())
+        // What the list declares is known from its start, for the lists nested in it.
+        for (*stmtNode in stmts) {
+            if (xmlKind(stmtNode) == AstNodeCategory.StmtVarDecl) {
+                scope.declared.insert(xmlAttr(stmtNode, AstNodeAttributeKind.Name), true)
+            }
+        }
+        this.scopes.append(scope)
+        // The scope is written where it sits in the stack, never through the value that was
+        // appended: that one is a copy, and the uses that follow are answered from the stack.
+        val depth: Int = this.scopes.size() - 1
+        var out: List<AstXmlNode> = List<AstXmlNode>()
+        for (*stmtNode in stmts) {
+            if (xmlKind(stmtNode) == AstNodeCategory.StmtVarDecl) {
+                val original: Str = xmlAttr(stmtNode, AstNodeAttributeKind.Name)
+                val rewritten: AstXmlNode = this.rewrite(*stmtNode, true)
+                var name: Str = original
+                if (this.used.has(original) || this.enclosingDeclares(*original)) {
                     name = this.shadowName(original)
+                    val scope: *SimRenameScope = *this.scopes[depth]
                     scope.renamed.insert(original, name)
                 }
                 this.used.insert(name, true)
+                rewritten.attributes = simNameAttrs(*rewritten, name)
+                out.append(rewritten)
+            } else {
+                out.append(this.rewrite(*stmtNode, true))
             }
-            emitted.append(name)
-        }
-        this.scopes.append(scope)
-        var out: List<AstXmlNode> = List<AstXmlNode>()
-        var i: Int = 0
-        while (i < stmts.size()) {
-            var stmt: AstXmlNode = this.rewrite(*stmts[i], true)
-            if (emitted[i] != "") {
-                stmt.attributes = simNameAttrs(stmt, emitted[i])
-            }
-            out.append(stmt)
-            i++
         }
         this.scopes.removeAt(this.scopes.size() - 1)
         return out
@@ -122,7 +149,7 @@ data class SimRenamer(
             // A lambda is a body of its own, so its own declarations are not this body's to
             // name - but a name it does not bind is captured from *this* body, and that is
             // the name the scopes decide.
-            var inner: SimRenameScope = SimRenameScope(Dictionary<Str, Str>())
+            var inner: SimRenameScope = SimRenameScope(Dictionary<Str, Str>(), Dictionary<Str, Bool>())
             val params: List<Str> = xmlLambdaParams(node)
             for (param in params) {
                 inner.renamed.insert(param, param)
@@ -156,9 +183,12 @@ data class SimRenamer(
         }
         var out: AstXmlNode = exprLike(node, kids)
         if (kind == AstNodeCategory.ExprName) {
-            val mapped: Str = this.renamedTo(xmlAttr(node, AstNodeAttributeKind.Name))
+            val original: Str = xmlAttr(node, AstNodeAttributeKind.Name)
+            val mapped: Str = this.renamedTo(original)
             if (mapped != "") {
                 out.attributes = simNameAttrs(node, mapped)
+            } else if (this.seesFree) {
+                this.used.insert(original, true)
             }
         }
         if (masked) {
@@ -169,13 +199,18 @@ data class SimRenamer(
 }
 
 // The body with one name per declaration: the first declaration of a name keeps it, and
-// every later one - in any scope of the body - is renamed with its uses.
+// every later one - in any scope of the body - is renamed with its uses. A declaration also
+// gives way when the body met its name before it: as a parameter's (`reserved`), or as a use
+// no declaration in scope answered - which is what the enclosing scopes bind, a file-level
+// val or a function - because a local is visible only from its declaration onward
+// (specs/declarations.md, "Hoisting"). The emitted C++ declares the locals at the top of the
+// function, so this is where the two are told apart: by name, before any frame is keyed by it.
 fun linRenameShadowed(body: *List<AstXmlNode>, reserved: *List<Str>): List<AstXmlNode> {
     var used: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (word in reserved) {
         used.insert(word, true)
     }
-    var renamer: SimRenamer = SimRenamer(List<SimRenameScope>(), used)
+    var renamer: SimRenamer = SimRenamer(List<SimRenameScope>(), used, true)
     return renamer.inList(*body)
 }
 

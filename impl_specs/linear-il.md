@@ -53,8 +53,10 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
   `rtl_Str`, `ns1_Point`, `rtl_SmallVector<Int, 4>`, handles as `&T` / `*T`, type
   parameters symbolic (`Box<T>`). The backend reads the index, the dump reads the text.
 - **A name is unique in the table.** The frame is flat, so shadowing is resolved
-  before the IL, by the lowering's rename (`renameShadowed`,
-  `impl_specs/linear-lowering.md`); the dump may keep the original name.
+  before the IL, by the lowering's rename (`linRenameShadowed`, the first step of the
+  lowering, `impl_specs/linear-lowering.md`): a declaration answers from where it
+  stands, so a use before it is what the enclosing scopes bind; the dump may keep the
+  original name.
 - **Text is a pool index**: a string literal, a field name, an operator spelling
   (`"+"`), a native's symbol. A callee is **not** here - it has its own table (below) -
   so a call operand is never ambiguous with a string.

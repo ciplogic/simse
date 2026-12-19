@@ -7818,3 +7818,36 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the walk off and with it on, the reports of the 71 that do not, and the compiler's own
   sources both ways. Verified: `bun tools/stress.js` - **204/204** with the emission
   goldens, **204/204** with `--for-walk --verify-il`; the bootstrap 121,724 lines.
+
+- **A local is visible only from its declaration onward** (2026-12-19; the linear-form
+  plan's step 12, its eighth commit). Found on `main`'s compiler while reading how a
+  local's name is bound: `specs/declarations.md` says a local is not hoisted, but the
+  renamer named a whole statement list before walking it, so a use that stood before a
+  shadowing local was renamed with it - and the emitted C++ declares every local at the
+  top of its function. Three right programs answered wrong, each read from its source:
+  `val count = count + 1` after a parameter `count` printed the uninitialized local plus
+  one (`1` for 11); a block's `val total = 40` was folded under the outer `total`'s
+  constant (`2 40 30` for `30 40 30`); a file-level `val` read before a local of its
+  name, and a function passed by name before one, were rejected with reports about types
+  (eight, `Int has no method 'toString'` among them). The rename also stood *after* the
+  lowering's rounds, which fold by name. Now `SimRenamer.inList` walks a list in order -
+  a declaration answers from where it stands, its initializer is rewritten first, and a
+  use that no declaration in scope answers marks the name used, which is what makes the
+  later declaration give way - and the rename is the first step of
+  `linLowerForEmission`, which takes the reserved names from the seven places a body
+  enters the pipeline; the finishing keeps its rename for the declarations made after
+  that front. Which of two carries the suffix is the file's order, as before
+  (`SimRenameScope.declared`). `stress/local-scope` pins the shapes. *The slip the next
+  build caught:* a scope's mapping was written into the value that had been appended to
+  the renamer's stack - a copy, an aggregate in a list being one - so a declaration was
+  renamed and its uses were not; the compiler could not compile its own `CgCall.kt` (35
+  reports, four shapes reduced to one: a loop variable beside a local of its name). A
+  scope is written where it sits in the stack. *Emission:* the 133 other corpus cases
+  that emit are byte-identical with the walk off and with it on, the 71 reports are the
+  same, and the compiler's own sources move in 19 hunks, all in three functions, where
+  the numbers of renamed locals swap between sibling scopes. *Owed:* a local read before
+  its declaration, or after its block - a program the language refuses - is no longer
+  bound to the hoisted slot in silence (the name is left as written and `cl.exe` reports
+  it, `C2065`), but the compiler's own report is the next commit. Verified:
+  `bun tools/stress.js` - **205/205** with the emission goldens, **205/205** with
+  `--for-walk --verify-il`; the bootstrap 121,783 lines.

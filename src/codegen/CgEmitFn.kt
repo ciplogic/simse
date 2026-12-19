@@ -575,8 +575,13 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
     // (impl_specs/linear-lowering.md); the emitter below knows the linear forms only.
     val fnNameDiag: Str = fn.name
     diagTrace("codegen", `fn @fnNameDiag: emitting, body stages begin`)
+    // What the emitter declares in the body's scope; the rename at the lowering's front and
+    // the one in the finishing both keep a local off these names.
+    val reserved: List<Str> = this.cgReservedNames(decl, !xmlIsEmpty(fn.receiver), mainArgs)
     var lowered: List<AstXmlNode> =
-        linLowerForEmission(xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag))
+        linLowerForEmission(
+            xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag), *reserved
+        )
     if (diagOn("lowering")) {
         val headLowerDiag: Str = cgDiagStmts(lowered)
         val roundsDiag: Str = linLowerLastRounds.toString()
@@ -598,11 +603,7 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
         val headInferDiag: Str = cgDiagStmts(lowered)
         diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
     }
-    val finalBody: List<AstXmlNode> = linFinishForEmission(
-        lowered,
-        this.cgReservedNames(decl, !xmlIsEmpty(fn.receiver), mainArgs),
-        `fn:@signature`
-    )
+    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved, `fn:@signature`)
     if (diagOn("lowering")) {
         val headFinalDiag: Str = cgDiagStmts(finalBody)
         diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)
@@ -674,19 +675,18 @@ fun Emitter.emitFreshTwin(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, protot
     this.beginScope(fn, NameKind.Value, xmlEmptyNode())
     this.curReturnType = *returnNode
     this.curTwinOut = "_sm_out"
+    val reserved: List<Str> = this.cgReservedNames(decl, false, false)
     var lowered: List<AstXmlNode> =
-        linLowerForEmission(xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, twinName))
+        linLowerForEmission(
+            xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, twinName), *reserved
+        )
     val semantics: SemBody = SemBody(
         decl, fn.templateParams, xmlEmptyNode(), xmlEmptyNode(),
         List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
     )
     var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
     lowered = semInferTypes(lowered, facts, semantics, inferred)
-    val finalBody: List<AstXmlNode> = linFinishForEmission(
-        lowered,
-        this.cgReservedNames(decl, false, false),
-        `fn:@signature`
-    )
+    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved, `fn:@signature`)
     this.emitBodyAt(this.ilFunctionFor(fn, decl, facts, inferred), finalBody, fn.file, 1, true)
     this.curTwinOut = ""
     if (this.failed) {
@@ -907,9 +907,12 @@ fun Emitter.emitUninit(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototype
     this.selfType = classType
     this.curReturnType = xmlEmptyNode()
 
+    // `self` is reserved: the frame has a slot of that name for `this`.
+    val reserved: List<Str> = this.cgReservedNames(decl, true, false)
     var lowered: List<AstXmlNode> =
         linLowerForEmission(
-            xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, "~" + className)
+            xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, "~" + className),
+            *reserved
         )
     val semantics: SemBody = SemBody(
         decl, fn.templateParams, fn.receiver, xmlEmptyNode(),
@@ -917,10 +920,9 @@ fun Emitter.emitUninit(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototype
     )
     var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
     lowered = semInferTypes(lowered, facts, semantics, inferred)
-    // `self` is reserved: the frame has a slot of that name for `this`. The destructor's emitted
-    // symbol is the body's cache key.
+    // The destructor's emitted symbol is the body's cache key.
     val finalBody: List<AstXmlNode> =
-        linFinishForEmission(lowered, this.cgReservedNames(decl, true, false), `dtor:@dtorSignature`)
+        linFinishForEmission(lowered, *reserved, `dtor:@dtorSignature`)
     this.emitBodyAt(
         this.ilDestructorFor(fn, decl, classDecl, dtorSignature, emittedName, facts, inferred),
         finalBody, fn.file, 1, false

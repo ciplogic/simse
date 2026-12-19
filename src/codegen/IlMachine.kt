@@ -114,9 +114,13 @@ fun Emitter.emitYieldable(
         // The linear body first: `yield` is a *lowering* and trades on the control flow
         // being labels and gotos (impl_specs/yield.md).
         val fnNameDiag: Str = fn.name
+        // The machine's method storage is the machine's fields (`this->`). These names
+        // are reserved: a local of any of them would alias the machine's own.
+        val machineReserved: List<Str> = listOf<Str>("current", "branch", "_sm_self")
         var lowered: List<AstXmlNode> =
             linLowerForEmission(
-                xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag)
+                xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag),
+                *machineReserved
             )
         // The lowering's trace for a body that becomes a machine: the three stages every
         // other body traces (`--diagnostics lowering`), since the rewrite below reads exactly
@@ -142,9 +146,6 @@ fun Emitter.emitYieldable(
             val headInferDiag: Str = cgDiagStmts(lowered)
             diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
         }
-        // The machine's method storage is the machine's fields (`this->`). These names
-        // are reserved: a local of any of them would alias the machine's own.
-        var machineReserved: List<Str> = listOf<Str>("current", "branch", "_sm_self")
         // The machine class's name is the factory body's cache key.
         val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, machineReserved, `machine:@className`)
         if (diagOn("lowering")) {

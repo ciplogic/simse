@@ -319,8 +319,11 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
         return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode())
     }
     val fnNameDiag: Str = fn.name
+    val reserved: List<Str> = listOf<Str>(
+        "branch", "status", "parent", "refcount", "loop", "result"
+    )
     var lowered: List<AstXmlNode> =
-        linLowerForEmission(xmlChildren(body, AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag))
+        linLowerForEmission(xmlChildren(body, AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag), *reserved)
     // The lowering's trace for a body that becomes a task: the three stages every other body
     // traces (`--diagnostics lowering`), since the rewrite below reads exactly these.
     if (diagOn("lowering")) {
@@ -342,9 +345,6 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
         val headInferDiag: Str = cgDiagStmts(lowered)
         diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
     }
-    val reserved: List<Str> = listOf<Str>(
-        "branch", "status", "parent", "refcount", "loop", "result"
-    )
     // The task body's cache key: the declaration's own name and position (a task has no emitted
     // symbol yet - the lowering below builds it).
     val taskKey: Str = "task:" + fn.packageName + "." + fn.name + ":" + xmlLine(decl).toString() + ":"

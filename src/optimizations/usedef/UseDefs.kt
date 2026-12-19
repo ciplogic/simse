@@ -161,7 +161,7 @@ data class LinUseDefs(
     // a local does not).
     fun rename(renamed: *Dictionary<Str, Str>): Unit {
         var renamer: SimRenamer = SimRenamer(
-            listOf<SimRenameScope>(SimRenameScope(*renamed)), Dictionary<Str, Bool>()
+            listOf<SimRenameScope>(SimRenameScope(*renamed, Dictionary<Str, Bool>())), Dictionary<Str, Bool>(), false
         )
         var i: Int = 0
         while (i < this.stmts.size()) {

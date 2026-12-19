@@ -376,8 +376,16 @@ data class LinSimplifier(
 // declaration of a name is renamed with the uses that resolve to it, so a name never changes what it
 // means (impl_specs/linear-il.md). A rename carries the reserved `_sm_` prefix, so it is never
 // mistaken for a source name. `reserved` is what the emitter already declared in that scope.
+//
+// One list of the body, on the renamer's stack: `renamed` is filled as the list is walked, since
+// a declaration answers only from where it stands (`SimRenamer.inList`), and `declared` holds
+// every name the list declares, known from its start: a list nested in it gives way to a
+// declaration that stands after the nested one, as it did when the whole list was named first.
 
-data class SimRenameScope(var renamed: Dictionary<Str, Str>)
+data class SimRenameScope(
+    var renamed: Dictionary<Str, Str>,
+    var declared: Dictionary<Str, Bool>
+)
 
 // The same attributes with `Name` replaced (added when absent).
 fun simNameAttrs(like: *AstXmlNode, name: *Str): List<AstNodeAttribute> {

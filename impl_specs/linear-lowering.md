@@ -268,13 +268,32 @@ and on the 1BRC it measured at nothing (`benchmarks/onebrc/benchmark.md`: 1323 m
 program emitted by the compiler before this pass).
 
 One scope is also what makes a name unique **in the body**, and the language lets two scopes
-reuse a name (shadowing). `renameShadowed` resolves that before anything moves: the first
+reuse a name (shadowing). `linRenameShadowed` resolves that before anything moves: the first
 declaration of a name keeps it, every later one is renamed, and the uses that resolve to the
 renamed declaration move with it. A generated name is `_sm_<name>_<n>` - the reserved `_sm_`
 prefix, and the counter *after an underscore* so a rename can never collide with a
 compiler-generated name (`base2` renamed to `_sm_base2` would be the extractor's own place
-slot - a real bug, and why the underscore is not decoration). `finishForEmission` takes the
-names already declared in the body's own C++ scope - its parameters, `self` - as `reserved`.
+slot - a real bug, and why the underscore is not decoration). It runs at the **front of the
+lowering** (`linLowerForEmission` takes the names already declared in the body's own C++
+scope - its parameters, `self` - as `reserved`) and once more as the finishing's first
+stage, for the declarations the lowering and the type pass make after that front. The front
+is what the lowering's rounds need: they read a body by name (a constant a local holds is
+folded into every use of its name), so two declarations of one name have to be apart before
+them.
+
+A declaration answers **from where it stands** (`SimRenamer.inList` walks a list in order):
+its own initializer is rewritten before it answers (`val x = x + 1` names what `x` meant
+before), and a use that stands before it is not its - it is what the scopes up to there bind,
+a parameter, an outer block's local, a file-level val, a function. Such a use is what makes
+the later declaration give way: a name used where no declaration of it is in scope counts as
+used from there on (`seesFree`). That is the language's rule (`specs/declarations.md`,
+"Hoisting": a local is visible only from its declaration onward), and it matters because the
+hoisting below declares every local at the top of the function: until the rename kept the
+two apart, `val count = count + 1` after a parameter `count` read the new local, and a
+file-level `val` was rejected where a local of its name was declared later
+(`stress/local-scope` pins the shapes). Which of two declarations carries the suffix is the
+file's order, as it was when a list was named before it was walked: a list nested in another
+gives way to a declaration of the enclosing list that stands after it (`SimRenameScope.declared`).
 
 A **lambda is a body of its own for this pass too**: the enclosing body does not name the
 declarations inside a lambda body, it only follows the captures through it (a name the lambda
@@ -313,7 +332,8 @@ while (canChange) {
 ```
 
 `linLowerForEmission` (`src/linear/Linear.kt`) is that loop, and it is what the
-emitter calls per body. Every stage returns the body *and* whether it changed
+emitter calls per body - after the rename above has given the body one name per
+declaration. Every stage returns the body *and* whether it changed
 anything (`LinLowered`), which is what the loop tests: a stage that made no change
 has to say so, or the round would never end.
 
@@ -337,7 +357,8 @@ the folding cannot spell `auto x;`, so the pipeline has a second half, and
 `sema::inferTypes` sits between them:
 
 ```
-lowered = lowerForEmission(body)       # rewrite rounds, folding as it goes
+lowered = lowerForEmission(body)       # one name per declaration, then the rewrite
+                                       # rounds, folding as it goes
 typed   = inferTypes(lowered, facts, body)
 ready   = finishForEmission(typed)     # hoist the slots, fold what that frees
 ```

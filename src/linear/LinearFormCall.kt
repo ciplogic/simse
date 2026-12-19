@@ -1178,7 +1178,8 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         && semReturnsNothing(xmlChildPtr(callable, AstNodeKind.ReturnType))
     // The lambda's name for a lowering report: its closure class, and the body it sits in.
     val ownerText: Str = this.fn.symbol
-    var lowered: List<AstXmlNode> = ilLambdaLower(bodyList, unitResult, `the lambda @symbol in @ownerText`)
+    var lowered: List<AstXmlNode> =
+        ilLambdaLower(bodyList, unitResult, `the lambda @symbol in @ownerText`, *paramNames)
     val lambdaSemantics: SemBody = SemBody(
         xmlEmptyNode(), this.fn.typeParams, ilNamedTypeNode(symbol), xmlEmptyNode(),
         paramNames, paramTypes, info.captureTypes

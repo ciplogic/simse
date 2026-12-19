@@ -362,9 +362,18 @@ fun linIsSlotName(name: Str): Bool {
 // until none has work left, then the block folding runs and the loop starts over. Folding
 // is what lets the next round see a flatter body. `where` is the body's name in its file,
 // for the report of a body that does not settle (`linUnsettled`).
-fun linLowerForEmission(body: *List<AstXmlNode>, where: *Str): List<AstXmlNode> {
+//
+// One name per declaration comes first (`linRenameShadowed`): the rounds below read a body
+// by name - a constant a local holds is folded into every use of its name - and a local that
+// shares its name with what it shadows, or that the body names before it meaning something
+// else, is folded with that. `reserved` is what the emitter declares in the body's scope (its
+// parameters, `self`), the same list the finishing's rename takes for the declarations the
+// lowering and the type pass make after this front.
+fun linLowerForEmission(body: *List<AstXmlNode>, where: *Str, reserved: *List<Str>): List<AstXmlNode> {
     diagStageStart()
-    val lowered: List<AstXmlNode> = linLowerForEmissionInner(body, where)
+    val lowered: List<AstXmlNode> = linLowerForEmissionInner(
+        linRenameShadowed(body, reserved), where
+    )
     diagStageEnd(CompileStage.Lower)
     return lowered
 }

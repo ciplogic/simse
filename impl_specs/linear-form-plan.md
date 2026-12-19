@@ -27,9 +27,9 @@ against the code; both are settled below ("What reading the code corrected", the
 
 | | |
 | --- | --- |
-| corpus | 204 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
+| corpus | 205 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,988 bodies, 130,998 ops, 31 op kinds - 1,800 of them `SpanOf` (the `--showLinearRepresentation` dump, December 2026, after step 9's first commit; 1,984 bodies, 130,780 ops and 30 kinds after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.97 MB, 121,724 lines (December 2026, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
+| the compiler's own C++ | **0** `auto`; 3.98 MB, 121,783 lines (December 2026, after a local became visible only from its declaration onward; 121,724 lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
@@ -1500,7 +1500,7 @@ fallback - a cost, pinned by no bench, and the reason the borrow is repaired bef
 dropped. *Both met:* the corpus says nothing here, so the emitted C++ was read instead - and
 the borrow is what landed, the copy only where no field holds the value yet.
 
-### 12. The refusals that are the C++ compiler's (S in the plan; seven commits)
+### 12. The refusals that are the C++ compiler's (S in the plan; eight commits)
 
 Two wrong programs are refused by the wrong compiler, and one entry on record is no longer
 true.
@@ -1761,6 +1761,46 @@ surface's is what this step closes: on evidence it joins the surface, otherwise 
 reported. For the indirect call the risk is the mirror image: the coloring is by name and
 colors conservatively, so a report keyed on it may fire where no suspension is reachable;
 the count is what says how many, and a report-only topic comes before an error if it is many.
+
+**A local that shadows what the body names before it** (found 2026-12-19, on `main`'s
+compiler, while reading how a local's name is bound). `specs/declarations.md` ("Hoisting"):
+*a local is visible only from its declaration onward*. The emitted C++ declares every local
+at the top of its function, so the compiler has to keep two declarations of one name apart
+before anything reads the body by name - and it did it too late and by the wrong rule:
+`SimRenamer.inList` named a whole statement list before walking it, so a use that stood
+before a shadowing local was renamed along with it. Three right programs answered wrong, each
+read from its source: `fun shadow(count: Int): Int { val count: Int = count + 1; return count }`
+at `shadow(10)` printed `1`, the uninitialized local plus one (11); a block's `val total = 40`
+after an outer `total` of 30 printed `2 40 30` for `30 40 30`, the outer constant folded
+under the wrong name; a file-level `val N: Str` read before a local `N: Int` was *rejected*
+(eight reports, `Int has no method 'toString'` among them), and so was a function passed by
+name - `twice(inc, 4)` with a local `inc` declared later: *the argument is an Int and the
+parameter wants a (Int) -> Int*. The lowering's rounds fold by name as well, so the rename had
+to stand before them.
+
+*Landed (2026-12-19), step 12's eighth commit.* The renamer walks a list in order: a
+declaration answers from where it stands, its own initializer is rewritten first, and a name
+used where no declaration of it is in scope counts as used from there on - which is what
+makes the later declaration give way. The rename runs at the front of `linLowerForEmission`
+(it takes the reserved names now; the seven places a body enters the pipeline pass them) and
+once more at the head of the finishing. Which of two declarations carries the suffix is the
+file's order, as before (`SimRenameScope.declared`). *Pinned:* `stress/local-scope` - nine
+lines from the source: the file-level val, the local after it, the function by name, the
+parameter in its own initializer, the block's local and the outer one after the block; eight
+errors on the compiler before. *One slip, caught by the next build:* the first version wrote a
+scope's mapping into the value it had appended to the renamer's stack - a copy, since an
+aggregate in a list is one - so a declaration was renamed and its uses were not, and the new
+compiler could not compile its own `CgCall.kt` (35 reports); the scope is written where it
+sits in the stack. *Emission:* the 133 other corpus cases that emit are byte-identical with
+the walk off and with it on, and the 71 reports are the same; the compiler's own sources
+move in 19 hunks, all in three functions, where the numbers of renamed locals swap between
+sibling scopes (`_sm_attrs_7` for `_sm_attrs_8`). *A use before its declaration of a local
+that nothing else answers for* - a program the language refuses - is no longer bound to the
+hoisted slot in silence: the name is left as written and `cl.exe` reports it
+(`C2065`); the compiler's own report for it is owed - the ninth commit. *Numbers:* the corpus
+**205**; the bootstrap 121,783 lines (3.98 MB). *Verified:* `./build.bat --release`; `bun
+tools/stress.js` - **205/205** with the emission goldens, **205/205** with `--for-walk
+--verify-il`.
 
 ### 13. The finishing's loop (S-M; compile time only)
 
