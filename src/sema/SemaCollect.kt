@@ -732,6 +732,10 @@ fun Analyzer.pushScope(): Unit {
 }
 
 fun Analyzer.popScope(): Unit {
+    // A block ended: a local declared in it is not in scope after it (`SemaLocals.kt`).
+    if (this.bodyDepth > 0) {
+        this.localsLeaveScope()
+    }
     this.scopes.removeAt(this.scopes.size() - 1)
     this.oracleNamesStale = true
 }
@@ -757,6 +761,8 @@ fun Analyzer.declareValue(name: *Str, isMutable: Bool, checkAssign: Bool, type: 
     }
     this.scopes[this.scopes.size() - 1].insert(name, ValueBinding(isMutable, checkAssign, type))
     this.oracleNamesStale = true
+    // The walk reached this declaration: the name is the scopes' to answer from here on.
+    this.localDeclared(name)
 }
 
 fun Analyzer.lookupValue(name: *Str): Opt<ValueBinding> {

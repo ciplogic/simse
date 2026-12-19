@@ -161,10 +161,12 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   its name was declared later (`stress/local-scope` pins the shapes: eight errors before,
   the expected nine lines now). The rename answers from where a declaration stands, and it
   runs at the front of the lowering, before the rounds that fold by name
-  (`impl_specs/linear-lowering.md`). A local read before its declaration - a program the
-  language refuses - is no longer bound to the hoisted slot silently: the emitted name
-  is left as written, and in the shapes probed `cl.exe` reports it; the compiler's own
-  report for it is owed.
+  (`impl_specs/linear-lowering.md`). A local read before its declaration, or after its
+  block, is the checker's report now (`src/sema/SemaLocals.kt`;
+  `stress/diagnostic-use-before-declaration`, `stress/diagnostic-use-after-block`):
+  *'b' is used before its declaration: a local is visible only from its declaration
+  onward*. A name the module answers for - a function, a file-level val, a type - is what
+  the use says then, and is not reported; a name nothing declares anywhere is still C++'s.
 - The oracle asks a binary expression's operands once (2026-12-19). Its rule for `a + b`
   inferred the left operand's type three times and the right one's again per operator
   candidate, so one concatenation took time exponential in its pieces - 246 ms at six,
@@ -440,8 +442,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (`task-chain`: one loop, walked, three machines kept): over the corpus's 131 cases that
   emit the tree-level walk made the emission 1,976
   lines shorter than with the walk off, this one makes it 189 longer. Owed next.
-- The single amalgamated translation unit is 3.98 MB of C++ (121,783 lines, measured
-  December 2026 after a local became visible only from its declaration onward; 121,724
+- The single amalgamated translation unit is 3.99 MB of C++ (122,111 lines, measured
+  December 2026 after the checker reports a local used before its declaration; 121,783
+  lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724
   lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines
   after the oracle infers a binary expression's operands once; 121,754
   lines after the switch - the tree-level walk's 1,098 lines gone; 4.21 MB and 122,852 lines after step 9's second commit, second half - 1,595 of them the walk's

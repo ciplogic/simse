@@ -345,7 +345,16 @@ data class Analyzer(
 // The checker's scopes flattened into the oracle's frame, kept between questions: rebuilt
 // only after a scope moved or a binding was declared (`oracleType`).
     var oracleNames: Dictionary<Str, AstXmlNode>,
-    var oracleNamesStale: Bool
+    var oracleNamesStale: Bool,
+
+// Where a local is visible (`SemaLocals.kt`): every local the body being walked declares
+// (`bodyLocals`, collected when the walk begins), those of them the walk has not reached
+// (`laterLocals`, a count), and those whose block has ended (`deadLocals`). `bodyDepth` is
+// the body walks in progress; a lambda's inside a function's shares the function's tables.
+    var bodyLocals: Dictionary<Str, Bool>,
+    var laterLocals: Dictionary<Str, Int>,
+    var deadLocals: Dictionary<Str, Bool>,
+    var bodyDepth: Int
 ) {
 }
 
@@ -370,7 +379,11 @@ fun newAnalyzer(inputs: *List<SemaInput>): Analyzer {
         xmlEmptyNode(),
         semNewFacts(),
         Dictionary<Str, AstXmlNode>(),
-        true
+        true,
+        Dictionary<Str, Bool>(),
+        Dictionary<Str, Int>(),
+        Dictionary<Str, Bool>(),
+        0
     )
 }
 

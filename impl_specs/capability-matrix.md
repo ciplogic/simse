@@ -7851,3 +7851,31 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   it, `C2065`), but the compiler's own report is the next commit. Verified:
   `bun tools/stress.js` - **205/205** with the emission goldens, **205/205** with
   `--for-walk --verify-il`; the bootstrap 121,783 lines.
+
+- **A local used before its declaration, or after its block, is reported** (2026-12-19;
+  the linear-form plan's step 12, its ninth commit). The spec's rule - a local is visible
+  only from its declaration onward (`specs/declarations.md`, "Hoisting") - had no
+  report: the compiler accepted a local read before its `val` and bound it to the slot
+  the emitted C++ declares at the top of the function (until the eighth commit, which
+  left the name as written for `cl.exe` to refuse, `C2065`), and accepted a local read
+  after its block, running it on the stale value. The checker's walk keeps scopes and
+  walks a body in order, so the rule lives there now (`src/sema/SemaLocals.kt`): when a
+  body's walk begins, every local it declares at any depth is counted as one not reached
+  yet; a declaration the walk meets is the scopes' from there on; a scope that pops leaves
+  its locals out of scope; and a name used where no scope binds it is reported when the
+  body declares it elsewhere - *'b' is used before its declaration: a local is visible
+  only from its declaration onward*, *'z' is not in scope here: the block that declares
+  it has ended* - unless the module answers for the name (a function, a file-level val, a
+  type), which is what the use says then. *Pinned:*
+  `stress/diagnostic-use-before-declaration` (an initializer, a plain read, a read inside
+  an `if`, an assignment) and `stress/diagnostic-use-after-block` (an `if`'s local and a
+  loop's variable); the compiler before accepted both. *One noise, caught by the
+  emission comparison:* the three destructuring cases the checker already refuses gained
+  a second report on their next line - a refused bind declares no binders, so the binders
+  stayed "later locals"; they are marked reached when the walk meets the declaration,
+  refused or not. *Emission byte-identical:* the 134 corpus cases that emit, with the walk
+  off and with it on, and the compiler's own sources both ways; the self-transpile at
+  parity (minimum 3,766 ms against 3,807 ms in nine alternating pairs). *Left as it was:*
+  a name that no local of the body shares anywhere is still C++'s to refuse. Verified:
+  `bun tools/stress.js` - **207/207** with the emission goldens, **207/207** with
+  `--for-walk --verify-il`; the bootstrap 122,111 lines.

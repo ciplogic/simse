@@ -430,6 +430,8 @@ fun Analyzer.analyzeFunction(decl: *AstXmlNode): Unit {
     this.loopDepth = 0
     val bodyContainer: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.Body)
     val body: List<AstXmlNode> = xmlChildren(bodyContainer, AstNodeKind.Stmt)
+    // Where a local is visible is decided on this walk (`SemaLocals.kt`).
+    this.beginBody(bodyContainer)
     for (*stmtNode in body) {
         this.analyzeStmt(stmtNode)
     }
@@ -438,6 +440,7 @@ fun Analyzer.analyzeFunction(decl: *AstXmlNode): Unit {
 
     this.popScope()
     this.popTypeScope()
+    this.endBody()
     this.currentConstraints = Dictionary<Str, List<Str>>()
 }
 
@@ -785,6 +788,10 @@ fun Analyzer.analyzeDestructuring(stmt: *AstXmlNode, init: *AstXmlNode, destruct
     if (!xmlIsEmpty(init)) {
         this.analyzeExpr(init)
     }
+    // The binders answer from here on, as any declaration's would; a bind the checker then
+    // refuses declares nothing, and a use of a binder after that refusal is its consequence,
+    // not a second report (`SemaLocals.kt`).
+    this.destructureBindersReached(destructures)
     var binders: List<Str> = destructures.split(",")
     val isVar: Bool = xmlAttr(stmt, AstNodeAttributeKind.IsVar) == "true"
     val type: AstXmlNode = this.destructureInitType(init)
@@ -839,6 +846,15 @@ fun Analyzer.analyzeDestructuring(stmt: *AstXmlNode, init: *AstXmlNode, destruct
             this.declareValue(binder, isVar, true, fieldType)
         }
         i++
+    }
+}
+
+// Every binder of a destructuring pattern, for `localDeclared`: called when the walk meets the
+// declaration, whatever it then decides.
+fun Analyzer.destructureBindersReached(destructures: *Str): Unit {
+    var binders: List<Str> = destructures.split(",")
+    for (*binder in binders) {
+        this.localDeclared(binder)
     }
 }
 
@@ -1029,8 +1045,14 @@ fun Analyzer.analyzeCall(expr: *AstXmlNode, boxed: Bool): Unit {
 fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
     val kind: AstNodeCategory = xmlKind(expr)
     when (kind) {
-        AstNodeCategory.ExprIntLit, AstNodeCategory.ExprFloatLit, AstNodeCategory.ExprStrLit, AstNodeCategory.ExprCharLit,
-        AstNodeCategory.ExprBoolLit, AstNodeCategory.ExprNullLit, AstNodeCategory.ExprName -> {
+        AstNodeCategory.ExprIntLit, AstNodeCategory.ExprFloatLit, AstNodeCategory.ExprStrLit,
+        AstNodeCategory.ExprCharLit, AstNodeCategory.ExprBoolLit, AstNodeCategory.ExprNullLit -> {
+            return
+        }
+
+        AstNodeCategory.ExprName -> {
+            // A local used before its declaration, or after its block (`SemaLocals.kt`).
+            this.checkLocalInScope(expr)
             return
         }
 
@@ -1124,6 +1146,9 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
                     "a lambda cannot reach `this` yet: a lambda captures by value, and reference captures are deferred"
                 )
             }
+            // A lambda inside a function shares its body's tables; one outside any function
+            // is a body of its own (`SemaLocals.kt`).
+            this.beginBody(xmlChildPtr(expr, AstNodeKind.Body))
             this.pushScope()
             val names: List<Str> = xmlLambdaParams(expr)
             val paramTypes: List<AstXmlNode> = xmlChildren(expr, AstNodeKind.ParamType)
@@ -1154,6 +1179,7 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
             this.promoteForLoops(lambdaBody, *body)
             this.loopDepth = savedLoopDepth
             this.popScope()
+            this.endBody()
             return
         }
     }
