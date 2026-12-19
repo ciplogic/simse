@@ -544,10 +544,27 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   3,859 ms against 3,963 with the walk off, 4,030 against 4,086 with it on, in nine
   alternating pairs each). Verified: `bun tools/stress.js` - **210/210** with the emission
   goldens, **210/210** with `--for-walk --verify-il`.
-- The single amalgamated translation unit is 4.06 MB of C++ (124278 lines, measured
-  December 2026 after the second collection's seed is a name the first collection had;
-  4.06 MB, 124,286 lines
-  after a reached prelude body is planned; 4.03 MB, 123,407 lines after the
+- A generator's and a task's bodies are planned (step 9's twelfth commit;
+  `impl_specs/for-walk.md`, "A generator's and a task's bodies in the plan"). The plan
+  refused the flattened bodies, so their loops were walked but their wraps counted outside
+  it, and the state class kept the machine's field with the machine's class in the file. A
+  generator's machine is the prototype pass's as before - in the plan it runs dry, for the
+  walk and the calls - a prelude generator is not planned, and the state object's field a
+  walked loop leaves dead is left out of the class. With the walk off the emission is
+  byte-identical; with it on six files are smaller and none larger - `task-spawn-copy` and
+  `for-walk-index` lose the whole of `Span_iterValues_yieldable` - and over the 138 cases
+  the walk stands 477 lines further under the walk off. `stress/for-walk-plan` pins it, its
+  golden the emission with no machine in it; one golden moved, `for-walk-suspend` 's. 17 of
+  the 211 cases keep a prelude machine now, none for a wrap outside the plan. The
+  self-transpile is at parity (minimum 3,967 ms against 4,019 with the walk off, 8,153
+  against 8,146 with it on, a series the machine ran at about half its speed, both of a pair
+  alike, in nine alternating pairs each). Verified: `bun tools/stress.js` - **211/211** with
+  the emission goldens, **211/211** with `--for-walk --verify-il`.
+- The single amalgamated translation unit is 4.06 MB of C++ (124,402 lines, measured
+  December 2026 after a generator's and a task's bodies are planned; 4.06 MB, 124,278 lines
+  after the second collection's seed is a name the first collection had; 4.06 MB, 124,286
+  lines after the verifier reads a state object's fields; 4.03 MB, 123,428 lines after a
+  reached prelude body is planned; 4.03 MB, 123,407 lines after the
   suspension's two synthesized callees are placed; 4.03 MB,
   123,309 lines after the walked loop's element is placed by what stands there; 4.03 MB,
   123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines

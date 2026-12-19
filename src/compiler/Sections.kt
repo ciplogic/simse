@@ -27,7 +27,11 @@ data class CapturedWrite(
 // `current` is an index into `sections`: a new section is always appended, so it never moves.
 // The capture is the emitter's planning stage (`planProgramBodies`, codegen/CgReach.kt):
 // while `capturing`, no write reaches a section. What the positional writers would add to
-// the current section fills `capture`, and a named writer's write joins `captured`.
+// the current section fills `capture`, and a named writer's write joins `captured`. While
+// `dry` no write is kept at all: the planning stage runs a definition whose text is another
+// pass's to write - a machine's class and its methods, which the prototype pass writes where
+// the class is - and wants of it only what the run finds out, the for-walk's rewrites and
+// the calls (`Emitter.emitMachine`).
 data class Sections(
     var sections: List<NamedSection>,
 
@@ -35,7 +39,8 @@ data class Sections(
 
     var capturing: Bool,
     var capture: Str,
-    var captured: List<CapturedWrite>
+    var captured: List<CapturedWrite>,
+    var dry: Bool
 ) {
     fun indexOf(name: *Str): Int {
         var i: Int = 0
@@ -84,6 +89,9 @@ data class Sections(
     }
 
     fun appendText(text: Str): Unit {
+        if (this.dry) {
+            return
+        }
         if (this.capturing) {
             this.capture.appendStr(text)
             return
@@ -93,6 +101,9 @@ data class Sections(
     }
 
     fun appendLine(indent: Str, text: Str): Unit {
+        if (this.dry) {
+            return
+        }
         if (this.capturing) {
             this.capture.appendStr(indent)
             this.capture.appendStr(text)
@@ -110,6 +121,9 @@ data class Sections(
     // Under a capture the write is kept with its section's name (`add` is a generator's, and
     // the generators run after the capture: it writes as it stands).
     fun appendTo(name: *Str, text: Str): Unit {
+        if (this.dry) {
+            return
+        }
         if (this.capturing) {
             this.captured.append(CapturedWrite(*name, text))
             return
@@ -190,7 +204,7 @@ fun sourceGenNewSections(): Sections {
     list.append(NamedSection("closures", Str(), Dictionary<Str, Str>()))
     list.append(NamedSection("init", Str(), Dictionary<Str, Str>()))
     list.append(NamedSection("bodies", Str(), Dictionary<Str, Str>()))
-    return Sections(list, 0, false, Str(), List<CapturedWrite>())
+    return Sections(list, 0, false, Str(), List<CapturedWrite>(), false)
 }
 
 // One per compilation, held as a static so the emitter and every generator take it the same

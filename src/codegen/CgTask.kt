@@ -221,9 +221,14 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     if (prototypeOnly) {
         // The struct's fields hold machines by value, so it is written after the functions
         // that make them (`structWaits`) - which may be later in the pass.
+        // A `for` the for-walk rewrote kept its machine in a field of the state object, and
+        // builds none now: the field is left out, and waits for nothing.
+        // (`Emitter.cgWalkedFieldDead`, CgReach.kt.)
         var waits: Bool = false
         for (*field in task.fields) {
-            if (this.holdsUnwrittenMachine(field.typeNode)) {
+            if (!this.cgWalkedFieldDead(className, field.member)
+                && this.holdsUnwrittenMachine(field.typeNode)
+            ) {
                 waits = true
             }
         }
@@ -233,6 +238,9 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
         this.sourceComment(decl)
         this.line(0, `struct @className : simse_tasks::Task {`)
         for (*field in task.fields) {
+            if (this.cgWalkedFieldDead(className, field.member)) {
+                continue
+            }
             val typeText: Str = this.type(field.typeNode)
             val fieldMemberText: Str = field.member
             this.line(1, `@typeText @fieldMemberText{};`)

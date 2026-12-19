@@ -1095,3 +1095,102 @@ against 3,992; with it on, 4,030 against 4,086 and 4,087 against 4,141.
 
 **Owed next:** a generator's and a task's bodies in the plan, the piece this was the second
 of its three things.
+
+## A generator's and a task's bodies in the plan (2026-12-19)
+
+**What was wrong.** The plan took a program's ordinary definitions and its reached prelude
+bodies, and not the flattened: `planTakesDefinitionPath` refused a suspending function and a
+yielding one. Their loops were walked in the bodies pass all the same, but their wraps
+counted outside the plan, so the machine's name stayed reached and its class was written -
+and the state object kept, typed by that class, the field the template's machine went into.
+`for-walk-index` and `task-spawn-copy` each kept a whole `Span_iterValues_yieldable` for
+that reason alone, after every loop in them was walked.
+
+**The experiment first** - the two refusals deleted and nothing else, on `3031bec`: the five
+cases shrank by 51 to 103 lines, and with the walk forced over the corpus 26 of 210 did not
+compile. Three things stood in the way.
+
+**1. A generator's machine is not the plan's to write.** `emitYieldable` writes a machine
+once, on whichever call first meets it, under `emittedYieldables`. The plan's call came
+first, with the bodies pass's flag: the class went into the capture and was replayed in the
+bodies section, after every function before it - `collections` ' `main` declared a local of
+a class written 1,300 lines later - and `for-template` 's golden moved. *The rule* is the
+task path's, where the struct is the prototype pass's, computed again there. In the plan
+(`Sections.dry`) the machine writes nothing - its class, its methods, its closures' classes
+- and marks nothing: `emittedYieldables` stays unset and the dry closures are not marked, so
+the prototype pass writes the class where it did and the bodies pass replays the factory
+alone. What the plan wanted of the machine is found before the spelling: `emitBodyAt`
+returns after the for-walk and the IL counter. A task was right already, `emitTask` writing
+its struct on the prototype pass only.
+
+**2. The seed** is the previous section's, and was not the whole of it. With a name seeded
+only when the first collection had it, `task-chain` still gained its 21 lines: the caller of
+`size` and `simse_lenOf` was `Span_iterValues_yieldable::advance`, the prelude generator
+`iterValues` 's own machine - planned, because the first collection reached the wrap, and
+its calls seeded, because the first collection had them by the machine's route. Every loop
+in `task-chain` walked, the wrap was gone and the machine never written, but its callees'
+bodies were. *A prelude generator is not planned:* its body is a machine, written where the
+program reaches it, and a machine no form builds would reach its callees from a body that is
+not in the file. The program's own generators are always emitted, so theirs count.
+
+**3. The state class declared the machine's field.** A task's struct and a generator's class
+hold the template's machine in a field, typed by the machine's class, and the walk left the
+field unused - `Span_iterValues_yieldable<Int> _sm_f3{};` in eight of `for-walk-suspend`'s
+tasks, a class gone from the file. *The rule:* the rewrite records the field it leaves dead
+(`ilForWalkDeadFields`, keyed by the class and the field, the class being the IL symbol's
+head), and the prototype pass, which stands after the plan, leaves it out of the class it
+writes - a task's struct, a machine's class - and out of what waits for a machine. The class
+is registered whole still: the methods' extraction reads the store the rewrite then takes
+out.
+
+**Read on the corpus** - main's compiler at `d65613b` against this one, the corpus 211 cases
+with the new one. *With the walk off, byte-identical everywhere*: the 138 cases that emit,
+each with its own arguments, the reports of the 73 that do not, and the compiler's own
+sources. *With it on, six files are smaller and none larger*, every change a deletion - 477
+lines:
+
+| Case | Lines | What went |
+| --- | --- | --- |
+| `task-spawn-copy` | 1,859 to 1,755 | the whole machine, 104 lines, and its field |
+| `for-walk-index` | 2,283 to 2,183 | the whole machine, 100 |
+| `for-walk-plan`, new | 2,163 to 2,064 | two machines, 99: `Range`'s and `Span`'s |
+| `for-walk-form` | 3,577 to 3,516 | 61 |
+| `for-walk-suspend` | 2,823 to 2,764 | `Range`'s machine, the `Range` type and eight fields: 59 |
+| `yield-for` | 3,115 to 3,061 | 54 |
+
+Over the 138 cases the walk stands at 228,350 lines against 231,522 with it off - 3,172
+under, where it stood 2,695 under. The compiler's own sources are identical both ways, its
+tasks and generators keeping their refused loops. `for-template`'s and `for-walk-prelude`'s
+goldens, which the experiment moved, stand still.
+
+**The case, `stress/for-walk-plan`:** a generator in the indexed form with the yield in the
+loop, a generator over a range, a task with the suspension after its loop and one with it
+inside; each expectation by hand. Its golden is the emission, with no machine in it - no
+`Span_iterValues_yieldable`, no `Range_iterValues_yieldable`, with their `advance`,
+`tryAdvance` and factories - and it fails on the compiler before at `Range`'s machine. One
+golden moved, `for-walk-suspend`'s: 59 deletions, read hunk by hunk - `Range` forward and
+whole, nothing naming it once its machine is gone; `Range_iterValues_yieldable`, the class
+with `advance`, `tryAdvance` and the prototype; the eight tasks' `_sm_f3`; the factory.
+
+**What keeps a prelude machine now** - 17 of the 211 cases. By the walk's trace, each loop
+of a file and line counted once: 332 read, 188 walked, 97 another machine's, 47 refused.
+
+| Reason | Loops | Cases |
+| --- | --- | --- |
+| The value form in a flattened body, a return in the loop - `counter: no field to keep it across the loop's yield` | 29, 27 of them in cases that emit | `yield-for` 12, `yield-span` 8, `task-machine` 4, `for-walk-form` 2, `for-walk-suspend` 1 |
+| A callee no table places - `f`, a function value; `layoutNode`, `moveNode`, `xmlMapElement`; `shr` | 16 in 10 | `escape-callable`, `generic-callable`, `trailing-lambda`, `linq`, `yieldable-receiver`; `minui-dispatch`, `minui-layout`, `minui-xml`; `gzip`, `zip` |
+| Not of the walk's shape - a stepped range, a machine's own iteration | 97 | `ranges`; beside the others in `linq`, `yieldable-receiver`, `yield-for`, `yield-span`, `task-machine`, `for-walk-form` |
+| A callee writing the walked storage | 2 | `for-template` (`append`), `for-walk-suspend` (`setFirstTask`) |
+
+No wrap stands outside the plan any more.
+
+**Measured.** The self-transpile is at parity, in nine alternating pairs each way, main's
+compiler first in a pair: with the walk off, minimum 3,967 ms against 4,019 and median 4,026
+against 4,097; with it on, minimum 8,153 ms against 8,146 and median 8,407 against 8,591.
+That series ran with the machine at about half its speed - a self-transpile of 8.5 s where
+the walk-off series took 4.1, its cause not found - both compilers of a pair alike, so the
+pair compares.
+
+**Owed next:** the value form's counter a field in a flattened body, which this unlocks - 29
+loops; the callees no table places; the span binding as `ilSpanHoist`, its stability proof a
+dataflow; then the flip, with the Linux twin.

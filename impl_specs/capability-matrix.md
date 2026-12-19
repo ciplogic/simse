@@ -8038,4 +8038,29 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   compiler's own sources; with it on no case moves. The self-transpile is at parity (minimum
   3,859 against 3,963 ms in nine alternating pairs, the walk off; 4,030 against 4,086 with it
   on). Verified: `bun tools/stress.js` - **210/210** with the emission goldens, **210/210**
-  with `--for-walk --verify-il`; the bootstrap 124278 lines.
+  with `--for-walk --verify-il`; the bootstrap 124,278 lines.
+- **A generator's and a task's bodies are planned** (2026-12-19; the linear-form plan's
+  step 9, its twelfth commit; `impl_specs/for-walk.md`, "A generator's and a task's bodies
+  in the plan"). The for-walk's plan refused the flattened bodies; their loops were walked
+  in the bodies pass all the same, but their wraps counted outside the plan, so the
+  machine's class stayed in the file with the state class still declaring its field. The
+  experiment - the two refusals deleted - shrank five cases and broke 26: a generator's
+  machine class was replayed into the bodies section after the code using it; a prelude
+  generator's machine, planned and never written, seeded `size` and `simse_lenOf` into the
+  reach; and the state class declared a machine's field typed by a class gone from the file.
+  A generator's machine is written by the prototype pass as before - in the plan it runs dry
+  (`Sections.dry`), writing and marking nothing, giving the plan its walk and its calls; a
+  prelude generator is not planned; and the rewrite records the state object's field it
+  leaves dead (`ilForWalkDeadFields`), which the prototype pass leaves out of the class.
+  *With the walk off the emission is byte-identical* - the 138 corpus cases that emit, the
+  reports of the 73 that do not, and the compiler's own sources; *with it on, six files are
+  smaller by 54 to 104 lines and none larger*: `task-spawn-copy` 1,859 to 1,755 and
+  `for-walk-index` 2,283 to 2,183, each losing the whole of `Span_iterValues_yieldable`;
+  over the 138 cases the walk stands at 228,350 lines against 231,522 with it off.
+  `stress/for-walk-plan` is new, its golden the emission with no machine in it; one golden
+  moved, `for-walk-suspend` 's, 59 deletions. 17 of the 211 cases keep a prelude machine
+  now, none for a wrap outside the plan. The self-transpile is at parity (minimum 3,967 ms
+  against 4,019 and median 4,026 against 4,097, the walk off; minimum 8,153 ms against 8,146
+  and median 8,407 against 8,591 with it on, a series the machine ran at about half its
+  speed, both of a pair alike). Verified: `bun tools/stress.js` - **211/211** with the
+  emission goldens, **211/211** with `--for-walk --verify-il`; the bootstrap 124,402 lines.

@@ -841,7 +841,34 @@ fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *Se
     left.append(step.operands[2])
     left.append(loop.source)
     ilForDropDeadDeclares(il, *left, flat)
+    if (flat) {
+        // The machine's field of the state object: nothing reads it now.
+        ilForWalkDeadFields.insert(
+            ilForWalkClassOf(il.symbol) + "|" + ilPoolText(il, loop.machineField), true
+        )
+    }
     return ""
+}
+
+// The state object's fields the rewrite leaves dead, as keys (`<class>|<field>`): in a
+// flattened body a loop's machine went into a field, and a loop walked puts nothing there.
+// The prototype pass leaves each out of the class it writes (`Emitter.cgWalkedFieldDead`),
+// so that a machine no form builds any more is not named by a struct that stays. Filled
+// under `--for-walk`, from the planning stage on (`planProgramBodies`, which starts it
+// empty); a body written again appends what it appended.
+var ilForWalkDeadFields: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+
+fun ilForWalkDeadReset(): Unit {
+    ilForWalkDeadFields = Dictionary<Str, Bool>()
+}
+
+// The class a flattened body is a method of: its symbol's head, before `::`.
+fun ilForWalkClassOf(symbol: Str): Str {
+    val at: Int = symbol.find("::")
+    if (at < 0) {
+        return symbol
+    }
+    return symbol.substr(0, at)
 }
 
 // Whether `slot` is one of `left`.

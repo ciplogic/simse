@@ -38,9 +38,15 @@
 //   runtime's functions to the emission list), and what the planned emission reached is the
 //   program's own.
 //
+// Planned too are the bodies the flattening made (`impl_specs/for-walk.md`, "A generator's and
+// a task's bodies in the plan"): a task's `run()`, factory and accessor, and a generator's
+// factory with its machine run dry for the walk and the calls. The state object's field a
+// walked loop's machine went into is left dead, and recorded (`ilForWalkDeadFields`), so the
+// prototype pass leaves it out of the class it writes.
+//
 // What stays is said in `impl_specs/for-walk.md`: a step is kept whole while one loop the
-// walk refused makes it, and the loops of what is not planned - prelude bodies, file-level
-// initializers, destructors - keep theirs.
+// walk refused makes it, and the loops of what is not planned - file-level initializers,
+// destructors - keep theirs.
 
 package codegen
 import compiler
@@ -176,6 +182,7 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
     // The wraps and steps of the declarations that are planned, by name.
     val plannedTemplates: Dictionary<Str, Int> = Dictionary<Str, Int>()
     this.ilCallsSeen = Dictionary<Str, Int>()
+    ilForWalkDeadReset()
     cgReachMachines = Dictionary<Str, Bool>()
     cgReachPrecise = Dictionary<Str, Bool>()
     this.planBodies = List<Str>()
@@ -194,6 +201,7 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
     val savedTypeParams: Dictionary<Str, Bool> = this.activeTypeParams
     val savedConstraints: Dictionary<Str, List<Str>> = this.activeConstraints
     val savedMachineIter: Bool = this.machineIter
+    val savedMachineDecl: AstXmlNode = this.machineDecl
     var planned: Int = 0
     i = 0
     while (i < this.functions.size()) {
@@ -223,6 +231,7 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
     this.activeTypeParams = savedTypeParams
     this.activeConstraints = savedConstraints
     this.machineIter = savedMachineIter
+    this.machineDecl = savedMachineDecl
     if (diagOn("codegen")) {
         val plannedText: Str = planned.toString()
         val totalText: Str = this.functions.size().toString()
@@ -234,11 +243,16 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
 // Whether `emitFunction` with `prototypeOnly == false` reaches the ordinary definition
 // path for `fn`: every early branch on the way there is a refusal here. Natives have their
 // C++ elsewhere; a `union class`'s generated member is written inline with the struct;
-// `unInit` is the type's destructor; a suspending function is the task it lowers to; a
-// yielding body is a machine factory; and a bodyless declaration has nothing to define. A
-// prelude body is planned as the bodies pass emits it: only where the program reaches it
-// (`reachesPreludeBody`), which is asked again there - a body the second collection leaves
-// unreached is not replayed.
+// `unInit` is the type's destructor; and a bodyless declaration has nothing to define. The
+// flattened are planned: a suspending function as what its body pass writes - `run()`, the
+// factory, the accessor; its struct is the prototype pass's, from `lowerTask`'s fields,
+// computed again there - and a yielding one as its factory, its machine run dry
+// (`Emitter.emitYieldable`). A prelude body is planned as the bodies pass emits it: only
+// where the program reaches it (`reachesPreludeBody`), which is asked again there - a body
+// the second collection leaves unreached is not replayed. A prelude generator alone is not
+// planned: its body is a machine, and a machine no form builds - what the walk makes of a
+// wrap's own, every loop walked - would reach its callees from a body that is not in the
+// file.
 fun Emitter.planTakesDefinitionPath(fn: *CgFn): Bool {
     if (fn.isNative || !fn.hasBody) {
         return false
@@ -253,12 +267,20 @@ fun Emitter.planTakesDefinitionPath(fn: *CgFn): Bool {
     if (!xmlIsEmpty(fn.receiver) && fn.name == "unInit") {
         return false
     }
-    if (this.asyncFns.has(fn.name)) {
-        return false
-    }
     val returnNode: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.ReturnType)
     val yielding: Bool = !xmlIsEmpty(returnNode) && xmlKind(returnNode) == AstNodeCategory.TypeYield
-    return !yielding
+    // Planned dry, a prelude generator's machine counts its calls for the plan (`size`,
+    // `simse_lenOf` in `task-chain`) though the walk leaves no form building it: the wrap is
+    // gone, the machine is never written, and its callees' bodies would be.
+    return !yielding || !fn.prelude
+}
+
+// Whether the for-walk left the field `field` of the class `className` dead: a loop of the
+// class's body was rewritten, and the machine it kept in that field is built no more. Read
+// where the class is written, on the prototype pass - a task's struct, a machine's class -
+// which stands after the plan. False with the walk off, the record being empty then.
+fun Emitter.cgWalkedFieldDead(className: *Str, field: Str): Bool {
+    return ilForWalkDeadFields.has(*className + "|" + field)
 }
 
 // The wraps and steps in `decl`, by name, into `counts`: the two the reach walk counts

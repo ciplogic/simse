@@ -109,7 +109,12 @@ fun Emitter.emitYieldable(
     }
 
     // A machine is emitted once: the prototype pass writes the class and the factory's
-    // declaration, the definition pass only fills the factory in.
+    // declaration, the definition pass only fills the factory in. The planning stage
+    // (`planProgramBodies`, CgReach.kt; `countingIlCalls` is on while it writes a definition)
+    // writes neither - its capture is the factory's, performed by the bodies pass. It runs the
+    // machine dry, nothing written and the mark left unset, for what the run finds out: the
+    // for-walk's rewrites in the methods, the fields they leave dead, and the calls.
+    val planning: Bool = this.countingIlCalls
     if (!this.emittedYieldables.has(className)) {
         // The linear body first: `yield` is a *lowering* and trades on the control flow
         // being labels and gotos (impl_specs/yield.md).
@@ -160,19 +165,27 @@ fun Emitter.emitYieldable(
             this.fail(decl, machine.error)
             return
         }
-        // The machine's fields hold machines by value, so its struct is written after the
-        // functions that make them (`structWaits`) - which may be later in the pass.
-        var waits: Bool = false
-        for (*field in machine.fields) {
-            if (this.holdsUnwrittenMachine(field.typeNode)) {
-                waits = true
+        if (!planning) {
+            // The machine's fields hold machines by value, so its struct is written after the
+            // functions that make them (`structWaits`) - which may be later in the pass. A
+            // field the walk left dead is left out of the class (`emitMachine`), and waits
+            // for nothing.
+            var waits: Bool = false
+            for (*field in machine.fields) {
+                if (!this.cgWalkedFieldDead(className, *field.name)
+                    && this.holdsUnwrittenMachine(field.typeNode)
+                ) {
+                    waits = true
+                }
             }
+            if (this.structWaits(className, waits)) {
+                return
+            }
+            this.emittedYieldables.insert(className, true)
         }
-        if (this.structWaits(className, waits)) {
-            return
-        }
-        this.emittedYieldables.insert(className, true)
+        this.sections.dry = planning
         this.emitMachine(fn, decl, className, elementType, machine, facts, inferred)
+        this.sections.dry = false
         if (this.failed) {
             return
         }
@@ -333,7 +346,10 @@ fun Emitter.emitMachine(
             return
         }
         this.sections.appendText(structText.text)
-        this.emittedClosures.insert(held.symbol, true)
+        if (!this.sections.dry) {
+            // Dry, the planning stage wrote none of them: the prototype pass will.
+            this.emittedClosures.insert(held.symbol, true)
+        }
     }
     val tmpl: Str = this.templateClause(tmplParams)
     // The class carries the values that cross a yield and nothing else: the method that
@@ -344,6 +360,12 @@ fun Emitter.emitMachine(
     }
     this.line(0, `struct @className {`)
     for (*field in machine.fields) {
+        if (this.cgWalkedFieldDead(className, *field.name)) {
+            // A `for` the walk rewrote kept its machine in this field, and builds none now.
+            // Registered still (`registerMachineType`): the methods' extraction reads the
+            // store the rewrite then takes out.
+            continue
+        }
         if (xmlIsEmpty(field.typeNode)) {
             val fieldNameText: Str = field.name
             this.fail(decl, `yield: the field '@fieldNameText' has no type`)
@@ -625,6 +647,12 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
                 diagTrace("walk", `for-walk: '@symbolDiag' still calls '@nameText' @countDiag time(s)`)
             }
         }
+    }
+    if (this.sections.dry) {
+        // The planning stage, a machine's method (`emitMachine`): its text and its closures
+        // are the prototype pass's, written with the class. What the plan wanted of the body
+        // is above - the for-walk's rewrites, and the calls.
+        return
     }
     diagStageStart()
     val emitted: IlText = this.emitIlBodyText(unit, level)
