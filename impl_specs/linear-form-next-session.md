@@ -43,69 +43,46 @@ the record of what is described below), then `ai/contributing.md` for the rules.
 - No loop is refused for its counter and no wrap counts outside the plan. 11 of the 213
   cases still hold a prelude machine with the walk on, for three reasons; by the walk's
   trace, each loop of a file and line counted once, 346 read - 225 walked, 105 another
-  machine's, 16 refused:
+  machine's, 16 refused. None of the three is work left in this step - each is a sound
+  refusal or the contract - and what is left is below:
 
   | Reason | Loops | Cases |
   | --- | --- | --- |
-  | A callee no table places: `call: unplaced <name>` | 14 in 8 | `f`, a callable parameter: `escape-callable`, `generic-callable`, `trailing-lambda`, `linq`, `yieldable-receiver`; `layoutNode`, `moveNode`, `xmlMapElement`, recursive: `minui-dispatch`, `minui-layout`, `minui-xml` |
+  | A callee no table places: `call: unplaced <name>` - each a sound refusal, not work | 14 in 8 | `f`, a callable parameter: `escape-callable`, `generic-callable`, `trailing-lambda`, `linq`, `yieldable-receiver`; `layoutNode`, `moveNode`, `xmlMapElement`, recursive: `minui-dispatch`, `minui-layout`, `minui-xml` |
   | Not of the walk's shape: a stepped range, a machine's own iteration | 105 | `ranges`, and beside the others in `linq`, `yieldable-receiver`, `yield-for`, `yield-span`, `task-machine`, `for-walk-form` |
   | A callee writing the walked storage | 2 | `for-template` (`append`), `for-walk-suspend` (`setFirstTask`) |
 
-## The next piece: `f`, a callable parameter - and whether it can be placed at all
+## The next piece: the span binding as `ilSpanHoist`
 
-**What is left of the callees no table places.** Fourteen loops, in two shapes.
+**The callees no table places are not work, and a probe closed the last question.** The
+five loops refused as `call: unplaced f` are a callee's: `List.forEach`'s
+`for (x in this) { f(x) }` (`src/rtl/rtl.kt:87`), the linq operators' loops over a machine
+(`modules/linq/linq.kt`), `mapAll` in `generic-callable`. The proof stands in the callee and
+the body that runs is the caller's lambda. A lambda can reach the storage the caller
+iterates: `xs.forEach { xs.add(it) }` transpiles, the closure holding `List<Int> xs` by
+value and calling `add` on it through the capture. So `f` placed by its signature would walk
+a loop whose callee grows the list - unsound - and it stays refused by rule. The three
+recursive minui functions (`layoutNode`, `moveNode`, `xmlMapElement`) stay refused too:
+placed, they would still write through `f: *Frame`, the container they iterate, and no loop
+is gained. Each of the fourteen is a sound refusal.
 
-- *`f`, five loops.* The refused loop is a callee's: `List.forEach`'s
-  `for (x in this) { f(x) }` (`src/rtl/rtl.kt:87`), the linq operators' loops over a machine
-  (`modules/linq/linq.kt`, `select` near line 41), and `mapAll` in `generic-callable`'s own
-  source. `f` is a callable parameter: nothing is declared as `f`, so no table can carry it.
-- *`layoutNode`, `moveNode`, `xmlMapElement`, three loops each.* Recursive, each in its own
-  `for (kid in kids)`, and each writing through `f: *Frame` - position 0. Placed, their loops
-  would be refused still: no loop is gained. A least fixed point on masks in `bpInferWrites`
-  (`src/parser/BorrowParams.kt:800`), a self-call reading as "writes its own mask", would
-  give the refusal its precise reason and place them at other call sites; it is a change to
-  the fixpoint, wants a reading of its own, and may be left.
+**What is next is the plan's own** (`linear-form-plan.md`, step 9, under "Default, three
+commits"): "then the span binding as `ilSpanHoist`, its stability proof a dataflow. Each
+tree-level twin is deleted when its decision traces match as sets." Its twin is the
+tree-level span hoist: `Analyzer.hoistSpanAt` (`src/sema/SemaCall.kt:1332`), its stability
+from the borrow tables (`src/parser/BorrowParams.kt`), spelled in `src/codegen/CgCall.kt`
+and read by the IL extraction (`src/codegen/IlEmit.kt`).
 
-**Why `f` is not `shr`.** The fourteenth commit's mark worked because the callee had a
-declaration to mark. Here the proof stands inside the callee - `forEach`'s body - and the
-body that runs is the caller's lambda, which is not in the body being proved. The signature
-says `x` is passed by value, so `f(x)` cannot write through `x`; a lambda may still write
-what it captures, and the walk already knows a closure can take an address of the loop's
-storage (`escape: captured by a closure`, `src/linear/ForWalkIl.kt` near line 961) - refused
-today only for a closure built *inside* the loop, while this one is built in the caller.
+**The first move: a reading, then a trace.** What the tree pass hoists and what it refuses,
+and how its decisions trace (`--diagnostics`'s topic for it, found in `SemaCall.kt`); then
+that trace over the corpus, each decision once - the acceptance is that `ilSpanHoist`'s set
+equals it, case by case, before the tree pass is deleted. Nothing of `ilSpanHoist` is
+designed here: the plan's text and the twin's code are the reading.
 
-**The first move: a reading, before any change.** Whether a lambda in Simse can capture an
-address of a storage that the caller also iterates - the specs under `specs/`, the closure
-lowering (`yldStampClosures`, `src/linear/Yield.kt`), and a probe: a list passed to
-`forEach` by pointer while the lambda appends to it.
-
-- *If it can*, `f` placed by its signature alone is unsound: `xs.forEach { ... }` whose
-  lambda grows `xs` would walk a loop whose storage the callee rebinds. Then `f` stays
-  refused by rule - a sound refusal - and the step's work left is below.
-- *If it cannot* - a lambda captures by value only, or its captures are declared where it is
-  built - the mask is the signature's handle-typed positions, placed where the record is
-  stamped (`src/linear/LinearFormCall.kt` reads the signature off the slot, near line 279),
-  with the floor `ilWritesOf` gives a callee with no declaration (`src/linear/LinearFormSig.kt`,
-  near line 624) where the lambda writes a file-level static. The model for a placing is the
-  eighth commit's `tskCalleeWrites` (`src/linear/TaskCallees.kt:34`): a name's mask, written
-  where the callee is made, read only at the refusal.
-
-**Pins.** None of the five cases carries a golden: compare their emission before and after
-with `build/probe13/all18.sh`, and count `^struct .*yieldable`. A new case is the proof's
-own: a list iterated while a lambda appends to it must be refused, or - if the language
-forbids the capture - must fail to transpile.
-
-**What it gives, if it can be done.** Five loops, five cases leave the table; six cases
-would keep a prelude machine.
-
-## After it, in the order I would take them
-
-1. *The span binding as `ilSpanHoist`, its stability proof a dataflow* - the plan's own text
-   under step 9.
-2. Not planned: the 105 loops not of the walk's shape. The contract keeps a real iterator's
-   machine (`for-walk.md`).
-3. Then the plan is worked through but for the flip: the walk on by default, when the twin of
-   the loop can run the corpus on Linux (`ai/building.md`).
+**After `ilSpanHoist`:** 105 loops are not of the walk's shape (a stepped range, a machine's
+own iteration), and the contract keeps a real iterator's machine (`for-walk.md`); then the
+plan is worked through but for the flip - the walk on by default, when the twin of the loop
+can run the corpus on Linux (`ai/building.md`), measured on the new form and not assumed.
 
 ## How a step is worked here
 
@@ -205,6 +182,9 @@ What this tree adds to it:
   `repr` of the line before splicing into it.
 - A broad grep over `capability-matrix.md` (8,000 lines) prints hundreds of lines: search for
   the one shape, and count before you print.
+- A probe that may not end (`xs.forEach { xs.add(it) }`) is transpiled and read, not run.
+- A lambda captures a `List` by value and appends to it through the capture: the handle is
+  the storage. A callable parameter is never placed by its signature alone.
 - `--showLinearRepresentation` dumps plain bodies only. To see a task's or a generator's IL,
   or anything else no topic prints, add a `diagTrace` line, build, run, and remove it by an
   edit.
