@@ -674,8 +674,8 @@ fun Analyzer.spanForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
         return
     }
     // The receiver *becomes* `conversion(receiver)`, in place: the machine declaration, the
-    // wrap and the loop are untouched, so only the iterated expression changes.
-    val original: AstXmlNode = *receiver
+    // wrap and the loop are untouched, so only the iterated expression changes. A counted
+    // reference is read through first (`semaSpanArgument`).
     var conversionName: AstXmlNode = AstXmlNode(
         AstNodeKind.Callee, AstNodeCategory.ExprName, List<AstNodeAttribute>(), Array<AstXmlNode>()
     )
@@ -684,7 +684,9 @@ fun Analyzer.spanForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
         AstNodeKind.Expr, AstNodeCategory.ExprCall, List<AstNodeAttribute>(), Array<AstXmlNode>()
     )
     xmlAddChild(call, conversionName)
-    var argument: AstXmlNode = original
+    var argument: AstXmlNode = semaSpanArgument(
+        *receiver, receiverType, xmlLine(receiver), xmlColumn(receiver)
+    )
     argument.name = AstNodeKind.Arg
     xmlAddChild(call, argument)
     receiver.kind = AstNodeCategory.ExprCall
@@ -1301,7 +1303,8 @@ fun Analyzer.semaSpanBinding(
 ): AstXmlNode {
     semaSpanHoistId++
     val name: Str = "_sm_span" + semaSpanHoistId.toString()
-    var init: AstXmlNode = semaSpanBuffer(root, conversion, line, column, "")
+    val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
+    var init: AstXmlNode = semaSpanBuffer(root, conversion, line, column, "", reference)
     var spanType: AstXmlNode = this.exprType(*init)
     if (xmlIsEmpty(spanType)) {
         // The oracle binds a value-rooted conversion's `T` from its argument, so this is
@@ -1452,9 +1455,10 @@ fun Analyzer.hoistSpanAt(
                 // the caller's `shift`.
                 semaStmtInsertBefore(container, index + shift, binding)
                 val slot: Str = semaSpanBindingName(*binding)
-                this.semaSpanRewrite(*cond, root, conversion, slot)
+                val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
+                this.semaSpanRewrite(*cond, root, conversion, slot, reference)
                 for (*stmt in body) {
-                    this.semaSpanRewrite(stmt, root, conversion, slot)
+                    this.semaSpanRewrite(stmt, root, conversion, slot, reference)
                 }
                 inserted++
                 if (diagOn("sema")) {
@@ -1469,9 +1473,10 @@ fun Analyzer.hoistSpanAt(
         // correct by construction (no injected declaration to place or reorder), typed by
         // the existing rules (the call is Span<T>, the member *T, the index T) - the
         // pointer-root fallback and the refused-binding path both land here.
-        this.semaSpanRewrite(*cond, root, conversion, "")
+        val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
+        this.semaSpanRewrite(*cond, root, conversion, "", reference)
         for (*stmt in body) {
-            this.semaSpanRewrite(stmt, root, conversion, "")
+            this.semaSpanRewrite(stmt, root, conversion, "", reference)
         }
         if (diagOn("sema")) {
             val fileDiag: Str = this.file
@@ -1542,8 +1547,10 @@ fun semaSpanCollectIndexRoots(node: AstXmlNode, roots: *List<Str>): Unit {
 // One container accesses rewritten in place: every c[i] under `node` keeps its own index
 // and only the receiver becomes the span name; the receiver of a `set` call follows too
 // (c[i] = v on a Str is c.set(i, v), the parser operator rewrite).
-fun Analyzer.semaSpanRewrite(node: *AstXmlNode, root: Str, conversion: Str, slot: Str): Unit {
-    var buffer: AstXmlNode = semaSpanBuffer(root, conversion, xmlLine(node), xmlColumn(node), slot)
+fun Analyzer.semaSpanRewrite(
+    node: *AstXmlNode, root: Str, conversion: Str, slot: Str, reference: Bool
+): Unit {
+    var buffer: AstXmlNode = semaSpanBuffer(root, conversion, xmlLine(node), xmlColumn(node), slot, reference)
     if (xmlKind(node) == AstNodeCategory.ExprIndex) {
         var at: Int = 0
         while (at < node.Children.count()) {
@@ -1571,7 +1578,9 @@ fun Analyzer.semaSpanRewrite(node: *AstXmlNode, root: Str, conversion: Str, slot
             if (xmlKind(receiver) == AstNodeCategory.ExprName
                 && xmlAttr(receiver, AstNodeAttributeKind.Name) == root
             ) {
-                var second: AstXmlNode = semaSpanBuffer(root, conversion, xmlLine(node), xmlColumn(node), slot)
+                var second: AstXmlNode = semaSpanBuffer(
+                    root, conversion, xmlLine(node), xmlColumn(node), slot, reference
+                )
                 second.name = AstNodeKind.Receiver
                 var swapped: Bool = false
                 var atC: Int = 0
@@ -1590,15 +1599,45 @@ fun Analyzer.semaSpanRewrite(node: *AstXmlNode, root: Str, conversion: Str, slot
         }
     }
     for (*child in node.Children) {
-        this.semaSpanRewrite(child, root, conversion, slot)
+        this.semaSpanRewrite(child, root, conversion, slot, reference)
     }
+}
+
+// `*expression`: the address of what the expression denotes. On a counted reference it is
+// the box's raw pointer (`specs/memory-model.md`, "Expression semantics").
+fun semaDerefOf(operand: AstXmlNode, line: Int, column: Int): AstXmlNode {
+    var inner: AstXmlNode = operand
+    inner.name = AstNodeKind.Operand
+    var attrs: List<AstNodeAttribute> = semaPosAttrs(line, column)
+    var deref: AstXmlNode = AstXmlNode(
+        AstNodeKind.Expr, AstNodeCategory.ExprDeref, attrs, Array<AstXmlNode>()
+    )
+    xmlAddChild(deref, inner)
+    return deref
+}
+
+// The argument a span conversion takes for a container: the expression itself, or - when
+// the container is a counted reference - `*expression`. The conversions take a raw pointer
+// (`spanOf(items: *List<T>)`), and a `&T` argument is not read through for a `*T` parameter
+// (`specs/memory-model.md`, "Automatic dereference"): the inference cannot name `T` from
+// it, and a `for` over one or a loop indexing one did not compile - `cannot infer type
+// parameter 'T' of 'spanOf'`.
+fun semaSpanArgument(
+    argument: AstXmlNode, receiverType: AstXmlNode, line: Int, column: Int
+): AstXmlNode {
+    if (xmlKind(receiverType) != AstNodeCategory.TypeReference) {
+        return argument
+    }
+    return semaDerefOf(argument, line, column)
 }
 
 // The buffer expression every index in the loop reads through: `spanOf(root)` - the
 // emitter spells the span index through its pointer itself (CgCall, IlEmit) - or, when a
 // binding was inserted, the slot's name (a fresh node per site; the tree shares nothing
 // between uses).
-fun semaSpanBuffer(root: Str, conversion: Str, line: Int, column: Int, slot: Str): AstXmlNode {
+fun semaSpanBuffer(
+    root: Str, conversion: Str, line: Int, column: Int, slot: Str, reference: Bool
+): AstXmlNode {
     if (slot != "") {
         return semaNameExpr(slot, line, column)
     }
@@ -1617,6 +1656,9 @@ fun semaSpanBuffer(root: Str, conversion: Str, line: Int, column: Int, slot: Str
     var rootExpr: AstXmlNode = AstXmlNode(
         AstNodeKind.Expr, AstNodeCategory.ExprName, rootAttrs, Array<AstXmlNode>()
     )
+    if (reference) {
+        rootExpr = semaDerefOf(rootExpr, line, column)
+    }
     rootExpr.name = AstNodeKind.Arg
     var call: AstXmlNode = AstXmlNode(
         AstNodeKind.Expr, AstNodeCategory.ExprCall, List<AstNodeAttribute>(), Array<AstXmlNode>()

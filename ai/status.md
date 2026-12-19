@@ -602,8 +602,20 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   3,983 at median against 4,085 and 4,105, three runs each). Verified: `bun tools/stress.js`
   - **213/213** with the emission goldens, **213/213** with `--for-walk --verify-il`,
   **213/213** under `--span-hoist`, its emission goldens off.
-- The single amalgamated translation unit is 4.36 MB of C++ (127,906 lines, measured
-  December 2026 after the span binding's classifier on the form; 4.07 MB, 124,560 lines
+- A counted reference to a container is read through before a span conversion (step 9's
+  sixteenth commit; `impl_specs/for-walk.md`, of that name). The span conversions take a raw
+  pointer, and a `&T` argument is not read through for a `*T` parameter; the `for` promotion
+  and the span hoist wrote `spanOf(c)` whatever `c`'s type was, so no `for` over a
+  `&List<T>` and no loop indexing one - a `&Str` too - compiled. The argument is `*c` now,
+  the box's raw pointer. `stress/span-reference` pins it, its golden the emission; the
+  corpus is 214 cases, 51 with a golden. With the walk off the emission is byte-identical
+  everywhere else. The self-transpile is at parity (3,993 ms at best and 4,009 at median
+  against 4,056 and 4,121, three runs each). Verified: `bun tools/stress.js` - **214/214**
+  with the emission goldens, **214/214** with `--for-walk --verify-il`, **214/214** under
+  `--span-hoist`, its emission goldens off.
+- The single amalgamated translation unit is 4.37 MB of C++ (127,960 lines, measured
+  December 2026 after a counted reference to a container is read through; 4.36 MB, 127,906
+  lines after the span binding's classifier on the form; 4.07 MB, 124,560 lines
   after `shr` places, the u64 arithmetic natives marked `borrow`; 4.07 MB,
   124,557 lines after the value form's counter is a field in a flattened body; 4.06 MB,
   124,402 lines after a generator's and a task's bodies are planned; 4.06 MB, 124,278 lines

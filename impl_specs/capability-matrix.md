@@ -8117,3 +8117,16 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `bun tools/stress.js` - **213/213** with the emission goldens, **213/213** with
   `--for-walk --verify-il`, **213/213** under `--span-hoist`, its emission goldens off; the
   bootstrap 127,906 lines.
+- **A counted reference to a container is read through before a span conversion**
+  (2026-12-20; the linear-form plan's step 9, its sixteenth commit;
+  `impl_specs/for-walk.md`, of that name). The span conversions take a raw pointer and a
+  `&T` argument is not read through for a `*T` parameter; the `for` promotion and the span
+  hoist wrote `spanOf(c)` whatever `c`'s type was, so no `for` over a `&List<T>` and no loop
+  indexing one compiled: `cannot infer type parameter 'T' of 'spanOf'`. The argument is `*c`
+  now, the box's raw pointer. Found while the span binding's classifier was read against the
+  tree's trace. `stress/span-reference` is new, its golden the emission; the corpus is 214
+  cases, 51 with a golden. With the walk off the emission is byte-identical everywhere else.
+  The self-transpile is at parity (3,993 ms at best and 4,009 at median against 4,056 and
+  4,121, three runs each). Verified: `bun tools/stress.js` - **214/214** with the emission
+  goldens, **214/214** with `--for-walk --verify-il`, **214/214** under `--span-hoist`, its
+  emission goldens off; the bootstrap 127,960 lines.

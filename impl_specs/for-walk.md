@@ -1434,3 +1434,43 @@ ahead, as three runs each can say.
 header, the index ops' base replaced, the fallback's `SpanOf` at each access, a flattened
 body's binding a field of its state across a suspension - the shape corpus a stress case;
 then the tree-level pass and what only it uses go.
+## A counted reference to a container is read through (2026-12-20)
+
+**What was wrong.** The span conversions take a raw pointer - `spanOf(items: *List<T>)`,
+`spanOfStr(text: *Str)` - and a `&T` argument is not read through for a `*T` parameter
+(`specs/memory-model.md`, "Automatic dereference": a `*T` parameter takes a `T` argument's
+address). The `for` promotion (`spanForAt`) and the span hoist (`semaSpanBuffer`) wrote
+`spanOf(c)` whatever `c`'s type was, so a `for` over `c: &List<T>`, and any `while`
+indexing one - a `&Str` too - did not compile: `cannot infer type parameter 'T' of
+'spanOf': no argument names it`, whether the loop would have bound or taken the fallback.
+`--no-borrow` compiled it. Found while the span binding's classifier was read against the
+tree's trace, on a shape corpus written for it: its reference root did not compile.
+
+**The rule.** The spelling is the spec's own: `*a` on a `&T` is the box's raw pointer
+("Expression semantics"), so the conversions' argument is `*c` when the container's type
+is a reference. One builder makes the node (`semaDerefOf`: the parser's shape, an
+`ExprDeref` over an `Operand`), and `semaSpanArgument` answers the argument for a
+container's type. `spanForAt` reads it off the receiver's, the span hoist off the root's -
+`semaSpanBuffer` and `semaSpanRewrite` carry a `reference` flag from `hoistSpanAt`.
+Nothing else moves: a pointer root's spelling is as it was, and a value's.
+
+**The case, `stress/span-reference`:** a `for` over a `&List<Int>` and one over a `&Str`; a
+`while` indexing a `&List<Int>`, bound, and one indexing a `&Str`; and a loop with a
+growing call, which keeps the per-access rewrite. Each expectation is by hand - 7, 7, 1, 7,
+and 0 for the caller's list, a by-value parameter being the callee's own. Its golden is
+the emission, read where the spans are: `simse_spanOf((items).get())` for the `for`,
+`Span<Int> _sm_span5` bound once from `(c).get()`, `Span<Char> _sm_span6` from
+`(s).get()`, and in `noisy` the per-access `simse_spanOf((c).get())`. On the compiler
+before, the case does not compile.
+
+**The emission does not move elsewhere.** With the walk off the two compilers - main's at
+`e8d33f8` and this one - emit the same bytes for the 213 cases before the new one, with
+the walk on under `--verify-il` too, and for the compiler's own sources: 127,960 lines,
+the published bootstrap's compiler and this one agreeing byte for byte. The corpus is 214
+cases, 51 with an emission golden.
+
+**Measured.** The self-transpile, three runs each in `tools/bootstrap.js` on the same
+sources: 3,993 ms at best and 4,009 at median against main's 4,056 and 4,121.
+
+**Owed next:** the rewrite on the form, where a reference root's `SpanOf` takes the same
+raw pointer; then the tree-level pass and what only it uses go.
