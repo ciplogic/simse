@@ -239,6 +239,12 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
         this.line(0, `struct @className : simse_tasks::Task {`)
         for (*field in task.fields) {
             if (this.cgWalkedFieldDead(className, field.member)) {
+                // Where the loop holds a suspension, the walk's counter is kept in the field
+                // across it: an `Int`.
+                if (this.cgWalkedCounterField(className, field.member)) {
+                    val counterMemberText: Str = field.member
+                    this.line(1, `Int @counterMemberText{};`)
+                }
                 continue
             }
             val typeText: Str = this.type(field.typeNode)

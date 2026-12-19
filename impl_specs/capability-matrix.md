@@ -8058,9 +8058,29 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `for-walk-index` 2,283 to 2,183, each losing the whole of `Span_iterValues_yieldable`;
   over the 138 cases the walk stands at 228,350 lines against 231,522 with it off.
   `stress/for-walk-plan` is new, its golden the emission with no machine in it; one golden
-  moved, `for-walk-suspend` 's, 59 deletions. 17 of the 211 cases keep a prelude machine
+  moved, `for-walk-suspend`'s, 59 deletions. 17 of the 211 cases keep a prelude machine
   now, none for a wrap outside the plan. The self-transpile is at parity (minimum 3,967 ms
   against 4,019 and median 4,026 against 4,097, the walk off; minimum 8,153 ms against 8,146
   and median 8,407 against 8,591 with it on, a series the machine ran at about half its
   speed, both of a pair alike). Verified: `bun tools/stress.js` - **211/211** with the
   emission goldens, **211/211** with `--for-walk --verify-il`; the bootstrap 124,402 lines.
+- **The value form's counter is a field in a flattened body** (2026-12-19; the linear-form
+  plan's step 9, its thirteenth commit; `impl_specs/for-walk.md`, of that name). In a task's
+  or a generator's body the for-walk's counter in the value form was a slot of its own,
+  which a yield drops, so the proof refused those loops - 26 in the corpus - and their
+  machines stayed in the file: with the refusal deleted alone, the verifier reports
+  `'_sm_iw' is read where no write reaches it` eleven times on `yield-for`, and without the
+  verifier the program never ends. Where the loop holds a return the counter is kept now in
+  the field the machine went into, the one the walk leaves dead - read at the top of the
+  header on every entry and written back after the bump - which the prototype pass writes an
+  `Int`; the record of it is the planning stage's, the first walk over a body. *With the
+  walk off the emission is byte-identical* - the 139 corpus cases that emit, the reports of
+  the 73 that do not, and the compiler's own sources; *with it on, five of the older cases
+  move and no other*: `yield-for` 3,061 to 3,020, `yield-span` 2,218 to 2,169,
+  `task-machine` 3,178 to 3,135, `for-walk-form` 3,516 to 3,432 and `for-walk-suspend` by
+  one hunk. 13 of the 212 cases keep a prelude machine, from 17. `stress/for-walk-counter`
+  is new, its golden the emission with no machine in it. The self-transpile is at parity
+  (minimum 6,281 ms against 6,388 and median 6,358 against 6,517, the walk off; minimum
+  6,233 ms against 6,297 and median 6,423 against 6,568 with it on). Verified:
+  `bun tools/stress.js` - **212/212** with the emission goldens, **212/212** with
+  `--for-walk --verify-il`; the bootstrap 124,557 lines.

@@ -554,14 +554,28 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   byte-identical; with it on six files are smaller and none larger - `task-spawn-copy` and
   `for-walk-index` lose the whole of `Span_iterValues_yieldable` - and over the 138 cases
   the walk stands 477 lines further under the walk off. `stress/for-walk-plan` pins it, its
-  golden the emission with no machine in it; one golden moved, `for-walk-suspend` 's. 17 of
+  golden the emission with no machine in it; one golden moved, `for-walk-suspend`'s. 17 of
   the 211 cases keep a prelude machine now, none for a wrap outside the plan. The
   self-transpile is at parity (minimum 3,967 ms against 4,019 with the walk off, 8,153
   against 8,146 with it on, a series the machine ran at about half its speed, both of a pair
   alike, in nine alternating pairs each). Verified: `bun tools/stress.js` - **211/211** with
   the emission goldens, **211/211** with `--for-walk --verify-il`.
-- The single amalgamated translation unit is 4.06 MB of C++ (124,402 lines, measured
-  December 2026 after a generator's and a task's bodies are planned; 4.06 MB, 124,278 lines
+- The value form's counter is a field in a flattened body (step 9's thirteenth commit;
+  `impl_specs/for-walk.md`, of that name). In a task's or a generator's body the walk's
+  counter was a slot of its own, which a yield drops, so a `for (x in xs)` with a yield or a
+  suspension inside it kept its machine - 26 loops in the corpus. The counter is kept now in
+  the field the machine went into, read on every entry to the header and written back after
+  the bump; the planning stage records the field and the prototype pass writes it an `Int`.
+  With the walk off the emission is byte-identical; with it on five of the older cases move
+  and no other, and no loop is refused for its counter. `stress/for-walk-counter` pins it,
+  its golden the emission with no machine in it; 13 of the 212 cases keep a prelude machine,
+  from 17. The self-transpile is at parity (minimum 6,281 ms against 6,388 with the walk
+  off, 6,233 against 6,297 with it on, in nine alternating pairs each). Verified:
+  `bun tools/stress.js` - **212/212** with the emission goldens, **212/212** with
+  `--for-walk --verify-il`.
+- The single amalgamated translation unit is 4.07 MB of C++ (124,557 lines, measured
+  December 2026 after the value form's counter is a field in a flattened body; 4.06 MB,
+  124,402 lines after a generator's and a task's bodies are planned; 4.06 MB, 124,278 lines
   after the second collection's seed is a name the first collection had; 4.06 MB, 124,286
   lines after the verifier reads a state object's fields; 4.03 MB, 123,428 lines after a
   reached prelude body is planned; 4.03 MB, 123,407 lines after the

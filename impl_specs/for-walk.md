@@ -1114,7 +1114,7 @@ compile. Three things stood in the way.
 once, on whichever call first meets it, under `emittedYieldables`. The plan's call came
 first, with the bodies pass's flag: the class went into the capture and was replayed in the
 bodies section, after every function before it - `collections` ' `main` declared a local of
-a class written 1,300 lines later - and `for-template` 's golden moved. *The rule* is the
+a class written 1,300 lines later - and `for-template`'s golden moved. *The rule* is the
 task path's, where the struct is the prototype pass's, computed again there. In the plan
 (`Sections.dry`) the machine writes nothing - its class, its methods, its closures' classes
 - and marks nothing: `emittedYieldables` stays unset and the dry closures are not marked, so
@@ -1126,7 +1126,7 @@ its struct on the prototype pass only.
 **2. The seed** is the previous section's, and was not the whole of it. With a name seeded
 only when the first collection had it, `task-chain` still gained its 21 lines: the caller of
 `size` and `simse_lenOf` was `Span_iterValues_yieldable::advance`, the prelude generator
-`iterValues` 's own machine - planned, because the first collection reached the wrap, and
+`iterValues`'s own machine - planned, because the first collection reached the wrap, and
 its calls seeded, because the first collection had them by the machine's route. Every loop
 in `task-chain` walked, the wrap was gone and the machine never written, but its callees'
 bodies were. *A prelude generator is not planned:* its body is a machine, written where the
@@ -1194,3 +1194,82 @@ pair compares.
 **Owed next:** the value form's counter a field in a flattened body, which this unlocks - 29
 loops; the callees no table places; the span binding as `ilSpanHoist`, its stability proof a
 dataflow; then the flip, with the Linux twin.
+## The value form's counter is a field in a flattened body (2026-12-19)
+
+**What was wrong.** A flattened body - a task's `run`, a generator's `advance` - keeps what
+must cross a yield in fields of its state object, and the walk's counter in the value form
+is a slot of its own, `_sm_iw`: a return in the loop drops it. `ilForRefusal` refused every
+such loop, `counter: no field to keep it across the loop's yield`, and the machine stayed -
+`Span_iterValues_yieldable`, `Range_iterValues_yieldable` - in `yield-for`, `yield-span`,
+`task-machine`, `for-walk-form` and `for-walk-suspend`. The twelfth commit's table counted
+29; three of them were a loop over a machine of its own (`for (v in inner(xs))`), refused by
+the counter first and not of the walk's shape either way. Twenty-six.
+
+**The probe first** - the refusal deleted and nothing else, on `yield-for`: with
+`--verify-il` eleven findings,
+`'_sm_iw' is read where no write reaches it on every path - first after the for-walk`, in
+each generator's `advance` and each task's `run`; without it, a program that compiles and
+never ends.
+
+**The rule.** Where a flattened body's value-form loop holds a return, the counter is kept
+in the field the loop's machine went into - the field the walk leaves dead, under the same
+key. `IlForSlots` takes `counterObject` and `counterField`; `ilForEmitHeaderTop` reads the
+field before the bump and writes it back after, on every entry, as the indexed form does
+with the template's own; the init stores -1 there where the machine was built. A loop
+without a return keeps its slot.
+
+**Who says the field is there.** The state class is the prototype pass's: a generator's
+before its methods are walked again, a task's before the bodies pass replays `run()`. So the
+record is the plan's (`ilForWalkCounterFields`), the plan being the first walk over a body:
+it is open from `ilForWalkPlanBegin` to `ilForWalkPlanEnd`, a walk records what it needs
+while it is open, and after it finds the field recorded or keeps the refusal. A body the
+plan does not take - a prelude generator's - is refused as before. The prototype pass writes
+the field an `Int` where it skips a dead one (`Emitter.cgWalkedCounterField`): to the
+extraction it is the machine's class, whose store the rewrite takes out; in the file, a
+counter.
+
+**Read on the corpus** - main's compiler at `2b7a2ed` against this one, the corpus 212 cases
+with the new one. *With the walk off, byte-identical everywhere*: the 139 cases that emit,
+the reports of the 73 that do not, and the compiler's own sources. *With it on, five files
+move and no other*:
+
+| Case | Lines | Machine classes |
+| --- | --- | --- |
+| `yield-for` | 3,061 to 3,020 | 13 to 11 |
+| `yield-span` | 2,218 to 2,169 | 12 to 10 |
+| `task-machine` | 3,178 to 3,135 | 13 to 12 |
+| `for-walk-form` | 3,516 to 3,432 | 10 to 8 |
+| `for-walk-suspend` | 2,764 to 2,768 | 1 to 1 |
+
+A program's own generators are machines too, and stay; `for-walk-suspend`'s last one is its
+loop that calls `setFirstTask`, refused for that. Over the 139 cases of the ledger the walk
+stands at 230,503 lines against 233,945 with it off - 3,442 under, where it stood 3,172
+under. By the walk's trace, 332 loops are read: 214 walked, 100 another machine's, 18
+refused - 16 a callee no table places, 2 a callee writing the storage. No loop is refused
+for its counter. 13 of the 212 cases keep a prelude machine, from 17.
+
+**The case, `stress/for-walk-counter`:** a generator over a list, one over a range and a
+generic one, each `for (x in xs) yield f(x)`; one with two loops and one with a loop in a
+loop, each with its yield; a task with its suspension inside the loop. Each expectation is
+by hand, with a count beside each sum - a counter that came back wrong after a resume
+repeats or skips a value. Its golden is the emission, no machine in it; on the compiler
+before it carries `Span_iterValues_yieldable` and `Range_iterValues_yieldable`. One golden
+moved, `for-walk-suspend`'s, one hunk: the field `Int _sm_f3{}` where the machine's class
+stood, the counter's -1 stored into it, the header's read, bump and write-back.
+
+**Read once more.** The change was reviewed for a path where a field's record and the class
+written could disagree, and none is open. No walk runs before the plan: `ilForWalkApply` has
+the one caller, `emitBodyAt`, reached only after it. A generic body is one template, emitted
+once, its key the same in each walk of it - which the case's generic generator pins, its
+class writing `Int _sm_for3{}` where the machine's field stood. And two loops of one class
+cannot share the field: the flattening names a state field by the local's source name, but
+an author's local cannot hold a wrap's machine -
+`suspend: the local 'm' has no type to make a field of` - so only the template's loops do,
+named from one running id.
+
+**Measured.** The self-transpile is at parity, in nine alternating pairs each way, main's
+compiler first in a pair: with the walk off, minimum 6,281 ms against 6,388 and median 6,358
+against 6,517; with it on, minimum 6,233 ms against 6,297 and median 6,423 against 6,568.
+
+**Owed next:** the callees no table places - 16 loops in 10 cases; the span binding as
+`ilSpanHoist`, its stability proof a dataflow; then the flip, with the Linux twin.

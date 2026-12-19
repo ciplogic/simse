@@ -182,7 +182,7 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
     // The wraps and steps of the declarations that are planned, by name.
     val plannedTemplates: Dictionary<Str, Int> = Dictionary<Str, Int>()
     this.ilCallsSeen = Dictionary<Str, Int>()
-    ilForWalkDeadReset()
+    ilForWalkPlanBegin()
     cgReachMachines = Dictionary<Str, Bool>()
     cgReachPrecise = Dictionary<Str, Bool>()
     this.planBodies = List<Str>()
@@ -232,6 +232,9 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
     this.activeConstraints = savedConstraints
     this.machineIter = savedMachineIter
     this.machineDecl = savedMachineDecl
+    // Every body the plan takes has been walked: what a walk needs of the state class it
+    // finds recorded now, or is refused (`ilForRefusal`).
+    ilForWalkPlanEnd()
     if (diagOn("codegen")) {
         val plannedText: Str = planned.toString()
         val totalText: Str = this.functions.size().toString()
@@ -281,6 +284,14 @@ fun Emitter.planTakesDefinitionPath(fn: *CgFn): Bool {
 // which stands after the plan. False with the walk off, the record being empty then.
 fun Emitter.cgWalkedFieldDead(className: *Str, field: Str): Bool {
     return ilForWalkDeadFields.has(*className + "|" + field)
+}
+
+// Whether the for-walk keeps a counter in the field `field` of the class `className`: a
+// value-form loop of the class's body holds a yield, and its counter is kept there across
+// it, in the field its machine went into - dead as a machine's. Read where the class is
+// written, on the prototype pass, which writes the field an `Int` there.
+fun Emitter.cgWalkedCounterField(className: *Str, field: Str): Bool {
+    return ilForWalkCounterFields.has(*className + "|" + field)
 }
 
 // The wraps and steps in `decl`, by name, into `counts`: the two the reach walk counts

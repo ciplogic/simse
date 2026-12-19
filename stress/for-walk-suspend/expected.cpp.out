@@ -842,7 +842,7 @@ struct ns1_valued_task : simse_tasks::Task {
     Int _sm_f0{};
     List<Int>* _sm_f1{};
     Int _sm_f2{};
-    Span_iterValues_yieldable<Int> _sm_f3{};
+    Int _sm_f3{};
     Int _sm_f4{};
     Int _sm_f5{};
     Span<Int> _sm_f6{};
@@ -1846,21 +1846,25 @@ Int ns1_setting_smResult(RawPtr _sm_h) {
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_valued_task::run() {
-    Span<Int> _sm_base5;
-    Span_iterValues_yieldable<Int> _sm_base7;
+    Span<Int> _sm_sw, _sm_base5;
+    Int _sm_iw, _sm_expr3;
     RawPtr _sm_base12, _sm_base15;
     Bool _sm_expr2;
-    Int _sm_expr3;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
     _sm_base5 = simse_spanOf(this->_sm_f1);
     this->_sm_f6 = _sm_base5;
-    _sm_base7 = iterValues((simse_addressOf(this->_sm_f6)));
-    this->_sm_f3 = _sm_base7;
+    _sm_iw = -1;
+    this->_sm_f3 = _sm_iw;
     L1:;
-    _sm_expr2 = tryAdvance((simse_addressOf(this->_sm_f3)), &this->_sm_f5);
+    _sm_sw = this->_sm_f6;
+    _sm_iw = this->_sm_f3;
+    _sm_iw = _sm_iw + 1;
+    this->_sm_f3 = _sm_iw;
+    _sm_expr2 = _sm_iw < _sm_sw.len;
     if (!(_sm_expr2)) goto L2;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_iw]);
     this->_sm_f7 = ns1_oneTask();
     _sm_base12 = this->_sm_f7;
     simse_tasksSuspendAt(_sm_base12, 1);

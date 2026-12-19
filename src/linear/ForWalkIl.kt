@@ -1058,9 +1058,18 @@ fun ilForRefusal(
     }
     // A flattened body's value form: the walk's counter is a slot of its own there, and a
     // slot does not survive a yield, which is a return (`ForWalkRewrite.kt`). The indexed
-    // form's counter is the template's field and does.
-    if (loop.machineObject >= 0 && !ilForIndexed(loop) && ilForReturns(il, inside)) {
-        return "counter: no field to keep it across the loop's yield"
+    // form's counter is the template's field and does. Where the loop holds a return the
+    // counter is kept in the field the loop's machine went into - the prototype pass writes
+    // it an `Int` there - and that field is the plan's to record: the plan is the first walk
+    // over a body and the only one before the state class is written. After it the field is
+    // there exactly when it was recorded; a body the plan does not take is refused as before.
+    // A loop over a machine of its own is not of the walk's shape, whatever its counter.
+    if (loop.machineObject >= 0 && !ilForIndexed(loop) && ilForReturns(il, inside)
+        && source.kind != IlForSourceKind.Other
+    ) {
+        if (ilForWalkPlanned && !ilForWalkCounterField(il, loop)) {
+            return "counter: no field to keep it across the loop's yield"
+        }
     }
     if (source.kind == IlForSourceKind.Range) {
         return ""

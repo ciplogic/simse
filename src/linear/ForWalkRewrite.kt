@@ -32,8 +32,8 @@
 // and a yield is a return. The resume enters at the header, so the header reads what it
 // needs on every entry: the indexed form's counter is the template's field, the span comes
 // from its field, and a range's address is taken again. The value form's counter is a slot
-// of the walk's own, so a flattened body walks that form only while the loop holds no
-// return (`ilForRefusal`).
+// of the walk's own; where the loop holds a return it is kept in the field the machine went
+// into, read and written on every entry (`ilForRefusal`).
 //
 // What the rewrite makes is read by the passes after it - the verifier's, the concat fusion,
 // the reference promotion, the reuse - like any body the extraction leaves.
@@ -181,6 +181,12 @@ data class IlForSlots(
     var elemObject: Int,
     var elemField: Int,
 
+    // The value form's counter in a flattened body where the loop holds a return: the state
+    // object and the field it is kept in across the yield - the one its machine went into
+    // (-1: the slot is the counter's).
+    var counterObject: Int,
+    var counterField: Int,
+
     // The pointer form's `atPtr` record; -1 in the value form.
     var atPtr: Int,
 
@@ -234,7 +240,7 @@ fun ilForWalkBody(il: *IlBody, closures: *List<IlClosure>, facts: *SemFacts): In
             if (refusal == "" && source.kind != IlForSourceKind.Other
                 && source.kind != IlForSourceKind.Unknown
             ) {
-                val kept: Str = ilForRewrite(il, *loops[i], *source, facts)
+                val kept: Str = ilForRewrite(il, *loops[i], *source, facts, ilForReturns(il, *inside))
                 if (kept == "") {
                     count++
                     walked = true
@@ -267,8 +273,9 @@ fun ilForOthersRead(il: *IlBody, slot: Int, exceptA: Int, exceptB: Int): Bool {
 }
 
 // The walk's first ops, at the top of the header: what a flattened body re-reads on every
-// entry - the address of a range's field, the span from its field - then the counter's bump,
-// the template's own ops in the indexed form, the walk's in the value form.
+// entry - the address of a range's field, the span from its field, the value form's counter
+// from its field where the loop holds a return - then the counter's bump, the template's own
+// ops in the indexed form, the walk's in the value form, and the counter back into its field.
 fun ilForEmitHeaderTop(
     il: *IlBody, slots: *IlForSlots, bump: *List<IlOp>,
     ops: *List<IlOp>, lines: *List<Int>, cols: *List<Int>, line: Int, col: Int
@@ -280,6 +287,14 @@ fun ilForEmitHeaderTop(
         ilForPut(
             ops, lines, cols,
             IlOp(IlOpKind.GetField, ilOps3(slots.iterated, slots.spanObject, slots.spanField)),
+            line, col
+        )
+    }
+    if (slots.counterObject >= 0) {
+        // A resume enters at the header: the slot is the frame's, the field's what was.
+        ilForPut(
+            ops, lines, cols,
+            IlOp(IlOpKind.GetField, ilOps3(slots.counter, slots.counterObject, slots.counterField)),
             line, col
         )
     }
@@ -296,6 +311,13 @@ fun ilForEmitHeaderTop(
                     slots.counter, ilForPool(il, "+"), slots.counter, ilForLiteral(il, "1"), -1
                 )
             ),
+            line, col
+        )
+    }
+    if (slots.counterObject >= 0) {
+        ilForPut(
+            ops, lines, cols,
+            IlOp(IlOpKind.SetField, ilOps3(slots.counterObject, slots.counterField, slots.counter)),
             line, col
         )
     }
@@ -518,10 +540,16 @@ fun ilForYieldsPlace(machineNode: AstXmlNode, elemNode: AstXmlNode): Bool {
 // field: the resume enters at the header, and anything the preheader put in a slot of the
 // step is not there. The span comes from its field, a range's address is taken again, the
 // indexed form's counter is the template's own field; the value form's counter is a slot of
-// the walk's, so that form walks a flattened body only while the loop holds no return
-// (`ilForRefusal`). The verifier says so for every slot (`VerifyIl.kt`): a read no write
-// reaches on the resume path fails the transpile naming this pass.
-fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *SemFacts): Str {
+// the walk's, which a return in the loop would drop - so there it is kept in the field the
+// loop's machine went into, read at the top of the header and written back after the bump
+// (`ilForRefusal`, which finds the field recorded or refuses). The verifier says so for
+// every slot (`VerifyIl.kt`): a read no write reaches on the resume path fails the
+// transpile naming this pass.
+//
+// `returns`: whether the loop holds a return.
+fun ilForRewrite(
+    il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *SemFacts, returns: Bool
+): Str {
     val step: IlOp = il.ops[loop.stepAt]
     val jump: IlOp = il.ops[loop.stepAt + 1]
     if (step.kind != IlOpKind.Call || step.operands.size() < 4
@@ -643,6 +671,14 @@ fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *Se
     } else {
         counter = ilForFresh(il, *declares, "_sm_iw", intType)
     }
+    // The value form's counter in a flattened body where the loop holds a return: in the
+    // field the machine went into, across the yield (`ilForEmitHeaderTop`).
+    var counterObject: Int = -1
+    var counterField: Int = -1
+    if (flat && !indexed && returns) {
+        counterObject = loop.machineObject
+        counterField = loop.machineField
+    }
     var bump: List<IlOp> = List<IlOp>()
     var b: Int = bumpFrom
     while (b >= 0 && b <= bumpTo) {
@@ -735,7 +771,8 @@ fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *Se
     val slots: IlForSlots = IlForSlots(
         iterated, counter, step.operands[0], exitLabel,
         len, spanObject, spanField, spanFieldAt, rangeAddrAt, rangeAddrGoes, from, to,
-        elem, elemObject, elemField, atPtr, get, bumpFrom, bumpTo, bindAt, isSpan
+        elem, elemObject, elemField, counterObject, counterField, atPtr, get, bumpFrom, bumpTo,
+        bindAt, isSpan
     )
 
     var ops: List<IlOp> = List<IlOp>()
@@ -769,6 +806,16 @@ fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *Se
                         IlOp(IlOpKind.SetVar, ilOps2(counter, ilForLiteral(il, "-1"))),
                         atLine, atCol
                     )
+                    if (counterObject >= 0) {
+                        ilForPut(
+                            *ops, *lines, *cols,
+                            IlOp(
+                                IlOpKind.SetField,
+                                ilOps3(counterObject, counterField, counter)
+                            ),
+                            atLine, atCol
+                        )
+                    }
                 }
             }
             i++
@@ -842,10 +889,13 @@ fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *Se
     left.append(loop.source)
     ilForDropDeadDeclares(il, *left, flat)
     if (flat) {
-        // The machine's field of the state object: nothing reads it now.
-        ilForWalkDeadFields.insert(
-            ilForWalkClassOf(il.symbol) + "|" + ilPoolText(il, loop.machineField), true
-        )
+        // The machine's field of the state object: nothing reads the machine now. Where the
+        // counter is kept there, the field is the counter's.
+        val fieldKey: Str = ilForWalkFieldKey(il, *loop)
+        ilForWalkDeadFields.insert(fieldKey, true)
+        if (counterObject >= 0) {
+            ilForWalkCounterFields.insert(fieldKey, true)
+        }
     }
     return ""
 }
@@ -858,8 +908,36 @@ fun ilForRewrite(il: *IlBody, loop: *IlForLoop, source: *IlForSource, facts: *Se
 // empty); a body written again appends what it appended.
 var ilForWalkDeadFields: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 
-fun ilForWalkDeadReset(): Unit {
+// The state object's fields the rewrite keeps a counter in, as the same keys: a flattened
+// body's value-form loop that holds a return keeps its counter in the field its machine
+// went into - dead as a machine's - across the yield. The prototype pass writes the field
+// an `Int` there (`Emitter.cgWalkedCounterField`). The record is the planning stage's: it is
+// the first walk over a body and the only one before the state class is written, and after
+// it the field is there exactly when it was recorded (`ilForRefusal`).
+var ilForWalkCounterFields: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+
+// Whether the planning stage has had every body it takes (`ilForWalkPlanEnd`). Until then a
+// walk records what it needs; from then on it finds it or refuses.
+var ilForWalkPlanned: Bool = false
+
+fun ilForWalkPlanBegin(): Unit {
     ilForWalkDeadFields = Dictionary<Str, Bool>()
+    ilForWalkCounterFields = Dictionary<Str, Bool>()
+    ilForWalkPlanned = false
+}
+
+fun ilForWalkPlanEnd(): Unit {
+    ilForWalkPlanned = true
+}
+
+// A flattened loop's machine field of the state object, as the tables' key.
+fun ilForWalkFieldKey(il: *IlBody, loop: *IlForLoop): Str {
+    return ilForWalkClassOf(il.symbol) + "|" + ilPoolText(il, loop.machineField)
+}
+
+// Whether the planning stage recorded the counter's field for this loop.
+fun ilForWalkCounterField(il: *IlBody, loop: *IlForLoop): Bool {
+    return ilForWalkCounterFields.has(ilForWalkFieldKey(il, *loop))
 }
 
 // The class a flattened body is a method of: its symbol's head, before `::`.

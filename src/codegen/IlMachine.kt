@@ -363,7 +363,12 @@ fun Emitter.emitMachine(
         if (this.cgWalkedFieldDead(className, *field.name)) {
             // A `for` the walk rewrote kept its machine in this field, and builds none now.
             // Registered still (`registerMachineType`): the methods' extraction reads the
-            // store the rewrite then takes out.
+            // store the rewrite then takes out. Where that loop holds a yield, the walk's
+            // counter is kept in the field across it: an `Int`.
+            if (this.cgWalkedCounterField(className, *field.name)) {
+                val counterNameText: Str = field.name
+                this.line(1, `Int @counterNameText{};`)
+            }
             continue
         }
         if (xmlIsEmpty(field.typeNode)) {
