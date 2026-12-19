@@ -925,3 +925,50 @@ write on a resume's path.
 **Measured.** The self-transpile is at parity, in nine alternating pairs each way: with the
 walk off, minimum 3,705 ms against 3,852 and median 3,892 against 4,037; with it on, 4,038
 against 4,185 and 4,101 against 4,223.
+
+## The prelude bodies (2026-12-19)
+
+**What stayed too long.** The plan left prelude bodies out, and the survey with the
+suspension's callees showed what it cost: the resource table is read by `resourcesGet` and
+`resourcesHas`, each a loop over the entries, and both are walked - yet every program that
+reaches them kept `Span_iterValues_yieldable` with its `advance`, `tryAdvance` and factory,
+their wraps counting outside the plan. The prelude has four loops: these two, `forEach`'s
+and `toLower`'s.
+
+**Two things stood in the way, and the first alone changed nothing.**
+
+- *The refusal.* A prelude body was never planned (`planTakesDefinitionPath`). It is now, as
+  the bodies pass emits it: only where the program reaches it (`reachesPreludeBody`), which
+  is asked again there - a body the second collection leaves unreached is not replayed.
+- *The unit.* With that alone `resources` still read `8 outside the plan` where the plan
+  counted two. The first collection returns to every reached prelude body on each round of
+  its closure - the rounds are for the names - and the template-call counters are not reset
+  per round: a prelude loop counted once per round, four there, against the plan's one per
+  declaration. A body's template calls are counted on the round that first reaches it now
+  (`cgReachHoldCount`); its names are still collected on every round.
+
+**Read on the corpus** - main's compiler at `5b6100a` against this one. With the walk off,
+byte-identical everywhere: the 137 corpus cases that emit, the reports of the 73 that do
+not, and the compiler's own sources. With the walk on, six files are smaller and none is
+larger. Five lose the whole of `Span_iterValues_yieldable` - the class, `advance`,
+`tryAdvance`, the prototype and the factory, 52 lines: `resources`, `resources-binary`,
+`resources-compileonly`, `strings` and the new case. `escape-callable` loses 107 lines:
+`Range`'s and `SteppedRange`'s machines, whose prelude loops are walked now that they stand
+in the plan; `Span`'s stays there, kept by `forEach`'s loop, refused. Over the 137 cases the
+walk stands at 226,664 lines against 229,361 with it off - 367 under where it stood. The
+compiler's own sources are identical both ways: their refused loops keep every name.
+
+*The seeds.* 149 cases are planned now, and in 36 the second collection is seeded with
+`bitWidth64` - a `data fun` the planned prelude forms call and the first collection had not
+named; the emitter spells it inline, and no file changed for it.
+
+**The case, `stress/for-walk-prelude`:** two resources, read and tested, and a loop of
+program's own over two keys; the golden is the emission, with no machine in it. It fails on
+the compiler before at the machine's class.
+
+**Owed next:** a generator's and a task's, whose state class still declares the machine's
+field, typed by the machine.
+
+**Measured.** The self-transpile is at parity, in nine alternating pairs each way: with the
+walk off, minimum 3,878 ms against 3,989 and median 3,902 against 4,032; with it on, 3,946
+against 4,101 and 4,008 against 4,149.

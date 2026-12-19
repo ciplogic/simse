@@ -7976,3 +7976,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the walk off; 4,038 against 4,185 with it on). Verified: `bun tools/stress.js` -
   **209/209** with the emission goldens, **209/209** with `--for-walk --verify-il`; the
   bootstrap 123,407 lines.
+- **A reached prelude body is planned, and counted once** (2026-12-19; the linear-form
+  plan's step 9, its ninth commit; `impl_specs/for-walk.md`, "The prelude bodies"). The
+  resource table is read by `resourcesGet` and `resourcesHas`, two prelude loops that the
+  walk rewrites, and every program that reached them kept `Span_iterValues_yieldable` with
+  its `advance`, `tryAdvance` and factory: the plan left prelude bodies out. A prelude body
+  is planned now as the bodies pass emits it, only where the program reaches it. With that
+  alone nothing moved: the first collection returns to every reached prelude body on each
+  round of its closure - the rounds are for the names - and the template-call counters are
+  not reset per round, so a prelude loop counted four times in `resources` to the plan's
+  one per declaration; a body's template calls are counted on the round that first reaches
+  it now (`cgReachHoldCount`). *With the walk off the emission is byte-identical* - the 137
+  corpus cases that emit, the reports of the 73 that do not, and the compiler's own
+  sources; *with it on six files are smaller and none larger*: `resources`,
+  `resources-binary`, `resources-compileonly`, `strings` and the new case lose the whole
+  machine (52 lines each), `escape-callable` two of its three (107). Over the 137 cases
+  the walk stands at 226,664 lines, 367 under where it stood. `stress/for-walk-prelude`
+  pins it, its golden the emission, and it fails on the compiler before. Owed next: a
+  generator's and a task's plan, whose state class still declares the machine's field. The
+  self-transpile is at parity (minimum 3,878 against 3,989 ms in nine alternating pairs,
+  the walk off; 3,946 against 4,101 with it on). Verified: `bun tools/stress.js` -
+  **210/210** with the emission goldens, **210/210** with `--for-walk --verify-il`; the
+  bootstrap 123,428 lines.

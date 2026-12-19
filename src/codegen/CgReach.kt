@@ -72,6 +72,11 @@ var cgReachPrecise: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 // the first collection), and the counters stand.
 var cgReachRecounting: Bool = false
 
+// Set while the first collection returns to a prelude body it has already counted
+// (`collectProgramNames`): its rounds are for the names, and a template's call is counted
+// per declaration - the plan's unit (`reachAfterWalk`) - so a body's stands from its first.
+var cgReachHoldCount: Bool = false
+
 // Set at a machine declaration whose initializer is a call, and read at the next call node
 // the reach walk meets: the declaration's only child that can be one, so it is the wrap.
 // `collectNames` decides by it whether a call is the template's own.
@@ -226,10 +231,15 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
 // path for `fn`: every early branch on the way there is a refusal here. Natives have their
 // C++ elsewhere; a `union class`'s generated member is written inline with the struct;
 // `unInit` is the type's destructor; a suspending function is the task it lowers to; a
-// yielding body is a machine factory; a bodyless declaration has nothing to define; and a
-// prelude body is emitted only when the program reaches it, so it never plans.
+// yielding body is a machine factory; and a bodyless declaration has nothing to define. A
+// prelude body is planned as the bodies pass emits it: only where the program reaches it
+// (`reachesPreludeBody`), which is asked again there - a body the second collection leaves
+// unreached is not replayed.
 fun Emitter.planTakesDefinitionPath(fn: *CgFn): Bool {
-    if (fn.prelude || fn.isNative || !fn.hasBody) {
+    if (fn.isNative || !fn.hasBody) {
+        return false
+    }
+    if (fn.prelude && !this.reachesPreludeBody(fn)) {
         return false
     }
     val decl: *AstXmlNode = *fn.decl

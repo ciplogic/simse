@@ -507,8 +507,21 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   self-transpile is at parity (minimum 3,705 ms against 3,852 with the walk off, 4,038
   against 4,185 with it on, in nine alternating pairs each). Verified: `bun tools/stress.js`
   - **209/209** with the emission goldens, **209/209** with `--for-walk --verify-il`.
-- The single amalgamated translation unit is 4.03 MB of C++ (123,407 lines, measured
-  December 2026 after the suspension's two synthesized callees are placed; 4.03 MB,
+- A reached prelude body is planned, and counted once (step 9's ninth commit;
+  `impl_specs/for-walk.md`, "The prelude bodies"). The resource table is read by two prelude
+  loops, `resourcesGet` and `resourcesHas`, both walked, and every program that reached them
+  kept `Span_iterValues_yieldable`: the plan left prelude bodies out, and the first
+  collection counted a prelude loop once per round of its closure. Both are mended. With the
+  walk off the emission is byte-identical; with it on six files are smaller and none larger
+  - five lose the whole machine, `escape-callable` two of its three - and the walk stands
+  367 lines under where it did over the 137 cases. `stress/for-walk-prelude` pins it, its
+  golden the emission. The self-transpile is at parity (minimum 3,878 ms against 3,989 with
+  the walk off, 3,946 against 4,101 with it on, in nine alternating pairs each). Verified:
+  `bun tools/stress.js` - **210/210** with the emission goldens, **210/210** with
+  `--for-walk --verify-il`.
+- The single amalgamated translation unit is 4.03 MB of C++ (123,428 lines, measured
+  December 2026 after a reached prelude body is planned; 4.03 MB, 123,407 lines after the
+  suspension's two synthesized callees are placed; 4.03 MB,
   123,309 lines after the walked loop's element is placed by what stands there; 4.03 MB,
   123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines
   after the emitter's reach over the walked form; 3.99 MB, 122,111 lines

@@ -1141,7 +1141,7 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
     // from, and that one still tells a template's call, to leave a gone name out.
     var wrapCall: Bool = false
     val walking: Bool = ilForWalk()
-    val counting: Bool = walking && !cgReachRecounting
+    val counting: Bool = walking && !cgReachRecounting && !cgReachHoldCount
     if (walking) {
         if (cgForMachineDecl(node)) {
             val wrapName: Str = cgForWrapNameOf(node)
@@ -1506,8 +1506,8 @@ fun Emitter.collectInitByValueTypes(): Unit {
 fun Emitter.collectProgramNames(): Unit {
     // The for-walk's reach counters (`collectNames`, CgReach.kt) start empty with the first
     // collection and fill over every `collectNames` it makes - one per program module, then
-    // one per reached prelude body in the closure loop below. The second collection leaves
-    // them: they are what it was decided from.
+    // one per reached prelude body in the closure loop below, on the round that first meets
+    // it. The second collection leaves them: they are what it was decided from.
     if (!cgReachRecounting) {
         this.forTemplateCalls = Dictionary<Str, Int>()
         this.forOtherCalls = Dictionary<Str, Int>()
@@ -1537,6 +1537,9 @@ fun Emitter.collectProgramNames(): Unit {
     }
     var changed: Bool = true
     var reachedSections: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    // The prelude bodies whose template calls the counters hold already: a body is counted
+    // on the round that first reaches it, and returned to after that for the names only.
+    var countedBodies: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
     while (changed) {
         changed = false
         val namesBefore: Int = this.referencedNames.size()
@@ -1599,7 +1602,12 @@ fun Emitter.collectProgramNames(): Unit {
                 }
             }
         }
+        // A body's template calls stand from its first round (`cgReachHoldCount`): the plan
+        // counts a declaration's once (`cgCountForTemplates`), and these must be its unit.
+        var bodyAt: Int = 0
         for (*fn in this.functions) {
+            val at: Int = bodyAt
+            bodyAt++
             if (!fn.prelude) {
                 continue
             }
@@ -1607,7 +1615,10 @@ fun Emitter.collectProgramNames(): Unit {
                 if (!this.reachesPreludeBody(fn)) {
                     continue
                 }
+                cgReachHoldCount = countedBodies.has(at)
                 this.collectNames(fn.decl, *this.referencedNames)
+                cgReachHoldCount = false
+                countedBodies.insert(at, true)
                 continue
             }
             // A native extension is reached by its *symbol* (`simse_str_toInt`), which a

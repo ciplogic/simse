@@ -1315,6 +1315,27 @@ in this step:* the prelude bodies' plan first, then a generator's and a task's; 
 form's counter a field in a flattened body; the span binding as `ilSpanHoist`, its stability
 proof a dataflow; a verifier finding for a field read before its write on a resume's path.
 
+*The ninth commit (2026-12-19) - a reached prelude body is planned, and counted once*
+(`impl_specs/for-walk.md`, "The prelude bodies"). The survey with the eighth commit showed
+the resource table read by `resourcesGet` and `resourcesHas`, two prelude loops that are
+walked, and every program that reaches them keeping `Span_iterValues_yieldable`: the plan
+left prelude bodies out. Two things stood in the way. A prelude body is planned now as the
+bodies pass emits it, only where the program reaches it. And with that alone nothing moved:
+the first collection returns to every reached prelude body on each round of its closure,
+and the template-call counters are not reset per round - a prelude loop counted four times
+in `resources` to the plan's one. A body's template calls are counted on the round that
+first reaches it now. *With the walk off the emission is byte-identical*; *with it on, six
+files are smaller and none larger*: five lose the whole machine (52 lines) and
+`escape-callable` two of its three (107); over the 137 cases the walk stands at 226,664
+lines, 367 under where it stood. `stress/for-walk-prelude` is new, its golden the emission.
+The self-transpile is at parity (minimum 3,878 ms against 3,989 in nine alternating pairs,
+the walk off; 3,946 against 4,101 with it on). Verified: `bun tools/stress.js` - **210/210**
+with the emission goldens, **210/210** with `--for-walk --verify-il`. *Still owed in this
+step:* a generator's and a task's plan, whose state class still declares the machine's
+field; the value form's counter a field in a flattened body; the span binding as
+`ilSpanHoist`, its stability proof a dataflow; a verifier finding for a field read before
+its write on a resume's path.
+
 ### 10. The two views that outlive their storage (S; two commits)
 
 Two programs compile and read a frame that is gone. Both are on record as known and not
