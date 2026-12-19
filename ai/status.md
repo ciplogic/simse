@@ -441,9 +441,35 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   over the syntax, computed before the body pass - and a name reaches its whole family
   (`task-chain`: one loop, walked, three machines kept): over the corpus's 131 cases that
   emit the tree-level walk made the emission 1,976
-  lines shorter than with the walk off, this one makes it 189 longer. Owed next.
-- The single amalgamated translation unit is 3.99 MB of C++ (122,111 lines, measured
-  December 2026 after the checker reports a local used before its declaration; 121,783
+  lines shorter than with the walk off, this one makes it 189 longer. Paid by the next
+  bullet.
+- The emitter's reach sees the walked form (step 9's fifth commit; `impl_specs/for-walk.md`,
+  "The reach over the walked form"). Under `--for-walk` the program's ordinary definitions
+  are written once before anything depends on the reach - before the types are decided -
+  into a capture the bodies pass performs where each definition stands; with the forms
+  known, a machine's name that nothing builds any more is left out of a second collection
+  of the reach, names and types, and the machine's class and functions go with it. *With
+  the walk off the emission is byte-identical:* the 134 corpus cases that emit, each with
+  its own arguments, the reports of the 73 that do not, and the compiler's own sources.
+  *With the walk on, 21 files are smaller and none larger* - no file gained a line: over
+  the 134 cases the walk stood 189 lines over the walk off and stands 1,734 under it
+  (`task-chain` 1,552 to 1,372, its three machines gone; `for-template` 1,549 to 1,497,
+  the pointer form's). The compiler's own sources are identical both ways: its refused
+  loops keep every name. One golden moved, `for-template`'s, two hunks of deletions, read
+  and copied over by hand. *Found by the reading:* the pointer form's walk spells `atPtr`,
+  reached until now only through the machine's `advance`; what the forms call is a seed of
+  the second collection for that reason. *What stays, by rule, is the next commits' work:*
+  a refused loop keeps the name's whole family (`for-template` keeps `Range`'s machine with
+  `Span`'s), and what is not planned - prelude bodies, file-level initializers,
+  destructors, tasks - keeps its machines. Under the walk a `--profile` build numbers its
+  sites by first emission, the program's definitions first, and a program with two errors
+  may report the other one first. The self-transpile is at parity (minimum 3,853
+  ms against 3,699 with the walk off, 3,813 against 3,797 with
+  it on, in nine alternating pairs each). Verified: `bun tools/stress.js` - **207/207**
+  with the emission goldens, **207/207** with `--for-walk --verify-il`.
+- The single amalgamated translation unit is 4.02 MB of C++ (123,104 lines, measured
+  December 2026 after the emitter's reach over the walked form; 3.99 MB, 122,111 lines
+  after the checker reports a local used before its declaration; 121,783
   lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724
   lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines
   after the oracle infers a binary expression's operands once; 121,754

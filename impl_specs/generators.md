@@ -130,17 +130,21 @@ the rest itself, since a key is one `Str`.
 that knows the order:
 
     data class NamedSection(name: Str, text: Str, items: Dictionary<Str, Str>)
-    data class Sections(sections: List<NamedSection>, current: Int)
+    data class CapturedWrite(name: Str, text: Str)
+    data class Sections(sections: List<NamedSection>, current: Int,
+                        capturing: Bool, capture: Str, captured: List<CapturedWrite>)
 
     section(name: Str): Int        // get-or-create; a new section is appended at the end
     begin(name: Str): Unit         // makes it the section the emitter writes into
     appendText(text) / appendLine(indent, text)
+    appendTo(name: Str, text: Str) // a named section, `current` unmoved (the closures)
     add(name: Str, key: Str, text: Str)
     has(name: Str, key: Str): Bool
     get(name: Str, key: Str): Opt<Str>
     names(): List<Str>             // the names, in render order
     render(): Str
     appendBlock(out: *Str, text: Str)
+    beginCapture() / endCapture(): Str / takeCaptured(): List<CapturedWrite>
 
 The predefined sections are the emitter's assembly *phases*. The order keeps the routing
 **byte-neutral** (emitting `src` before and after it is identical C++):
@@ -177,6 +181,15 @@ The predefined sections are the emitter's assembly *phases*. The order keeps the
   `*Sections`. **The pointer is passed, never read through**: `*this.sections` where
   `sections: *Sections` is a *copy* in Simse, so `sourceGenEmit(*this.sections, ...)` would
   fill a copy and render an empty file.
+- **The capture** (`beginCapture` to `endCapture`) is the emitter's planning stage under
+  `--for-walk` (`codegen/CgReach.kt`, `planProgramBodies`; `impl_specs/for-walk.md`, "The
+  reach over the walked form"). While it is on, no write reaches a section: what the
+  positional writers would add fills `capture`, and an `appendTo` is kept as a
+  `CapturedWrite` - its section's name and its text - in the order made. `endCapture`
+  returns the first, `takeCaptured` the second, and the emitter performs both at the
+  definition's place (`replayPlanned`), so where a write lands is still the section's to
+  say. `add` is a generator's, and the generators run after the capture: it writes as it
+  stands.
 
 ## The `res` generator
 

@@ -7879,3 +7879,33 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   a name that no local of the body shares anywhere is still C++'s to refuse. Verified:
   `bun tools/stress.js` - **207/207** with the emission goldens, **207/207** with
   `--for-walk --verify-il`; the bootstrap 122,111 lines.
+- **The emitter's reach over the walked form** (2026-12-19; the linear-form plan's step
+  9, its fifth commit). A `for` loop the for-walk rewrote still named its machine's wrap
+  and step in the syntax - `iterValues`/`iter`, then `tryAdvance` - and the emitter's
+  reach is a fixpoint over the syntax (`collectProgramNames`), run before the body pass
+  where the walk is; a name reaches its whole family (`reachesPreludeBody`), so the
+  machine's class and functions stayed in the file (`stress/task-chain`: one loop,
+  walked, three machines kept; over the corpus's 134 cases that emit the walk stood 189
+  lines over the walk off). Under `--for-walk` the program's ordinary definitions are
+  written once before anything depends on the reach - before the types are decided - into
+  a capture `Sections` keeps whole, its text and its writes to named sections alike
+  (`impl_specs/generators.md`), which the bodies pass performs where each definition
+  stands (`src/codegen/CgReach.kt`): the file is the one it was. With the forms known, a
+  template's name that nothing makes any more is left out of a second collection of the
+  reach, names and types. *With the walk off the emission is byte-identical:* the 134
+  corpus cases that emit, each with its own arguments, the reports of the 73 that do not,
+  and the compiler's own sources. *With the walk on, 21 files are smaller and none
+  larger:* over the 134 cases the walk stood 222,960 lines against 222,771 with it off,
+  and stands 221,037 - 1,734 under; `task-chain` 1,552 to 1,372, its three machines gone;
+  `for-template` 1,549 to 1,497, the pointer form's. The compiler's own sources are
+  identical both ways, its refused loops keeping every name. *One golden moved,*
+  `for-template`'s: two hunks of deletions, read and copied over by hand. *Found by the
+  reading:* the pointer form's walk spells `atPtr`, which no syntax names - it was reached
+  only through the machine's `advance`, and went with the machine until the forms' own
+  calls were made seeds of the second collection. *What stays, by rule, is the step's next
+  commits' work:* a refused loop keeps the name's whole family, and what is not planned -
+  prelude bodies, file-level initializers, destructors, tasks - keeps its machines. The
+  self-transpile is at parity (minimum 3,853 against 3,699 ms in nine
+  alternating pairs, the walk off; 3,813 against 3,797 with it on).
+  Verified: `bun tools/stress.js` - **207/207** with the emission goldens, **207/207**
+  with `--for-walk --verify-il`; the bootstrap 123,104 lines.

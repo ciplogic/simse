@@ -33,8 +33,19 @@ fun Emitter.emitFunctions(prototypeOnly: Bool, facts: *SemFacts): Unit {
         this.curFile = fn.file
         this.curPrelude = fn.prelude
         this.structAt = i
+        // The planning stage's replay (`replayPlanned`, CgReach.kt): under `--for-walk` a
+        // definition was written into a capture before the types were decided. Its writes
+        // are performed here, where the definition pass stands, in place of emitting it again.
+        var planned: Bool = false
+        if (!prototypeOnly && i < this.planBodies.size()) {
+            planned = this.planBodies[i].size() > 0
+        }
         i++
-        this.emitFunction(fn, prototypeOnly, facts)
+        if (planned) {
+            this.replayPlanned(i - 1)
+        } else {
+            this.emitFunction(fn, prototypeOnly, facts)
+        }
         if (this.failed) {
             return
         }

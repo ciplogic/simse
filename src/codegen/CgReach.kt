@@ -1,0 +1,325 @@
+// CgReach.kt
+//
+// The emitter's reach over the walked form (impl_specs/for-walk.md; the linear-form plan's
+// step 9). Extension methods on `Emitter` (Codegen.kt); the state is one compilation's, and
+// under `--for-walk` only: with the walk off nothing here runs.
+//
+// The reach is a fixpoint over the program's *syntax* (`collectProgramNames`,
+// CgEmitType.kt), and it runs before the body pass - where the for-walk is. A `for` the walk
+// rewrites builds no machine, but the syntax still spells the template the parser made: the
+// machine's wrap (`<source>.iterValues()`, `.iter()` for the pointer form) and the step
+// (`tryAdvance`). So the name stayed reached, a name reaches its whole family
+// (`reachesPreludeBody`), and the prelude bodies of that name stayed in the file, with the
+// machine classes their signatures name.
+//
+// The program's ordinary definitions are therefore written before anything depends on the
+// reach - before the types are decided - and what they write is kept, not performed
+// (`planProgramBodies`): `emitFunctions` performs it where the definition pass stands
+// (`replayPlanned`), so the file is the one it was. The forms are then known, and the reach
+// is collected again (`reachAfterWalk`):
+//
+// - a template's name that nothing makes any more is left out: every wrap and step of it
+//   stood in a planned declaration, no planned form's IL still calls it, and no other syntax
+//   does. A prelude body reached only through it goes with it, and its machine's class;
+// - what the planned forms' IL calls is a seed of the collection, as the program's syntax
+//   is - each a name a declaration answers: the walk spells a callee of its own (`atPtr`)
+//   that no syntax names, and that was reached before only through a machine's body;
+// - what had joined the reach after the first collection is kept. The concat trio's scan
+//   and the coloring run once (the scan pools literals, the coloring appends the task
+//   runtime's functions to the emission list), and what the planned emission reached is the
+//   program's own.
+//
+// What stays is said in `impl_specs/for-walk.md`: a name is kept whole while one loop the
+// walk refused builds a machine under it, and the loops of what is not planned - prelude
+// bodies, file-level initializers, destructors - keep theirs.
+
+package codegen
+import compiler
+
+import sema
+import common
+import linear
+
+
+// The reach as the first `collectProgramNames` left it, names and types. What joins it
+// afterwards is kept by name through the second collection (`cgReachJoined`).
+var cgReachAfterNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+var cgReachAfterTypes: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+
+// The template's names no form makes any more: left out of the second collection.
+var cgReachGone: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+
+// Whether the reach is being collected again (`collectNames` reads it): a template's call
+// of a gone name is not reached, no literal is pooled (the string table was written from
+// the first collection), and the counters stand.
+var cgReachRecounting: Bool = false
+
+// Set at a machine declaration whose initializer is a call, and read at the next call node
+// the reach walk meets: the declaration's only child that can be one, so it is the wrap.
+// `collectNames` decides by it whether a call is the template's own.
+var cgForWrapNext: Bool = false
+
+
+// A `for` template's machine declaration (`ForTemplate = "machine"`, ParserStmt.parseFor).
+// The attribute is asked only of a var declaration, the one kind that carries it as its own.
+fun cgForMachineDecl(node: *AstXmlNode): Bool {
+    return xmlKind(node) == AstNodeCategory.StmtVarDecl
+        && xmlAttr(node, AstNodeAttributeKind.ForTemplate) == "machine"
+}
+
+// The template's step: the loop condition's call, whose callee says so (`ForTemplate =
+// "step"`, on the callee because the borrow pass trusts it there).
+fun cgForStepCall(node: *AstXmlNode): Bool {
+    if (xmlKind(node) != AstNodeCategory.ExprCall) {
+        return false
+    }
+    val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
+    return xmlAttr(callee, AstNodeAttributeKind.ForTemplate) == "step"
+}
+
+// The name a machine declaration's wrap calls - its initializer is the call
+// (`<source>.iterValues()`) - or "" when the initializer is not a call.
+fun cgForWrapNameOf(decl: *AstXmlNode): Str {
+    val init: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.Init)
+    if (xmlIsEmpty(init) || xmlKind(init) != AstNodeCategory.ExprCall) {
+        return ""
+    }
+    return xmlAttr(xmlChildPtr(init, AstNodeKind.Callee), AstNodeAttributeKind.Name)
+}
+
+// A count read from a table that may not have the name.
+fun cgReachCount(table: *Dictionary<Str, Int>, name: *Str): Int {
+    val at: *Int = table.getPtr(*name)
+    if (at == null) {
+        return 0
+    }
+    return *at
+}
+
+// A copy of `from`, keys only.
+fun cgReachKeys(from: *Dictionary<Str, Bool>): Dictionary<Str, Bool> {
+    var out: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    val keys: List<Str> = from.keys()
+    for (*key in keys) {
+        out.insert(*key, true)
+    }
+    return out
+}
+
+// Every key of `from` that `after` has not.
+fun cgReachJoined(from: *Dictionary<Str, Bool>, after: *Dictionary<Str, Bool>): Dictionary<Str, Bool> {
+    var out: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    val keys: List<Str> = from.keys()
+    for (*key in keys) {
+        if (!after.has(*key)) {
+            out.insert(*key, true)
+        }
+    }
+    return out
+}
+
+// Into `out`, every key of `from`.
+fun cgReachUnion(out: *Dictionary<Str, Bool>, from: *Dictionary<Str, Bool>): Unit {
+    val keys: List<Str> = from.keys()
+    for (*key in keys) {
+        out.insert(*key, true)
+    }
+}
+
+
+// Right after the first `collectProgramNames`: the reach it computed, before the scans that
+// join it. Only under `--for-walk`, the one case a second collection can follow.
+fun Emitter.reachAfterNames(): Unit {
+    if (!ilForWalk()) {
+        return
+    }
+    cgReachAfterNames = cgReachKeys(*this.referencedNames)
+    cgReachAfterTypes = cgReachKeys(*this.referencedTypes)
+}
+
+
+// The planning stage: the program's ordinary definitions, written before any type is
+// decided. Each one's writes are kept (`Sections` in its capture mode) and performed by
+// `emitFunctions` at the function's place. Then the reach is asked of the forms
+// (`reachAfterWalk`).
+fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
+    if (!ilForWalk()) {
+        return
+    }
+    // The wraps and steps of the declarations that are planned, by name.
+    val plannedTemplates: Dictionary<Str, Int> = Dictionary<Str, Int>()
+    this.ilCallsSeen = Dictionary<Str, Int>()
+    this.planBodies = List<Str>()
+    this.planNamed = List<List<CapturedWrite>>()
+    var i: Int = 0
+    while (i < this.functions.size()) {
+        this.planBodies.append(Str())
+        this.planNamed.append(List<CapturedWrite>())
+        i++
+    }
+    // The context the phases after this one begin with is what it was: a definition sets
+    // its own (`emitFunction`), and the last one's must not stand in for theirs.
+    val savedFile: Str = this.curFile
+    val savedPrelude: Bool = this.curPrelude
+    val savedAt: Int = this.structAt
+    val savedTypeParams: Dictionary<Str, Bool> = this.activeTypeParams
+    val savedConstraints: Dictionary<Str, List<Str>> = this.activeConstraints
+    val savedMachineIter: Bool = this.machineIter
+    var planned: Int = 0
+    i = 0
+    while (i < this.functions.size()) {
+        val fn: *CgFn = *this.functions[i]
+        if (this.planTakesDefinitionPath(fn)) {
+            this.cgCountForTemplates(*fn.decl, *plannedTemplates)
+            // As `emitFunctions` frames each function.
+            this.curFile = fn.file
+            this.curPrelude = fn.prelude
+            this.structAt = i
+            this.countingIlCalls = true
+            this.sections.beginCapture()
+            this.emitFunction(fn, false, facts)
+            this.countingIlCalls = false
+            if (this.failed) {
+                return
+            }
+            this.planBodies[i] = this.sections.endCapture()
+            this.planNamed[i] = this.sections.takeCaptured()
+            planned++
+        }
+        i++
+    }
+    this.curFile = savedFile
+    this.curPrelude = savedPrelude
+    this.structAt = savedAt
+    this.activeTypeParams = savedTypeParams
+    this.activeConstraints = savedConstraints
+    this.machineIter = savedMachineIter
+    if (diagOn("codegen")) {
+        val plannedText: Str = planned.toString()
+        val totalText: Str = this.functions.size().toString()
+        diagTrace("codegen", `for-walk: @plannedText of @totalText function(s) planned`)
+    }
+    this.reachAfterWalk(*plannedTemplates)
+}
+
+// Whether `emitFunction` with `prototypeOnly == false` reaches the ordinary definition
+// path for `fn`: every early branch on the way there is a refusal here. Natives have their
+// C++ elsewhere; a `union class`'s generated member is written inline with the struct;
+// `unInit` is the type's destructor; a suspending function is the task it lowers to; a
+// yielding body is a machine factory; a bodyless declaration has nothing to define; and a
+// prelude body is emitted only when the program reaches it, so it never plans.
+fun Emitter.planTakesDefinitionPath(fn: *CgFn): Bool {
+    if (fn.prelude || fn.isNative || !fn.hasBody) {
+        return false
+    }
+    val decl: *AstXmlNode = *fn.decl
+    if (xmlAttr(decl, AstNodeAttributeKind.IsUnionGenerated) == "true") {
+        return false
+    }
+    if (!xmlIsEmpty(fn.receiver) && fn.name == "unInit") {
+        return false
+    }
+    if (this.asyncFns.has(fn.name)) {
+        return false
+    }
+    val returnNode: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.ReturnType)
+    val yielding: Bool = !xmlIsEmpty(returnNode) && xmlKind(returnNode) == AstNodeCategory.TypeYield
+    return !yielding
+}
+
+// The wraps and steps in `decl`, by name, into `counts`: the two the reach walk counts
+// (`collectNames`), found the same two ways, with none of its other effects.
+fun Emitter.cgCountForTemplates(decl: *AstXmlNode, counts: *Dictionary<Str, Int>): Unit {
+    if (cgForMachineDecl(decl)) {
+        val wrapName: Str = cgForWrapNameOf(decl)
+        if (wrapName != "") {
+            ilCountBump(counts, wrapName)
+        }
+    }
+    if (cgForStepCall(decl)) {
+        val stepName: Str = xmlAttr(xmlChildPtr(decl, AstNodeKind.Callee), AstNodeAttributeKind.Name)
+        if (stepName != "") {
+            ilCountBump(counts, stepName)
+        }
+    }
+    for (child in decl.Children) {
+        this.cgCountForTemplates(child, counts)
+    }
+}
+
+// Performs a planned definition's writes where the definition pass stands: the named ones
+// in the order they were made, then its own text.
+fun Emitter.replayPlanned(i: Int): Unit {
+    for (*write in this.planNamed[i]) {
+        this.sections.appendTo(*write.name, write.text)
+    }
+    this.sections.appendText(this.planBodies[i])
+}
+
+// The reach again, from the forms. A template's name is gone when nothing makes it any
+// more: the wraps and steps that stood outside the planned declarations, those the planned
+// forms' IL still call, and every other call all come to nothing. The reach is then
+// collected from the syntax again without those calls - so a prelude body reached only
+// through one of them goes with it - with the planned forms' own calls for seeds, each a
+// name a declaration answers, and what had joined the first collection is put back.
+fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>): Unit {
+    val keptNames: Dictionary<Str, Bool> = cgReachJoined(*this.referencedNames, *cgReachAfterNames)
+    val keptTypes: Dictionary<Str, Bool> = cgReachJoined(*this.referencedTypes, *cgReachAfterTypes)
+    cgReachGone = Dictionary<Str, Bool>()
+    for (*name in this.forTemplateCalls.keys()) {
+        val nameText: Str = *name
+        val outside: Int = cgReachCount(*this.forTemplateCalls, name)
+            - cgReachCount(plannedTemplates, name)
+        val inForms: Int = cgReachCount(*this.ilCallsSeen, name)
+        val other: Int = cgReachCount(*this.forOtherCalls, name)
+        if (outside + inForms + other <= 0) {
+            cgReachGone.insert(nameText, true)
+        }
+        if (diagOn("codegen")) {
+            val outsideText: Str = outside.toString()
+            val inFormsText: Str = inForms.toString()
+            val otherText: Str = other.toString()
+            var verdict: Str = "kept"
+            if (cgReachGone.has(nameText)) {
+                verdict = "gone"
+            }
+            diagTrace(
+                "codegen",
+                `for-walk: '@nameText' - @outsideText outside the plan, @inFormsText in the planned forms, @otherText other - @verdict`
+            )
+        }
+    }
+    if (cgReachGone.size() == 0) {
+        // Nothing is gone: the first collection stands, and nothing was touched.
+        return
+    }
+    this.referencedNames = Dictionary<Str, Bool>()
+    val called: List<Str> = this.ilCallsSeen.keys()
+    for (*name in called) {
+        // A name a declaration answers: a call through a function value is recorded under
+        // the slot's own name, and a slot is nobody's callee to reach.
+        if (!cgReachGone.has(*name) && this.functionsByName.has(*name)) {
+            this.referencedNames.insert(*name, true)
+            if (diagOn("codegen") && !cgReachAfterNames.has(*name) && !keptNames.has(*name)) {
+                val seedText: Str = *name
+                diagTrace("codegen", `for-walk: the planned forms call '@seedText', which nothing else reached`)
+            }
+        }
+    }
+    this.referencedTypes = Dictionary<Str, Bool>()
+    cgReachRecounting = true
+    this.collectProtocolReach()
+    this.collectProgramNames()
+    cgReachRecounting = false
+    cgReachUnion(*this.referencedNames, *keptNames)
+    cgReachUnion(*this.referencedTypes, *keptTypes)
+    if (diagOn("codegen")) {
+        val namesText: Str = this.referencedNames.size().toString()
+        val typesText: Str = this.referencedTypes.size().toString()
+        val goneText: Str = cgReachGone.size().toString()
+        diagTrace(
+            "codegen",
+            `for-walk: the reach again without @goneText name(s): @namesText name(s), @typesText type(s)`
+        )
+    }
+}

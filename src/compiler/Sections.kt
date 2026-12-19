@@ -16,11 +16,26 @@ data class NamedSection(
     var items: Dictionary<Str, Str>
 )
 
+// A write made to a named section while a capture is on (`Sections.beginCapture`): the
+// section's name and the text, kept in the order the writes were made, so that performing
+// them later (`Emitter.replayPlanned`) makes them in that order.
+data class CapturedWrite(
+    var name: Str,
+    var text: Str
+)
+
 // `current` is an index into `sections`: a new section is always appended, so it never moves.
+// The capture is the emitter's planning stage (`planProgramBodies`, codegen/CgReach.kt):
+// while `capturing`, no write reaches a section. What the positional writers would add to
+// the current section fills `capture`, and a named writer's write joins `captured`.
 data class Sections(
     var sections: List<NamedSection>,
 
-    var current: Int
+    var current: Int,
+
+    var capturing: Bool,
+    var capture: Str,
+    var captured: List<CapturedWrite>
 ) {
     fun indexOf(name: *Str): Int {
         var i: Int = 0
@@ -46,12 +61,44 @@ data class Sections(
         this.current = this.section(name)
     }
 
+    // The capture: from here to `endCapture` no write reaches a section.
+    fun beginCapture(): Unit {
+        this.capturing = true
+        this.capture = Str()
+        this.captured = List<CapturedWrite>()
+    }
+
+    // Ends the capture with what was written to the current section meanwhile. The writes
+    // to named sections are `takeCaptured`'s.
+    fun endCapture(): Str {
+        this.capturing = false
+        val text: Str = this.capture
+        this.capture = Str()
+        return text
+    }
+
+    fun takeCaptured(): List<CapturedWrite> {
+        val writes: List<CapturedWrite> = this.captured
+        this.captured = List<CapturedWrite>()
+        return writes
+    }
+
     fun appendText(text: Str): Unit {
+        if (this.capturing) {
+            this.capture.appendStr(text)
+            return
+        }
         val target: *NamedSection = *this.sections[this.current]
         target.text.appendStr(text)
     }
 
     fun appendLine(indent: Str, text: Str): Unit {
+        if (this.capturing) {
+            this.capture.appendStr(indent)
+            this.capture.appendStr(text)
+            this.capture.append('\n')
+            return
+        }
         val target: *NamedSection = *this.sections[this.current]
         target.text.appendStr(indent)
         target.text.appendStr(text)
@@ -60,7 +107,13 @@ data class Sections(
 
     // Append to a named section without moving `current`. The emitter writes the closure
     // classes and their invoke functions into their own section while it walks the bodies.
+    // Under a capture the write is kept with its section's name (`add` is a generator's, and
+    // the generators run after the capture: it writes as it stands).
     fun appendTo(name: *Str, text: Str): Unit {
+        if (this.capturing) {
+            this.captured.append(CapturedWrite(*name, text))
+            return
+        }
         val at: Int = this.section(name)
         val target: *NamedSection = *this.sections[at]
         target.text.appendStr(text)
@@ -137,7 +190,7 @@ fun sourceGenNewSections(): Sections {
     list.append(NamedSection("closures", Str(), Dictionary<Str, Str>()))
     list.append(NamedSection("init", Str(), Dictionary<Str, Str>()))
     list.append(NamedSection("bodies", Str(), Dictionary<Str, Str>()))
-    return Sections(list, 0)
+    return Sections(list, 0, false, Str(), List<CapturedWrite>())
 }
 
 // One per compilation, held as a static so the emitter and every generator take it the same

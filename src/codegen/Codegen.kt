@@ -415,7 +415,28 @@ data class Emitter(
 // twin that takes the borrowed containers by value, for a spawned child - which is parentless,
 // so what it reads has to be its own (`emitTaskTwin`). An awaited call never spells the
 // factory, and is emitted as it always was.
-    var taskTwins: Dictionary<Str, Bool>
+    var taskTwins: Dictionary<Str, Bool>,
+
+// The planning stage's captures (`planProgramBodies`, CgReach.kt): one entry per collected
+// function, in `functions` order. A function that takes the ordinary definition path has its
+// definition here - `planBodies` what it wrote to the current section, `planNamed` its
+// writes to named sections, in the order it made them - and every other entry is empty.
+// The bodies pass performs them at the function's place and emits the others as before.
+    var planBodies: List<Str>,
+    var planNamed: List<List<CapturedWrite>>,
+
+// The for-walk's reach counters (`collectNames`, CgEmitType.kt; read by `CgReach.kt`), by
+// callee name and filled under `--for-walk` only: the calls that are a `for` template's own
+// - the machine's wrap and the step - and every other call the reach walk sees (a bare name
+// in an argument position counts there too). Both start empty with `collectProgramNames`
+// and fill over its module walks and its prelude-body closure.
+    var forTemplateCalls: Dictionary<Str, Int>,
+    var forOtherCalls: Dictionary<Str, Int>,
+
+// The calls the planned forms' IL still makes (`ilCountUnitCallsTo`, ForWalkIl.kt), by
+// callee name, filled only while `countingIlCalls` is on.
+    var ilCallsSeen: Dictionary<Str, Int>,
+    var countingIlCalls: Bool
 ) {
 }
 
@@ -485,7 +506,13 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         0,
         false,
         false,
-        Dictionary<Str, Bool>()
+        Dictionary<Str, Bool>(),
+        List<Str>(),
+        List<List<CapturedWrite>>(),
+        Dictionary<Str, Int>(),
+        Dictionary<Str, Int>(),
+        Dictionary<Str, Int>(),
+        false
     )
 }
 

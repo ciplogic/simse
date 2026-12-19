@@ -600,6 +600,31 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     if (ilVerify()) {
         ilVerifyStage(*unit, *baseline, "the pure-call reuse")
     }
+    // The reach's IL counter (`CgReach.kt`, ForWalkIl.kt), while the planning stage runs
+    // only: every call this body - and every lambda it constructs - still makes after the
+    // last IL pass, a walk rewrite included, by callee name. `ilCallsSeen` keeps the
+    // program's totals: what the forms still call, the second collection keeps
+    // (`reachAfterWalk`) - a template's name a refused loop still builds, and the walk's own
+    // callee, which no syntax names.
+    if (this.countingIlCalls) {
+        var bodyCounts: Dictionary<Str, Int> = Dictionary<Str, Int>()
+        ilCountUnitCallsTo(*unit, *bodyCounts)
+        for (*name in bodyCounts.keys()) {
+            val seen: *Int = this.ilCallsSeen.getPtr(*name)
+            var total: Int = 0
+            if (seen != null) {
+                total = *seen
+            }
+            val added: Int = *(bodyCounts.getPtr(*name))
+            this.ilCallsSeen.insert(*name, total + added)
+            if (diagOn("walk") && added > 0 && this.forTemplateCalls.has(*name)) {
+                val symbolDiag: Str = unit.body.symbol
+                val nameText: Str = *name
+                val countDiag: Str = added.toString()
+                diagTrace("walk", `for-walk: '@symbolDiag' still calls '@nameText' @countDiag time(s)`)
+            }
+        }
+    }
     diagStageStart()
     val emitted: IlText = this.emitIlBodyText(unit, level)
     diagStageEnd(CompileStage.Emit)

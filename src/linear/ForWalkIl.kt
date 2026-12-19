@@ -1179,3 +1179,44 @@ fun ilForLoopsTraceBody(il: *IlBody, closures: *List<IlClosure>): Unit {
         i++
     }
 }
+
+// One more call of `name` in `counts` (the reach counters' tables): a Dictionary replaces
+// on `insert`, so the count is read back first. Shared by the reach walk's counters
+// (`CgEmitType.kt` and `CgReach.kt`, which import linear) and the IL counter below.
+fun ilCountBump(counts: *Dictionary<Str, Int>, name: Str): Unit {
+    var count: Int = 0
+    val seen: *Int = counts.getPtr(name)
+    if (seen != null) {
+        count = *seen
+    }
+    counts.insert(name, count + 1)
+}
+
+// The reach's IL counter: for every op of `il.ops` that spells a call, one call of its
+// method's name. The method record is read the way `ilForStep` reads the step's; an op that
+// names no record (a construction) is skipped. A call through a function value *has* a
+// record, under the slot's own name - it is counted, and `reachAfterWalk` leaves a name no
+// declaration answers out. A name no syntax calls - the lowering's own, the for-walk's -
+// is in the table and nowhere else, which is what makes the table a seed of the reach's
+// second collection (`CgReach.kt`).
+fun ilCountCallsTo(il: *IlBody, counts: *Dictionary<Str, Int>): Unit {
+    var i: Int = 0
+    while (i < il.ops.size()) {
+        val op: *IlOp = *il.ops[i]
+        if (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid) {
+            val method: *IlMethod = ilMethodOf(il, op)
+            if (method != null) {
+                ilCountBump(counts, method.name)
+            }
+        }
+        i++
+    }
+}
+
+// The body and every lambda it constructs: one unit's calls under the same count.
+fun ilCountUnitCallsTo(unit: *IlUnit, counts: *Dictionary<Str, Int>): Unit {
+    ilCountCallsTo(*unit.body, counts)
+    for (*lambda in unit.lambdas) {
+        ilCountCallsTo(*lambda, counts)
+    }
+}

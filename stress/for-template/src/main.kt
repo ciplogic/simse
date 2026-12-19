@@ -10,6 +10,12 @@ package fixtures
 //
 // `continue` jumps to the condition, so the indexed form pre-increments as the body's first
 // statement - the index skipped here is 1, not 2. `break` leaves at the index shown.
+//
+// What a walked loop built is not in the file (`impl_specs/for-walk.md`, the reach): the
+// pointer form's machine - `Span_iter_yieldable`, its `advance`, `tryAdvance` and `iter` -
+// is gone, every pointer-form loop being walked. The refused loop keeps `iterValues`, and a
+// name reaches its whole family: `Range`'s machine and the `advance`/`tryAdvance` of that
+// name are in the file though only `Span_iterValues_yieldable` is ever built.
 
 fun main(args: List<Str>): Unit {
     val xs: List<Int> = listOf(10, 20, 30, 40)

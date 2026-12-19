@@ -1132,9 +1132,35 @@ fun Emitter.reachNameIsStr(name: *Str): Bool {
 }
 
 fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit {
+    // The for-walk's reach counters (`CgReach.kt`), under the flag only: the calls that are
+    // a `for` template's own - the machine's wrap and the step - by name in
+    // `forTemplateCalls`, every other call in `forOtherCalls`. The wrap is known at its
+    // declaration, where the initializer is, and the next call node is the one that makes
+    // it (`cgForWrapNext`); the step's callee carries its stamp. The tables are filled by
+    // the first collection only: they are what the second one (`reachAfterWalk`) is decided
+    // from, and that one still tells a template's call, to leave a gone name out.
+    var wrapCall: Bool = false
+    val walking: Bool = ilForWalk()
+    val counting: Bool = walking && !cgReachRecounting
+    if (walking) {
+        if (cgForMachineDecl(node)) {
+            val wrapName: Str = cgForWrapNameOf(node)
+            if (wrapName != "") {
+                if (counting) {
+                    ilCountBump(*this.forTemplateCalls, wrapName)
+                }
+                cgForWrapNext = true
+            }
+        }
+        if (xmlKind(node) == AstNodeCategory.ExprCall) {
+            wrapCall = cgForWrapNext
+            cgForWrapNext = false
+        }
+    }
     // The string literals ride the same walk, the emitter's one pass over the whole
-    // program; a literal the *lowering* invents keeps its own spelling.
-    if (xmlKind(node) == AstNodeCategory.ExprStrLit) {
+    // program; a literal the *lowering* invents keeps its own spelling. The reach's second
+    // collection (`reachAfterWalk`) pools none: the table was written from the first.
+    if (xmlKind(node) == AstNodeCategory.ExprStrLit && !cgReachRecounting) {
         this.literals.add(xmlAttr(node, AstNodeAttributeKind.Text))
     }
     // A derived class names its base in an *attribute*, not a type node, so the name would
@@ -1197,8 +1223,20 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
     if (xmlKind(node) == AstNodeCategory.ExprCall) {
         val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
         val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-        if (name != "") {
+        val stepCall: Bool = walking && cgForStepCall(node)
+        // A call that is the template's own is the wrap's or the step's.
+        val templateCall: Bool = wrapCall || stepCall
+        // The reach's second collection (`reachAfterWalk`): a template's call of a name no
+        // form makes any more is not reached.
+        val dropped: Bool = templateCall && cgReachRecounting && cgReachGone.has(name)
+        if (name != "" && !dropped) {
             names.insert(name, true)
+            if (counting && stepCall) {
+                ilCountBump(*this.forTemplateCalls, name)
+            }
+            if (counting && !templateCall) {
+                ilCountBump(*this.forOtherCalls, name)
+            }
             if (this.initByValueTypes.has(name)) {
                 names.insert("initByValue", true)
             }
@@ -1210,7 +1248,7 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
                 names.insert(named.value(), true)
             }
         }
-        if (xmlKind(callee) == AstNodeCategory.ExprMember) {
+        if (!dropped && xmlKind(callee) == AstNodeCategory.ExprMember) {
             val recv: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
             if (xmlKind(recv) == AstNodeCategory.ExprName) {
                 val symbol: Str = this.staticCallSymbol(
@@ -1227,7 +1265,11 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
         // nothing declared.
         for (*arg in node.Children) {
             if (arg.name == AstNodeKind.Arg && xmlKind(arg) == AstNodeCategory.ExprName) {
-                names.insert(xmlAttr(arg, AstNodeAttributeKind.Name), true)
+                val argName: Str = xmlAttr(arg, AstNodeAttributeKind.Name)
+                names.insert(argName, true)
+                if (counting) {
+                    ilCountBump(*this.forOtherCalls, argName)
+                }
             }
         }
     }
@@ -1456,6 +1498,14 @@ fun Emitter.collectInitByValueTypes(): Unit {
 // own unused bodies, then closes them over the prelude it reaches: an emitted body may
 // call another, and a native's signature names the types a call reaches.
 fun Emitter.collectProgramNames(): Unit {
+    // The for-walk's reach counters (`collectNames`, CgReach.kt) start empty with the first
+    // collection and fill over every `collectNames` it makes - one per program module, then
+    // one per reached prelude body in the closure loop below. The second collection leaves
+    // them: they are what it was decided from.
+    if (!cgReachRecounting) {
+        this.forTemplateCalls = Dictionary<Str, Int>()
+        this.forOtherCalls = Dictionary<Str, Int>()
+    }
     this.collectInitByValueTypes()
     for (*input in this.inputs) {
         if (!input.prelude) {

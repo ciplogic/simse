@@ -674,6 +674,9 @@ fun Emitter.run(): Res<Str> {
     // the program reaches, which is what tells a prelude `suspend fun` from one of the
     // program's own.
     this.collectProgramNames()
+    // The for-walk asks the reach again of the forms later, and starts from what this left
+    // (`reachAfterWalk`, CgReach.kt).
+    this.reachAfterNames()
     if (diagOn("codegen")) {
         val reachDiag: Str = this.referencedNames.size().toString()
         diagTrace("codegen", `@reachDiag name(s) reached for emission`)
@@ -723,6 +726,17 @@ fun Emitter.run(): Res<Str> {
     }
     this.sections.begin("resources")
     this.emitResourceTable()
+    // The planning stage (`planProgramBodies`, CgReach.kt), under `--for-walk` only: the
+    // program's definitions are written now, into captures the bodies pass performs
+    // (`replayPlanned`), and the reach is asked again of their forms. So it stands before
+    // anything depends on the reach: the types, the statics, the prototypes. The literals
+    // are pooled and sorted above, which a definition's text reads. Its time is the bodies'.
+    cgStepNext(CgStep.Bodies)
+    this.planProgramBodies(facts)
+    if (this.failed) {
+        return Res<Str>.err(this.error)
+    }
+    cgStepNext(CgStep.Tables)
     cgStepNext(CgStep.Types)
     val emittedTypes: Dictionary<Str, Bool> = this.computeEmittedTypes()
     this.sections.begin("types")

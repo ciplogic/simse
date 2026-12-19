@@ -646,8 +646,116 @@ flag stays off by default, for two reasons that are not speed: the flip was alwa
 pending the Linux twin, and while the machine is still emitted a default-on walk would
 make every program bigger, not smaller. Both are owed - the reach first, then the twin.
 
-**What is owed next:** the emitter's reach over the walked form; the span binding on the
-form (`ilSpanHoist`); the suspension's two synthesized callees placed. The `_sm_for`
-prefix is paid (2026-12-19): the template's parts are facts on its nodes now, and no
-reader decides by a name's spelling (`impl_specs/for.md`,
-`impl_specs/capability-matrix.md`).
+**What is owed next:** the span binding on the form (`ilSpanHoist`); the suspension's two
+synthesized callees placed. The `_sm_for` prefix is paid (2026-12-19): the template's parts
+are facts on its nodes now, and no reader decides by a name's spelling (`impl_specs/for.md`,
+`impl_specs/capability-matrix.md`). The reach is paid too (2026-12-19, the next section): a
+walked loop's machine is no longer emitted, and the flip waits for the Linux twin alone.
+
+## The reach over the walked form (2026-12-19)
+
+**What was wrong** is the switch's reading, above. The emitter's reach is a fixpoint over the
+*syntax* (`collectProgramNames`) and it ran before the body pass, where the walk is: a loop
+the walk rewrote still named its machine's wrap and step - `iterValues`/`iter`, then
+`tryAdvance` - and a name reaches its whole family. The reach is asked again now, of the
+forms (`src/codegen/CgReach.kt`), under `--for-walk` only. With the walk off nothing of it
+runs: the emission is byte for byte what it was, on the 134 corpus cases that emit, on the
+reports of the 73 that do not, and on the compiler's own sources.
+
+**The plan.** Before anything depends on the reach - before the types are decided - the
+program's ordinary definitions are written once, into a capture. `Sections` keeps every
+write a definition makes: its text, and what it writes to a named section - a closure's
+class - kept with the section's name, in the order made (`impl_specs/generators.md`,
+"`Sections`"). The bodies pass performs them where the definition stands (`replayPlanned`),
+so the file is the one it was. That the plan is byte-neutral was measured first on its own,
+before the reach was touched: the plan made unconditionally, the 207 corpus files identical
+with the walk off and on, and the compiler's own sources both ways. The plan as it stands,
+before the types, shows in the read below - with the walk on, no file gained a line. What is
+planned is a program function with a body that takes `emitFunction`'s ordinary definition
+path (`planTakesDefinitionPath`) - not a native's, a union's generated member, a destructor,
+a task, a machine's factory, a bodyless declaration, or a prelude body. In the compiler's own
+sources, 1,922 of 2,164.
+
+**What the forms still call.** While the plan runs, every call the planned forms' IL still
+makes is counted by callee (`ilCountUnitCallsTo`), after the last pass - the for-walk
+included.
+
+**What the syntax calls.** The first reach counts, by name, the two calls that are a `for`
+template's own: the machine's wrap, which is its declaration's initializer, and the step,
+whose callee is stamped (`ForTemplate`). Every other call is counted apart
+(`collectNames`), and the same two are counted over each planned declaration
+(`cgCountForTemplates`). A call of the *source's* - `spanOf(xs)`, `0 until n` - is not the
+template's: the walk evaluates the source as the machine did, and keeps its calls.
+
+**The second collection** (`reachAfterWalk`). A template's name is *gone* when three counts
+come to nothing together: its wraps and steps outside the planned declarations, its calls in
+the planned forms, and its other calls. If no name is gone, nothing is touched. Otherwise the
+reach is collected from the syntax again, with a gone name's template calls left out and no
+literal pooled (the string table was written from the first collection), seeded by what the
+forms' IL calls; then what had joined the reach after the first collection is put back - the
+concat trio's scan and the coloring run once, and what the planned emission reached is the
+program's own. The types are collected again with the names, so a machine's class goes with
+its functions.
+
+**Read on the corpus** - the 134 cases that emit, each with its own arguments, the walk on;
+main's compiler at `4983e84` against this one.
+
+- *With the walk on, 21 files are smaller and none is larger*: no file gained a line. The
+  walk-off total is 222,771 lines; the walk on by main's compiler stood 222,960, 189 over;
+  it stands 221,037 now, 1,734 under.
+- `stress/task-chain`, one loop, walked: 1,552 to 1,372. Its three machines - `Range`'s,
+  `SteppedRange`'s and `Span`'s, all named `iterValues` - go with their `advance`,
+  `tryAdvance`, `size` and `simse_lenOf`. (`Range` the type stays there, the program naming
+  it; in `escape-viral` and `borrow-mutates-sort`, where only the machines named it, the
+  type goes with them.)
+- `stress/for-template`: 1,549 to 1,497. The pointer form's machine goes - the class, its
+  `advance`, `tryAdvance` and `iter` - every pointer-form loop being walked. The refused
+  loop keeps `iterValues`, and with the name `Range`'s machine and the `advance` and
+  `tryAdvance` of it. One golden moved, this case's: two hunks, both deletions, read and
+  copied over by hand.
+- *The compiler's own sources are identical both ways.* Nothing is gone there: every wrap
+  and step stands in a planned declaration, and the loops the walk refuses keep all three
+  names - the forms still build 83 machines under `iterValues` and 261 under `iter`, and
+  call `tryAdvance` 346 times.
+
+**What stays, and why.**
+
+- *A refused loop keeps the whole family.* The rule is by name. `for-template`'s refused
+  loop builds `Span_iterValues_yieldable`, so `iterValues` stays reached, and reaches every
+  `iterValues` whose receiver's type is named - `Range`'s too - with the `advance` and
+  `tryAdvance` of the name. The receiver half of `reachesPreludeBody` still tells a machine
+  no type names any more: the pointer form's `tryAdvance` went though the name `tryAdvance`
+  stayed. *Owed next:* the rule per name *and receiver type*.
+- *What is not planned keeps its machines*: a prelude body's own loops, a file-level
+  initializer's (written after the plan), a destructor's, a task's. Their wraps and steps
+  count as outside the plan - and the walk does rewrite those loops where it can, in the
+  bodies pass, so their forms build less than their syntax says. *Owed:* the same plan for
+  them.
+- *The walk's own callee.* The pointer form spells `atPtr(...)`, which no syntax names; it
+  was reached only through the machine's `advance`. That is why what the forms call is a
+  seed of the second collection. On the corpus it changed nothing: the first reading without
+  it took `atPtr` out of `for-template` with the machine, and the seed put it back; the
+  trace that names a seed nothing else reached (`--diagnostics codegen`) printed no line
+  over the corpus.
+- *The profiler.* Under the walk the program's definitions are written before the
+  prototypes, the initializers and the prelude bodies, so the profiler's indices - given at
+  first emission - follow that order; its names table is written from the same list, so a
+  `--profile` build is consistent with itself. No corpus case builds with the profiler; a
+  probe with a walked loop, a captured lambda and a file-level initializer did, both ways.
+- *Two errors in one program* may be reported the other way round under the walk: the
+  definitions are written before the types and the initializers now.
+- *`--diagnostics time`* banks the plan under the bodies, where the work would have been.
+
+**The trace.** `--diagnostics codegen` prints one line per template's name - `for-walk:
+'iterValues' - 0 outside the plan, 1 in the planned forms, 0 other - kept` - and the second
+collection's size; `--diagnostics walk` prints each planned body that still calls a
+template's name.
+
+**Measured.** The self-transpile is at parity, in nine alternating pairs each way, main's
+compiler first in a pair: with the walk off, minimum 3,853 ms against 3,699 and median
+3,961 against 3,879; with the walk on - the plan writing 1,922 of the compiler's 2,164
+definitions into captures, and no name gone - minimum 3,813 against 3,797 and median 4,016
+against 3,965.
+
+**Owed next:** the family rule per name and receiver type; the plan for the prelude bodies'
+and the initializers' own loops; then the flip, with the Linux twin.

@@ -596,51 +596,6 @@ Bool tryAdvance(Span_iterValues_yieldable<T>* self, T* out) {
 
 template <class T>
 Span_iterValues_yieldable<T> iterValues(Span<T>* self);
-template <class T>
-struct Span_iter_yieldable {
-    Int branch{};
-    T* current{};
-    Span<T>* _sm_self{};
-    Int i{};
-    Int len{};
-};
-
-template <class T>
-Bool advance(Span_iter_yieldable<T>* self) {
-    Int _sm_base5;
-    Bool _sm_expr1;
-    T* _sm_expr2;
-    if (self->branch == -1) goto L2;
-    if (self->branch == 1) goto LY1;
-    self->i = 0;
-    _sm_base5 = size(self->_sm_self);
-    self->len = _sm_base5;
-    L1:;
-    _sm_expr1 = self->i < self->len;
-    if (!(_sm_expr1)) goto L2;
-    _sm_expr2 = atPtr(self->_sm_self, self->i);
-    self->current = _sm_expr2;
-    self->branch = 1;
-    return true;
-    LY1:;
-    self->i = self->i + 1;
-    goto L1;
-    L2:;
-    self->branch = -1;
-    return false;
-}
-
-template <class T>
-Bool tryAdvance(Span_iter_yieldable<T>* self, T** out) {
-    if (!advance(self)) {
-        return false;
-    }
-    *out = self->current;
-    return true;
-}
-
-template <class T>
-Span_iter_yieldable<T> iter(Span<T>* self);
 void initByValue(Str* self);
 Int strCountDigits(Int64 value);
 void strAddInt(Char* target, Int64 value, Int count);
@@ -875,13 +830,6 @@ Res<T> simse_resErr(Str* message) {
 template <class T>
 Span_iterValues_yieldable<T> iterValues(Span<T>* self) {
     Span_iterValues_yieldable<T> machine{};
-    machine._sm_self = self;
-    machine.branch = 0;
-    return machine;
-}
-template <class T>
-Span_iter_yieldable<T> iter(Span<T>* self) {
-    Span_iter_yieldable<T> machine{};
     machine._sm_self = self;
     machine.branch = 0;
     return machine;

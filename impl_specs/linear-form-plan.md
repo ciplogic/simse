@@ -29,7 +29,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 207 cases, emission goldens on 45; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,988 bodies, 130,998 ops, 31 op kinds - 1,800 of them `SpanOf` (the `--showLinearRepresentation` dump, December 2026, after step 9's first commit; 1,984 bodies, 130,780 ops and 30 kinds after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 3.99 MB, 122,111 lines (December 2026, after the checker reports a local used before its declaration; 121,783 lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724 lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
+| the compiler's own C++ | **0** `auto`; 4.02 MB, 123,104 lines (December 2026, after the emitter's reach over the walked form - 993 of them the reach's: the plan, the capture and the second collection, run under `--for-walk` only; 3.99 MB, 122,111 lines after the checker reports a local used before its declaration; 121,783 lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724 lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
@@ -1217,6 +1217,36 @@ prefix literals four remain, each asking whether a name is the compiler's own at
 walk off and with it on, the reports of the 71 that do not, and the compiler's own sources
 both ways. Verified: `bun tools/stress.js` - **204/204** with the emission goldens,
 **204/204** with `--for-walk --verify-il`.
+
+*The fifth commit (2026-12-19) - the emitter's reach over the walked form*
+(`impl_specs/for-walk.md`, "The reach over the walked form"). The reach is a fixpoint over
+the syntax, and it ran before the body pass, where the walk is: a loop the walk rewrote
+still named its machine's wrap and step, and a name reaches its whole family. Under
+`--for-walk` the program's ordinary definitions are written once before anything depends on
+the reach - before the types are decided - into a capture `Sections` keeps whole, its text
+and its writes to named sections alike, which the bodies pass performs where each
+definition stands: the file is the one it was. With the forms known, a template's name that
+nothing makes any more - no wrap or step outside the planned declarations, none in the
+planned forms' IL, no other call - is left out of a second collection of the reach, names
+and types, seeded by what the forms call and keeping what joined after the first. *With the
+walk off the emission is byte-identical:* the 134 corpus cases that emit, each with its own
+arguments, the reports of the 73 that do not, and the compiler's own sources. *With the walk
+on, 21 files are smaller and none larger:* over the 134 cases the walk stood 189 lines over
+the walk off (222,960 against 222,771) and stands 1,734 under it (221,037); `task-chain`
+loses its three machines, 180 lines. The compiler's own sources are identical both ways -
+nothing is gone there, its refused loops keeping every name. *One golden moved,*
+`for-template`'s: the pointer form's machine, two hunks of deletions, read and copied over
+by hand. *Found by the reading:* the pointer form's walk spells `atPtr`, which no syntax
+names - it was reached only through the machine's `advance`, and went with the machine until
+the forms' own calls were made seeds of the second collection. *What stays is by rule, not by
+accident:* a refused loop keeps the name's whole family, and what is not planned - prelude
+bodies, file-level initializers, destructors, tasks - keeps its machines. The self-transpile
+is at parity (minimum 3,853 ms against 3,699 ms in nine alternating pairs, the walk
+off; 3,813 against 3,797 with it on). Verified: `bun tools/stress.js` - **207/207**
+with the emission goldens, **207/207** with `--for-walk --verify-il`. *Still owed in this
+step:* the reach per name *and receiver type*; the plan for the prelude bodies' and the
+initializers' own loops; the span binding as `ilSpanHoist`, its stability proof a dataflow;
+the suspension's two synthesized callees placed.
 
 ### 10. The two views that outlive their storage (S; two commits)
 
