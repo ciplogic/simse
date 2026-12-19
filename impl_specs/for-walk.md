@@ -972,3 +972,93 @@ field, typed by the machine.
 **Measured.** The self-transpile is at parity, in nine alternating pairs each way: with the
 walk off, minimum 3,878 ms against 3,989 and median 3,902 against 4,032; with it on, 3,946
 against 4,101 and 4,008 against 4,149.
+
+## A field read before its write on a resume's path (2026-12-19)
+
+**What was owed** by "The index nothing reads". The verifier's finding is of slots
+(`src/linear/VerifyIl.kt`), and a body the flattening made keeps its named locals in
+*fields* of its state object. The rewrite wrote the loop variable's field a step late -
+after the body's first read of it - and a generator answered `0 1 2` for `1 2 3` with
+nothing said: a `GetField` read before a `SetField` is no finding of a slot.
+
+**Why a field is not tracked as a slot is.** The first walked loop would report. The rewrite
+reads the span from its field at the top of the header, on every entry, and a resumption
+enters there from the entry's dispatch: on that path no write of the field reaches the read,
+though the preheader that wrote it ran - in the call before the yield. A slot is gone after
+the return, which is why its path ends there; a field is not, and what the path to the yield
+wrote is what the resumption starts from.
+
+**The rule.**
+
+- *The dispatcher is read off the ops* (`ilVerifyDispatch`). After the hoisted storage - the
+  `Declare` ops, which a jump may not cross - a chain of tests of one field of one slot:
+  `GetField b, O, F`, `BinaryOp e, "==", b, <literal>`, `IfTrue e, L`, two at least, the
+  end's and the first resumption's - the one shape both lowerings make (`Yield.kt`,
+  `Task.kt`). A plain body's `if (o.f == 1)` stands alone - its label follows its jump, or
+  its branch's ops do, so a second test's read cannot - and a task with nothing to suspend
+  has the one test and nothing to resume. No name is read, and the label a test jumps to is
+  wherever the lowering left it: a loop's own header, a trampoline threaded away.
+- *Where the chain is, the state object's fields are storages after the slots*
+  (`IlVerifyFields`): each field the body reads or writes on that slot, and for each slot the
+  field it *stands for* - made by one op alone, and from the field: an untyped slot a
+  `GetField` filled, which cannot hold a copy and is spelled the field's own place where it
+  is used (`&self->x` at the step), or the address a `FieldAddr` took.
+- *At a join the two read different edges.* A slot's are every edge's. A field's leave the
+  dispatcher's jumps out, and take each return's edge to the label its own literal resumes
+  at (`ilVerifyResumes`): the literal the op before the return ends with - the branch a yield
+  stores, the number a suspension hands the runtime. A return that ends with no tested
+  literal, a task's completion, resumes nowhere.
+- *What reads and what defines.* A `SetField` defines. A `GetField` reads, unless its slot
+  stands for the field: then the read is wherever that slot is read, and the write wherever a
+  callee fills it, at a position its record says it writes, or a store goes through its
+  address. A `FieldAddr` reads nothing.
+
+The finding is the slots' - a read no write reaches on every path, against the form's own as
+extracted, a pass named for the one it adds:
+
+    verify-il: 'ns1_usedIndex_yieldable::advance' line 41: 'self.x' is read where no write
+    reaches it on every path - first after the for-walk
+
+**Seen catching it.** The seventh commit's bug built again, in a probe compiler - in a
+flattened body the element follows one op later than it should, after the test or the index
+binding - and run with the walk and the verifier on:
+
+| Case | The verifier before | Now |
+| --- | --- | --- |
+| `for-walk-index` | nothing | 2: `self.v` in `rangeUnread`, `self.x` in `usedIndex` |
+| `for-walk-form` | 1, a slot's - `_sm_x_3`, the crash shape | 4: that one, and `self.v` in three generators |
+| `for-walk-suspend` | nothing | nothing: the probe's one-op delay lands before the body's read there |
+
+**Read on the corpus** - main's compiler at `7109ff3` against this one. The emission does not
+move: the analysis runs under `--verify-il` alone and rewrites no op. With the walk off the
+137 corpus cases that emit and the reports of the 73 that do not are byte-identical, and so
+are the compiler's own sources; with the walk on no case moves, and the walk stands where it
+did, 226,664 lines against 229,361. `--verify-il` reports nothing over the corpus with the
+walk off and with it on - 210/210 each - nor over the compiler's own sources, either way.
+
+**What a flattened body carries of its own** - the form's findings, which no pass is blamed
+for. 148 bodies of the corpus read a dispatch (93 of them distinct), and carry 506 findings
+among their fields - 337 the dispatch's own reads of `branch`, 98 an extension's receiver
+field, the rest a parameter's - beside 203 of slots. In every generator each return resumes
+(the yield's, and a `return`'s to the end); in every task as many resume as it has
+suspensions - one fewer than its tests - and the rest end the path.
+
+**The trace.** `--diagnostics il` prints one line per such body, beside its findings:
+`verify-il: 'ns1_usedIndex_yieldable::advance' keeps 7 field(s) in its state object; 2
+test(s) dispatch, 2 return(s) resume, 0 end the path`.
+
+**Not asked.** A field of any object but the state one - a `box.parts` reached through a
+pointer field is not a storage here - and a callee that reads a field through an address it
+is handed at a position its record does not mark as written.
+
+**Measured.** The analysis runs under the flag alone. The self-transpile is at parity, in
+nine alternating pairs each way, main's compiler first in a pair: with the walk off, minimum
+3,916 ms against 4,024 and median 3,963 against 4,105; with it on, 4,053 against 4,163 and
+4,100 against 4,250. Under `--verify-il`, in seven pairs each way - where the 13 flattened
+bodies of the compiler's own sources are read - 4,055 against 4,030 and 4,109 against 4,197
+with the walk off, 4,182 against 4,338 and 4,246 against 4,354 with it on.
+
+**Owed next:** a generator's and a task's plan, whose state class still declares the
+machine's field - the piece this guards, working where that bug lived; the value form's
+counter a field in a flattened body; the span binding as `ilSpanHoist`, its stability proof a
+dataflow.

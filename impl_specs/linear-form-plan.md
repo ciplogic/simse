@@ -5,7 +5,7 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
 level; the static initializer, as step 14). What is left is ordered under "The order of work" (2026-12-06) - step 13, 14 and 9.
-The first two are in (2026-12-09), and 9 is nine commits in (2026-12-19); what is left
+The first two are in (2026-12-09), and 9 is ten commits in (2026-12-19); what is left
 of it, and the order to take it in, is in `linear-form-next-session.md`. It began with the two miscompiles that were on record and not rejected, both closed by
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
 beside it; a task's returned view is refused at the `return`), with the right program that
@@ -29,7 +29,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 210 cases, emission goldens on 47; the bootstrap fixed point holds both ways |
 | the compiler's own IL | 1,988 bodies, 130,998 ops, 31 op kinds - 1,800 of them `SpanOf` (the `--showLinearRepresentation` dump, December 2026, after step 9's first commit; 1,984 bodies, 130,780 ops and 30 kinds after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 4.03 MB, 123,428 lines (December 2026, after a reached prelude body is planned; 4.03 MB, 123,407 lines after the suspension's two synthesized callees are placed; 123,309 lines after the walked loop's element reaches the loop variable before the body reads it; 4.03 MB, 123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines after the emitter's reach over the walked form - 993 of them the reach's: the plan, the capture and the second collection, run under `--for-walk` only; 3.99 MB, 122,111 lines after the checker reports a local used before its declaration; 121,783 lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724 lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
+| the compiler's own C++ | **0** `auto`; 4.06 MB, 124,286 lines (December 2026, after the verifier reads a state object's fields; 4.03 MB, 123,428 lines after a reached prelude body is planned; 4.03 MB, 123,407 lines after the suspension's two synthesized callees are placed; 123,309 lines after the walked loop's element reaches the loop variable before the body reads it; 4.03 MB, 123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines after the emitter's reach over the walked form - 993 of them the reach's: the plan, the capture and the second collection, run under `--for-walk` only; 3.99 MB, 122,111 lines after the checker reports a local used before its declaration; 121,783 lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724 lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
@@ -495,6 +495,17 @@ the tree otherwise; the form as extracted gains two unwritten reads on the tree,
 `prettySymbol`'s bare `digits`, and none in the corpus; the time is unchanged (medians
 13.6 s and 13.5 s, five interleaved runs). The record is in
 `impl_specs/capability-matrix.md`.
+
+*Added (2026-12-19) - the state object's fields, on a resume's path.* The analysis tracked
+slots only, and a body the flattening made keeps its named locals in fields of its state
+object: the for-walk's seventh commit wrote a loop variable's field a step late, and
+`--verify-il` was silent. Where a body's first ops are a dispatcher - after the hoisted
+storage, a chain of tests of one field of one slot against literals, two at least - the
+state object's fields are storages after the slots, and at a join they read other edges than
+the slots do: the dispatcher's jumps are left out, and each return hands its state to the
+label its own literal resumes at. Over the corpus and the tree it reports nothing, and it
+names the seventh commit's bug built again in a probe. The record is `impl_specs/for-walk.md`,
+"A field read before its write on a resume's path".
 
 ### 5. Fold typed single-use temporaries (S-M)
 
@@ -1335,6 +1346,33 @@ step:* a generator's and a task's plan, whose state class still declares the mac
 field; the value form's counter a field in a flattened body; the span binding as
 `ilSpanHoist`, its stability proof a dataflow; a verifier finding for a field read before
 its write on a resume's path.
+
+*The tenth commit (2026-12-19) - the verifier's finding for a field read before its write on
+a resume's path* (`impl_specs/for-walk.md`, "A field read before its write on a resume's
+path"). The seventh commit's bug was silent to `--verify-il`, its finding being of slots
+while a flattened body keeps its named locals in fields. A field is not tracked as a slot
+is - the first walked loop reads the span from its field at the header, where a resumption
+enters from the dispatch, on whose path nothing wrote it - so the dispatcher is read off the
+body's first ops (`ilVerifyDispatch`: after the hoisted storage, a chain of tests of one
+field of one slot against literals, two at least), the state object's fields become storages
+after the slots, and at a join they leave the dispatcher's jumps out and take each return's
+edge to the label its own literal resumes at. A slot standing for a field - the step's
+untyped `GetField`, spelled `&self->x` where the callee fills it - is read where the slot is
+read and written where the callee fills it. *Seen catching the seventh commit's bug built
+again in a probe:* 2 findings on `for-walk-index`, which the verifier before left silent, and
+4 on `for-walk-form` beside its one of a slot. *The emission does not move*, the analysis
+running under the flag alone: with the walk off the 137 corpus cases that emit, the reports
+of the 73 that do not, and the compiler's own sources are byte-identical, and with it on no
+case moves. *`--verify-il` reports nothing over the corpus with the walk off and with it on*
+- 210/210 each - *nor over the compiler's own sources*; a flattened body carries of its own
+the dispatch's reads of `branch` and the fields the factory fills, which no pass is blamed
+for. The self-transpile is at parity (minimum 3,916 against 4,024 ms in nine alternating
+pairs, the walk off; 4,053 against 4,163 with it on). Verified: `bun tools/stress.js` -
+**210/210** with the emission goldens, **210/210** with `--for-walk --verify-il**, and once
+more **210/210** with `--verify-il` alone. *Still owed in this step:* a generator's and a
+task's plan, whose state class still declares the machine's field (next); the value form's
+counter a field in a flattened body; the span binding as `ilSpanHoist`, its stability proof
+a dataflow.
 
 ### 10. The two views that outlive their storage (S; two commits)
 
@@ -2435,3 +2473,4 @@ grep -c 'var [A-Za-z_0-9]*: ?' build/self.txt                         # 0
   --no-emission-golden`). A difference is read line by line before anything else is
   believed: the one step 13's first schedule left was a constant the optimizer folds on a
   round past its guard.
+

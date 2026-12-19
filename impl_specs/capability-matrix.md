@@ -7998,3 +7998,30 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the walk off; 3,946 against 4,101 with it on). Verified: `bun tools/stress.js` -
   **210/210** with the emission goldens, **210/210** with `--for-walk --verify-il`; the
   bootstrap 123,428 lines.
+- **The verifier reads a state object's fields, on a resume's path** (2026-12-19; the
+  linear-form plan's step 9, its tenth commit; `impl_specs/for-walk.md`, "A field read
+  before its write on a resume's path"). `--verify-il`'s finding was of slots, and a body
+  the flattening made keeps its named locals in fields of its state object: the seventh
+  commit's bug - the loop variable's field written a step late, a generator answering `0 1
+  2` for `1 2 3` - was silent. A field is not tracked as a slot is: the first walked loop
+  reads the span from its field at the header, where a resumption enters from the dispatch,
+  on whose path nothing wrote it, though the preheader ran in the call before the yield. The
+  dispatcher is read off the body's first ops - after the hoisted storage, a chain of tests
+  of one field of one slot against literals, two at least - and where it is, the state
+  object's fields are storages after the slots, reading at a join every edge but the
+  dispatcher's jumps, and each return's edge to the label its own literal resumes at. A slot
+  standing for a field - the step's untyped `GetField`, spelled `&self->x` where the callee
+  fills it - is read where the slot is read and written where the callee fills it. *Seen
+  catching the bug built again in a probe:* 2 findings on `stress/for-walk-index`, which the
+  verifier before left silent, and 4 on `stress/for-walk-form` beside its one of a slot.
+  *The emission does not move*, the analysis running under the flag alone: with the walk off
+  the 137 corpus cases that emit, the reports of the 73 that do not, and the compiler's own
+  sources are byte-identical; with it on no case moves. `--verify-il` reports nothing over
+  the corpus with the walk off and with it on, nor over the compiler's own sources. Over the
+  corpus 148 flattened bodies read a dispatch, carrying 506 findings of their own among
+  their fields - the dispatch's reads of `branch`, the receiver's and the parameters' -
+  which no pass is blamed for. The self-transpile is at parity (minimum 3,916 against 4,024
+  ms in nine alternating pairs, the walk off; 4,053 against 4,163 with it on). Verified:
+  `bun tools/stress.js` - **210/210** with the emission goldens, **210/210** with
+  `--for-walk --verify-il`, and **210/210** with `--verify-il` alone; the bootstrap 124,286
+  lines.

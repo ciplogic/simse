@@ -24,6 +24,19 @@
 // is never right is a *pass* creating one. So the findings are taken on the form as
 // extracted and again after each pass, and a finding a pass added names the pass: that is
 // what makes a rewrite that breaks a body say which rewrite did it.
+//
+// **The fields of a state object** (`IlVerifyFields`). A body the flattening made
+// (impl_specs/yield.md, async.md) keeps every named local in a field of its state object,
+// and a yield - a suspension - is a `return`: the next call enters at the dispatcher, a
+// chain of tests of one field against literals, each jumping to the label that value
+// resumes at. A slot is gone after the return; a field is not, and what the path to the
+// yield wrote is what the resumption starts from. So for a field the dispatcher's own edges
+// are left out - taken, they would say nothing was written - and each return hands its state
+// to the label of its own literal (`ilVerifyResumes`). The finding is the slots': a field
+// read where no write reaches it on every path, the form's own passed over and one a pass
+// added reported. It is what a loop variable's field is when a rewrite writes it after the
+// body's first read of it - on the resumption's path as on the first entry - and the slots'
+// finding cannot see that (impl_specs/for-walk.md, "The index nothing reads").
 
 package linear
 import compiler
@@ -58,6 +71,14 @@ fun ilVerifySeenFirst(key: Str): Bool {
 fun ilVerifyReported(): Bool {
     return ilVerifyReports > 0
 }
+
+// What the last body's analysis read of a dispatch (`ilVerifyFindings`): how many fields of
+// the state object it keeps, how many tests the dispatcher makes, and of its returns how
+// many resume and how many end the path. Read by `ilVerifyBaseline`'s trace.
+var ilVerifyLastFields: Int = 0
+var ilVerifyLastTests: Int = 0
+var ilVerifyLastResumes: Int = 0
+var ilVerifyLastEnds: Int = 0
 
 // The structural checks: "" when the body verifies, else the first finding, with the
 // source line named.
@@ -197,6 +218,240 @@ fun ilVerifyStructure(il: *IlBody): Str {
     return ""
 }
 
+// The dispatch of a body the flattening made, read off its first ops (`ilVerifyDispatch`):
+// the state object's slot, and each test's literal - a pool entry - beside the op of its
+// jump.
+data class IlVerifyDispatch(
+    var stateSlot: Int,
+    var literals: List<Int>,
+    var jumps: List<Int>
+)
+
+// The state object's fields as storages: the slot the object is, where the first field
+// stands after the slots, each one's pool entry, and for each slot the field it stands for.
+// A slot stands for a field when one op alone makes it, and makes it from the field: an
+// untyped slot a `GetField` filled - it cannot hold a copy, and the emitter spells the
+// field's own place where the slot is used - or the address a `FieldAddr` took (`address`
+// says which of the two).
+data class IlVerifyFields(
+    var stateSlot: Int,
+    var first: Int,
+    var pool: List<Int>,
+    var alias: List<Int>,
+    var address: List<Bool>
+)
+
+// The dispatcher: after the hoisted storage - `Declare` ops, which a jump may not cross - a
+// chain of tests of one field of one slot, `GetField b, O, F`, `BinaryOp e, "==", b,
+// <literal>`, `IfTrue e, L`, two at least: the end's and the first resumption's. A plain
+// body's `if (o.f == 1)` stands alone - its label follows its jump, or its branch's ops do -
+// so a second test's read cannot follow it; a task with nothing to suspend has one test,
+// and nothing resumes in it. The jumps are named by their ops; where each lands is
+// `ilVerifyFindings`'s own reading of the body.
+fun ilVerifyDispatch(il: *IlBody): IlVerifyDispatch {
+    var none: IlVerifyDispatch = IlVerifyDispatch(-1, List<Int>(), List<Int>())
+    val ops: Int = il.ops.size()
+    var i: Int = 0
+    while (i < ops) {
+        val kind: IlOpKind = il.ops[i].kind
+        if (kind != IlOpKind.Declare && kind != IlOpKind.DeclareInit) {
+            break
+        }
+        i++
+    }
+    if (i + 2 >= ops || il.ops[i].kind != IlOpKind.GetField || il.ops[i].operands.size() != 3) {
+        return none
+    }
+    val stateSlot: Int = il.ops[i].operands[1]
+    val field: Int = il.ops[i].operands[2]
+    var literals: List<Int> = List<Int>()
+    var jumps: List<Int> = List<Int>()
+    while (i + 2 < ops) {
+        val read: *IlOp = *il.ops[i]
+        val test: *IlOp = *il.ops[i + 1]
+        val jump: *IlOp = *il.ops[i + 2]
+        if (
+            read.kind != IlOpKind.GetField || read.operands.size() != 3
+            || read.operands[1] != stateSlot || read.operands[2] != field
+            || test.kind != IlOpKind.BinaryOp || test.operands.size() < 4
+            || !ilForPoolIs(il, test.operands[1], "==")
+            || test.operands[2] != read.operands[0] || test.operands[3] >= 0
+            || jump.kind != IlOpKind.IfTrue || jump.operands.size() != 2
+            || jump.operands[0] != test.operands[0]
+        ) {
+            break
+        }
+        literals.append(-1 - test.operands[3])
+        jumps.append(i + 2)
+        i += 3
+    }
+    if (literals.size() < 2) {
+        return none
+    }
+    return IlVerifyDispatch(stateSlot, literals, jumps)
+}
+
+// Whether op `at` is the one op that makes `slot` - the one whose destination it is. A
+// callee filling the slot, or a store through it, writes *the field* and leaves the slot
+// what it was: the field's place, still.
+fun ilVerifySoleMake(il: *IlBody, slot: Int, at: Int): Bool {
+    var i: Int = 0
+    while (i < il.ops.size()) {
+        if (i != at && il.ops[i].operands.size() > 0 && il.ops[i].operands[0] == slot
+            && ilWritesDestination(il.ops[i].kind)
+        ) {
+            return false
+        }
+        i++
+    }
+    return true
+}
+
+// The storage of the field whose pool entry is `poolAt`, among the state object's; -1 when
+// the body does not name it.
+fun ilVerifyFieldOf(fields: *IlVerifyFields, poolAt: Int): Int {
+    var i: Int = 0
+    while (i < fields.pool.size()) {
+        if (fields.pool[i] == poolAt) {
+            return fields.first + i
+        }
+        i++
+    }
+    return -1
+}
+
+// The state object's fields the body names, each a storage from `slots` on, in the order
+// met; and for each slot the field it stands for (`IlVerifyFields`), which is asked of the
+// one op that made the slot: a slot made twice stands for neither.
+fun ilVerifyFieldsOf(il: *IlBody, dispatch: *IlVerifyDispatch, slots: Int): IlVerifyFields {
+    var fields: IlVerifyFields = IlVerifyFields(
+        dispatch.stateSlot, slots, List<Int>(), List<Int>(slots, -1), List<Bool>(slots, false)
+    )
+    if (dispatch.stateSlot < 0) {
+        return fields
+    }
+    var i: Int = 0
+    while (i < il.ops.size()) {
+        val op: *IlOp = *il.ops[i]
+        if (op.operands.size() >= 3 && op.operands[1] == dispatch.stateSlot
+            && (op.kind == IlOpKind.GetField || op.kind == IlOpKind.FieldAddr)
+        ) {
+            if (ilVerifyFieldOf(*fields, op.operands[2]) < 0) {
+                fields.pool.append(op.operands[2])
+            }
+            val field: Int = ilVerifyFieldOf(*fields, op.operands[2])
+            val slot: Int = op.operands[0]
+            if (slot >= 0 && slot < slots && ilVerifySoleMake(il, slot, i)) {
+                if (op.kind == IlOpKind.FieldAddr) {
+                    fields.alias[slot] = field
+                    fields.address[slot] = true
+                } else {
+                    if (xmlIsEmpty(ilVarType(il, slot))) {
+                        fields.alias[slot] = field
+                    }
+                }
+            }
+        }
+        i++
+    }
+    return fields
+}
+
+// The state object's fields one op reads and defines, as storages. A `SetField` defines; a
+// `GetField` reads, unless its slot stands for the field - then the read is where that slot
+// is read, and the write where a callee fills the slot or a store goes through its address,
+// which is where the emitter spells the field's own place. A `FieldAddr` reads nothing.
+fun ilVerifyFieldUses(
+    il: *IlBody, op: *IlOp, fields: *IlVerifyFields, reads: *List<Int>, defs: *List<Int>
+): Unit {
+    if (op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit) {
+        return
+    }
+    if (op.kind == IlOpKind.SetField && op.operands.size() >= 2 && op.operands[0] == fields.stateSlot) {
+        val written: Int = ilVerifyFieldOf(fields, op.operands[1])
+        if (written >= 0) {
+            defs.append(written)
+        }
+        return
+    }
+    if (op.operands.size() >= 3 && op.operands[1] == fields.stateSlot
+        && (op.kind == IlOpKind.GetField || op.kind == IlOpKind.FieldAddr)
+    ) {
+        val slot: Int = op.operands[0]
+        val stands: Bool = slot >= 0 && slot < fields.alias.size() && fields.alias[slot] >= 0
+        if (op.kind == IlOpKind.GetField && !stands) {
+            val read: Int = ilVerifyFieldOf(fields, op.operands[2])
+            if (read >= 0) {
+                reads.append(read)
+            }
+        }
+        return
+    }
+    val writes: Bool = ilWritesDestination(op.kind)
+    val call: Bool = ilCallLike(op.kind) || op.kind == IlOpKind.CallVoid
+    var j: Int = 0
+    while (j < op.operands.size()) {
+        val kind: IlOperandKind = ilOperandKind(op, j)
+        if (kind == IlOperandKind.Var || kind == IlOperandKind.Value) {
+            val slot: Int = op.operands[j]
+            if (slot >= 0 && slot < fields.alias.size() && !(j == 0 && writes)) {
+                val field: Int = fields.alias[slot]
+                if (field >= 0) {
+                    if (call && ilOperandIsOut(il, op, j)) {
+                        defs.append(field)
+                    } else {
+                        if (op.kind == IlOpKind.Store && j == 0 && fields.address[slot]) {
+                            defs.append(field)
+                        } else {
+                            if (!fields.address[slot] || (op.kind == IlOpKind.Deref && j == 1)) {
+                                reads.append(field)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        j++
+    }
+}
+
+// For each op, the block a `Return` there hands its state to - the label its resumption
+// enters, where the dispatcher's jump for its literal lands - and -1 for every other op. The
+// literal is the one the op before the return ends with: the branch a yield stores
+// (`Yield.kt`), the number a suspension passes the runtime (`Task.kt`). A return that ends
+// with nothing the dispatcher tests - a task's completion - resumes nowhere: its path ends,
+// as a slot's does.
+fun ilVerifyResumes(
+    il: *IlBody, dispatch: *IlVerifyDispatch, branchOf: *List<Int>, blockOf: *List<Int>
+): List<Int> {
+    var resumes: List<Int> = List<Int>(il.ops.size(), -1)
+    var i: Int = 1
+    while (i < il.ops.size()) {
+        val op: IlOp = il.ops[i]
+        if (op.kind == IlOpKind.Return || op.kind == IlOpKind.ReturnVoid) {
+            val before: *IlOp = *il.ops[i - 1]
+            val last: Int = before.operands.size() - 1
+            if (last >= 0 && before.operands[last] < 0
+                && ilOperandKind(before, last) == IlOperandKind.Value
+            ) {
+                val literal: Int = -1 - before.operands[last]
+                var t: Int = 0
+                while (t < dispatch.literals.size()) {
+                    if (dispatch.literals[t] == literal) {
+                        val lands: Int = branchOf[dispatch.jumps[t]]
+                        if (lands >= 0) {
+                            resumes[i] = blockOf[lands]
+                        }
+                    }
+                    t++
+                }
+            }
+        }
+        i++
+    }
+    return resumes
+}
+
 // One op's reads: the slot operands that are neither the destination nor an `Out`
 // position - what the body itself reads. Negative operands are literals, not slots.
 fun ilVerifyReads(il: *IlBody, op: *IlOp, reads: *List<Int>): Unit {
@@ -249,7 +504,8 @@ fun ilVerifyLeaves(kind: IlOpKind): Bool {
         || kind == IlOpKind.Return || kind == IlOpKind.ReturnVoid
 }
 
-// The reads no write reaches on every path, as keys (`<slot>:<line>`), in op order.
+// The reads no write reaches on every path, as keys (`<slot>:<line>`, a field's
+// `<object>.<field>:<line>`), in op order.
 //
 // The blocks are the runs with one way in: they start at a label, and where an op is one
 // control leaves by - a jump carries the state where *it* stands to its target, and what the
@@ -259,16 +515,29 @@ fun ilVerifyLeaves(kind: IlOpKind): Bool {
 // and the slots its preheader writes below it then read as written on the resume path,
 // where nothing wrote them.
 //
-// The sets are flat - block `b`'s slots live at `b * slots` - and every block but the entry
-// starts holding every slot: the analysis intersects, so it must start from the top and
-// shrink. A block nothing reaches is skipped, so its emptiness neither poisons a join nor
+// The sets are flat - block `b`'s storages live at `b * stores` - and every block but the
+// entry starts holding every storage: the analysis intersects, so it must start from the top
+// and shrink. A block nothing reaches is skipped, so its emptiness neither poisons a join nor
 // reports.
+//
+// The storages are the slots, then the state object's fields (`IlVerifyFields`), and the two
+// read different edges at a join. A slot's are every edge's. A field's leave the
+// dispatcher's jumps out - taken, the fields are as the resumption left them, not as the
+// entry's path has them - and take each return's edge to the label its literal resumes at
+// (`ilVerifyResumes`).
 fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
     val slots: Int = il.vars.size()
     val ops: Int = il.ops.size()
     if (slots == 0 || ops == 0) {
         return
     }
+    // A body the flattening made keeps its named locals in the state object's fields; a
+    // plain one has no dispatch, and its storages are its slots alone.
+    val dispatch: IlVerifyDispatch = ilVerifyDispatch(il)
+    val fields: IlVerifyFields = ilVerifyFieldsOf(il, *dispatch, slots)
+    val fieldCount: Int = fields.pool.size()
+    val stores: Int = slots + fieldCount
+
     // Where each label stands, as an op index, and where each block starts.
     var labelPos: List<Int> = List<Int>(il.labels.size(), -1)
     var blockOf: List<Int> = List<Int>(ops, 0)
@@ -347,8 +616,20 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
     }
     var reachBlock: List<Bool> = List<Bool>(blocks, false)
     // Each block's predecessors, as they are recorded from the ops that run: a join reads
-    // its own, and not every edge of the body.
+    // its own, and not every edge of the body. A field's are a slot's without the
+    // dispatcher's jumps, and with each return's edge to the label its literal resumes at.
     var preds: List<List<Int>> = List<List<Int>>(blocks, List<Int>())
+    var fieldPreds: List<List<Int>> = List<List<Int>>(blocks, List<Int>())
+    var dispatchJump: List<Bool> = List<Bool>(ops, false)
+    var resumes: List<Int> = List<Int>(ops, -1)
+    if (fieldCount > 0) {
+        var t: Int = 0
+        while (t < dispatch.jumps.size()) {
+            dispatchJump[dispatch.jumps[t]] = true
+            t++
+        }
+        resumes = ilVerifyResumes(il, *dispatch, *branchOf, *blockOf)
+    }
     var b: Int = 0
     while (b < blocks) {
         reachBlock[b] = reachOp[starts[b]]
@@ -359,17 +640,39 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
         if (reachOp[i]) {
             if (nextOf[i] >= 0 && blockOf[nextOf[i]] != blockOf[i]) {
                 preds[blockOf[nextOf[i]]].append(blockOf[i])
+                fieldPreds[blockOf[nextOf[i]]].append(blockOf[i])
             }
             if (branchOf[i] >= 0 && blockOf[branchOf[i]] != blockOf[i]) {
                 preds[blockOf[branchOf[i]]].append(blockOf[i])
+                if (!dispatchJump[i]) {
+                    fieldPreds[blockOf[branchOf[i]]].append(blockOf[i])
+                }
+            }
+            if (resumes[i] >= 0) {
+                fieldPreds[resumes[i]].append(blockOf[i])
+            }
+        }
+        i++
+    }
+    ilVerifyLastFields = fieldCount
+    ilVerifyLastTests = dispatch.literals.size()
+    ilVerifyLastResumes = 0
+    ilVerifyLastEnds = 0
+    i = 0
+    while (i < ops) {
+        if (resumes[i] >= 0) {
+            ilVerifyLastResumes++
+        } else {
+            if (il.ops[i].kind == IlOpKind.Return || il.ops[i].kind == IlOpKind.ReturnVoid) {
+                ilVerifyLastEnds++
             }
         }
         i++
     }
 
     var isArg: List<Bool> = List<Bool>(slots, false)
-    var inSet: List<Bool> = List<Bool>(blocks * slots, true)
-    var outSet: List<Bool> = List<Bool>(blocks * slots, true)
+    var inSet: List<Bool> = List<Bool>(blocks * stores, true)
+    var outSet: List<Bool> = List<Bool>(blocks * stores, true)
     var k: Int = 0
     while (k < slots) {
         if (il.vars[k].kind == IlVarKind.Argument) {
@@ -380,8 +683,13 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
         }
         k++
     }
-    var meet: List<Bool> = List<Bool>(slots, true)
-    var state: List<Bool> = List<Bool>(slots, false)
+    while (k < stores) {
+        // The frame writes no field at entry.
+        inSet[k] = false
+        k++
+    }
+    var meet: List<Bool> = List<Bool>(stores, true)
+    var state: List<Bool> = List<Bool>(stores, false)
     var changed: Bool = true
     var rounds: Int = 0
     while (changed && rounds < blocks + 8) {
@@ -390,20 +698,24 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
         b = 0
         while (b < blocks) {
             if (reachBlock[b]) {
-                // The entry holds the arguments - and, where a jump returns to it, only
-                // what every way back still holds.
+                // The entry holds the arguments and no field - and, where a jump returns
+                // to it, only what every way back still holds.
                 k = 0
-                while (k < slots) {
-                    if (b == 0) {
+                while (k < stores) {
+                    if (b == 0 && k < slots) {
                         meet[k] = isArg[k]
                     } else {
-                        meet[k] = true
+                        if (b == 0) {
+                            meet[k] = false
+                        } else {
+                            meet[k] = true
+                        }
                     }
                     k++
                 }
                 var p: Int = 0
                 while (p < preds[b].size()) {
-                    val from: Int = preds[b][p] * slots
+                    val from: Int = preds[b][p] * stores
                     k = 0
                     while (k < slots) {
                         if (meet[k] && !outSet[from + k]) {
@@ -413,9 +725,21 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
                     }
                     p++
                 }
+                p = 0
+                while (p < fieldPreds[b].size()) {
+                    val from: Int = fieldPreds[b][p] * stores
+                    k = slots
+                    while (k < stores) {
+                        if (meet[k] && !outSet[from + k]) {
+                            meet[k] = false
+                        }
+                        k++
+                    }
+                    p++
+                }
                 // Through the block: what it defines adds to what reaches it.
                 k = 0
-                while (k < slots) {
+                while (k < stores) {
                     state[k] = meet[k]
                     k++
                 }
@@ -427,14 +751,18 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
                 while (i < end) {
                     var defs: List<Int> = List<Int>()
                     ilVerifyDefs(il, *il.ops[i], *defs)
+                    if (fieldCount > 0) {
+                        var fieldReads: List<Int> = List<Int>()
+                        ilVerifyFieldUses(il, *il.ops[i], *fields, *fieldReads, *defs)
+                    }
                     for (d in defs) {
                         state[d] = true
                     }
                     i++
                 }
-                val base: Int = b * slots
+                val base: Int = b * stores
                 k = 0
-                while (k < slots) {
+                while (k < stores) {
                     if (inSet[base + k] != meet[k]) {
                         inSet[base + k] = meet[k]
                         changed = true
@@ -460,9 +788,9 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
     b = 0
     while (b < blocks) {
         if (reachBlock[b]) {
-            val base: Int = b * slots
+            val base: Int = b * stores
             k = 0
-            while (k < slots) {
+            while (k < stores) {
                 state[k] = inSet[base + k]
                 k++
             }
@@ -474,19 +802,33 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
             while (i < end) {
                 var reads: List<Int> = List<Int>()
                 ilVerifyReads(il, *il.ops[i], *reads)
+                if (fieldCount > 0) {
+                    var fieldDefs: List<Int> = List<Int>()
+                    ilVerifyFieldUses(il, *il.ops[i], *fields, *reads, *fieldDefs)
+                }
                 for (r in reads) {
                     if (!state[r]) {
                         var line: Int = 0
                         if (i < il.lines.size()) {
                             line = il.lines[i]
                         }
-                        val name: Str = il.vars[r].name
+                        var name: Str = ""
+                        if (r < slots) {
+                            name = il.vars[r].name
+                        } else {
+                            val fieldText: Str = ilPoolText(il, fields.pool[r - slots])
+                            name = il.vars[fields.stateSlot].name + "." + fieldText
+                        }
                         val lineText: Str = line.toString()
                         found.append(`@name:@lineText`)
                     }
                 }
                 var defs: List<Int> = List<Int>()
                 ilVerifyDefs(il, *il.ops[i], *defs)
+                if (fieldCount > 0) {
+                    var fieldReads: List<Int> = List<Int>()
+                    ilVerifyFieldUses(il, *il.ops[i], *fields, *fieldReads, *defs)
+                }
                 for (d in defs) {
                     state[d] = true
                 }
@@ -504,6 +846,9 @@ fun ilVerifyBaseline(unit: *IlUnit): List<List<Str>> {
     var found: List<Str> = List<Str>()
     ilVerifyFindings(*unit.body, *found)
     baseline.append(found)
+    if (diagOn("il")) {
+        ilVerifyTraceDispatch(*unit.body)
+    }
     if (diagOn("il") && found.size() > 0) {
         // The form's own unwritten reads, each named: what a later finding is compared
         // against, and what a reader of the form wants to see once.
@@ -529,6 +874,23 @@ fun ilStrListHas(list: *List<Str>, wanted: Str): Bool {
         }
     }
     return false
+}
+
+// `--diagnostics il`: the dispatch the analysis read in `il`, when it read one - the
+// fields, the tests, and what the returns do.
+fun ilVerifyTraceDispatch(il: *IlBody): Unit {
+    if (ilVerifyLastFields == 0) {
+        return
+    }
+    val symbol: Str = il.symbol
+    val fieldsText: Str = ilVerifyLastFields.toString()
+    val testsText: Str = ilVerifyLastTests.toString()
+    val resumesText: Str = ilVerifyLastResumes.toString()
+    val endsText: Str = ilVerifyLastEnds.toString()
+    diagTrace(
+        "il",
+        `verify-il: '@symbol' keeps @fieldsText field(s) in its state object; @testsText test(s) dispatch, @resumesText return(s) resume, @endsText end the path`
+    )
 }
 
 // One body after one stage: its findings against the form's own. A finding the stage

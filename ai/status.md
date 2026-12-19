@@ -116,7 +116,9 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   `--verify-il` every op-level pass answers for any read it leaves without a write on some
   path (`src/linear/VerifyIl.kt`) - the findings are the form's own as extracted, so a pass
   is named only for what it adds; its blocks end at every jump and return (2026-12-18),
-  so a flattened body's resume paths are read as they are. Step 5 is in: a typed temporary
+  so a flattened body's resume paths are read as they are, and where a body's first ops are
+  a dispatcher it reads the state object's fields too, each resumption entered from its own
+  return (2026-12-19). Step 5 is in: a typed temporary
   folds at its use when its
   one definition is pure, nothing comes between it and its one read, and the read is a read
   (`ilTypedTempFolds`) - for a scalar or a handle; a record's copy stays a named object,
@@ -519,8 +521,22 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   the walk off, 3,946 against 4,101 with it on, in nine alternating pairs each). Verified:
   `bun tools/stress.js` - **210/210** with the emission goldens, **210/210** with
   `--for-walk --verify-il`.
-- The single amalgamated translation unit is 4.03 MB of C++ (123,428 lines, measured
-  December 2026 after a reached prelude body is planned; 4.03 MB, 123,407 lines after the
+- The verifier reads a state object's fields, on a resume's path (step 9's tenth commit;
+  `impl_specs/for-walk.md`, "A field read before its write on a resume's path"). `--verify-il`'s
+  finding was of slots, and a flattened body keeps its named locals in fields: the seventh
+  commit's bug - a loop variable's field written a step late - was silent. The dispatcher is
+  read off the body's first ops (a chain of tests of one field against literals), the state
+  object's fields become storages after the slots, and at a join they leave the dispatcher's
+  jumps out and take each return's edge to the label its literal resumes at. Seen catching
+  that bug built again in a probe: 2 findings on `for-walk-index`, silent before. The
+  emission does not move; `--verify-il` reports nothing over the corpus or the compiler's own
+  sources, with the walk off and with it on. The self-transpile is at parity (minimum 3,916
+  ms against 4,024 with the walk off, 4,053 against 4,163 with it on, in nine alternating
+  pairs each). Verified: `bun tools/stress.js` - **210/210** with the emission goldens,
+  **210/210** with `--for-walk --verify-il`, **210/210** with `--verify-il` alone.
+- The single amalgamated translation unit is 4.06 MB of C++ (124,286 lines, measured
+  December 2026 after the verifier reads a state object's fields; 4.03 MB, 123,428 lines
+  after a reached prelude body is planned; 4.03 MB, 123,407 lines after the
   suspension's two synthesized callees are placed; 4.03 MB,
   123,309 lines after the walked loop's element is placed by what stands there; 4.03 MB,
   123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines
