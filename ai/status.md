@@ -458,17 +458,32 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   loops keep every name. One golden moved, `for-template`'s, two hunks of deletions, read
   and copied over by hand. *Found by the reading:* the pointer form's walk spells `atPtr`,
   reached until now only through the machine's `advance`; what the forms call is a seed of
-  the second collection for that reason. *What stays, by rule, is the next commits' work:*
-  a refused loop keeps the name's whole family (`for-template` keeps `Range`'s machine with
-  `Span`'s), and what is not planned - prelude bodies, file-level initializers,
+  the second collection for that reason. *What stays, by rule:* a refused loop kept the
+  name's whole family (`for-template` kept `Range`'s machine with `Span`'s - paid by the
+  next bullet), and what is not planned - prelude bodies, file-level initializers,
   destructors, tasks - keeps its machines. Under the walk a `--profile` build numbers its
   sites by first emission, the program's definitions first, and a program with two errors
   may report the other one first. The self-transpile is at parity (minimum 3,853
   ms against 3,699 with the walk off, 3,813 against 3,797 with
   it on, in nine alternating pairs each). Verified: `bun tools/stress.js` - **207/207**
   with the emission goldens, **207/207** with `--for-walk --verify-il`.
-- The single amalgamated translation unit is 4.02 MB of C++ (123,104 lines, measured
-  December 2026 after the emitter's reach over the walked form; 3.99 MB, 122,111 lines
+- A machine's wrap is reached per machine (step 9's sixth commit; `impl_specs/for-walk.md`,
+  "The wrap per machine"). The reach kept a template's name while anything made it, and a
+  name reached its whole family - `for-template`'s refused loop kept `Range`'s machine with
+  the `Span` one it builds. Under `--for-walk`, when every wrap call of a name stood in a
+  planned declaration and nothing else calls the name, the planned forms say which machines
+  they build, and a wrap's prelude body is reached only by the machine it lowers to. With
+  the walk off the emission is byte-identical; with the walk on, 8 corpus files are smaller
+  by 43 to 103 lines and none larger - over the 134 cases the walk stands 2,284 lines under
+  the walk off - and the compiler's own sources 107 lines shorter (`Range`'s and
+  `SteppedRange`'s machines gone). One golden moved again, `for-template`'s. The
+  self-transpile is at parity (minimum 3,930 ms against 3,847 with the walk off, 3,959
+  against 3,947 with it on, in nine alternating pairs each). Verified: `bun
+  tools/stress.js` - **207/207** with the emission goldens, **207/207** with `--for-walk
+  --verify-il`.
+- The single amalgamated translation unit is 4.03 MB of C++ (123,240 lines, measured
+  December 2026 after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines
+  after the emitter's reach over the walked form; 3.99 MB, 122,111 lines
   after the checker reports a local used before its declaration; 121,783
   lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724
   lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines

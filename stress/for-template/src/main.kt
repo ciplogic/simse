@@ -13,9 +13,9 @@ package fixtures
 //
 // What a walked loop built is not in the file (`impl_specs/for-walk.md`, the reach): the
 // pointer form's machine - `Span_iter_yieldable`, its `advance`, `tryAdvance` and `iter` -
-// is gone, every pointer-form loop being walked. The refused loop keeps `iterValues`, and a
-// name reaches its whole family: `Range`'s machine and the `advance`/`tryAdvance` of that
-// name are in the file though only `Span_iterValues_yieldable` is ever built.
+// is gone, every pointer-form loop being walked. The refused loop keeps `iterValues`, per
+// machine: `Span_iterValues_yieldable`, the one it builds, is in the file with its
+// `advance` and `tryAdvance`; `Range`'s machine is not, the name's family notwithstanding.
 
 fun main(args: List<Str>): Unit {
     val xs: List<Int> = listOf(10, 20, 30, 40)

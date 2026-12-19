@@ -481,43 +481,6 @@ inline void simse_println(const T& value, FILE* out) {
 
 Range rangeTo(Int* self, Int other);
 Range until(Int* self, Int other);
-struct Range_iterValues_yieldable {
-    Int branch{};
-    Int current{};
-    Range* _sm_self{};
-    Int i{};
-};
-
-Bool advance(Range_iterValues_yieldable* self) {
-    Int _sm_expr1;
-    Bool _sm_expr2;
-    if (self->branch == -1) goto L2;
-    if (self->branch == 1) goto LY1;
-    self->i = self->_sm_self->from;
-    L1:;
-    _sm_expr1 = self->_sm_self->to;
-    _sm_expr2 = self->i <= _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
-    self->current = self->i;
-    self->branch = 1;
-    return true;
-    LY1:;
-    self->i = self->i + 1;
-    goto L1;
-    L2:;
-    self->branch = -1;
-    return false;
-}
-
-Bool tryAdvance(Range_iterValues_yieldable* self, Int* out) {
-    if (!advance(self)) {
-        return false;
-    }
-    *out = self->current;
-    return true;
-}
-
-Range_iterValues_yieldable iterValues(Range* self);
 template <class T>
 Int size(Span<T>* self);
 template <class T>
@@ -618,12 +581,6 @@ Range until(Int* self, Int other) {
     _sm_expr1 = other - 1;
     _sm_expr2 = Range{(*self), _sm_expr1};
     return _sm_expr2;
-}
-Range_iterValues_yieldable iterValues(Range* self) {
-    Range_iterValues_yieldable machine{};
-    machine._sm_self = self;
-    machine.branch = 0;
-    return machine;
 }
 template <class T>
 Int size(Span<T>* self) {

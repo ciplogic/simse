@@ -605,10 +605,11 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     // last IL pass, a walk rewrite included, by callee name. `ilCallsSeen` keeps the
     // program's totals: what the forms still call, the second collection keeps
     // (`reachAfterWalk`) - a template's name a refused loop still builds, and the walk's own
-    // callee, which no syntax names.
+    // callee, which no syntax names. A wrap the forms still call builds its machine, whose
+    // class joins `cgReachMachines`.
     if (this.countingIlCalls) {
         var bodyCounts: Dictionary<Str, Int> = Dictionary<Str, Int>()
-        ilCountUnitCallsTo(*unit, *bodyCounts)
+        ilCountUnitCallsTo(*unit, *bodyCounts, *cgReachWrapNames, *cgReachMachines)
         for (*name in bodyCounts.keys()) {
             val seen: *Int = this.ilCallsSeen.getPtr(*name)
             var total: Int = 0

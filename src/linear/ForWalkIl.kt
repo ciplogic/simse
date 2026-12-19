@@ -1199,7 +1199,16 @@ fun ilCountBump(counts: *Dictionary<Str, Int>, name: Str): Unit {
 // declaration answers out. A name no syntax calls - the lowering's own, the for-walk's -
 // is in the table and nowhere else, which is what makes the table a seed of the reach's
 // second collection (`CgReach.kt`).
-fun ilCountCallsTo(il: *IlBody, counts: *Dictionary<Str, Int>): Unit {
+//
+// A call of a name in `wraps` - a `for` template's machine wrap - builds the machine its
+// destination is typed as, and that machine's class joins `built`: which machines the forms
+// still make is then known exactly, one wrap per machine.
+fun ilCountCallsTo(
+    il: *IlBody,
+    counts: *Dictionary<Str, Int>,
+    wraps: *Dictionary<Str, Bool>,
+    built: *Dictionary<Str, Bool>
+): Unit {
     var i: Int = 0
     while (i < il.ops.size()) {
         val op: *IlOp = *il.ops[i]
@@ -1207,6 +1216,12 @@ fun ilCountCallsTo(il: *IlBody, counts: *Dictionary<Str, Int>): Unit {
             val method: *IlMethod = ilMethodOf(il, op)
             if (method != null) {
                 ilCountBump(counts, method.name)
+                if (op.kind == IlOpKind.Call && wraps.has(method.name) && op.operands.size() > 0) {
+                    val machine: Str = ilOuterName(ilVarTypeName(il, op.operands[0]))
+                    if (machine != "" && machine != "?") {
+                        built.insert(machine, true)
+                    }
+                }
             }
         }
         i++
@@ -1214,9 +1229,24 @@ fun ilCountCallsTo(il: *IlBody, counts: *Dictionary<Str, Int>): Unit {
 }
 
 // The body and every lambda it constructs: one unit's calls under the same count.
-fun ilCountUnitCallsTo(unit: *IlUnit, counts: *Dictionary<Str, Int>): Unit {
-    ilCountCallsTo(*unit.body, counts)
+fun ilCountUnitCallsTo(
+    unit: *IlUnit,
+    counts: *Dictionary<Str, Int>,
+    wraps: *Dictionary<Str, Bool>,
+    built: *Dictionary<Str, Bool>
+): Unit {
+    ilCountCallsTo(*unit.body, counts, wraps, built)
     for (*lambda in unit.lambdas) {
-        ilCountCallsTo(*lambda, counts)
+        ilCountCallsTo(*lambda, counts, wraps, built)
     }
+}
+
+// A type spelling's outer name: `Span_iterValues_yieldable<Int>` is
+// `Span_iterValues_yieldable`.
+fun ilOuterName(typeText: Str): Str {
+    val at: Int = typeText.find("<")
+    if (at < 0) {
+        return typeText
+    }
+    return typeText.substr(0, at)
 }

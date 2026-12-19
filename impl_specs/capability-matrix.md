@@ -7909,3 +7909,24 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   alternating pairs, the walk off; 3,813 against 3,797 with it on).
   Verified: `bun tools/stress.js` - **207/207** with the emission goldens, **207/207**
   with `--for-walk --verify-il`; the bootstrap 123,104 lines.
+- **A machine's wrap is reached per machine, not by its name's family** (2026-12-19; the
+  linear-form plan's step 9, its sixth commit). The reach over the walked form kept a
+  template's name while anything made it, and a name reaches its whole family
+  (`reachesPreludeBody`): `stress/for-template`'s one refused loop builds
+  `Span_iterValues_yieldable` and kept `Range`'s machine with it - the class, `advance`,
+  `tryAdvance` and the factory - though no loop builds one. Under `--for-walk`, when every
+  wrap call of a name stood in a planned declaration and nothing else calls the name, the
+  IL counter reads the type of each wrap call's destination - the machine built - and in
+  the second collection of the reach a wrap's prelude body is reached only by the machine
+  it lowers to (`yieldClassName`). One call outside the plan, or one that is not a wrap's,
+  keeps the name's rule. *With the walk off the emission is byte-identical:* the 134 corpus
+  cases that emit, the reports of the 73 that do not, and the compiler's own sources. *With
+  the walk on, 8 files are smaller by 43 to 103 lines and none larger:* over the 134 cases
+  the walk stands at 220,487 lines against 222,771 with it off; `for-template` 1,497 to
+  1,454, `Range`'s machine gone and the refused loop's own kept. The compiler's own
+  sources, with the walk on: 123,896 to 123,789. One golden moved again,
+  `for-template`'s: two hunks of deletions, read and copied over by hand. The
+  self-transpile is at parity (minimum 3,930 against 3,847 ms in nine alternating pairs,
+  the walk off; 3,959 against 3,947 with it on). Verified: `bun tools/stress.js` -
+  **207/207** with the emission goldens, **207/207** with `--for-walk --verify-il`; the
+  bootstrap 123,240 lines.

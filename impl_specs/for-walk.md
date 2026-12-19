@@ -720,12 +720,12 @@ main's compiler at `4983e84` against this one.
 
 **What stays, and why.**
 
-- *A refused loop keeps the whole family.* The rule is by name. `for-template`'s refused
-  loop builds `Span_iterValues_yieldable`, so `iterValues` stays reached, and reaches every
-  `iterValues` whose receiver's type is named - `Range`'s too - with the `advance` and
-  `tryAdvance` of the name. The receiver half of `reachesPreludeBody` still tells a machine
-  no type names any more: the pointer form's `tryAdvance` went though the name `tryAdvance`
-  stayed. *Owed next:* the rule per name *and receiver type*.
+- *A refused loop kept the whole family.* The rule was by name. `for-template`'s refused
+  loop builds `Span_iterValues_yieldable`, so `iterValues` stayed reached, and reached
+  every `iterValues` whose receiver's type is named - `Range`'s too - with the `advance`
+  and `tryAdvance` of the name. The receiver half of `reachesPreludeBody` still told a
+  machine no type names any more: the pointer form's `tryAdvance` went though the name
+  `tryAdvance` stayed. *Paid by the next section:* a wrap is reached per machine.
 - *What is not planned keeps its machines*: a prelude body's own loops, a file-level
   initializer's (written after the plan), a destructor's, a task's. Their wraps and steps
   count as outside the plan - and the walk does rewrite those loops where it can, in the
@@ -757,5 +757,43 @@ compiler first in a pair: with the walk off, minimum 3,853 ms against 3,699 and 
 definitions into captures, and no name gone - minimum 3,813 against 3,797 and median 4,016
 against 3,965.
 
-**Owed next:** the family rule per name and receiver type; the plan for the prelude bodies'
-and the initializers' own loops; then the flip, with the Linux twin.
+**Owed next:** the plan for the prelude bodies' and the initializers' own loops; then the
+flip, with the Linux twin. The family rule is paid (the next section).
+
+## The wrap per machine (2026-12-19)
+
+**What stayed too long.** The reach above keeps a template's name while anything makes it,
+and a name reached its whole family: `for-template`'s refused loop builds
+`Span_iterValues_yieldable`, and kept `Range`'s machine with it - the class, its `advance`,
+`tryAdvance` and the factory - though no loop builds one.
+
+**The rule.** A machine's wrap is reached per machine when the forms say exactly which: every
+wrap call of the name stood in a planned declaration, and nothing else calls the name. The
+IL counter reads then, off each wrap call the planned forms still make, the type of the
+call's destination - the machine built - and its class joins `cgReachMachines`. In the
+second collection `reachesPreludeBody` answers for such a wrap by the machine: a wrap's
+prelude body is reached only when the class it lowers to (`yieldClassName`) is one of those.
+One call outside the plan, or one that is not a wrap's, keeps the name's rule as it was. A
+step (`tryAdvance`) is not a wrap; it was already kept by its receiver, a machine no type
+names any more being out.
+
+**Read on the corpus** - main's compiler at `6c0aad0` against this one, the walk on; with
+the walk off, byte-identical everywhere: the 134 corpus cases that emit, the reports of the
+73 that do not, and the compiler's own sources.
+
+- *With the walk on, 8 files are smaller and none is larger*: by 43 to 103 lines. Over the
+  134 cases the walk stands at 220,487 lines against 222,771 with it off - 2,284 under,
+  where the reach alone stood 1,734 under.
+- `stress/for-template`: 1,497 to 1,454. `Range`'s machine goes; the refused loop's own
+  stays. The golden moved again, two hunks of deletions, read and copied over by hand.
+- *The compiler's own sources, with the walk on:* 123,896 to 123,789. `Range`'s and
+  `SteppedRange`'s machines go; the forms build `Span`'s two and one of the program's own
+  (`where`'s).
+
+**Measured.** The self-transpile is at parity, in nine alternating pairs each way: with the
+walk off, minimum 3,930 ms against 3,847 and median 3,973 against 3,878; with the walk on,
+3,959 against 3,947 and 4,035 against 4,027.
+
+**What stays, by rule:** a wrap with one call outside the plan keeps its family, and the
+loops of what is not planned - prelude bodies, file-level initializers, destructors, tasks -
+keep their machines. *Owed next:* that plan; the flip, with the Linux twin.

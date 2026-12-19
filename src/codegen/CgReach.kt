@@ -21,6 +21,11 @@
 // - a template's name that nothing makes any more is left out: every wrap and step of it
 //   stood in a planned declaration, no planned form's IL still calls it, and no other syntax
 //   does. A prelude body reached only through it goes with it, and its machine's class;
+// - a wrap that stays is known machine by machine when every call of it stood in a planned
+//   declaration and nothing else calls it: the planned forms still build its machines, each
+//   the type of the wrap call's destination, and a wrap's prelude body is reached by the
+//   machine it builds (`reachesPreludeBody`) - not by its name's family, which kept `Range`'s
+//   machine for a refused loop over a span;
 // - what the planned forms' IL calls is a seed of the collection, as the program's syntax
 //   is - each a name a declaration answers: the walk spells a callee of its own (`atPtr`)
 //   that no syntax names, and that was reached before only through a machine's body;
@@ -29,9 +34,9 @@
 //   runtime's functions to the emission list), and what the planned emission reached is the
 //   program's own.
 //
-// What stays is said in `impl_specs/for-walk.md`: a name is kept whole while one loop the
-// walk refused builds a machine under it, and the loops of what is not planned - prelude
-// bodies, file-level initializers, destructors - keep theirs.
+// What stays is said in `impl_specs/for-walk.md`: a step is kept whole while one loop the
+// walk refused makes it, and the loops of what is not planned - prelude bodies, file-level
+// initializers, destructors - keep theirs.
 
 package codegen
 import compiler
@@ -48,6 +53,19 @@ var cgReachAfterTypes: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 
 // The template's names no form makes any more: left out of the second collection.
 var cgReachGone: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+
+// The names a `for` template's machine is wrapped in (`iterValues`, `iter`), as the first
+// collection met them.
+var cgReachWrapNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+
+// The machine classes the planned forms still build, by the class the destination of a wrap
+// call is typed as.
+var cgReachMachines: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+
+// The wraps the second collection knows machine by machine: every call of the name stood
+// in a planned declaration, and nothing else calls it. A wrap's prelude body is reached
+// then by the machines still built (`reachesPreludeBody`), not by its name's family.
+var cgReachPrecise: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 
 // Whether the reach is being collected again (`collectNames` reads it): a template's call
 // of a gone name is not reached, no literal is pooled (the string table was written from
@@ -149,6 +167,8 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
     // The wraps and steps of the declarations that are planned, by name.
     val plannedTemplates: Dictionary<Str, Int> = Dictionary<Str, Int>()
     this.ilCallsSeen = Dictionary<Str, Int>()
+    cgReachMachines = Dictionary<Str, Bool>()
+    cgReachPrecise = Dictionary<Str, Bool>()
     this.planBodies = List<Str>()
     this.planNamed = List<List<CapturedWrite>>()
     var i: Int = 0
@@ -258,14 +278,18 @@ fun Emitter.replayPlanned(i: Int): Unit {
 
 // The reach again, from the forms. A template's name is gone when nothing makes it any
 // more: the wraps and steps that stood outside the planned declarations, those the planned
-// forms' IL still call, and every other call all come to nothing. The reach is then
-// collected from the syntax again without those calls - so a prelude body reached only
-// through one of them goes with it - with the planned forms' own calls for seeds, each a
-// name a declaration answers, and what had joined the first collection is put back.
+// forms' IL still call, and every other call all come to nothing. A wrap that is kept is
+// known machine by machine when every call of it stood in a planned declaration and
+// nothing else calls it. The reach is then collected from the syntax again without the
+// gone calls - so a prelude body reached only through one of them goes with it, and a wrap
+// kept per machine goes for a machine the forms do not build - with the planned forms' own
+// calls for seeds, each a name a declaration answers, and what had joined the first
+// collection is put back.
 fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>): Unit {
     val keptNames: Dictionary<Str, Bool> = cgReachJoined(*this.referencedNames, *cgReachAfterNames)
     val keptTypes: Dictionary<Str, Bool> = cgReachJoined(*this.referencedTypes, *cgReachAfterTypes)
     cgReachGone = Dictionary<Str, Bool>()
+    cgReachPrecise = Dictionary<Str, Bool>()
     for (*name in this.forTemplateCalls.keys()) {
         val nameText: Str = *name
         val outside: Int = cgReachCount(*this.forTemplateCalls, name)
@@ -274,14 +298,22 @@ fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>): Unit {
         val other: Int = cgReachCount(*this.forOtherCalls, name)
         if (outside + inForms + other <= 0) {
             cgReachGone.insert(nameText, true)
+        } else {
+            if (cgReachWrapNames.has(nameText) && outside + other <= 0) {
+                cgReachPrecise.insert(nameText, true)
+            }
         }
         if (diagOn("codegen")) {
             val outsideText: Str = outside.toString()
             val inFormsText: Str = inForms.toString()
             val otherText: Str = other.toString()
-            var verdict: Str = "kept"
+            var verdict: Str = "kept by name"
             if (cgReachGone.has(nameText)) {
                 verdict = "gone"
+            } else {
+                if (cgReachPrecise.has(nameText)) {
+                    verdict = "kept per machine"
+                }
             }
             diagTrace(
                 "codegen",
@@ -289,8 +321,8 @@ fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>): Unit {
             )
         }
     }
-    if (cgReachGone.size() == 0) {
-        // Nothing is gone: the first collection stands, and nothing was touched.
+    if (cgReachGone.size() == 0 && cgReachPrecise.size() == 0) {
+        // Nothing is gone and no wrap is known per machine: the first collection stands.
         return
     }
     this.referencedNames = Dictionary<Str, Bool>()
@@ -317,9 +349,15 @@ fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>): Unit {
         val namesText: Str = this.referencedNames.size().toString()
         val typesText: Str = this.referencedTypes.size().toString()
         val goneText: Str = cgReachGone.size().toString()
+        val preciseText: Str = cgReachPrecise.size().toString()
         diagTrace(
             "codegen",
-            `for-walk: the reach again without @goneText name(s): @namesText name(s), @typesText type(s)`
+            `for-walk: the reach again without @goneText name(s), @preciseText wrap(s) per machine: @namesText name(s), @typesText type(s)`
         )
+        val machines: List<Str> = cgReachMachines.keys()
+        for (*machine in machines) {
+            val machineText: Str = *machine
+            diagTrace("codegen", `for-walk: the planned forms still build '@machineText'`)
+        }
     }
 }

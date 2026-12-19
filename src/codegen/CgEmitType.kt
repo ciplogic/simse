@@ -1148,6 +1148,7 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
             if (wrapName != "") {
                 if (counting) {
                     ilCountBump(*this.forTemplateCalls, wrapName)
+                    cgReachWrapNames.insert(wrapName, true)
                 }
                 cgForWrapNext = true
             }
@@ -1408,7 +1409,9 @@ fun Emitter.emitStringTable(): Unit {
 }
 
 // Whether a prelude body is one the program reaches: its name is called, and - for an
-// extension - the program names the receiver's type too (impl_specs/for.md).
+// extension - the program names the receiver's type too (impl_specs/for.md). Under the
+// for-walk, a machine's wrap the second collection knows per machine is reached by the
+// machines the planned forms still build (`reachAfterWalk`, CgReach.kt).
 fun Emitter.reachesPreludeBody(fn: *CgFn): Bool {
     if (!fn.hasBody) {
         return false
@@ -1416,6 +1419,9 @@ fun Emitter.reachesPreludeBody(fn: *CgFn): Bool {
     val name: Str = fn.name
     if (!this.referencedNames.has(name)) {
         return false
+    }
+    if (cgReachPrecise.has(name)) {
+        return cgReachMachines.has(this.yieldClassName(fn))
     }
     val receiverName: Str = this.outerTypeName(fn.receiver)
     if (receiverName == "") {
@@ -1505,6 +1511,7 @@ fun Emitter.collectProgramNames(): Unit {
     if (!cgReachRecounting) {
         this.forTemplateCalls = Dictionary<Str, Int>()
         this.forOtherCalls = Dictionary<Str, Int>()
+        cgReachWrapNames = Dictionary<Str, Bool>()
     }
     this.collectInitByValueTypes()
     for (*input in this.inputs) {
