@@ -400,8 +400,11 @@ function's two calls are left alone however alike they look.
 ## Printing it
 
 `--showLinearRepresentation` prints one body per function: the file and signature, the tables,
-then one line per instruction with the operands resolved and the source line appended. Real
-output, verbatim:
+then one line per instruction with the operands resolved and the source line appended. Every
+body the emitter reads is printed - a task's `run`, a machine's method and a lambda's with
+the plain ones - as the emitter reads it, after the concat fusion, the reference promotion
+and the pure-call reuse; the for-walk and the span binding read a body before them, and
+under `--span-hoist` the topic `spandump` prints it there. Real output, verbatim:
 
 ```
 # src/codegen/Codegen.kt:54  ns1_cgJoin (*List<Str> parts, Str separator) -> Str

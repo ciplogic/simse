@@ -1250,6 +1250,20 @@ fun Analyzer.promotePlaceAt(stmts: *List<AstXmlNode>, index: Int): Unit {
 // neither hoists. --no-borrow turns it off with the rest.
 var semaSpanHoistId: Int = 0
 
+// `--span-hoist`: the binding is the linear form's (`ilSpanHoistUnit`,
+// src/linear/SpanHoistIl.kt) and the pass above answers nothing - the two never both
+// apply, so a root is rewritten once. Off, this pass is the binding. The switch lives
+// here because linear reads it and sema does not import linear.
+var semaSpanHoistIlFlag: Bool = false
+
+fun semaSpanHoistIl(): Bool {
+    return semaSpanHoistIlFlag
+}
+
+fun semaSetSpanHoistIl(value: Bool): Unit {
+    semaSpanHoistIlFlag = value
+}
+
 // Whether nothing under `node` can move a buffer: no growing callee (the `grows` marks
 // and their transitive closure - whatever receiver it is on), and no assignment through
 // a deref. The pointer-root binding's extra gate.
@@ -1333,6 +1347,10 @@ fun Analyzer.hoistSpanAt(
     container: *AstXmlNode, stmts: *List<AstXmlNode>, index: Int, shift: Int
 ): Int {
     var inserted: Int = 0
+    if (semaSpanHoistIl()) {
+        // The binding is the linear form's own (`--span-hoist`).
+        return 0
+    }
     val loop: *AstXmlNode = *stmts[index]
     if (xmlKind(loop) != AstNodeCategory.StmtWhile) {
         return 0
@@ -1441,7 +1459,8 @@ fun Analyzer.hoistSpanAt(
                 inserted++
                 if (diagOn("sema")) {
                     val fileDiag: Str = this.file
-                    diagTrace("sema", `hoistSpan @root -> @conversion bound @slot file=@fileDiag`)
+                    val lineDiag: Str = semaTraceLine(loop)
+                    diagTrace("sema", `hoistSpan @root -> @conversion bound @slot file=@fileDiag line=@lineDiag`)
                 }
                 continue
             }
@@ -1456,7 +1475,8 @@ fun Analyzer.hoistSpanAt(
         }
         if (diagOn("sema")) {
             val fileDiag: Str = this.file
-            diagTrace("sema", `hoistSpan @root -> @conversion file=@fileDiag`)
+            val lineDiag: Str = semaTraceLine(loop)
+            diagTrace("sema", `hoistSpan @root -> @conversion file=@fileDiag line=@lineDiag`)
         }
     }
     return inserted

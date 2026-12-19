@@ -447,10 +447,11 @@ fun Emitter.emitMachine(
     }
         // The body goes through the same two paths as any other, with the machine's frame:
         // its fields are read and written through `self`, as a lambda body reads captures.
-        this.emitBodyAt(
-            this.ilMachineMethod(className, method, this.machineDecl, facts, inferred, tmplParams),
-            method.body, fn.file, 1, false
+        val info: IlFunction = this.ilMachineMethod(
+            className, method, this.machineDecl, facts, inferred, tmplParams
         )
+        this.dumpIlUnit(info, method.body, fn.file)
+        this.emitBodyAt(info, method.body, fn.file, 1, false)
         this.inClosureMethod = savedClosure
         this.selfKind = savedSelfKind
         this.selfType = savedSelfType
@@ -504,7 +505,7 @@ fun Emitter.ilMachineMethod(
         selfDecl, List<Str>(), List<AstXmlNode>(), className,
         Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
         facts, templateParams, inferred,
-        Dictionary<Str, Bool>()
+        Dictionary<Str, Bool>(), Dictionary<Str, Str>()
     )
     var i: Int = 0
     for (*param in method.params) {
@@ -539,8 +540,12 @@ fun Emitter.ilTaskMethod(
         selfDecl, List<Str>(), List<AstXmlNode>(), className,
         Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
         facts, List<Str>(), task.inferred,
-        Dictionary<Str, Bool>()
+        Dictionary<Str, Bool>(), Dictionary<Str, Str>()
     )
+    // A field by the name the body wrote it as (Task.kt keeps the two).
+    for (*field in task.fields) {
+        info.stateNames.insert(field.member, field.name)
+    }
     for (*entry in this.statics) {
         val typeNode: *AstXmlNode = xmlChildPtr(entry.decl, AstNodeKind.Type)
         if (!xmlIsEmpty(typeNode)) {
@@ -599,6 +604,14 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     var baseline: List<List<Str>> = List<List<Str>>()
     if (ilVerify()) {
         baseline = ilVerifyBaseline(*unit)
+    }
+    // `--span-hoist`: the span binding, made on the form (src/linear/SpanHoistIl.kt) where
+    // the tree-level pass made it (`SemaCall.kt`, `hoistSpanAt`), which answers nothing while
+    // the flag is on. Before the for-walk, as the tree's is before any walk: the pass reads
+    // the loops the program wrote, and never a counter walk the walk makes of one - and the
+    // body as extracted, before the concat fusion, the reference promotion and the reuse.
+    if (semaSpanHoistIl()) {
+        ilSpanHoistUnit(*unit, info)
     }
     // `--for-walk`: each loop the proof accepts becomes the counter walk
     // (src/linear/ForWalkRewrite.kt). A pass like the three after it, and checked like one:

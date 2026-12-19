@@ -585,8 +585,26 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   against 3,858 with the walk off, 3,922 against 3,981 with it on, in nine alternating pairs
   each). Verified: `bun tools/stress.js` - **213/213** with the emission goldens,
   **213/213** with `--for-walk --verify-il`.
-- The single amalgamated translation unit is 4.07 MB of C++ (124,560 lines, measured
-  December 2026 after `shr` places, the u64 arithmetic natives marked `borrow`; 4.07 MB,
+- The span binding's classifier on the form, under `--span-hoist` (step 9's fifteenth
+  commit; `impl_specs/for-walk.md`, "The span binding on the form: the classifier, traced").
+  The span binding ran on the syntax alone; `src/linear/SpanHoistIl.kt` reads the same loops
+  off a body's ops - by the back edge, a flattened body's included - and weighs each root as
+  the tree does, refusal for refusal and in its order. Nothing is rewritten yet: on the flag
+  the tree's pass answers nothing and the form's classifies and traces (`--diagnostics
+  spanhoist`), so a program compiled with it gets no span binding at this step. *The two
+  decision traces are the same sets*: the corpus's own files 213 of 213 cases, the prelude
+  and the modules 74 of 74 lines, the for-walk off and on; the compiler's own sources 658
+  lines in both of 665 and 682, the rest four families read to their ops. With the flag off
+  the emission is byte-identical - the 213 corpus cases, the walk off and on under
+  `--verify-il`, and the compiler's own sources; under it the corpus passes, its outputs
+  kept. `--showLinearRepresentation` dumps every body now, a task's, a machine's and a
+  lambda's with the plain ones. The self-transpile is a little ahead (3,981 ms at best and
+  3,983 at median against 4,085 and 4,105, three runs each). Verified: `bun tools/stress.js`
+  - **213/213** with the emission goldens, **213/213** with `--for-walk --verify-il`,
+  **213/213** under `--span-hoist`, its emission goldens off.
+- The single amalgamated translation unit is 4.36 MB of C++ (127,906 lines, measured
+  December 2026 after the span binding's classifier on the form; 4.07 MB, 124,560 lines
+  after `shr` places, the u64 arithmetic natives marked `borrow`; 4.07 MB,
   124,557 lines after the value form's counter is a field in a flattened body; 4.06 MB,
   124,402 lines after a generator's and a task's bodies are planned; 4.06 MB, 124,278 lines
   after the second collection's seed is a name the first collection had; 4.06 MB, 124,286

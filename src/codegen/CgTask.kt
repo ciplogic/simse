@@ -288,6 +288,7 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     this.selfType = this.namedTypeExpr(className)
     this.curReturnType = this.asyncReturn(fn.name)
     val info: IlFunction = this.ilTaskMethod(className, *task, this.machineDecl, facts)
+    this.dumpIlUnit(info, task.body, fn.file)
     this.emitBodyAt(
         info, task.body, fn.file, 1, false
     )

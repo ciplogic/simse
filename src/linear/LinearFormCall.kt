@@ -1149,7 +1149,7 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         paramNames, paramTypes, symbol,
         Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
         this.fn.facts, this.fn.typeParams, *lambdaTypes,
-        this.fn.plusAssignParams
+        this.fn.plusAssignParams, Dictionary<Str, Str>()
     )
     for (capturedName in captured) {
         val name: Str = capturedName

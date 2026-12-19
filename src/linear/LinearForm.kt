@@ -244,7 +244,14 @@ data class IlFunction(
     // The handle-typed parameters a `plusAssign` declaration matches (keyed by name):
     // `p += x` on one lowers to the in-place call rather than the fold (`assignCompound`).
     // Filled where the natives table lives (`ilFunctionFor`), read where the types are.
-    var plusAssignParams: Dictionary<Str, Bool>
+    var plusAssignParams: Dictionary<Str, Bool>,
+
+// The name the program wrote for a field of `self` this body's frame was made into, by the
+// member it is emitted as: a task's fields are `_sm_f<id>` (Task.kt). A machine's carry
+// theirs already (`yldFieldName`), so the table is empty for one. Read by a pass that
+// names what it finds in a flattened body as the program wrote it (the span binding,
+// SpanHoistIl.kt).
+    var stateNames: Dictionary<Str, Str>
 )
 
 // A lambda: a data class with one field per captured variable, and a free method

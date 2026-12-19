@@ -59,10 +59,21 @@ fun Emitter.dumpIl(
     if (!ilShow()) {
         return
     }
-    val unit: IlUnit = ilExtractUnit(this.ilFunctionFor(fn, decl, facts, inferred), body, fn.file)
+    this.dumpIlUnit(this.ilFunctionFor(fn, decl, facts, inferred), body, fn.file)
+}
+
+// The same for a body whose function record the caller built - a task's `run`, a machine's
+// method (src/codegen/CgTask.kt, IlMachine.kt). Every body goes through `emitBodyAt`, and
+// every body is dumped: a flattened one too, where a pass that reads loops (the for-walk,
+// the span binding) meets its hardest shapes.
+fun Emitter.dumpIlUnit(info: *IlFunction, body: *List<AstXmlNode>, file: *Str): Unit {
+    if (!ilShow()) {
+        return
+    }
+    val unit: IlUnit = ilExtractUnit(info, body, file)
     // The dump shows the IL the emitter is about to read, so the fusion and the reuse run here too.
     this.ilFuseConcatUnit(unit)
-    ilPromoteRefsUnit(unit, facts, *this.freshHandles)
+    ilPromoteRefsUnit(unit, info.facts, *this.freshHandles)
     ilReuseUnit(unit, *this.pureCallees)
     val text: Str = printIlUnit(unit)
     // `eprintln` adds a newline the dump already ends with: drop that byte.
@@ -84,7 +95,7 @@ fun Emitter.ilFunctionFor(
         Dictionary<Str, Str>(), xmlEmptyNode(), List<Str>(), List<AstXmlNode>(),
         "", Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
         facts, fn.templateParams, inferred,
-        Dictionary<Str, Bool>()
+        Dictionary<Str, Bool>(), Dictionary<Str, Str>()
     )
     // The declared parameters, named and typed: the extractor's read-through rules read
     // them (a handle-typed one is its pointee for a compound assignment, the short
@@ -145,7 +156,7 @@ fun Emitter.ilDestructorFor(
         Dictionary<Str, Str>(), classDecl, List<Str>(), List<AstXmlNode>(),
         className, Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
         facts, fn.templateParams, inferred,
-        Dictionary<Str, Bool>()
+        Dictionary<Str, Bool>(), Dictionary<Str, Str>()
     )
     for (*entry in this.statics) {
         val typeNode: *AstXmlNode = xmlChildPtr(entry.decl, AstNodeKind.Type)

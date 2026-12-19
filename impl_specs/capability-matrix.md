@@ -8100,3 +8100,20 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   against 3,858 and median 3,849 against 3,917, the walk off; minimum 3,922 ms against 3,981
   and median 3,950 against 4,000). Verified: `bun tools/stress.js` - **213/213** with the
   emission goldens, **213/213** with `--for-walk --verify-il`; the bootstrap 124,560 lines.
+- **The span binding's classifier on the form, under `--span-hoist`** (2026-12-20; the
+  linear-form plan's step 9, its fifteenth commit; `impl_specs/for-walk.md`, "The span
+  binding on the form: the classifier, traced"). The span binding ran on the syntax alone;
+  `src/linear/SpanHoistIl.kt` reads the same loops off the body's ops - by the back edge, a
+  flattened body's included - and weighs each root as the tree does, refusal for refusal and
+  in its order; nothing is rewritten yet, and on the flag the tree's pass answers nothing.
+  *The two decision traces are the same sets*: the corpus's own files 213 of 213 cases (59
+  lines in 22), the prelude and the modules 74 of 74 lines, the for-walk off and on; the
+  compiler's own sources 658 lines in both of 665 and 682, the rest four families read to
+  their ops. `--showLinearRepresentation` dumps every body now. *With the flag off the
+  emission is byte-identical*: the 213 corpus cases, the walk off and on under
+  `--verify-il`, and the compiler's own sources. Under the flag the corpus passes, 213 of
+  213, its outputs kept. The self-transpile is at parity (3,981 ms at best and 3,983 at
+  median against 4,085 and 4,105, three runs each - a little ahead). Verified:
+  `bun tools/stress.js` - **213/213** with the emission goldens, **213/213** with
+  `--for-walk --verify-il`, **213/213** under `--span-hoist`, its emission goldens off; the
+  bootstrap 127,906 lines.

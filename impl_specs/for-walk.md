@@ -1328,3 +1328,109 @@ ahead, as fewer copies would make it.
 **Owed next:** `f`, a callable parameter, placed where its record is made - five loops in
 five cases, none with a golden; the three recursive functions gain no loop; the span binding
 as `ilSpanHoist`, its stability proof a dataflow; then the flip, with the Linux twin.
+## The span binding on the form: the classifier, traced (2026-12-20)
+
+**Status: the finding and the eight refusals are in, under `--span-hoist`; nothing is
+rewritten yet.** The pass is `src/linear/SpanHoistIl.kt`, run from `emitBodyAt` before the
+for-walk. On the flag the tree-level pass answers nothing - `hoistSpanAt` returns at once -
+so at this step a program compiled with `--span-hoist` gets no span binding: the step's work
+is the classification, and its proof is that the two decision traces are the same sets.
+
+**What was wrong.** The binding ran on the syntax alone (`SemaCall.kt`, `hoistSpanAt`), and
+nothing could say whether its proof reads the same loop off the ops: a `while` whose
+condition holds the index reads, a pointer or a reference root, a flattened body's loops, a
+root that only a lambda built in the loop indexes. The tree's two outcome lines carried no
+line, so a decision could not be paired with the form's.
+
+**The flag.** `--span-hoist` (`src/compiler/Driver.kt`) sets `semaSpanHoistIlFlag`
+(`SemaCall.kt`: the switch stands in sema because linear reads it and sema does not import
+linear). `--diagnostics spanhoist` is the form's trace, in the tree's three shapes and with
+the line on all three - the tree's two outcome lines gained theirs.
+`--diagnostics spandump`, with the flag, prints each unit as the pass reads it.
+
+**The reading.**
+
+- *Loops* by the back edge: every label an op after it jumps to (`ilSpanLoops`). The extent
+  is the for-walk's (`ilSpanLoopEnd`) - the condition's exit; a `while (true)`'s the lowest
+  label a `break` inside names, or the body's end; an exit threaded into an enclosing loop's
+  header names that loop's end. The ops are the for-walk's forward and backward walks to a
+  fixed point (`ilSpanInside`): a suspension is a return, the part after it is reached from
+  the header by no path, and a block that ends in a return of its own is in neither walk
+  once.
+- *Roots*, in the order the index ops first read them: the bases of `GetIndex`, `SetIndex`
+  and `IndexAddr` that are named slots, a static's temporary, or a field of `self` read in a
+  flattened body (`ilSpanRootOf`); and the names a closure built in the loop indexes
+  (`ilSpanClosureRoots`) - the tree's collector walks a lambda's body, and the lambda is an
+  escape for every name under it. An inner loop is weighed first, and what it binds or
+  rewrites is marked on the ops (`rewritten`), so the loop around reads `_sm_span<n>` - a
+  template's name - as the tree does.
+- *The eight refusals*, in the tree's order (`ilSpanDecide`): the template, the receiver or
+  the static; the stability (`ilSpanUnstable` - a rebind, a field of the root written, an
+  escape, a call the tables do not place: `bpSpanWalk`'s rule with its tables, and
+  `tskCalleeWrites` for a callee the task lowering placed); the place context
+  (`ilSpanPlaceRead`); the type unknown; no span view; a pointer or a reference root in a
+  loop not immobile (`ilSpanImmobile`) - then the fallback.
+- *A flattened body*: its variables are fields of `self`, named through
+  `IlFunction.stateNames` - new: a task's fields by the names the program wrote them as. A
+  yield in the loop is the machine's: nothing, and no trace.
+
+**The body as extracted.** The pass reads the body before the concat fusion, the reference
+promotion and the pure-call reuse, as the for-walk does; `--showLinearRepresentation` shows
+it after them - and shows every body now, a task's `run`, a machine's method and a lambda's
+with the plain ones. Three readings came of the difference. An element read twice is two
+reads: `c[i].size()` and `c[i][k]` are two `IndexAddr`s with a temporary each, and the inner
+read's base is a temporary, not a place. An element read *into a name the program wrote*
+(`var loop = loops[i]`) is a copy, and what the name is put to later is not the read's
+place. And a call's out operand is a use: a `mutates` method's receiver
+(`c[i].kids.append(x)`) is no read to `ilOpReadsSlot`, but the address is handed to the
+callee.
+
+**What is the lowering's and not the program's.** A `FieldAddr` is never the program's `&`
+(`&c[i].field` boxes the field's value): it is a chain's place - `c[i].field[0] = v`,
+`c[i].field.append(x)`, a method's receiver - or the place promotion's binding (`val name:
+Str = c[i].field` is `*(place)` in the tree, an index under a deref, and is read as one: the
+field's address copied into a name). An `Addr` or a `Box` handed to a callee is the callee's
+question, not an escape: a value argument borrowed for a pointer parameter (`f(c)` for
+`f(xs: *List<Int>)`) is that address, and the tree asks the callee's written positions of
+it.
+
+**Read on the corpus**, the two traces as sets, a slot's number not compared. *The corpus's
+own files:* 213 of 213 cases identical - 59 lines in 22 - with the for-walk off and with it
+on. *The prelude and the modules:* 74 of 74 lines, each way. *The compiler's own sources:*
+665 lines of the tree's and 682 of the form's, 658 in both. The other 24 are four families,
+each read to its op:
+
+| The family | The tree | The form | Lines |
+| --- | --- | --- | --- |
+| An element's address handed to a callee - `f(*c[i])`, `f(*c[i].field[j])`: a read under a deref, a place the tree's rewrite cannot spell | "index read under a deref" | The ops do not tell it from the receiver of the element's own method (`c[i].size()`) or an argument borrowed for a pointer parameter (`f(c[i])`): the call's rule weighs it, and the place is addressable through the span - bound, or the pointer root's fallback | `JsonGen.kt:198`, `ConstParams.kt:260`, `ForWalkIl.kt:397`, `403`, `IlSlot.kt:552` |
+| A declaration the place promotion bound by reference - `val spec: Str = signature.operands` is `*Str` on the form | bound: the tree read the type as written | a pointer root: the loop's immobility is asked, and the fallback taken where a growing call stands | `LinearFormSig.kt:436` |
+| An index through an explicit deref, `(*p)[i]`: a plain name on the form, the pointer being the base of the index op; the tree's collector wants an `ExprName` receiver | nothing | weighed by the form's rules - a pointer root, immobile or the fallback | `PromoteRefs.kt:219` (six roots), `LinearFormExpr.kt:482` |
+| A template's body the program never instantiates, `Array<T>.forEach` | weighed in sema | never emitted, never seen | `rtl.kt:96` |
+
+The first two are the form's being coarser where the tree's syntax was finer, each on the
+side that is sound: a callee asked instead of a `*` read, immobility asked of a pointer the
+form has. They stay as the form's rules when the tree's pass is deleted.
+
+**A shape corpus**, `build/probe13/p32` (untracked): one small loop per shape the two can
+read apart - a field read, stored, read as a chain, stored to and called on; the address of
+a chain, the element's address, an argument borrowed; the place promotion of an element and
+of a field; a copy the block writes; a method on the element; `&c[i]`; the element's
+element; a loop over the element; a closure over the root, a closure's parameter spelled
+like the root; the root's name declared in the loop; a pointer root with a growing call,
+with an unknown call, immobile. `cmp.sh` runs both traces: 25 lines are both's, and the
+nine others are the first family.
+
+**The emission does not move.** With the flag off the two compilers - main's and this one -
+emit the same bytes: the 213 corpus cases, each with its own arguments, the walk off and the
+walk on under `--verify-il`, and the compiler's own sources, 127,906 lines (3,346 more,
+nearly all the pass). With the flag on the tree's pass is off and the form rewrites
+nothing: the corpus passes, 213 of 213, every output kept, its emission the unhoisted one.
+
+**Measured.** The self-transpile, three runs each in `tools/bootstrap.js` on the same
+sources: 3,981 ms at best and 3,983 at median against main's 4,085 and 4,105 - a little
+ahead, as three runs each can say.
+
+**Owed next:** the rewrite under the flag - a fresh slot and a `SpanOf` before the loop's
+header, the index ops' base replaced, the fallback's `SpanOf` at each access, a flattened
+body's binding a field of its state across a suspension - the shape corpus a stress case;
+then the tree-level pass and what only it uses go.
