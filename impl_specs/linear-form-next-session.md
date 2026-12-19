@@ -1,23 +1,23 @@
 # The linear form: the plan for the next session
 
-Written 2026-12-19, at the end of the session that landed step 9's seventh, eighth and
-ninth commits, for the session that continues the work. The design, the decisions and every
+Written 2026-12-19, at the end of the session that landed step 9's tenth, eleventh and
+twelfth commits, for the session that continues the work. The design, the decisions and every
 commit's record are in `linear-form-plan.md`; the walk's own record is in `for-walk.md`.
 This file says where the work stands, what to do next and how. It is replaced when its work
 is in.
 
-Read this file first, then step 9 of `linear-form-plan.md` (its nine commit paragraphs are
+Read this file first, then step 9 of `linear-form-plan.md` (its twelve commit paragraphs are
 the record of what is described below), then `ai/contributing.md` for the rules.
 
 ## Where the work stands
 
-- The last commit that changes the compiler is `3031bec`; `main` and `origin/main` are it
-  with this file's own commit on top. The published bootstrap is `a2c70f5` (123,428 lines)
-  and equals main's emission of itself. The full loop is green there, re-run before this
-  file was written: `bun tools/iterate.js --full` - 210/210 with the goldens, 210/210 with
+- The last commit that changes the compiler is `2b7a2ed`; `main` and `origin/main` are it with
+  this file's own commit on top. The published bootstrap is `a888a39` (124,402 lines) and
+  equals main's emission of itself. The full loop is green there, run before this file was
+  written: `bun tools/iterate.js --full` - 211/211 with the goldens, 211/211 with
   `--for-walk --verify-il`, the fixed point holding.
 - Steps 0 to 8 and 10 to 14 of the plan are in. Step 9 - `SpanOf`, and the proofs on the
-  form - is nine commits in:
+  form - is twelve commits in:
 
   | | Commit | |
   | --- | --- | --- |
@@ -30,110 +30,122 @@ the record of what is described below), then `ai/contributing.md` for the rules.
   | 7 | `8616dcc` | the walked loop's element reaches the loop variable before the body reads it |
   | 8 | `5b6100a` | the suspension's two synthesized callees are placed |
   | 9 | `3031bec` | a reached prelude body is planned, and its loops counted once |
+  | 10 | `e32b54e` | the verifier reads a state object's fields, on a resume's path |
+  | 11 | `d65613b` | the second collection's seed is a name the first collection had |
+  | 12 | `2b7a2ed` | a generator's and a task's bodies are planned |
 
 - The walk is still off by default: `--for-walk` turns it on. The flip waits for the Linux
   twin of the loop.
-- With the walk on, over the 137 corpus cases that emit: 226,664 lines against 229,361 with
-  it off. The compiler's own output is the same both ways. The corpus is 210 cases, 47 with
-  an emission golden.
-- 19 of the 210 cases still hold a prelude machine with the walk on, for five reasons. The
-  first two are the work left in this step:
+- With the walk on, over the 138 corpus cases that emit: 228,350 lines against 231,522 with
+  it off. The compiler's own output is the same both ways - its tasks and generators keep
+  their refused loops. The corpus is 211 cases, 48 with an emission golden.
+- No loop's machine is kept now because a wrap counted outside the plan. 17 of the 211 cases
+  still hold a prelude machine with the walk on, for four reasons; by the walk's trace, each
+  loop of a file and line counted once, 332 read - 188 walked, 97 another machine's, 47
+  refused. The first is the work left in this step:
 
-  | Reason | Where | What would end it |
+  | Reason | Loops | Cases |
   | --- | --- | --- |
-  | The value form in a flattened body: `for (x in xs)` in a task or a generator with a `yield` or a suspension inside it. `refused counter: no field to keep it across the loop's yield` | 27 loops in 5 cases: `yield-for` 12, `yield-span` 8, `task-machine` 4, `for-walk-form` 2, `for-walk-suspend` 1 | The walk's counter takes a field of the state class. It needs the next piece first. |
-  | A loop in a body the plan does not take - a task's, a generator's. It is walked, and its wrap still counts outside the plan, so the machine's class is written | `for-walk-index` and `task-spawn-copy` hold one for this reason alone; `for-walk-suspend`, `yield-for` and `for-walk-form` partly (the experiment's table is below); `yield-span`, `task-machine`, `yieldable-receiver` and `linq` also keep theirs for the two reasons after this | The next piece |
-  | A callee no table places: `shr`, `layoutNode`, `moveNode`, `xmlMapElement`, `f` (a function value) | 16 loops in 10 cases | Placing those callees. Each is a sound refusal until then. |
-  | Not of the walk's shape: a stepped range, `downTo`, a string | 68 loops in 8 cases | Not planned. The contract keeps a real iterator's machine (`for-walk.md`). |
-  | A callee writing the walked storage | 2 loops: `for-template`, `for-walk-suspend` | Nothing: a hazard, refused by rule |
+  | The value form in a flattened body, a return in the loop: `refused counter: no field to keep it across the loop's yield` | 29, 27 in cases that emit | `yield-for` 12, `yield-span` 8, `task-machine` 4, `for-walk-form` 2, `for-walk-suspend` 1 |
+  | A callee no table places: `f`, a function value; `layoutNode`, `moveNode`, `xmlMapElement`; `shr` | 16 in 10 | `escape-callable`, `generic-callable`, `trailing-lambda`, `linq`, `yieldable-receiver`; `minui-dispatch`, `minui-layout`, `minui-xml`; `gzip`, `zip` |
+  | Not of the walk's shape: a stepped range, a machine's own iteration | 97 | `ranges`, and beside the others in `linq`, `yieldable-receiver`, `yield-for`, `yield-span`, `task-machine`, `for-walk-form` |
+  | A callee writing the walked storage | 2 | `for-template` (`append`), `for-walk-suspend` (`setFirstTask`) |
 
-## The next piece: a task's and a generator's bodies in the plan
+## The next piece: the value form's counter a field in a flattened body
 
-**What is wrong.** Under `--for-walk` the program's ordinary definitions and its reached
-prelude bodies are written once before anything depends on the reach, so a machine no loop
-builds any more is left out of it. A task's and a generator's bodies are not written there:
-`planTakesDefinitionPath` (`src/codegen/CgReach.kt`) refuses them, their loops' wraps count
-outside the plan, and the machine's class stays in the file after every loop in it is
-walked.
+**What is wrong.** In a flattened body - a task's `run`, a generator's `advance` - the walk's
+counter is a slot of its own, `_sm_iw` (`src/linear/ForWalkRewrite.kt`, `ilForRewrite`), and
+a slot does not survive a yield, which is a return. So `ilForRefusal`
+(`src/linear/ForWalkIl.kt`, its `counter:` line) refuses every `for (x in xs)` in a task or
+a generator whose loop holds a return: 29 loops, 27 in cases that emit. The indexed form is
+not refused: its counter is the template's field.
 
-**The experiment was run once, on `3031bec`, and is not in the tree.** In
-`planTakesDefinitionPath` delete the two refusals - `this.asyncFns.has(fn.name)` and a `..T`
-return type - so the function ends with `return true`. Built and compared with the walk on:
+**What the walk emits today**, so the change can be read against it
+(`ForWalkRewrite.kt`'s head, and `ilForEmitHeaderTop`, `ilForEmitTest`, `ilForEmitElement`):
 
-| Case | Lines | Prelude machines in the file |
-| --- | --- | --- |
-| `for-walk-index` | 2,283 to 2,188 | 2 to 0 |
-| `task-spawn-copy` | 1,859 to 1,756 | 2 to 0 |
-| `for-walk-suspend` | 2,823 to 2,772 | 2 to 1 |
-| `yield-for` | 3,115 to 3,063 | 3 to 2 |
-| `for-walk-form` | 3,577 to 3,525 | 3 to 2 |
+```
+Label H
+(span from its field - a flattened body re-reads it on every entry)
+c = c + 1                    the walk's bump; the indexed form's is the template's
+len = s.len
+ok = c < len
+IfFalse ok, E
+x = s[c], then into its field in a flattened body
+... the body ...
+Goto H
+Label E
+```
 
-It is not right yet. With the walk forced on over the corpus the harness stops at
-`collections`, whose C++ does not compile. `task-chain` gains 21 lines. `for-template`'s
-golden moves. Those five files were transpiled and not compiled, so their numbers above are
-not yet known to be buildable.
+`c` is set to -1 where the machine was built, before the loop. The resume enters at `H`,
+after that write: the span is re-read, and `c` would be whatever the frame holds. In the
+flattened indexed form the counter is the template's field, read at the top of the header
+and written after the bump, on every entry. That is the shape to copy.
 
-**Three things to solve.**
+**The rule.** In a flattened body whose value-form loop holds a return, the counter is a
+field of the state class: `IlForSlots` takes `counterObject` and `counterField`, as it takes
+`elemObject` and `elemField` for the element; `ilForEmitHeaderTop` reads the field before the
+bump and writes it after; the init writes it too. A loop without a return keeps the slot.
 
-1. *A generator's state class moves after its first use.* In `collections` the class
-   `ns1_List_everyNth_yieldable` is written at line 2,026 and `main` declares a local of it
-   at line 689. The cause is read in the code, not guessed. `emitYieldable`
-   (`src/codegen/IlMachine.kt`)
-   writes a machine once, on whichever call first meets it - the class, `advance` and
-   `tryAdvance`, under the guard `emittedYieldables` - and then the factory's prototype on
-   the prototype pass or its body on the body pass. The plan's call comes first, with the
-   body pass's flag: the class goes into the capture, the mark is set, and the prototype
-   pass writes only the factory's prototype. The class is replayed in the bodies pass, where
-   the generator stands in the functions list, after every function before it. The planning
-   emission has to leave the mark unset and keep the machine's text out of the capture, so
-   the prototype pass writes the class where it does now and the bodies pass replays the
-   factory alone. The task path is the model: `emitTask` (`src/codegen/CgTask.kt`) writes
-   the struct on the prototype pass only, from `lowerTask`'s fields - computed again on each
-   pass, the same each time - and `run()`, the factory and the accessor on the body pass.
-2. *The second reach keeps what the emitter writes inline.* `reachAfterWalk`
-   (`src/codegen/CgReach.kt`) seeds `referencedNames` with every name the planned forms' IL
-   calls. A form planned by the experiment calls `size` and `simse_lenOf`, which the emitter
-   writes inline at each of their sites, so their bodies are emitted and nothing calls them.
-   Seed only names the reach
-   already had: take `referencedNames` before it is reset. The seed exists for a name that
-   only a gone machine's body reached - `atPtr` in `for-template` - and the first reach had
-   that one by its route.
-3. *The state class still declares the machine's field.* A task's struct and a generator's
-   class hold the template's machine as a field, typed by the machine's class, and the walk
-   leaves the field unused. While it is declared, the machine's struct stays in the file.
-   The plan runs before the prototype pass, so it can learn which fields the walked loops
-   leave dead (`IlForLoop`'s `machineObject` and `machineField`, `src/linear/ForWalkIl.kt`)
-   and the prototype pass can leave them out. Whether the two `2 to 0` files above compile is
-   the first thing to check.
+**Who writes the field.** The state class is the prototype pass's: a generator's in
+`emitMachine` (`src/codegen/IlMachine.kt`, the `struct @className` loop over
+`machine.fields`), which then walks the methods again, for real; a task's in `emitTask`
+(`src/codegen/CgTask.kt`, the struct's field loop) - a task's `run` is walked once, in the
+plan, and its text kept for the bodies pass to replay (`planProgramBodies`, the capture). So
+in both cases the plan is the first walk over the body and the only one before the class is
+written: only it can say the field is wanted. The rewrite records it there, as it records
+the field it leaves dead (`ilForWalkDeadFields`, keyed `<class>|<field>`, the class being
+`ilForWalkClassOf` of the IL symbol's head; reset by `ilForWalkDeadReset` with it): a twin
+table, say `ilForWalkCounterFields`. The prototype pass adds `Int F{};` after the lowering's
+fields, in both struct loops, where it now skips a dead field. In a run after the plan the
+field is there exactly when the plan recorded it, so the rewrite asks the table and a body
+the plan does not take - a prelude generator's - keeps the refusal, as now.
 
-**How to start.** Re-run the experiment and compile and run what it emits for the five cases
-- `bun build/probe13/cl1.mjs <dir>` on each output, then the harness twice. Read
-`for-template`'s moved golden. Then 1, 2 and 3, each its own validated commit where it can
-stand alone.
+**Three things to check first.**
 
-**Pins.** `stress/for-walk-suspend` and `stress/for-walk-prelude` carry emission goldens
-that will move; read every hunk. A new case for a generator whose loops are all walked, with
-no machine class in its file, belongs here too.
+1. *How the emitter spells a field no lowering declared.* `GetField self, F` has to be
+   typed from its destination slot alone, as the walk's `len`, `from` and `to` reads are, and
+   not from a field the lowering registered (`registerMachineType`). If it is not, the field
+   goes into what the class registers, not only into its text.
+2. *A key both walks agree on.* A generator's method is walked twice - dry in the plan, for
+   real in the prototype pass - and the key must be made of what both have: the counter
+   slot's index, or an ordinal per class. Write the fields in first-seen order if the
+   table's iteration is not one.
+3. *The verifier.* With `--verify-il`, the header's read of the field on a resume's path
+   must find the header's own write before the body's return, and the first entry the
+   init's. No finding is expected; a finding is the design wrong, not the verifier.
 
-**What it unlocks:** the value form's counter a field in a flattened body. The walk's counter
-is a slot of its own (`_sm_iw`, `src/linear/ForWalkRewrite.kt`), which a resume's `return`
-drops, so the proof refuses those 27 loops. With the plan before the prototype pass, the
-rewrite can ask the state class for an `Int` field the same way it asks for a dead one.
+**How to start.** Read the refusal's neighbours in `ilForRefusal` and the three emit
+functions. Build with the `counter:` refusal deleted alone and run `yield-for`: it should
+compile, and after its first resume count from whatever the frame holds - the bug the
+refusal guards. Then the field: record in the plan, write in the prototype pass, read and
+write in the header.
+
+**Pins.** A new case, `stress/for-walk-counter`: a generator over a list and one over a span,
+`for (x in xs) yield f(x)`, and a task with its suspension inside a value-form loop; each
+expectation by hand, the golden the emission with no machine in it. It fails on the compiler
+before by its machine's class standing in the file. One golden moves, `for-walk-suspend`'s
+(1 loop): read every hunk. The other four cases carry none, so count what they lose: the
+machine classes in `build/probe13/all18/<case>.on.new.cpp`, with the walk on, at
+`2b7a2ed` - `yield-for` 13, `task-machine` 13, `yield-span` 12, `for-walk-form` 10,
+`for-walk-suspend` 1 (`grep -c '^struct .*yieldable'`; a program's own generators are
+machines too and stay).
+
+**What it gives.** 27 loops' machines leave the corpus's emission, and the first of the four
+reasons above ends. Nothing else waits on it.
 
 ## After it, in the order I would take them
 
-1. *A verifier finding for a field read before its write on a resume's path.*
-   `src/linear/VerifyIl.kt` tracks slots only. It would have caught the seventh commit's
-   bug, which answered a step late and silently. It does not depend on the piece above and is
-   the smaller of the two; taken first, it guards the piece, which works exactly where that
-   bug lived.
-2. The value form's counter a field in a flattened body (above).
-3. *Callees no table places.* Each shows as `call: unplaced <name>` under
-   `--for-walk --diagnostics walk`. Place the ones that are read-only, where the borrow
-   fixpoint can say so.
-4. *The span binding as `ilSpanHoist`, its stability proof a dataflow* - the plan's own text
+1. *Callees no table places.* 16 loops in 10 cases, each `refused call: unplaced <name>`
+   under `--for-walk --diagnostics walk`: `f`, a function value (`escape-callable`,
+   `generic-callable`, `trailing-lambda`, `linq`, `yieldable-receiver`), `layoutNode`,
+   `moveNode` and `xmlMapElement` (`minui-dispatch`, `minui-layout`, `minui-xml`), `shr`
+   (`gzip`, `zip`). Place the ones that are read-only, where the borrow fixpoint can say so.
+   Each is a sound refusal until then.
+2. *The span binding as `ilSpanHoist`, its stability proof a dataflow* - the plan's own text
    under step 9.
-5. Then the plan is worked through but for the flip: the walk on by default, when the twin of
+3. Not planned: the 97 loops not of the walk's shape. The contract keeps a real iterator's
+   machine (`for-walk.md`).
+4. Then the plan is worked through but for the flip: the walk on by default, when the twin of
    the loop can run the corpus on Linux (`ai/building.md`).
 
 ## How a step is worked here
@@ -163,16 +175,37 @@ What this tree adds to it:
   byte-identical), every case that moves with the walk on, the size ledger, the harness
   twice, and nine timing pairs each way.
 - **Its parts:** `all18.sh <absolute exe>` (the per-case comparison),
-  `size16.sh ./relative/exe` (the ledger), `ab18.sh` (timing), `procs.ps1` (what is still
-  running), `crlf.py <files>` (every source and document is CRLF; the editor writes LF),
-  `cl1.mjs <dir>` (compile `<dir>/out.cpp` as the harness does).
+  `size16.sh ./relative/exe` (the ledger), `ab18.sh` (timing), `ab18on.sh` (the walk-on
+  series alone, into `ab18_on.txt`), `procs.ps1` (what is still running), `crlf.py <files>`
+  (every source and document is CRLF; the editor writes LF), `cl1.mjs <dir>` (compile
+  `<dir>/out.cpp` as the harness does).
 - All of these are untracked, in the worktree's ignored `build/probe13/`, with its paths
   written into them. Nothing there is recovered once cleaned.
 - Never two validations at once: they write the same files. Stopping a background command
   does not stop its scripts - ask `procs.ps1`, and wait for `done`.
+- **The records** are edited by a script per commit (`docs19.py`, `docs20a.py`,
+  `docs20b.py` in `build/probe13/`: the section in `for-walk.md`, step 9's paragraph in the
+  plan and its table, a bullet each in `capability-matrix.md` and `ai/status.md`, the timing
+  read from `final18_<tag>.txt`, the bootstrap's lines from `boot_lines_<x>.txt`). Run one on
+  scratch copies first - `DOCS_ROOT=<a tree with copies of the four files>` - and read its
+  diff there. A script that fails part-way leaves the records half-edited: `git diff` must
+  show only its own changes before `git checkout --` gives them back.
+- **The machine has two speeds, and the cause was not found.** In the session that landed the
+  twelfth commit a self-transpile took 4.0 s for a while and 8.3 s for the next half hour -
+  the same at High priority, and after eight minutes idle. Both compilers of a pair see one
+  state, so a pair compares either way; the absolute numbers of two series then differ
+  twofold, and the records must say so where they stand (`docs20b.py` does, for its walk-on
+  series). Three timed self-transpiles tell which state it is in: `prio.ps1 -Exe
+  C:/code/simse/simse.exe -Out <file> -Priority Normal`. `ab18on.sh <exe>` takes the walk-on
+  series alone, into `ab18_on.txt`.
 
 ## What cost time, and is easy to miss
 
+- Never `git checkout -- <file>` a file with uncommitted work: a probe line is removed by an
+  edit. Keep a copy of a file under edit in `build/probe13/` before a long experiment.
+- In the plan a generator's method is traced twice - dry, then in the prototype pass - so a
+  count of trace lines is the double of its loops; count (case, file, line, decision) each
+  once.
 - A `suspend fun` cannot be a method; the parser refuses it.
 - `fun main(args)` cannot suspend. A probe that suspends starts with `fun main(): Unit`.
 - Every list-typed local in a function that suspends must be used (the first found item
@@ -186,9 +219,16 @@ What this tree adds to it:
   `Str` is the target.
 - Python is `/c/Users/cipri/AppData/Local/Python/bin/python`, not `/Users/...`. A long
   here-document is cut off at about 10 KB: write the text to a file and splice it in.
+- A here-document halves a doubled backslash before Python reads it: in a script's text
+  written through one, `\n` is what the file gets, `\\n` becomes a real newline inside a
+  string. A script with escapes in it is written with the editor, not patched through one.
+- A path given to a PowerShell script from Git Bash is written with forward slashes:
+  `C:/code/simse/simse.exe`. Bash eats the backslashes of `C:\code\simse\simse.exe` first.
+- Git Bash's `sed` and `cat -A` hide a CR where a file is CRLF; take an anchor from Python's
+  `repr` of the line before splicing into it.
 - `--showLinearRepresentation` dumps plain bodies only. To see a task's or a generator's IL,
-  or anything else no topic prints, add a `diagTrace` line, build, run, and
-  `git checkout -- <file>`.
+  or anything else no topic prints, add a `diagTrace` line, build, run, and remove it by an
+  edit.
 
 ## Leave alone
 
