@@ -8025,3 +8025,17 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `bun tools/stress.js` - **210/210** with the emission goldens, **210/210** with
   `--for-walk --verify-il`, and **210/210** with `--verify-il` alone; the bootstrap 124,286
   lines.
+- **The second collection's seed is a name the first collection had** (2026-12-19; the
+  linear-form plan's step 9, its eleventh commit; `impl_specs/for-walk.md`, "The seed is a
+  name the first collection had"). Under `--for-walk` the reach's second collection was
+  seeded with every name the planned forms' IL calls - `size` and `simse_lenOf` among them,
+  which the emitter spells inline, so their bodies were reached and nothing called them; in
+  36 cases `bitWidth64`, harmless for the same reason. Found by the next piece's experiment,
+  where a task's and a generator's bodies stand in the plan. The seed is for a name only a
+  gone machine's body reached (`atPtr`), so a name is seeded when a declaration answers it
+  and the first collection had it (`cgReachAfterNames`). *Byte-identical everywhere:* with
+  the walk off the 137 corpus cases that emit, the reports of the 73 that do not, and the
+  compiler's own sources; with it on no case moves. The self-transpile is at parity (minimum
+  3,859 against 3,963 ms in nine alternating pairs, the walk off; 4,030 against 4,086 with it
+  on). Verified: `bun tools/stress.js` - **210/210** with the emission goldens, **210/210**
+  with `--for-walk --verify-il`; the bootstrap 124278 lines.

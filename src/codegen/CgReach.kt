@@ -27,8 +27,12 @@
 //   machine it builds (`reachesPreludeBody`) - not by its name's family, which kept `Range`'s
 //   machine for a refused loop over a span;
 // - what the planned forms' IL calls is a seed of the collection, as the program's syntax
-//   is - each a name a declaration answers: the walk spells a callee of its own (`atPtr`)
-//   that no syntax names, and that was reached before only through a machine's body;
+//   is - each a name a declaration answers *and the first collection had*: the walk spells a
+//   callee of its own (`atPtr`) that no syntax names, and that was reached before only
+//   through a machine's body, which the second collection no longer reads. A name the forms
+//   call that the first collection never had is not the program's - the emitter spells it
+//   inline where it stands (`size`, `simse_lenOf`) - and seeded, it would emit a body nothing
+//   calls;
 // - what had joined the reach after the first collection is kept. The concat trio's scan
 //   and the coloring run once (the scan pools literals, the coloring appends the task
 //   runtime's functions to the emission list), and what the planned emission reached is the
@@ -293,8 +297,8 @@ fun Emitter.replayPlanned(i: Int): Unit {
 // nothing else calls it. The reach is then collected from the syntax again without the
 // gone calls - so a prelude body reached only through one of them goes with it, and a wrap
 // kept per machine goes for a machine the forms do not build - with the planned forms' own
-// calls for seeds, each a name a declaration answers, and what had joined the first
-// collection is put back.
+// calls for seeds, each a name a declaration answers and the first collection had, and what
+// had joined the first collection is put back.
 fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>): Unit {
     val keptNames: Dictionary<Str, Bool> = cgReachJoined(*this.referencedNames, *cgReachAfterNames)
     val keptTypes: Dictionary<Str, Bool> = cgReachJoined(*this.referencedTypes, *cgReachAfterTypes)
@@ -337,15 +341,14 @@ fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>): Unit {
     }
     this.referencedNames = Dictionary<Str, Bool>()
     val called: List<Str> = this.ilCallsSeen.keys()
+    var seeds: Int = 0
     for (*name in called) {
-        // A name a declaration answers: a call through a function value is recorded under
-        // the slot's own name, and a slot is nobody's callee to reach.
-        if (!cgReachGone.has(*name) && this.functionsByName.has(*name)) {
+        // A name a declaration answers, and the first collection reached: a call through a
+        // function value is recorded under the slot's own name, and a slot is nobody's callee
+        // to reach; a name the forms call and the program never did is spelled inline.
+        if (!cgReachGone.has(*name) && cgReachAfterNames.has(*name) && this.functionsByName.has(*name)) {
             this.referencedNames.insert(*name, true)
-            if (diagOn("codegen") && !cgReachAfterNames.has(*name) && !keptNames.has(*name)) {
-                val seedText: Str = *name
-                diagTrace("codegen", `for-walk: the planned forms call '@seedText', which nothing else reached`)
-            }
+            seeds++
         }
     }
     this.referencedTypes = Dictionary<Str, Bool>()
@@ -360,9 +363,10 @@ fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>): Unit {
         val typesText: Str = this.referencedTypes.size().toString()
         val goneText: Str = cgReachGone.size().toString()
         val preciseText: Str = cgReachPrecise.size().toString()
+        val seedsText: Str = seeds.toString()
         diagTrace(
             "codegen",
-            `for-walk: the reach again without @goneText name(s), @preciseText wrap(s) per machine: @namesText name(s), @typesText type(s)`
+            `for-walk: the reach again without @goneText name(s), @preciseText wrap(s) per machine, @seedsText seed(s): @namesText name(s), @typesText type(s)`
         )
         val machines: List<Str> = cgReachMachines.keys()
         for (*machine in machines) {

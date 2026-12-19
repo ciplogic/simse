@@ -1062,3 +1062,36 @@ with the walk off, 4,182 against 4,338 and 4,246 against 4,354 with it on.
 machine's field - the piece this guards, working where that bug lived; the value form's
 counter a field in a flattened body; the span binding as `ilSpanHoist`, its stability proof a
 dataflow.
+
+## The seed is a name the first collection had (2026-12-19)
+
+**What was wrong** - under `--for-walk` only, and invisible until the next piece's
+experiment. The second collection (`reachAfterWalk`, `src/codegen/CgReach.kt`) was seeded
+with every name the planned forms' IL calls. A form planned calls `size` and `simse_lenOf`
+too, which the emitter spells inline where they stand: seeded, their prelude bodies were
+reached and emitted, and nothing in the file calls them - `task-chain` gained 21 lines once
+a task's body stood in the plan. And in 36 cases the seed was `bitWidth64` ("The prelude
+bodies"), harmless only because its body is spelled inline as well.
+
+**The rule.** The seed is for a name the first collection had and the second would lose: one
+that only a gone machine's body reached - `atPtr`, through the machine's `advance`. So a name
+is seeded when a declaration answers it *and the first collection had it*
+(`cgReachAfterNames`); what joined after the first collection is put back, as before. A name
+the forms call that the program never reached is not the program's.
+
+**Read on the corpus** - main's compiler at `e32b54e` against this one: byte-identical
+everywhere. With the walk off, the 137 corpus cases that emit, the reports of the 73 that do
+not, and the compiler's own sources; with it on, no case moves, and the walk stands where it
+did - 226,664 lines against 229,361. The seed is 19 names in `for-template` and 16 in
+`resources`, where `bitWidth64` was seeded before.
+
+**The trace.** The second collection's line counts them: `for-walk: the reach again without
+1 name(s), 1 wrap(s) per machine, 19 seed(s): 73 name(s), 42 type(s)`. The line that named a
+seed nothing else reached is gone - none is possible now.
+
+**Measured.** The self-transpile is at parity, in nine alternating pairs each way, main's
+compiler first in a pair: with the walk off, minimum 3,859 ms against 3,963 and median 3,927
+against 3,992; with it on, 4,030 against 4,086 and 4,087 against 4,141.
+
+**Owed next:** a generator's and a task's bodies in the plan, the piece this was the second
+of its three things.

@@ -534,8 +534,19 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   ms against 4,024 with the walk off, 4,053 against 4,163 with it on, in nine alternating
   pairs each). Verified: `bun tools/stress.js` - **210/210** with the emission goldens,
   **210/210** with `--for-walk --verify-il`, **210/210** with `--verify-il` alone.
-- The single amalgamated translation unit is 4.06 MB of C++ (124,286 lines, measured
-  December 2026 after the verifier reads a state object's fields; 4.03 MB, 123,428 lines
+- The second collection's seed is a name the first collection had (step 9's eleventh commit;
+  `impl_specs/for-walk.md`, "The seed is a name the first collection had"). Under the walk
+  the reach's second collection seeded every name the planned forms call, `size` and
+  `simse_lenOf` among them - spelled inline, their bodies emitted and nothing calling them.
+  A name is seeded now when a declaration answers it and the first collection had it, which
+  is what the seed is for: a name only a gone machine's body reached. Byte-identical
+  everywhere, with the walk off and with it on. The self-transpile is at parity (minimum
+  3,859 ms against 3,963 with the walk off, 4,030 against 4,086 with it on, in nine
+  alternating pairs each). Verified: `bun tools/stress.js` - **210/210** with the emission
+  goldens, **210/210** with `--for-walk --verify-il`.
+- The single amalgamated translation unit is 4.06 MB of C++ (124278 lines, measured
+  December 2026 after the second collection's seed is a name the first collection had;
+  4.06 MB, 124,286 lines
   after a reached prelude body is planned; 4.03 MB, 123,407 lines after the
   suspension's two synthesized callees are placed; 4.03 MB,
   123,309 lines after the walked loop's element is placed by what stands there; 4.03 MB,
