@@ -683,8 +683,23 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   `--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission goldens off,
   **218/218** under the flag with the walk and the verifier; the self-compile under the
   verifier, each flag, no finding; the bootstrap fixed point holds with the flag on too.
-- The single amalgamated translation unit is 4.42 MB of C++ (129,776 lines, measured
-  December 2026 after a task's span across a suspension is a field of its state;
+- A place goes through the span, under `--span-hoist` (step 9's twenty-third commit;
+  `impl_specs/for-walk.md`, of that name). An element's place in a bound loop - its address,
+  for a member's base, a field of the element, the receiver of its method, an inner index's
+  base, or the argument of a `*T` parameter - had stayed on the container, as the tree's
+  binding keeps it; it is taken through the span now, as a read is. The emitter spells a
+  span's index through its pointer, an lvalue, so the address is the element's own. A loop
+  that holds only places binds now. `stress/span-task` gains a place in a suspending loop,
+  through the field. With the flag off the emission is byte-identical to main's for the 145
+  cases that emit. The self-transpile is ahead (4,869 ms at best and 4,934 at median against
+  5,063 and 5,120, three runs each, the machine at its slower speed). Verified:
+  `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
+  `--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission goldens off,
+  **218/218** under the flag with the walk and the verifier; the self-compile under the
+  verifier, each flag, no finding; the bootstrap fixed point holds with the flag on too.
+- The single amalgamated translation unit is 4.42 MB of C++ (129,784 lines, measured
+  December 2026 after a place goes through the span;
+  4.42 MB, 129,776 lines after a task's span across a suspension is a field of its state;
   4.40 MB, 129,119 lines after the span binding is made on the form; 4.35 MB, 127,632 lines
   after an assignment's target stays on the container too; 4.36 MB,
   127,748 lines after an index read that is a call's argument stays on the container too;

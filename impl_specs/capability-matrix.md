@@ -8201,3 +8201,16 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission goldens off,
   **218/218** under the flag with the walk and the verifier; the self-compile under the
   verifier, each flag, no finding; the bootstrap fixed point holds with the flag on too.
+- **A place goes through the span** (2026-12-20; the linear-form plan's step 9, its
+  twenty-third commit; `impl_specs/for-walk.md`, of that name). Under `--span-hoist` an
+  element's place in a bound loop - a member's base, the element's own field, its method's
+  receiver, an inner index's base, the address a `*T` argument takes - is taken through the
+  span as a read is: the emitter spells a span's index through its pointer, an lvalue. The
+  tree's binding keeps it on the container, by the spec's getter's value. A loop that holds
+  only places binds now. `stress/span-task` gains a place in a suspending loop, through the
+  field of the state. With the flag off the emission is byte-identical to main's for the 145
+  cases that emit. Verified: `bun tools/stress.js` - **218/218** with the emission goldens,
+  **218/218** with `--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission
+  goldens off, **218/218** under the flag with the walk and the verifier; the self-compile
+  under the verifier, each flag, no finding; the bootstrap fixed point holds with the flag
+  on too.

@@ -1820,7 +1820,7 @@ the emitted C++ does not compile (`error C2228`).
 **Owed next:** a flattened body's span a field of the state, written by the prototype pass
 as the walk's counter is; the places through the span as a commit of their own (an
 `IndexAddr` on a span base, `&(span.ptr[i])`); then the tree's pass and what only it uses
-deleted.
+deleted. The first two are the next two sections'.
 ## A task's span across a suspension is a field of its state (2026-12-20)
 
 **Status: under `--span-hoist` a loop of a task that suspends inside reads one span bound
@@ -1912,3 +1912,84 @@ and 4,013, three runs each. The corpus is 218 cases, 53 with an emission golden.
 `--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission goldens off,
 **218/218** under the flag with the walk and the verifier; the self-compile under the
 verifier, each flag, no finding; the bootstrap fixed point holds with the flag on too.
+## A place goes through the span (2026-12-20)
+
+**Status: under `--span-hoist` an element's place in a bound loop goes through the span, as
+a read does - its address for a member's base, a field of the element, the receiver of its
+own method, an inner index's base, or an argument a `*T` parameter takes.** The first cut
+kept every place on the container, as the tree's binding does. This is the binding's second
+cut, the plan's third line for this step: every index op through the span.
+
+**Why the tree keeps a place, and the form need not.** By the spec an index on a span is the
+getter's value (`specs/functions.md`): `&span[i]` is a temporary's address, and a store
+through it is lost - found item 8. The tree's binding spells a read through the operator
+(`get(simse_addressOf(span), i)`), so through it a place does not exist. The emitter spells
+a span's index through its pointer where the receiver's type node reads `Span<T>`
+(`ExprIndex`, `src/codegen/CgCall.kt`), an lvalue; an element's address is the `ExprDeref`
+over it, `simse_addressOf((_sm_span.ptr[i]))` - the element's own, the address the
+container's spelling gave, without the container's deref. A `Str`'s span is typed
+`Span<Char>` on the form, so its places go through the pointer too. No emitter change.
+
+**What the rule is.** `ilSpanReadTaken` (`src/linear/SpanHoistIl.kt`) answers for an
+`IndexAddr` on the root: taken whole. The classifier weighed the place before it
+(`ilSpanPlaceRead`), as it did the first cut's loops: a read dereferenced or stored through,
+and a field's address the place promotion binds to a name, are refused as an index read
+under a deref and stay on the container. `ilSpanApply` is the same code - an `IndexAddr`'s
+operands are in a `GetIndex`'s positions: the base replaced by the slot, the operator record
+by the span's `get`. The field of the state takes a place as it takes a read: before the
+place the field read into a temporary with no type, which the emitter folds into it. The
+fallback puts the conversion before the place as before each read: the same address the
+container's spelling gives, taken where the place is. An argument's read and a write stay on
+the container, and the proof is untouched: a bound loop does not move its storage, so the
+address through the span is the address through the container. A loop that holds only places
+binds now, where it bound nothing and spent its number.
+
+**`stress/span-task`** gains a fourth shape, the corpus's one place in a loop that suspends:
+a task's suspending loop stores an element's field through its address and hands the address
+to a callee (`rows[i].tag = v`, `readsTag(rows[i])` for a `*PlaceRow` parameter), both
+through the field - `this->_sm_span_rows_67.ptr[this->_sm_f3]` twice, after the resume
+label. The expectation is by hand (`5 6`), and right on the compiler before. The shape
+corpus's header said this of the form already - a base or an argument, "which the form's
+rewrite reaches through the span and the tree leaves on the container" - and it is true now;
+its golden is the tree's, where those shapes keep the container.
+
+**Read against the golden** (`stress/span-shapes`, function by function): 208 functions each
+way, 179 equal and 29 different - the twenty-second commit's nine and twenty more, the
+places': `fieldRead`, `fieldStore`, `chainRead`, `chainStore`, `chainAddress`,
+`elementAddress`, `borrowed`, `elementMethod`, `elementElement`, `loopOverField`,
+`pointerUnknown`, `chainElementAddress`, `referenceBound`, `referenceUnknown`,
+`pointerImmobile`, `conditionIndexes`, `nestedWhole`, `mixedPlaceAndWhole`, `pointerGrowing`
+and `pointerChainAddress` (the last two the fallback's). Over the 53 goldens 5,722 functions
+to the tree's 5,733, 5,626 equal and 80 different - 31 more than the twenty-second commit's
+49, the places': the twenty here, eight in `span-place`, two in `minui-layout` and one in
+`strings`. The places' shapes are the golden's but for the conversion before the loop and
+the base of each place: `simse_addressOf(c[i])` there, `simse_addressOf((_sm_span5.ptr[i]))`
+here.
+
+**Measured.** By the units as the pass read them before this (`build/probe13/places31.py`,
+the dump against the trace): a place stood in a loop that had decided to bind its root 22
+times (2 more in the fallback's loops); in the compiler's own sources, 64 times (23 more in
+the fallback's). In the emission under the flag, `span-shapes` makes 36 conversions into a
+slot, 17 before, and 21 places through the span - 19 through a slot, 2 through the
+fallback's temporary - where 36 places stood on the container before and 15 do now; the
+compiler's own, the conversions into a slot are 122 to 165 and 81 places go through the span
+(56 through a slot, 25 through the fallback's temporary), the reads through the pointer
+still 153 and by the operator 2. Its decisions are 299 bound to the tree's 304, 294 the
+same. The five others are three loops in two functions - `ilVerifyFindings`' two over
+`preds` and `fieldPreds`, `ilSpanInsert`'s over `ordered` - where every op on the root is a
+place an inner loop holds: the inner binding takes it now, and the outer is left with the
+compiler's own name for the span, refused as a template's. The tree's trace answers bound
+for the outer and its emission makes nothing there, a place being nothing it takes. The file
+is 3,081 bytes the larger, for the loops that bind for a place alone (138,808 lines to
+138,228). Over the corpus, the compiler before against this one: with the flag off the 145
+cases that emit are byte-identical, the walk off and on; under the flag, and under it with
+the walk, 132 identical and 13 moved - `gzip`, `linq`, `minui-dispatch`, `minui-layout`,
+`minui-xml`, `read-lines`, `span-place`, `span-shapes`, `span-task`, `strings`,
+`xml-module`, `xml-parse` and `zip`. The self-transpile is at 4,869 ms at best and 4,934 at
+median against the published bootstrap's 5,063 and 5,120, three runs each - the machine at
+its slower speed for this run (the twenty-second commit's: 3,942 and 3,949 against 3,983 and
+4,013). The corpus is 218 cases, 53 with an emission golden. Verified: `bun tools/stress.js`
+- **218/218** with the emission goldens, **218/218** with `--for-walk --verify-il`,
+**218/218** under `--span-hoist`, its emission goldens off, **218/218** under the flag with
+the walk and the verifier; the self-compile under the verifier, each flag, no finding; the
+bootstrap fixed point holds with the flag on too.

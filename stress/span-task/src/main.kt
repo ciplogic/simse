@@ -9,7 +9,9 @@ suspend fun one(n: Int): Int {
 // across the suspension. Three shapes of that field, none of them in span-shapes: two roots
 // in one loop, a field for each - the second a root the loop's condition never reads; a
 // header that is the join label of an `if` before the loop, split, the field written after
-// the label; and a loop in a loop, the inner one suspending.
+// the label; and a loop in a loop, the inner one suspending. A fourth is a place through
+// the field (impl_specs/for-walk.md, "A place goes through the span"): an element's field
+// stored through its address, and the address handed to a callee.
 
 // 1: two roots, a field for each.
 suspend fun twoRoots(a: List<Int>, b: List<Int>): Int {
@@ -52,6 +54,25 @@ suspend fun nested(xs: List<Int>): Int {
     return total
 }
 
+data class PlaceRow(var tag: Int)
+
+fun readsTag(p: *PlaceRow): Int {
+    return p.tag
+}
+
+// 5: a place in a suspending loop - an element's address through the field of the state.
+suspend fun place(rows: List<PlaceRow>): Int {
+    var total: Int = 0
+    var i: Int = 0
+    while (i < rows.size()) {
+        val v: Int = i + one(i)
+        rows[i].tag = v
+        total += readsTag(rows[i])
+        i++
+    }
+    return total
+}
+
 fun main(): Unit {
     val xs: List<Int> = listOf<Int>(1, 2, 3, 4)
     val ys: List<Int> = listOf<Int>(5, 6, 7, 8)
@@ -59,4 +80,6 @@ fun main(): Unit {
     println("2 " + joinedHead(xs, false).toString())
     println("3 " + joinedHead(xs, true).toString())
     println("4 " + nested(xs).toString())
+    val rows: List<PlaceRow> = listOf<PlaceRow>(PlaceRow(0), PlaceRow(0), PlaceRow(0))
+    println("5 " + place(rows).toString())
 }
