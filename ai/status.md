@@ -718,8 +718,19 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   Verified: `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
   `--for-walk --verify-il`; the self-compile under the verifier, the walk off and on, no
   finding; the bootstrap fixed point holds, the walk off and on.
-- The single amalgamated translation unit is 4.38 MB of C++ (128,660 lines, measured
-  December 2026 after a loop that takes nothing is not bound;
+- An option the driver does not know is refused by name (found at step 9's twenty-fourth
+  commit, and its eleventh found item; `stress/diagnostic-unknown-option`). Any argument
+  that was not an option was taken for a source file, and the compile failed inside it -
+  `--no-such-option:1:1: error: expected 'package' declaration`, a report about a file
+  nobody wrote; the deleted `--span-hoist` answered so. An argument that begins with a dash
+  and matches no option is `simse: unknown option '<it>' (try --help)` now, exit 2, before a
+  source is read. The corpus is 219 cases, 53 with a golden. The self-transpile is at parity
+  (5,982 ms at best and 6,039 at median against the published compiler's 6,059 and 6,108,
+  three runs each). Verified: `bun tools/stress.js` - **219/219** with the emission goldens,
+  **219/219** with `--for-walk --verify-il`; the bootstrap fixed point holds.
+- The single amalgamated translation unit is 4.39 MB of C++ (128,678 lines, measured
+  December 2026 after the driver refuses an unknown option;
+  4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;
   4.42 MB, 129,784 lines after a place goes through the span;
   4.42 MB, 129,776 lines after a task's span across a suspension is a field of its state;

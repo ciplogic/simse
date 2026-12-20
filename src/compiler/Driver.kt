@@ -463,6 +463,14 @@ fun main(args: List<Str>): Int {
             }
 
             else -> {
+                // Anything else is a source. An option the driver does not know is refused by
+                // its name: taken for a source, it was a file to transpile, and the compile
+                // failed inside it - `--no-such-option:1:1: error: expected 'package'
+                // declaration` - a report about a file nobody wrote.
+                if (arg.startsWith("-")) {
+                    eprintln("simse: unknown option '" + arg + "' (try --help)")
+                    return 2
+                }
                 inputs.append(arg)
             }
         }

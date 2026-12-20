@@ -8232,3 +8232,10 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
   `--for-walk --verify-il`; the self-compile under the verifier, the walk off and on, no
   finding; the bootstrap fixed point holds, the walk off and on.
+- **An option the driver does not know is refused by name** (2026-12-20; found at the
+  linear-form plan's step 9, its twenty-fourth commit; `stress/diagnostic-unknown-option`).
+  An argument that matched no option was taken for a source file, and the compile failed
+  inside it as in a file nobody wrote; it is `simse: unknown option '<it>' (try --help)`
+  now, exit 2, before a source is read. The corpus is 219 cases, 53 with an emission golden.
+  Verified: `bun tools/stress.js` - **219/219** with the emission goldens, **219/219** with
+  `--for-walk --verify-il`; the bootstrap fixed point holds.
