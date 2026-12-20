@@ -11,7 +11,7 @@
 //               reports (the flag bridges to that report);
 // - `escape`  - the escape-parameter pass, bridged to `--showEscape` the same way;
 // - `sema`    - the analysis and the rewrites: which `for` was span-converted, promoted,
-//               place-promoted, span-hoisted, walked or refused (with the reason);
+//               place-promoted or refused (with the reason);
 // - `async`   - the suspension coloring: how many task functions the program reached;
 // - `lowering`- the linear stages per body: the statement head after each one;
 // - `il`      - the extracted IL per body, op counts after the fusion and the reuse;

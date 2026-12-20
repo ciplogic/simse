@@ -697,8 +697,19 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   `--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission goldens off,
   **218/218** under the flag with the walk and the verifier; the self-compile under the
   verifier, each flag, no finding; the bootstrap fixed point holds with the flag on too.
-- The single amalgamated translation unit is 4.42 MB of C++ (129,784 lines, measured
-  December 2026 after a place goes through the span;
+- The tree's pass is deleted: the binding is the form's alone (step 9's twenty-fourth
+  commit; `impl_specs/for-walk.md`, of that name). The span binding is made on the linear
+  form (`src/linear/SpanHoistIl.kt`) for every compile now: the tree-level pass
+  (`hoistSpanAt`), its proof and the flag `--span-hoist` are gone, and the default path is
+  what the flag's was, byte for byte over the corpus. Thirteen emission goldens change in
+  content, each rewritten and read. The self-transpile is at parity (4,282 ms at best and
+  4,284 at median against the published compiler's 4,378 and 4,419, three runs each).
+  Verified: `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
+  `--for-walk --verify-il`; the self-compile under the verifier, the walk off and on, no
+  finding; the bootstrap fixed point holds.
+- The single amalgamated translation unit is 4.38 MB of C++ (128,621 lines, measured
+  December 2026 after the tree's pass is deleted;
+  4.42 MB, 129,784 lines after a place goes through the span;
   4.42 MB, 129,776 lines after a task's span across a suspension is a field of its state;
   4.40 MB, 129,119 lines after the span binding is made on the form; 4.35 MB, 127,632 lines
   after an assignment's target stays on the container too; 4.36 MB,

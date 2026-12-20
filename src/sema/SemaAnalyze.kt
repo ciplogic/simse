@@ -435,7 +435,7 @@ fun Analyzer.analyzeFunction(decl: *AstXmlNode): Unit {
     for (*stmtNode in body) {
         this.analyzeStmt(stmtNode)
     }
-    this.promoteForLoops(bodyContainer, *body)
+    this.promoteForLoops(*body)
     this.loopDepth = savedLoopDepth
 
     this.popScope()
@@ -945,7 +945,7 @@ fun Analyzer.analyzeStmt(stmt: *AstXmlNode): Unit {
             // The `for` rewrite resolves the iterated expression (`spanForAt`), so it has to
             // run while the scope that declares the receiver is still up - a `for` over a
             // local of the arm's own (`val xs = ...; for (x in xs)`) is the common case.
-            this.promoteForLoops(thenContainer, *thenBody)
+            this.promoteForLoops(*thenBody)
             this.popScope()
             val elseBlock: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Else)
             if (!xmlIsEmpty(elseBlock)) {
@@ -954,7 +954,7 @@ fun Analyzer.analyzeStmt(stmt: *AstXmlNode): Unit {
                 for (*elseStmt in elseBody) {
                     this.analyzeStmt(elseStmt)
                 }
-                this.promoteForLoops(elseBlock, *elseBody)
+                this.promoteForLoops(*elseBody)
                 this.popScope()
             }
             return
@@ -974,7 +974,7 @@ fun Analyzer.analyzeStmt(stmt: *AstXmlNode): Unit {
             }
             // Same as the `if` arms: the rewrite runs in the scope that declares the
             // iterated local, before the scope goes away.
-            this.promoteForLoops(bodyContainer, *body)
+            this.promoteForLoops(*body)
             this.loopDepth--
             this.popScope()
             return
@@ -1176,7 +1176,7 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
             for (*stmtNode in body) {
                 this.analyzeStmt(stmtNode)
             }
-            this.promoteForLoops(lambdaBody, *body)
+            this.promoteForLoops(*body)
             this.loopDepth = savedLoopDepth
             this.popScope()
             this.endBody()

@@ -3,8 +3,8 @@ package spanjoin
 // A loop whose header is the join label of an `if` before it. The jump into the branch
 // enters the loop there, so a span bound ahead of the label would be skipped on that path:
 // the binding stands after the label, and the back edges jump to a label of their own.
-// Under --span-hoist the binding is the linear form's (src/linear/SpanHoistIl.kt), which
-// the verifier found reading its slot where no write reached it on that path.
+// The binding is the linear form's (src/linear/SpanHoistIl.kt); the verifier found it
+// reading its slot where no write reached it on that path, before the header was split.
 fun joinedHead(xs: List<Int>, reset: Bool): Int {
     var total: Int = 0
     var i: Int = 5

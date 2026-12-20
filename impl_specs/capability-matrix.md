@@ -8214,3 +8214,12 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   goldens off, **218/218** under the flag with the walk and the verifier; the self-compile
   under the verifier, each flag, no finding; the bootstrap fixed point holds with the flag
   on too.
+- **The tree's pass is deleted: the binding is the form's alone** (2026-12-20; the
+  linear-form plan's step 9, its twenty-fourth commit; `impl_specs/for-walk.md`, of that
+  name). The span binding is made in one place, on the linear form
+  (`src/linear/SpanHoistIl.kt`), for every compile: the tree-level pass, its proof and the
+  flag `--span-hoist` are gone, and the default path is what the flag's was - 218 of the 218
+  corpus cases against the compiler before under the flag. Thirteen emission goldens change
+  in content, each rewritten and read. Verified: `bun tools/stress.js` - **218/218** with
+  the emission goldens, **218/218** with `--for-walk --verify-il`; the self-compile under
+  the verifier, the walk off and on, no finding; the bootstrap fixed point holds.

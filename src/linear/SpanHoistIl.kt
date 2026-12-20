@@ -1,14 +1,15 @@
 // SpanHoistIl.kt
 //
-// The span binding on the linear form (`--span-hoist`). A `while` loop whose condition or
-// body reads `c[i]` with a plain-name `c` - a parameter, a local, a file-level variable, a
-// flattened body's field - may read one span bound before the loop instead of the container
-// at each access (impl_specs/for-walk.md, "The span binding"). The loop is found by its back
-// edge and the root by its index ops; the proof is the tree-level pass's own
-// (`Analyzer.hoistSpanAt`, src/sema/SemaCall.kt; its stability, `bpSpanWalk`,
-// src/parser/BorrowParams.kt), read off the ops, refusal for refusal and in its order - the
-// two traces are compared as sets before the tree's pass is deleted. That pass answers
-// nothing while the flag is on, so a root is weighed once.
+// The span binding, made on the linear form. A `while` loop whose condition or body reads
+// `c[i]` with a plain-name `c` - a parameter, a local, a file-level variable, a flattened
+// body's field - may read one span bound before the loop instead of the container at each
+// access (impl_specs/for-walk.md, "The span binding"). The loop is found by its back edge
+// and the root by its index ops; the proof was the tree-level pass's own
+// (`Analyzer.hoistSpanAt`, src/sema/SemaCall.kt, with its stability `bpSpanWalk`,
+// src/parser/BorrowParams.kt), read off the ops, refusal for refusal and in its order, and
+// the two traces were compared as sets before that pass was deleted - the same on 217 of the
+// 218 corpus cases, `span-shapes` in the family on record. The names the comments below give
+// for the tree's rules are that pass's, kept as the rules' origins.
 //
 // What the form sees that the tree does not: a flattened body (a task's `run`, a machine's
 // method - impl_specs/async.md, yield.md) keeps its frame in fields of `self`, its yielding
@@ -2310,10 +2311,10 @@ fun ilSpanDumpAfter(body: *IlBody) {
     }
 }
 
-// `--span-hoist` over one function's bodies: its own, and its lambdas' (a lambda keeps its
+// The span binding over one function's bodies: its own, and its lambdas' (a lambda keeps its
 // captures in fields of its `self`, as a machine does).
 fun ilSpanHoistUnit(unit: *IlUnit, info: *IlFunction): Unit {
-    // `--no-borrow` turns the binding off, as it turns the tree's off with the rest.
+    // `--no-borrow` turns the binding off with the rest of the rewrites.
     if (bpNoBorrow()) {
         return
     }

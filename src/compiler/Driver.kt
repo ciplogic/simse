@@ -362,19 +362,6 @@ fun main(args: List<Str>): Int {
                 ilSetForWalk(true)
             }
 
-            // The span binding on the linear form (src/linear/SpanHoistIl.kt,
-            // impl_specs/for-walk.md, "The span binding on the form"): the loops a body's ops
-            // spell and their roots, weighed as the tree-level pass weighs them
-            // (`SemaCall.kt`, `hoistSpanAt`), which answers nothing while this is on. A loop
-            // the proof accepts reads one span bound before it, a fresh slot the conversion
-            // fills ahead of the header - in a task whose loop suspends inside, a field of
-            // its state. An element's place goes through the span too, where the tree's
-            // keeps it on the container; an argument's read and a write stay on it, as they
-            // do under the tree's. `--diagnostics spanhoist` is the trace. Off by default.
-            "--span-hoist" -> {
-                semaSetSpanHoistIl(true)
-            }
-
             // The assignability check off (src/sema/TypeCheck.kt, impl_specs/linear-form-plan.md
             // step 1b): the compiler compares an argument against its parameter, an initializer,
             // an assignment and a return against their declared types, and a member against its
@@ -465,7 +452,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--span-hoist] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 

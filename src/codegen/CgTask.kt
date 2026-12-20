@@ -218,14 +218,14 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     if (this.failed) {
         return
     }
-    // The span binding on the form (`--span-hoist`, linear/SpanHoistIl.kt) keeps a span in a
-    // field of the state where the loop suspends inside. The class is the prototype pass's and
-    // its type is registered on the body pass, each before that pass walks the body: so the
-    // body is read before either (`ilSpanReadTask`) - once, on the prototype pass with the walk
-    // off, or in the for-walk's planning stage, which is a body pass before
-    // `ilForWalkPlanned` - and what it needs is added to the lowering's fields
-    // (`taskSpanFields`): written with the struct, named by the registered type.
-    if (semaSpanHoistIl() && !ilForWalkPlanned && (prototypeOnly || this.countingIlCalls)) {
+    // The span binding on the form (linear/SpanHoistIl.kt) keeps a span in a field of the
+    // state where the loop suspends inside. The class is the prototype pass's and its type
+    // is registered on the body pass, each before that pass walks the body: so the body is
+    // read before either (`ilSpanReadTask`) - once, on the prototype pass with the walk off,
+    // or in the for-walk's planning stage, which is a body pass before `ilForWalkPlanned` -
+    // and what it needs is added to the lowering's fields (`taskSpanFields`): written with
+    // the struct, named by the registered type.
+    if (!ilForWalkPlanned && (prototypeOnly || this.countingIlCalls)) {
         this.ilSpanReadTask(fn, className, *task, facts)
     }
     this.taskSpanFields(className, *task)
@@ -438,9 +438,6 @@ fun Emitter.registerTaskType(className: *Str, task: TskTask): Unit {
 // the body pass - by which a read's spelling infers the field's type and goes through the
 // span's own pointer, and the class writer's loops need nothing of their own.
 fun Emitter.taskSpanFields(className: *Str, task: *TskTask): Unit {
-    if (!semaSpanHoistIl()) {
-        return
-    }
     for (*field in ilSpanStateFieldsOf(className)) {
         var there: Bool = false
         for (*own in task.fields) {

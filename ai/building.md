@@ -117,19 +117,19 @@ took, each stage's runs and the runs that changed something, and the four stages
 It is the way to time a compile-time change, since the whole
 build's wall time moves by a few per cent between two layouts of the same source. The
 `sema` topic names every rewrite (which `for` was span-converted, promoted,
-place-promoted, span-hoisted or refused and why); `borrow`/`escape` bridge to
+place-promoted or refused and why); `borrow`/`escape` bridge to
 what `--showBorrow`/`--showEscape` report; `lowering` prints each body's statement head
 after every linear stage, and how many rounds the stages took over that body; `il`
 counts and dumps the extracted IL; `walk` prints, for every `for` a body holds, the
 walk's decision read off the IL's ops - walked, another machine, or refused and by which
 op (`impl_specs/for-walk.md`, "The walk on the form"); under `--for-walk` each walked
 loop is then rewritten, and one the rewrite keeps says why (`forWalk kept ...`);
-under `--span-hoist` - the span binding read off the ops and made there, in place of the
-tree-level pass, which answers nothing there - `spanhoist` prints its decision for each loop
-of a body and `spandump` each unit as that pass reads it, before the fusion, the promotion
-and the reuse, and again as it leaves the pass where it changed; a task's body is read once
-more, before its class is written, for a span its state keeps across a suspension, and that
-reading dumps nothing (`impl_specs/for-walk.md`, "The span binding on the form"). `codegen`
+`spanhoist` prints the span binding's decision for each loop of a body - the binding is
+made on the form, read off the ops - and `spandump` each unit as the pass reads it,
+before the fusion, the promotion and the reuse, and again as it leaves the pass where it
+changed; a task's body is read once more, before its class is written, for a span its
+state keeps across a suspension, and that reading dumps nothing
+(`impl_specs/for-walk.md`, "The span binding on the form"). `codegen`
 follows the emitter's sections. `--showBorrow`/`--showEscape` stay the standalone
 per-decision views.
 Trace text is built only when the topic is on (`diagOn` guards) - the flag-off path pays
@@ -151,9 +151,9 @@ nothing.
                                                                       # form's own: one a pass added fails
 ./simse.exe --root my/src -o a.cpp --for-walk --diagnostics walk          # the for-walk: each loop it proves rewritten,
                                                                       # each decision a line
-./simse.exe --root my/src -o a.cpp --span-hoist --diagnostics spanhoist  # the span binding's decisions on the form
-                                                                      # (off the tree's pass; each loop it
-                                                                      # accepts reads a span bound before it)
+./simse.exe --root my/src -o a.cpp --diagnostics spanhoist          # the span binding's decisions: each
+                                                                      # loop it accepts reads one span bound
+                                                                      # before it
 ./simse.exe --root src --root modules -o unborrowed.cpp --no-borrow                    # the auto-borrow rewrite off (params and for)
 ./simse.exe --root src --root modules -o noescape.cpp --no-escape                      # the escape-parameter analysis off (promotion's call rules)
 ./simse.exe --root stress/when-strings/src -o when.cpp                  # the when-over-strings lowering

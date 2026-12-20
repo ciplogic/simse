@@ -605,18 +605,15 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     if (ilVerify()) {
         baseline = ilVerifyBaseline(*unit)
     }
-    // `--span-hoist`: the span binding, made on the form (src/linear/SpanHoistIl.kt) where
-    // the tree-level pass made it (`SemaCall.kt`, `hoistSpanAt`), which answers nothing while
-    // the flag is on. Before the for-walk, as the tree's is before any walk: the pass reads
-    // the loops the program wrote, and never a counter walk the walk makes of one - and the
-    // body as extracted, before the concat fusion, the reference promotion and the reuse.
-    // A pass like the walk, and checked like one: what it adds is its own against the
-    // extraction's.
-    if (semaSpanHoistIl()) {
-        ilSpanHoistUnit(*unit, info)
-        if (ilVerify()) {
-            ilVerifyStage(*unit, *baseline, "the span binding")
-        }
+    // The span binding, made on the form (src/linear/SpanHoistIl.kt) - the only binding,
+    // the tree-level pass (`SemaCall.kt`, `hoistSpanAt`) being deleted. Before the for-walk,
+    // as the tree's was before any walk: the pass reads the loops the program wrote, and
+    // never a counter walk the walk makes of one - and the body as extracted, before the
+    // concat fusion, the reference promotion and the reuse. A pass like the walk, and
+    // checked like one: what it adds is its own against the extraction's.
+    ilSpanHoistUnit(*unit, info)
+    if (ilVerify()) {
+        ilVerifyStage(*unit, *baseline, "the span binding")
     }
     // `--for-walk`: each loop the proof accepts becomes the counter walk
     // (src/linear/ForWalkRewrite.kt). A pass like the three after it, and checked like one:

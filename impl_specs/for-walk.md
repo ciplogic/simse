@@ -254,6 +254,13 @@ row (pointer-root stores; its loads are helper-call-spelled, so only the store b
 scan 8 passes) 27/29 -> 18/19.5 ms - **1.5x on the program**, the generation half
 unchanged. `stress/span-binding` pins the four shapes with an emission golden.
 
+**Where it is made now (2026-12-20).** The tree-level pass this section describes is
+deleted: the binding is made on the linear form (`src/linear/SpanHoistIl.kt`, run from
+`emitBodyAt`), and what this section says of the proof is what the form's classifier
+reads off the body's ops. The form's own record is in this file's last sections, from
+"The span binding on the form: the classifier, traced"; the measurements below are the
+tree pass's, at its landing.
+
 **The measured fact.** The span hoist's declaration-free rewrite bets on the C++
 optimizer: `spanOf(c)` planted at every `c[i]`, LICM expected to hoist the derivation
 out of the loop. The probes say the bet loses, three ways over (the blur kernel,
@@ -1820,7 +1827,7 @@ the emitted C++ does not compile (`error C2228`).
 **Owed next:** a flattened body's span a field of the state, written by the prototype pass
 as the walk's counter is; the places through the span as a commit of their own (an
 `IndexAddr` on a span base, `&(span.ptr[i])`); then the tree's pass and what only it uses
-deleted. The first two are the next two sections'.
+deleted. All three are in: the next two sections', and the file's last section's.
 ## A task's span across a suspension is a field of its state (2026-12-20)
 
 **Status: under `--span-hoist` a loop of a task that suspends inside reads one span bound
@@ -1993,3 +2000,72 @@ its slower speed for this run (the twenty-second commit's: 3,942 and 3,949 again
 **218/218** under `--span-hoist`, its emission goldens off, **218/218** under the flag with
 the walk and the verifier; the self-compile under the verifier, each flag, no finding; the
 bootstrap fixed point holds with the flag on too.
+## The tree's pass is deleted: the binding is the form's alone (2026-12-20)
+
+**Status: the span binding is made in one place, on the form (`src/linear/SpanHoistIl.kt`,
+run from `emitBodyAt`), for every compile. The tree-level pass (`hoistSpanAt`,
+`src/sema/SemaCall.kt`), its proof (`BpSpan`, `bpSpanWalk`, `bpSpanStableNode`,
+`src/parser/BorrowParams.kt`) and the flag `--span-hoist` are deleted.** The plan's fourth
+line for this step, and its condition kept: the two traces were compared as sets before,
+on 217 of the 218 corpus cases the same, the one that differs the family on record (the
+classifier's section's table). What the form's rules keep is the tree's, refusal for
+refusal, and the record of where they differ is above.
+
+**What went, and what stayed for another's sake.** With the pass: its numbering, the flag
+and its switch, `semaSpanBinding`, `semaSpanBindingName`, `semaSpanRewrite`,
+`semaSpanBuffer`, `semaSpanPlaceContext`, `semaSpanCollectIndexRoots`, `semaSpanImmobile`,
+`semaBodyYields`, and two helpers only it read - a statement insert (`semaStmtInsertBefore`)
+and a named expression (`semaNameExpr`). `promoteForLoops` loses the container it took for
+the insert and the count it kept of them. Stayed: `spanConversion`, `semaSpanArgument` and
+`semaDerefOf`, which a `for` over a container reads to iterate its span; `placeRootName`,
+which the place promotion reads. The gates of `semaSpanHoistIl()` are gone from
+`emitBodyAt`, the emitter's typing of an index, `emitTask` and the reach walk's note of a
+program that indexes a plain name; the driver's flag is gone, and a compile that passes it
+fails on it as on a file that is no source. `--no-borrow` turns the binding off with the
+rest of the rewrites, as it turned the tree's. In all, 627 lines of Simse fewer.
+
+**What the default path is now.** The compiler without the pass, on every corpus case with
+its own arguments, gives what the flag gave - 218 of 218, the bytes of the 145 that emit and
+the reports of the 73 that do not, plain and with the walk and the verifier: the deletion
+moved nothing that the flag had not moved already. The self-compile under `--verify-il`
+passes with the walk off and on, no finding; its roots there are every module, `minui`'s
+bodies included, as the readings' are, and the walk moves that emission by 692 lines
+(136,948 to 137,640) - the walk is still off by default.
+
+**The goldens.** Thirteen of the 53 change in content - not the eight that hold a `_sm_span`
+alone. Eight change within their functions and five in the number of them: 21 functions gone
+and 10 new - the range machine's three in `for-promote`, `machines`, `yield-block` and
+`yield-lambda`, `json`'s nine `Span` operators, the span machine's five in the last two -
+the families the first cut put on record. Within a function 60 moved, the most in
+`span-shapes` (34 of its 205), `span-place` (10 of 152) and `minui-layout` (5 of 351) Each
+was rewritten from the harness's output after the case passed (`ai/contributing.md`:
+`--update` never touches one), and read: function by function, every line that moved is of a
+known kind - the tree's place on the container, gone, and the form's through the span; a
+read through the pointer for one through the operator; a span declared in the hoisted
+storage for the tree's temporary; the tree's spelling of a state's field (`this->_sm_f<n> =
+_sm_base<n>`, its `get(simse_addressOf(this->_sm_f<n>), i)`), gone for the form's through
+the field's own pointer; a place's temporary declared, or one fewer of them. The other 40
+goldens are the same in content; a checkout's line endings had said otherwise. The first
+classification left 52 lines out, and every one was read: all of those kinds.
+
+**Found on the way.** Two. *A golden that carries a line number.* A field of a task's state
+is named by its loop's line (`_sm_span_<root>_<line>`), so `stress/span-shapes`' golden does
+not survive a line added to the case's source or cut from it - a comment's line included.
+Its header, rewritten for this commit, is wrapped to the line count it had; a later edit of
+the case's lines above its tasks rewrites the golden with them. *An option the driver does
+not know is taken for a source* - `--span-hoist` now fails as `--span-hoist:1:1: error:
+expected 'package' declaration` - and the report should name the option.
+
+**Measured.** The compiler's own C++ is 128,621 lines and 4.38 MB, 117 lines more than the
+compiler before's emission of these sources (128,504). In its own emission, every module a
+root as the readings take it: 165 conversions into a slot, 81 places through the span (56
+through a slot, 25 through the fallback's temporary), 209 reads and places through a slot's
+pointer (153 reads, 56 places), two calls that hand the span's address to the operator's
+family (`equals`, in `ilLiteralNode`), as at the twenty-third commit, and no field of a
+state. Over the corpus's 145 cases that emit: 111 conversions into a slot, 41 places through
+a span, nine fields of a state, 240,635 lines. The self-transpile is at 4,282 ms at best and
+4,284 at median against the published compiler's 4,378 and 4,419, three runs each. The
+corpus is 218 cases, 53 with an emission golden. Verified: `bun tools/stress.js` -
+**218/218** with the emission goldens, **218/218** with `--for-walk --verify-il`; the
+self-compile under the verifier, the walk off and on, no finding; the bootstrap fixed point
+holds.

@@ -4,7 +4,7 @@ suspend fun one(n: Int): Int {
     return n
 }
 
-// Under --span-hoist a loop of a task that suspends inside keeps its span in a field of the
+// A loop of a task that suspends inside keeps its span in a field of the
 // task's state (src/linear/SpanHoistIl.kt): written before the header, read through the field
 // across the suspension. Three shapes of that field, none of them in span-shapes: two roots
 // in one loop, a field for each - the second a root the loop's condition never reads; a

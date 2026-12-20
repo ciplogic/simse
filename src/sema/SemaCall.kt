@@ -698,11 +698,10 @@ fun Analyzer.spanForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     }
 }
 
-// ---- helpers of the `for` rewrites and the span hoist ---------------------------------------
+// ---- helpers of the `for` rewrites ----------------------------------------------------------
 //
 // The `for` template's element binding, read by the `for` promotion and by the lowering's
-// last pass; the insert the span hoist makes before its loop; a renamed node's `Name`; a
-// named expression with a position. The for-walk itself is made on the linear form
+// last pass; a renamed node's `Name`. The for-walk itself is made on the linear form
 // (src/linear/ForWalkIl.kt, impl_specs/for-walk.md).
 
 // A node's line for a trace: the number, or `?` when the node carries none - a missing
@@ -767,33 +766,6 @@ fun semaForElementSlot(stmt: *AstXmlNode): Str {
     return xmlAttr(init, AstNodeAttributeKind.Name)
 }
 
-// `fresh` into a statement container, before the `index`-th `Stmt` child (`index` < 0
-// prepends): the span binding's insert, in front of its loop. The container's Children block
-// is rebuilt whole; the `Stmt` count matches the statement list the caller walked, in order.
-fun semaStmtInsertBefore(container: *AstXmlNode, index: Int, fresh: AstXmlNode): Unit {
-    var kids: List<AstXmlNode> = List<AstXmlNode>()
-    var seen: Int = -1
-    var inserted: Bool = false
-    if (index < 0) {
-        kids.append(fresh)
-        inserted = true
-    }
-    for (*child in container.Children) {
-        if (!inserted && child.name == AstNodeKind.Stmt) {
-            seen++
-            if (seen == index) {
-                kids.append(fresh)
-                inserted = true
-            }
-        }
-        kids.append(child)
-    }
-    if (!inserted) {
-        kids.append(fresh)
-    }
-    container.Children = kids.toArray()
-}
-
 // The node's `Name` attribute, swapped.
 fun semaRenameNode(node: *AstXmlNode, name: Str): Unit {
     var attrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
@@ -827,12 +799,6 @@ fun semaPosAttrs(line: Int, column: Int): List<AstNodeAttribute> {
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Line, line.toString()))
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Column, column.toString()))
     return attrs
-}
-
-fun semaNameExpr(text: Str, line: Int, column: Int): AstXmlNode {
-    var attrs: List<AstNodeAttribute> = semaPosAttrs(line, column)
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, text))
-    return AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprName, attrs, Array<AstXmlNode>())
 }
 
 fun Analyzer.semaReceiverNameMatches(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *List<Str>): Bool {
@@ -968,12 +934,8 @@ fun Analyzer.checkExtensionCallArity(call: *AstXmlNode): Unit {
 // read-only (`bpLoopReadOnly`, the parameter rule). The value form copies - and, for a `Str`,
 // allocates - on every iteration; the pointer form hands out the element's place instead.
 // `--no-borrow` turns it off with the rest of the rewrite.
-fun Analyzer.promoteForLoops(container: *AstXmlNode, stmts: *List<AstXmlNode>): Unit {
+fun Analyzer.promoteForLoops(stmts: *List<AstXmlNode>): Unit {
     var i: Int = 0
-    // The statements this list's passes have inserted into the container so far (the span
-    // bindings): every insert moves the container slot of every later statement in this
-    // list.
-    var shift: Int = 0
     while (i < stmts.size()) {
         val stmt: *AstXmlNode = *stmts[i]
         // The one statement list the analysis walk does not promote itself: a bare block's
@@ -988,7 +950,7 @@ fun Analyzer.promoteForLoops(container: *AstXmlNode, stmts: *List<AstXmlNode>): 
             val blockBody: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Body)
             val nested: List<AstXmlNode> = xmlChildren(blockBody, AstNodeKind.Stmt)
             if (nested.size() > 0) {
-                this.promoteForLoops(blockBody, *nested)
+                this.promoteForLoops(*nested)
             }
         }
         // The span rewrite is the lowering, not the borrow optimization below: a `for` over
@@ -997,7 +959,6 @@ fun Analyzer.promoteForLoops(container: *AstXmlNode, stmts: *List<AstXmlNode>): 
         if (!bpNoBorrow()) {
             this.promoteForAt(stmts, i)
             this.promotePlaceAt(stmts, i)
-            shift = shift + this.hoistSpanAt(container, stmts, i, shift)
         }
         i++
     }
@@ -1225,389 +1186,6 @@ fun Analyzer.promotePlaceAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     }
 }
 
-// The span hoist (impl_specs/typed-il.md's buffer form; impl_specs/for-walk.md, "The
-// span binding"): a loop whose body indexes a container - c[i] reads and writes - and
-// keeps it storage-stable gets the container's span **bound once in the preheader** -
-// `var _sm_span<n>: Span<T> = spanOf(c)` inserted before the `while` - and every `c[i]`
-// in the condition and body indexes the slot: one pointer load where every access used
-// to re-derive the buffer through the container's inline-or-heap branch (`raw()`,
-// src/rtl/containers.hpp). The probes (`tools/_spanprobe/`) measured the old
-// declaration-free bet - `spanOf(c)` planted per access, LICM expected to hoist it - and
-// it loses: MSVC hoists neither the per-access `set(&temp)` shape nor even one
-// per-iteration derivation, and binding once is ~1.6x on the blur kernel, reaching the
-// flat-pointer row's speed with the loads still masked.
-//
-// A name root's binding is sound under the existing storage-stability proof (a value's
-// buffer moves only through the rebind, the escape, or the mutating call it refuses). A
-// *pointer* root - `dst[i] = v` over a `*Str` parameter, the scan-kernel store - can
-// alias anything, so its binding additionally needs the loop to be **immobile**: no call
-// to a growing name on any receiver (`bpGrowsNames`, the `grows` marks closed over the
-// bodies), and no write through a deref (`*x = ...` rebinds a pointee and drops the
-// buffer it had). A pointer root that cannot prove immobility keeps the declaration-free
-// rewrite exactly as it was - no regression, just no binding.
-//
-// Element writes are stable, which is what a scan kernel dst[i] = v needs; a
-// mutates-marked callee on another named receiver is trusted. A yielding body is the
-// machine pass own territory, and `this` is the receiver, not a local container -
-// neither hoists. --no-borrow turns it off with the rest.
-var semaSpanHoistId: Int = 0
-
-// `--span-hoist`: the binding is the linear form's (`ilSpanHoistUnit`,
-// src/linear/SpanHoistIl.kt) and the pass above answers nothing - the two never both
-// apply, so a root is rewritten once. Off, this pass is the binding. The switch lives
-// here because linear reads it and sema does not import linear.
-var semaSpanHoistIlFlag: Bool = false
-
-fun semaSpanHoistIl(): Bool {
-    return semaSpanHoistIlFlag
-}
-
-fun semaSetSpanHoistIl(value: Bool): Unit {
-    semaSpanHoistIlFlag = value
-}
-
-// Whether nothing under `node` can move a buffer: no growing callee (the `grows` marks
-// and their transitive closure - whatever receiver it is on), and no assignment through
-// a deref. The pointer-root binding's extra gate.
-fun semaSpanImmobile(node: *AstXmlNode): Bool {
-    val kind: AstNodeCategory = xmlKind(node)
-    if (kind == AstNodeCategory.StmtAssign) {
-        val target: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Target)
-        if (xmlKind(target) == AstNodeCategory.ExprDeref) {
-            return false
-        }
-    }
-    if (kind == AstNodeCategory.ExprCall) {
-        val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
-        val ck: AstNodeCategory = xmlKind(callee)
-        if (ck == AstNodeCategory.ExprName || ck == AstNodeCategory.ExprMember) {
-            if (bpGrowsNames.has(xmlAttr(callee, AstNodeAttributeKind.Name))) {
-                return false
-            }
-        }
-    }
-    for (*child in node.Children) {
-        if (!semaSpanImmobile(child)) {
-            return false
-        }
-    }
-    return true
-}
-
-// `var _sm_span<n>: <spanType> = <conversion>(root)` - the binding, built for insertion
-// before the loop. The declared type is the conversion call's own inferred type (the
-// call-site-bound `Span<...>`); the Type child stays empty
-// when that type cannot be named, and the caller keeps the declaration-free rewrite.
-fun Analyzer.semaSpanBinding(
-    root: Str, conversion: Str, rootType: AstXmlNode, line: Int, column: Int
-): AstXmlNode {
-    semaSpanHoistId++
-    val name: Str = "_sm_span" + semaSpanHoistId.toString()
-    val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
-    var init: AstXmlNode = semaSpanBuffer(root, conversion, line, column, "", reference)
-    var spanType: AstXmlNode = this.exprType(*init)
-    if (xmlIsEmpty(spanType)) {
-        // The oracle binds a value-rooted conversion's `T` from its argument, so this is
-        // the rare shape it cannot name; the span's own element answer names the type
-        // directly (`Span<E>`, `E` the container's - a raw type parameter inside a generic
-        // body is in scope where the binding lives).
-        val element: AstXmlNode = semWrapElement(this.semaReceiverOuter(rootType))
-        if (!xmlIsEmpty(element)) {
-            var genericAttrs: List<AstNodeAttribute> = semaPosAttrs(line, column)
-            genericAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, "Span"))
-            spanType = AstXmlNode(
-                AstNodeKind.Type, AstNodeCategory.TypeGeneric, genericAttrs, Array<AstXmlNode>()
-            )
-            var argNode: AstXmlNode = element
-            argNode.name = AstNodeKind.TypeArg
-            xmlAddChild(spanType, argNode)
-        }
-    }
-    var attrs: List<AstNodeAttribute> = semaPosAttrs(line, column)
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.IsVar, "true"))
-    var decl: AstXmlNode = AstXmlNode(
-        AstNodeKind.Stmt, AstNodeCategory.StmtVarDecl, attrs, Array<AstXmlNode>()
-    )
-    if (!xmlIsEmpty(spanType)) {
-        var typeNode: AstXmlNode = spanType
-        typeNode.name = AstNodeKind.Type
-        xmlAddChild(decl, typeNode)
-    }
-    var initChild: AstXmlNode = init
-    initChild.name = AstNodeKind.Init
-    xmlAddChild(decl, initChild)
-    return decl
-}
-
-// The slot name of a built binding (the rewrite's target): the `Name` attribute the
-// builder recorded.
-fun semaSpanBindingName(decl: *AstXmlNode): Str {
-    return xmlAttr(decl, AstNodeAttributeKind.Name)
-}
-
-fun Analyzer.hoistSpanAt(
-    container: *AstXmlNode, stmts: *List<AstXmlNode>, index: Int, shift: Int
-): Int {
-    var inserted: Int = 0
-    if (semaSpanHoistIl()) {
-        // The binding is the linear form's own (`--span-hoist`).
-        return 0
-    }
-    val loop: *AstXmlNode = *stmts[index]
-    if (xmlKind(loop) != AstNodeCategory.StmtWhile) {
-        return 0
-    }
-    val cond: *AstXmlNode = xmlChildPtr(loop, AstNodeKind.Cond)
-    val bodyNode: *AstXmlNode = xmlChildPtr(loop, AstNodeKind.Body)
-    if (xmlIsEmpty(bodyNode)) {
-        return 0
-    }
-    val body: List<AstXmlNode> = xmlChildren(bodyNode, AstNodeKind.Stmt)
-    if (body.size() == 0) {
-        return 0
-    }
-    if (semaBodyYields(bodyNode)) {
-        return 0
-    }
-    var roots: List<Str> = List<Str>()
-    semaSpanCollectIndexRoots(*cond, *roots)
-    for (*stmt in body) {
-        semaSpanCollectIndexRoots(stmt, *roots)
-    }
-    for (*root in roots) {
-        if (root.startsWith("_sm_") || root == "this" || bpStaticNames.has(root)) {
-            this.semaPromoRefuse("hoistSpan", root, "template, receiver or static", loop)
-            continue
-        }
-        var rootExpr: AstXmlNode = AstXmlNode(
-            AstNodeKind.Expr, AstNodeCategory.ExprName, List<AstNodeAttribute>(), Array<AstXmlNode>()
-        )
-        rootExpr.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, root))
-        // The syntactic gates run before the type question: a root the loop's own body
-        // re-creates (`var counts = ...` inside the body, re-bound every iteration) is
-        // refused here for the reason that is true of it, not as `type unknown` - the name
-        // is a body-local, and the pass that checks this loop runs after its scope popped.
-        var stable: Bool = bpSpanStableNode(*cond, root)
-        var at: Int = 0
-        while (stable && at < body.size()) {
-            stable = bpSpanStableNode(body[at], root)
-            at++
-        }
-        if (!stable) {
-            this.semaPromoRefuse("hoistSpan", root, "storage not stable in the loop", loop)
-            continue
-        }
-        var placeCtx: Bool = semaSpanPlaceContext(*cond, root, false)
-        var stmtAt: Int = 0
-        while (!placeCtx && stmtAt < body.size()) {
-            placeCtx = semaSpanPlaceContext(body[stmtAt], root, false)
-            stmtAt++
-        }
-        if (placeCtx) {
-            this.semaPromoRefuse("hoistSpan", root, "index read under a deref", loop)
-            continue
-        }
-        val rootType: AstXmlNode = this.exprType(rootExpr)
-        if (xmlIsEmpty(rootType)) {
-            this.semaPromoRefuse("hoistSpan", root, "type unknown", loop)
-            continue
-        }
-        val conversion: Str = this.spanConversion(rootType)
-        if (conversion == "") {
-            this.semaPromoRefuse("hoistSpan", root, "no span view", loop)
-            continue
-        }
-        // The binding decision. A pointer (or handle) root can alias storage no proof in
-        // this body sees, so its span may be bound once only when the whole loop is
-        // immobile - no growing call anywhere, no write through a deref. A name root
-        // needs nothing beyond the stability proof above: a value's buffer moves only
-        // through the rebind, the escape, or the mutating call that proof refuses.
-        val rootKind: AstNodeCategory = xmlKind(rootType)
-        val pointerRoot: Bool = rootKind == AstNodeCategory.TypePointer
-            || rootKind == AstNodeCategory.TypeReference
-        var bind: Bool = true
-        if (pointerRoot) {
-            bind = semaSpanImmobile(*cond)
-            var immobileAt: Int = 0
-            while (bind && immobileAt < body.size()) {
-                bind = semaSpanImmobile(body[immobileAt])
-                immobileAt++
-            }
-            if (!bind) {
-                this.semaPromoRefuse(
-                    "hoistSpan", root, "pointer root: loop not immobile (grows call or deref write)", loop
-                )
-            }
-        }
-        if (bind) {
-            val line: Int = xmlLine(*loop)
-            val column: Int = xmlColumn(*loop)
-            val binding: AstXmlNode = this.semaSpanBinding(root, conversion, rootType, line, column)
-            if (xmlIsEmpty(xmlChildPtr(*binding, AstNodeKind.Type))) {
-                // The span type could not be named for this site: keep the per-access
-                // rewrite rather than a binding the checker cannot type.
-                this.semaPromoRefuse("hoistSpan", root, "binding type unknown", loop)
-                bind = false
-            } else {
-                val slot: Str = semaSpanBindingName(*binding)
-                val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
-                var rewritten: Int = this.semaSpanRewrite(*cond, root, conversion, slot, reference, true)
-                for (*stmt in body) {
-                    rewritten += this.semaSpanRewrite(stmt, root, conversion, slot, reference, true)
-                }
-                if (rewritten == 0) {
-                    // Every read of the root is a place and stayed on the container
-                    // (semaSpanRewrite): nothing would read the span, so none is bound. The
-                    // proof held - the trace below is the decision's, for the form's
-                    // classifier to equal, and the form's rewrite does bind here: an index
-                    // address on a span *is* the element's on the form.
-                    if (diagOn("sema")) {
-                        val fileDiag: Str = this.file
-                        val lineDiag: Str = semaTraceLine(loop)
-                        diagTrace("sema", `hoistSpan @root -> @conversion bound @slot file=@fileDiag line=@lineDiag`)
-                    }
-                    continue
-                }
-                // The insert goes through the tree's own container (the `stmts` list is a
-                // copy, so only a container insert lands), before the loop, accounted in
-                // the caller's `shift`.
-                semaStmtInsertBefore(container, index + shift, binding)
-                inserted++
-                if (diagOn("sema")) {
-                    val fileDiag: Str = this.file
-                    val lineDiag: Str = semaTraceLine(loop)
-                    diagTrace("sema", `hoistSpan @root -> @conversion bound @slot file=@fileDiag line=@lineDiag`)
-                }
-                continue
-            }
-        }
-        // The declaration-free rewrite: every c[i] that is read becomes spanOf(c)[i] in
-        // place, correct by construction (no injected declaration to place or reorder),
-        // typed by the existing rules (the call is Span<T>, the index T) - the pointer-root
-        // fallback and the refused-binding path both land here. An index that is a base
-        // stays on the container here too, as under a binding.
-        val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
-        this.semaSpanRewrite(*cond, root, conversion, "", reference, true)
-        for (*stmt in body) {
-            this.semaSpanRewrite(stmt, root, conversion, "", reference, true)
-        }
-        if (diagOn("sema")) {
-            val fileDiag: Str = this.file
-            val lineDiag: Str = semaTraceLine(loop)
-            diagTrace("sema", `hoistSpan @root -> @conversion file=@fileDiag line=@lineDiag`)
-        }
-    }
-    return inserted
-}
-
-fun semaBodyYields(node: *AstXmlNode): Bool {
-    if (xmlKind(node) == AstNodeCategory.StmtYield) {
-        return true
-    }
-    for (*child in node.Children) {
-        if (semaBodyYields(child)) {
-            return true
-        }
-    }
-    return false
-}
-
-// The names indexed directly in `node` (c[i], any depth): the hoist candidates.
-// Whether any `root[i]` read under `node` sits in a *place* context - under a `*` or an
-// `&`: the hoist's rewrite turns the index into a member of a span view
-// (`spanOf(c).ptr[i]`), and a chain rooted at a call is not a place the IL can address,
-// so the deref would materialize a copy and address the copy (`tgSuite`'s module loop:
-// the drop wrote the copy, not the tree). A root like this is refused - the hoist is an
-// optimization, and a shape it cannot spell stays unhoisted.
-fun semaSpanPlaceContext(node: AstXmlNode, root: Str, underPlace: Bool): Bool {
-    val kind: AstNodeCategory = xmlKind(node)
-    if (kind == AstNodeCategory.ExprIndex && underPlace) {
-        val receiver: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Receiver)
-        if (xmlKind(receiver) == AstNodeCategory.ExprName
-            && xmlAttr(receiver, AstNodeAttributeKind.Name) == root
-        ) {
-            return true
-        }
-    }
-    val childPlace: Bool = underPlace
-        || kind == AstNodeCategory.ExprDeref
-        || kind == AstNodeCategory.ExprRef
-    for (*child in node.Children) {
-        if (semaSpanPlaceContext(child, root, childPlace)) {
-            return true
-        }
-    }
-    return false
-}
-
-fun semaSpanCollectIndexRoots(node: AstXmlNode, roots: *List<Str>): Unit {
-    if (xmlKind(node) == AstNodeCategory.ExprIndex) {
-        val receiver: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Receiver)
-        if (xmlKind(receiver) == AstNodeCategory.ExprName) {
-            val name: Str = xmlAttr(receiver, AstNodeAttributeKind.Name)
-            if (name != "" && !roots.contains(name)) {
-                roots.append(name)
-            }
-        }
-    }
-    for (*child in node.Children) {
-        semaSpanCollectIndexRoots(child, roots)
-    }
-}
-
-
-
-// One container access rewritten in place: every c[i] under `node` that is *read* keeps its
-// own index and only the receiver becomes the span name.
-//
-// An index that is a *base* or is written - the receiver of a member or of an index, an
-// assignment's target, the operand of a deref (the author's `*`, the place promotion's), a
-// call's argument - stays on the container. On the span it would be `span[i]`, which the
-// language defines as the getter's value (specs/functions.md), so the store through the
-// element (`c[i].tag = v`) reached a copy of it and was lost, and a field reached through
-// it was a copy's; and an argument a `*T` parameter takes the address of
-// (`convertArgument`) was the copy's address, handed to a callee that may keep it. An
-// argument read whole is a copy from the container as from the span, so nothing is lost by
-// leaving it. An element written whole (`c[i] = v`) is in place on the container; on the
-// span it was `SetIndex span, i, v`, spelled `set(&span, i, v)` - a template whose `T` the
-// receiver and a literal value did not agree on, so a `Str` element assigned a character
-// literal did not compile. Answers how many receivers were replaced: zero when every read
-// is a base, and then the binding would be a dead one.
-fun Analyzer.semaSpanRewrite(
-    node: *AstXmlNode, root: Str, conversion: Str, slot: Str, reference: Bool, asRead: Bool
-): Int {
-    var rewritten: Int = 0
-    var buffer: AstXmlNode = semaSpanBuffer(root, conversion, xmlLine(node), xmlColumn(node), slot, reference)
-    if (asRead && xmlKind(node) == AstNodeCategory.ExprIndex) {
-        var at: Int = 0
-        while (at < node.Children.count()) {
-            val receiver: AstXmlNode = node.Children[at]
-            if (receiver.name == AstNodeKind.Receiver
-                && xmlKind(receiver) == AstNodeCategory.ExprName
-                && xmlAttr(receiver, AstNodeAttributeKind.Name) == root
-            ) {
-                // The buffer takes the seat *and the role*: a node without `Receiver` is
-                // invisible to `xmlChildPtr`, and the extractor would lower an index with
-                // no receiver at all (the typing edge the v3 stash stalled on).
-                buffer.name = AstNodeKind.Receiver
-                node.Children[at] = buffer
-                rewritten++
-                break
-            }
-            at++
-        }
-    }
-    for (*child in node.Children) {
-        val base: Bool = child.name == AstNodeKind.Receiver
-            || child.name == AstNodeKind.Target
-            || (child.name == AstNodeKind.Arg && xmlKind(node) == AstNodeCategory.ExprCall)
-            || (child.name == AstNodeKind.Operand && xmlKind(node) == AstNodeCategory.ExprDeref)
-        rewritten += this.semaSpanRewrite(child, root, conversion, slot, reference, !base)
-    }
-    return rewritten
-}
-
 // `*expression`: the address of what the expression denotes. On a counted reference it is
 // the box's raw pointer (`specs/memory-model.md`, "Expression semantics").
 fun semaDerefOf(operand: AstXmlNode, line: Int, column: Int): AstXmlNode {
@@ -1634,45 +1212,6 @@ fun semaSpanArgument(
         return argument
     }
     return semaDerefOf(argument, line, column)
-}
-
-// The buffer expression every index in the loop reads through: `spanOf(root)` - the
-// emitter spells the span index through its pointer itself (CgCall, IlEmit) - or, when a
-// binding was inserted, the slot's name (a fresh node per site; the tree shares nothing
-// between uses).
-fun semaSpanBuffer(
-    root: Str, conversion: Str, line: Int, column: Int, slot: Str, reference: Bool
-): AstXmlNode {
-    if (slot != "") {
-        return semaNameExpr(slot, line, column)
-    }
-    var callAttrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
-    callAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, conversion))
-    callAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Line, line.toString()))
-    callAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Column, column.toString()))
-    var callee: AstXmlNode = AstXmlNode(
-        AstNodeKind.Expr, AstNodeCategory.ExprName, callAttrs, Array<AstXmlNode>()
-    )
-    callee.name = AstNodeKind.Callee
-    var rootAttrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
-    rootAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, root))
-    rootAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Line, line.toString()))
-    rootAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Column, column.toString()))
-    var rootExpr: AstXmlNode = AstXmlNode(
-        AstNodeKind.Expr, AstNodeCategory.ExprName, rootAttrs, Array<AstXmlNode>()
-    )
-    if (reference) {
-        rootExpr = semaDerefOf(rootExpr, line, column)
-    }
-    rootExpr.name = AstNodeKind.Arg
-    var call: AstXmlNode = AstXmlNode(
-        AstNodeKind.Expr, AstNodeCategory.ExprCall, List<AstNodeAttribute>(), Array<AstXmlNode>()
-    )
-    call.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Line, line.toString()))
-    call.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Column, column.toString()))
-    xmlAddChild(call, callee)
-    xmlAddChild(call, rootExpr)
-    return call
 }
 
 // The plain name a member/index place chain is rooted at, or "" when the expression is

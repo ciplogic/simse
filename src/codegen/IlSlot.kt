@@ -787,7 +787,7 @@ fun Emitter.ilCallNode(il: *IlBody, frame: *IlFrame, op: *IlOp): AstXmlNode {
     }
     val method: *IlMethod = *il.methods[methodIndex]
     // A span conversion has no call node in the syntax when the binding made it on the form
-    // (`--span-hoist`, SpanHoistIl.kt), and the reach is recorded where it is spelled - the
+    // (SpanHoistIl.kt), and the reach is recorded where it is spelled - the
     // rule the indexers follow (`operatorIndexGetText`): by its name and, for a native, by
     // the symbol its declaration spells. A conversion the syntax wrote is reached already.
     if (op.kind == IlOpKind.SpanOf && method.declAt >= 0) {

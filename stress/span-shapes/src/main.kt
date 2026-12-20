@@ -3,22 +3,22 @@ package spanshapes
 // One loop per shape the span binding reads (impl_specs/for-walk.md, "The span binding on
 // the form: the classifier, traced"). A `while` whose condition or body reads `c[i]` with a
 // plain-name `c` has its root proven stable or refused with a reason, and where it is bound
-// the *reads* of the root - an element taken whole, into a sum, an argument's place aside -
-// go through one span taken before the loop. An index that is a base (a member's or an
-// index's receiver, the operand of a `*`) or a call's argument stays on the container
-// ("An index that is a base stays on the container when a loop's span is bound", of that
-// file), and a loop whose every read is one of those binds nothing. Shapes 1 to 31 are the
-// classifier's shapes, on a list of two rows - `a` (kids 1, 2; tag 1) and `b` (kids 3; tag
-// 2); 32 to 50 take an element whole, each on a root a span can be taken of and a decision
-// the tree makes. Each function answers a number; `main` prints each with its shape's
-// number, and the expectations are by hand.
-//
-// The emission golden pins what the tree made of each: a `_sm_span<n>` bound once before the
-// loop, a `spanOf` at each access, or no span at all. The rewrite on the form
-// (`--span-hoist`) is read against this golden, shape by shape. Where the two differ by rule
-// - an element's address handed to a callee (shapes 6, 7, 21 and 25), which the form binds
-// and the tree refuses; a base or an argument, which the form's rewrite reaches through the
-// span and the tree leaves on the container - the difference is the record's.
+// the *reads* of the root - an element taken whole, into a sum - and its
+// places, a member's or an index's base and the address a `*T` parameter
+// takes, go through one span taken before the loop; an argument read
+// whole and a write stay on the container ("A place goes through the
+// span", of that file). Shapes 1 to 31 are the classifier's shapes, on a
+// list of two rows - `a` (kids 1, 2; tag 1) and `b` (kids 3; tag 2); 32
+// to 50 take an element whole, each on a root a span can be taken of and
+// a decision the classifier makes. Each function answers a number; `main`
+// prints each with its shape's number, and the expectations are by hand.
+// The emission golden pins what the binding makes of each: a
+// `_sm_span<n>` bound once before the loop, a field of a task's state
+// where the loop suspends inside, a conversion at each access where the
+// proof gives the fallback, or no span at all. The golden was the tree's
+// binding's until that pass was deleted, and was read shape by shape
+// against the form's rewrite before (impl_specs/for-walk.md, "The span
+// binding is made on the form").
 
 data class Row(var name: Str, var kids: List<Int>, var tag: Int)
 
