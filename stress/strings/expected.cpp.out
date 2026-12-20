@@ -1817,8 +1817,8 @@ Int ns1_partStrings() {
 }
 // stress/strings/src/main.kt
 Int ns1_partTextProcessing() {
-    Str _sm_base2, _sm_base4, _sm_base5, _sm_base6, _sm_base9, _sm_base11, _sm_base13, _sm_base15,
-        _sm_base17, text, longest, shout, _sm_expr19;
+    Str _sm_base2, _sm_base4, _sm_base5, _sm_base6, _sm_base11, _sm_base13, _sm_base15, _sm_base17, text,
+        longest, shout, _sm_expr19;
     List<Str> words, keys;
     Dictionary<Str, Int> counts;
     Int i, _sm_expr1, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr9, _sm_expr11, k, _sm_expr16;
@@ -1875,8 +1875,7 @@ Int ns1_partTextProcessing() {
     _sm_expr1 = simse_lenOf(keys);
     _sm_expr2 = k < _sm_expr1;
     if (!(_sm_expr2)) goto L7;
-    _sm_base9 = (_sm_span5.ptr[k]);
-    _sm_expr1 = simse_lenOf(_sm_base9);
+    _sm_expr1 = simse_lenOf((*(simse_addressOf(keys[k]))));
     _sm_expr16 = simse_lenOf(longest);
     _sm_expr2 = _sm_expr1 > _sm_expr16;
     if (_sm_expr2) goto L8;

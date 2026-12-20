@@ -1474,3 +1474,61 @@ sources: 3,993 ms at best and 4,009 at median against main's 4,056 and 4,121.
 
 **Owed next:** the rewrite on the form, where a reference root's `SpanOf` takes the same
 raw pointer; then the tree-level pass and what only it uses go.
+## An index that is a base stays on the container when a loop's span is bound (2026-12-20)
+
+**What was wrong.** The span binding rewrote every `c[i]` of a bound loop to the span's
+index, and an index read on a span is the getter's *value* (`specs/functions.md`,
+"operator get"; the place is `atPtr`). So `c[i].tag = v`, once `_sm_span[i].tag = v`, was
+extracted `GetIndex t, _sm_span, i; SetField t, "tag", v` - a store into a copy of the
+element, lost. A field read through the element (`c[i].name.size()`) copied the element
+first, and `*c[i]` handed a callee the copy's address. The pass's refusal for an index
+under a deref ("index read under a deref") covered the third shape when the author wrote
+the `*`; a member's or an index's base is a place the extractor addresses with no `*` on
+the tree (`receiverOf`, `src/linear/LinearFormStmt.kt`), and that the pass did not see.
+The binding landed 2026-10-28 (`0f1f696`). The compiler miscompiled its own
+`semInferLambdaParams` (`src/sema/LambdaInfer.kt`): three stores through `params[i]` -
+`refused`, `agreed`, `dead` - went into copies, and the function answered right only
+because a `refused` flag that never resets withdraws the same parameters after the eight
+rounds. Found by running the classifier's shape corpus one shape at a time, for a stress
+case of it.
+
+**The rule.** An index whose address is taken stays on the container. In `semaSpanRewrite`
+(`src/sema/SemaCall.kt`) a child in a base role - the `Receiver` of a member or of an
+index, the `Operand` of a deref - is not rewritten; a *read* (an argument, an operand of an
+operator, an assigned value) keeps its index and has its receiver become the span. The
+rewrite answers how many receivers it replaced, and a loop whose every read is a base binds
+nothing: the proof held, and the span would be dead. The trace still says `bound` there:
+it is the decision's, which the form's classifier equals; the form's rewrite binds such a
+loop for real, an index address on a span being the element's there. The per-access
+fallback takes the same rule. On the IL as extracted the binding is: `Addr` (for a value
+root) and `SpanOf` before the loop's header, the whole-element reads `GetIndex v,
+_sm_span, i`, every place still `IndexAddr t, c, i` on the container.
+
+**The case, `stress/span-place`:** a field stored through the element; one loop over two
+lists, where the span binds for the one read whole and not for the one written through; a
+member chain stored; a method on a chain (not bound: a growing call); a callee writing
+through `*c[i]`; fields read through the element; a pointer root; a reference root (the
+caller's list is not the one written: a value argument is boxed as a copy); a generator's
+loop and a suspending function's. The expectations are by hand; the golden is the
+emission, read where the span is - one binding, `twoLists`' `Span<Int> _sm_span6 =
+simse_spanOf(&values)`, and `(simse_addressOf(cells[i]))->value = …` beside it. On the
+compiler before, the first three lines answer 3, 10 and 4 for 10, 21 and 11.
+
+**What moved in the emission.** Two goldens, each read: `minui-layout`'s and `strings`'
+bound loops copied a `Str` out of the span per access (`_sm_base7 = (_sm_span6.ptr[i]);
+toInt(simse_addressOf(_sm_base7))`) and borrow the element now. With the walk off, main's
+compiler at `627ff6f` and this one emit the same bytes for 206 of the 215 cases and differ
+in 9 - `gzip`, `linq`, `minui-dispatch`, `minui-layout`, `minui-xml`, `read-lines`,
+`strings`, `zip` and the new one - each a copy become a borrow or a dead span gone, the
+walk on under `--verify-il` the same 9; no case's output moves. In the compiler's own
+emission (main's sources, the two compilers) the span copies are 201 → 173 and the stores
+through one 3 → 0. The tree's decisions over the corpus did not move: the baseline's 213
+cases have the same 59 lines.
+
+**Measured.** The self-transpile, three runs each in `tools/bootstrap.js` on the same
+sources: 3,972 ms at best and 3,980 at median against the published compiler's 4,258 and
+4,280. The compiler's own C++ is 127,973 lines, 4.37 MB.
+
+**Owed next:** the shape corpus as a stress case; the rewrite on the form, which binds the
+places too (an `IndexAddr` on a span base, spelled `&(span.ptr[i])`), then the tree-level
+pass and what only it uses go.

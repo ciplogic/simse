@@ -5089,14 +5089,13 @@ void ns2_xmlBoolAttr(Res<Bool>* _sm_out, ns3_XmlNode* node, Str* name, Bool fall
 // modules/minui/xml.kt
 void ns2_xmlRectAttr(Res<ns2_Rect>* _sm_out, ns3_XmlNode* node) {
     Char* __sm_catP;
-    Str _sm_base4, _sm_base7, _sm_base8, name, tag, value, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6,
-        _sm_expr12, _sm_expr20, _sm_expr27;
+    Str _sm_base4, name, tag, value, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr12, _sm_expr20,
+        _sm_expr27;
     Int line, _sm_expr1, i, _sm_expr22;
     Bool _sm_expr2, _sm_expr16;
     Res<ns2_Rect> _sm_expr7;
     List<Str> parts;
     List<Int> numbers;
-    Span<Str> _sm_span6;
     Opt<Int> parsed;
     ns2_Rect _sm_expr29;
     name = __sm_stringTable[196];
@@ -5160,12 +5159,10 @@ void ns2_xmlRectAttr(Res<ns2_Rect>* _sm_out, ns3_XmlNode* node) {
     L4:;
     numbers = List<Int>(0);
     i = 0;
-    _sm_span6 = simse_spanOf(&parts);
     L5:;
     _sm_expr2 = i < 4;
     if (!(_sm_expr2)) goto L6;
-    _sm_base7 = (_sm_span6.ptr[i]);
-    parsed = toInt(simse_addressOf(_sm_base7));
+    parsed = toInt((simse_addressOf(parts[i])));
     _sm_expr2 = simse_optHasValue(simse_addressOf(parsed));
     _sm_expr16 = !_sm_expr2;
     if (_sm_expr16) goto L7;
@@ -5176,8 +5173,7 @@ void ns2_xmlRectAttr(Res<ns2_Rect>* _sm_out, ns3_XmlNode* node) {
     std::memcpy(__sm_catP, name.data(), name.size());
     __sm_catP = __sm_catP + name.size();
     std::memcpy(__sm_catP, " wants a number, got \"", 22);
-    _sm_base8 = (_sm_span6.ptr[i]);
-    _sm_expr4 = trim(simse_addressOf(_sm_base8));
+    _sm_expr4 = trim((simse_addressOf(parts[i])));
     _sm_expr5.resize(_sm_expr3.size() + _sm_expr4.size());
     __sm_catP = simse_str_data(&_sm_expr5);
     std::memcpy(__sm_catP, _sm_expr3.data(), _sm_expr3.size());

@@ -8130,3 +8130,15 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   4,121, three runs each). Verified: `bun tools/stress.js` - **214/214** with the emission
   goldens, **214/214** with `--for-walk --verify-il`, **214/214** under `--span-hoist`, its
   emission goldens off; the bootstrap 127,960 lines.
+- **An index that is a base stays on the container when a loop's span is bound**
+  (2026-12-20; the linear-form plan's step 9, its seventeenth commit;
+  `impl_specs/for-walk.md`, of that name). The span binding rewrote every `c[i]` of a bound
+  loop to the span's index, and an index read on a span is the getter's value:
+  `c[i].tag = v` stored into a copy and was lost, in the compiler's own
+  `semInferLambdaParams` too. A base is not rewritten now, and a loop whose every read is a
+  base binds nothing. `stress/span-place` is new, its golden the emission; two goldens move.
+  The corpus is 215 cases, 52 with a golden. The self-transpile is ahead (3,972 ms at best
+  and 3,980 at median against 4,258 and 4,280, three runs each). Verified:
+  `bun tools/stress.js` - **215/215** with the emission goldens, **215/215** with
+  `--for-walk --verify-il`, **215/215** under `--span-hoist`, its emission goldens off; the
+  bootstrap 127,973 lines.

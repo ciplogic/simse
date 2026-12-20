@@ -1450,16 +1450,29 @@ fun Analyzer.hoistSpanAt(
                 this.semaPromoRefuse("hoistSpan", root, "binding type unknown", loop)
                 bind = false
             } else {
+                val slot: Str = semaSpanBindingName(*binding)
+                val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
+                var rewritten: Int = this.semaSpanRewrite(*cond, root, conversion, slot, reference, true)
+                for (*stmt in body) {
+                    rewritten += this.semaSpanRewrite(stmt, root, conversion, slot, reference, true)
+                }
+                if (rewritten == 0) {
+                    // Every read of the root is a place and stayed on the container
+                    // (semaSpanRewrite): nothing would read the span, so none is bound. The
+                    // proof held - the trace below is the decision's, for the form's
+                    // classifier to equal, and the form's rewrite does bind here: an index
+                    // address on a span *is* the element's on the form.
+                    if (diagOn("sema")) {
+                        val fileDiag: Str = this.file
+                        val lineDiag: Str = semaTraceLine(loop)
+                        diagTrace("sema", `hoistSpan @root -> @conversion bound @slot file=@fileDiag line=@lineDiag`)
+                    }
+                    continue
+                }
                 // The insert goes through the tree's own container (the `stmts` list is a
                 // copy, so only a container insert lands), before the loop, accounted in
                 // the caller's `shift`.
                 semaStmtInsertBefore(container, index + shift, binding)
-                val slot: Str = semaSpanBindingName(*binding)
-                val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
-                this.semaSpanRewrite(*cond, root, conversion, slot, reference)
-                for (*stmt in body) {
-                    this.semaSpanRewrite(stmt, root, conversion, slot, reference)
-                }
                 inserted++
                 if (diagOn("sema")) {
                     val fileDiag: Str = this.file
@@ -1469,14 +1482,15 @@ fun Analyzer.hoistSpanAt(
                 continue
             }
         }
-        // The declaration-free rewrite: every c[i] becomes spanOf(c).ptr[i] in place,
-        // correct by construction (no injected declaration to place or reorder), typed by
-        // the existing rules (the call is Span<T>, the member *T, the index T) - the
-        // pointer-root fallback and the refused-binding path both land here.
+        // The declaration-free rewrite: every c[i] that is read becomes spanOf(c)[i] in
+        // place, correct by construction (no injected declaration to place or reorder),
+        // typed by the existing rules (the call is Span<T>, the index T) - the pointer-root
+        // fallback and the refused-binding path both land here. An index that is a base
+        // stays on the container here too, as under a binding.
         val reference: Bool = xmlKind(rootType) == AstNodeCategory.TypeReference
-        this.semaSpanRewrite(*cond, root, conversion, "", reference)
+        this.semaSpanRewrite(*cond, root, conversion, "", reference, true)
         for (*stmt in body) {
-            this.semaSpanRewrite(stmt, root, conversion, "", reference)
+            this.semaSpanRewrite(stmt, root, conversion, "", reference, true)
         }
         if (diagOn("sema")) {
             val fileDiag: Str = this.file
@@ -1544,14 +1558,22 @@ fun semaSpanCollectIndexRoots(node: AstXmlNode, roots: *List<Str>): Unit {
 
 
 
-// One container accesses rewritten in place: every c[i] under `node` keeps its own index
-// and only the receiver becomes the span name; the receiver of a `set` call follows too
-// (c[i] = v on a Str is c.set(i, v), the parser operator rewrite).
+// One container accesses rewritten in place: every c[i] under `node` that is *read* keeps
+// its own index and only the receiver becomes the span name; the receiver of a `set` call
+// follows too (c[i] = v on a Str is c.set(i, v), the parser operator rewrite).
+//
+// An index that is a *base* - the receiver of a member or of an index, or the operand of a
+// deref (the author's `*`, the place promotion's) - stays on the container. On the span it
+// would be `span[i]`, which the language defines as the getter's value
+// (specs/functions.md), so the store through the element (`c[i].tag = v`) reached a copy of
+// it and was lost, and a field reached through it was a copy's. Answers how many receivers
+// were replaced: zero when every read is a place, and then the binding would be a dead one.
 fun Analyzer.semaSpanRewrite(
-    node: *AstXmlNode, root: Str, conversion: Str, slot: Str, reference: Bool
-): Unit {
+    node: *AstXmlNode, root: Str, conversion: Str, slot: Str, reference: Bool, asRead: Bool
+): Int {
+    var rewritten: Int = 0
     var buffer: AstXmlNode = semaSpanBuffer(root, conversion, xmlLine(node), xmlColumn(node), slot, reference)
-    if (xmlKind(node) == AstNodeCategory.ExprIndex) {
+    if (asRead && xmlKind(node) == AstNodeCategory.ExprIndex) {
         var at: Int = 0
         while (at < node.Children.count()) {
             val receiver: AstXmlNode = node.Children[at]
@@ -1564,6 +1586,7 @@ fun Analyzer.semaSpanRewrite(
                 // no receiver at all (the typing edge the v3 stash stalled on).
                 buffer.name = AstNodeKind.Receiver
                 node.Children[at] = buffer
+                rewritten++
                 break
             }
             at++
@@ -1595,12 +1618,16 @@ fun Analyzer.semaSpanRewrite(
                 if (!swapped) {
                     xmlAddChild(callee, second)
                 }
+                rewritten++
             }
         }
     }
     for (*child in node.Children) {
-        this.semaSpanRewrite(child, root, conversion, slot, reference)
+        val base: Bool = child.name == AstNodeKind.Receiver
+            || (child.name == AstNodeKind.Operand && xmlKind(node) == AstNodeCategory.ExprDeref)
+        rewritten += this.semaSpanRewrite(child, root, conversion, slot, reference, !base)
     }
+    return rewritten
 }
 
 // `*expression`: the address of what the expression denotes. On a counted reference it is
