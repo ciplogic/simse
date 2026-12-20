@@ -1715,7 +1715,8 @@ time, two small probes (`build/probe13/h3`, `h4`: a pointer, a value and a refer
 **What it makes.** The tree's binding rewrites one thing, an element read whole in an
 expression (the seventeenth to nineteenth commits), and the rewrite keeps step with it
 (`ilSpanReadTaken`): a place, an argument's read and a write stay on the container, and a
-loop with no read to take binds nothing, its number spent as the tree's is. One read the
+loop with no read to take binds nothing, its number spent as the tree's is (not spent
+since the twenty-fifth commit, this file's last section). One read the
 form keeps that the tree does not: a read whose value feeds an element write of its own
 root. A compound assignment's old value has that shape on the form, and so has
 `c[i] = c[i] * 2`, which the tree reads as a target on one side and an expression on the
@@ -2069,3 +2070,59 @@ corpus is 218 cases, 53 with an emission golden. Verified: `bun tools/stress.js`
 **218/218** with the emission goldens, **218/218** with `--for-walk --verify-il`; the
 self-compile under the verifier, the walk off and on, no finding; the bootstrap fixed point
 holds.
+## A loop that takes nothing is not bound (2026-12-20)
+
+**Status: a decided root of which the loop holds no read the rewrite takes binds nothing,
+and the trace says `nothing taken`; a number is spent only on a binding that takes a read.**
+The tree's habit, kept to the twenty-fourth commit so that the two traces could be compared,
+went with it: there is nothing left to compare.
+
+**What was wrong.** The classifier weighs a root and the proof accepts it; the rewrite then
+takes the loop's reads of it - an element read whole in an expression, an element's address
+(`ilSpanReadTaken`). A root may be accepted of which the loop holds no such read: every read
+of it in the loop is an argument a call takes by value, an element write, or a value that
+feeds one - the three the rewrite keeps on the container. For such a root the pass made
+nothing (`ilSpanApply` skips a binding with no reads) but spent a number and traced
+`bound _sm_span<n>`: on the compiler's own sources at the twenty-fourth commit the trace
+answered `bound` 299 times and 165 of the numbers reached the emission - 134 said bound
+where nothing was bound, nine of every twenty.
+
+**The rule.** In `ilSpanHoistBody` the reads a decided root takes are found first; a root
+with a read taken is numbered, traced `bound`, and its reads marked; a root with none is
+traced `<root> -> <conversion> nothing taken`, numbered not at all, and appended to the
+bindings with no reads, as before. The fallback answers the same: its bare conversion is
+traced where there is a read to put it before, `nothing taken` where there is none (17 of
+the compiler's own had none). The reading before a task's class is written marks and traces
+as the body pass does, and spends no number, as before. The classifier is not touched: the
+proof says whether a span *could* be bound, and what the loop leaves to take is the
+rewrite's to count. `ai/building.md` names the trace's fourth shape.
+
+**Read.** The compiler at `9fe250a` against this one on every corpus case with its own
+arguments, the slots' numbers set aside (`_sm_span<n>` to `_sm_span`): the 145 that emit are
+byte-identical; with the numbers, 15 are renumbered and the rest the same. The trace on the
+compiler's own sources: bound 167, `nothing taken` 151, refused 434, the fallback 47 (64
+before: 17 of them with nothing to take). Of the numbers bound, one names a slot the
+emission does not make under that name - `ilSpanSourceName`'s, which the emitter's later
+passes rename to a temporary (`_sm_expr1`), read by the operator's call.
+
+**The goldens.** Five of the 53 change, 152 lines, each in a `_sm_span`'s number and nothing
+else: `span-shapes` (101 lines), `span-place` (31), `minui-layout` (13), `strings` (4),
+`objects` (3). Each was rewritten from the harness's output after the corpus passed with the
+goldens off, and read by that rule: with the numbers set aside, the golden and the emission
+are the same text. The other three that hold a `_sm_span` are untouched: no loop that takes
+nothing stands before a bound one in them.
+
+**Measured.** The compiler's own C++ is 128,660 lines and 4.38 MB (4,384,305 bytes, 147
+fewer than the compiler before's emission of these sources, the numbers being the shorter).
+In its own emission, every module a root: 166 conversions into a slot, 210 reads and places
+through a slot's pointer, 81 places through the span, no field of a state. Over the corpus's
+145 cases that emit the trace answers bound 120 times and nothing taken 147, refused 376,
+the fallback 15: 111 conversions into a slot in their emission, 240,635 lines. The walk
+moves the compiler's own emission from 136,987 to 137,679 lines, every module a root, and
+from 128,660 to 129,379 by its own roots; the fixed point holds both ways. The
+self-transpile is at parity (11,541 ms at best and 11,564 at median against the published
+compiler's 11,520 and 11,747, three runs each), the machine at its slow speed for this run:
+the same reading was 4,282 against 4,378 the commit before. The corpus is 218 cases, 53 with
+an emission golden. Verified: `bun tools/stress.js` - **218/218** with the emission goldens,
+**218/218** with `--for-walk --verify-il`; the self-compile under the verifier, the walk off
+and on, no finding; the bootstrap fixed point holds, the walk off and on.

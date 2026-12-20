@@ -8223,3 +8223,12 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   in content, each rewritten and read. Verified: `bun tools/stress.js` - **218/218** with
   the emission goldens, **218/218** with `--for-walk --verify-il`; the self-compile under
   the verifier, the walk off and on, no finding; the bootstrap fixed point holds.
+- **A loop that takes nothing is not bound** (2026-12-20; the linear-form plan's step 9,
+  its twenty-fifth commit; `impl_specs/for-walk.md`, of that name). A root the proof accepts
+  of which the loop holds no read the rewrite takes was traced `bound` and numbered, and its
+  emission made nothing - nine of every twenty `bound` lines on the compiler's own sources.
+  It is traced `nothing taken` now and spends no number; the emission is the same with the
+  slots' numbers set aside. Five goldens are renumbered and read. Verified:
+  `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
+  `--for-walk --verify-il`; the self-compile under the verifier, the walk off and on, no
+  finding; the bootstrap fixed point holds, the walk off and on.

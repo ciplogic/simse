@@ -125,11 +125,14 @@ walk's decision read off the IL's ops - walked, another machine, or refused and 
 op (`impl_specs/for-walk.md`, "The walk on the form"); under `--for-walk` each walked
 loop is then rewritten, and one the rewrite keeps says why (`forWalk kept ...`);
 `spanhoist` prints the span binding's decision for each loop of a body - the binding is
-made on the form, read off the ops - and `spandump` each unit as the pass reads it,
-before the fusion, the promotion and the reuse, and again as it leaves the pass where it
-changed; a task's body is read once more, before its class is written, for a span its
-state keeps across a suspension, and that reading dumps nothing
-(`impl_specs/for-walk.md`, "The span binding on the form"). `codegen`
+made on the form, read off the ops - in four shapes: `refuse <root>: <reason>`, `<root> ->
+<conversion> bound <slot>`, the fallback's `<root> -> <conversion>` (a conversion before
+each read), and `<root> -> <conversion> nothing taken` (the proof accepts the root and
+every read of it in the loop stays on the container: nothing is bound, no slot numbered);
+`spandump` each unit as the pass reads it, before the fusion, the promotion and the reuse,
+and again as it leaves the pass where it changed; a task's body is read once more, before
+its class is written, for a span its state keeps across a suspension, and that reading
+dumps nothing (`impl_specs/for-walk.md`, "The span binding on the form"). `codegen`
 follows the emitter's sections. `--showBorrow`/`--showEscape` stay the standalone
 per-decision views.
 Trace text is built only when the topic is on (`diagOn` guards) - the flag-off path pays

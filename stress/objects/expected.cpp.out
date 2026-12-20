@@ -2275,11 +2275,11 @@ void ns1_parcel(Str* _sm_out, Str* after, List<Str>* items) {
     Char* __sm_catP;
     Str out, _sm_expr3, _sm_expr4;
     Int i, _sm_expr1;
-    Span<Str> _sm_span4;
+    Span<Str> _sm_span3;
     Bool _sm_expr2;
     out = *(after);
     i = 0;
-    _sm_span4 = simse_spanOf(items);
+    _sm_span3 = simse_spanOf(items);
     L1:;
     _sm_expr1 = simse_lenOf((*items));
     _sm_expr2 = i < _sm_expr1;
@@ -2289,7 +2289,7 @@ void ns1_parcel(Str* _sm_out, Str* after, List<Str>* items) {
     std::memcpy(__sm_catP, out.data(), out.size());
     __sm_catP = __sm_catP + out.size();
     *__sm_catP = (char) ('+');
-    _sm_expr4 = (_sm_span4.ptr[i]);
+    _sm_expr4 = (_sm_span3.ptr[i]);
     out.resize(_sm_expr3.size() + _sm_expr4.size());
     __sm_catP = simse_str_data(&out);
     std::memcpy(__sm_catP, _sm_expr3.data(), _sm_expr3.size());

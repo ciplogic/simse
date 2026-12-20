@@ -707,8 +707,20 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   Verified: `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
   `--for-walk --verify-il`; the self-compile under the verifier, the walk off and on, no
   finding; the bootstrap fixed point holds.
-- The single amalgamated translation unit is 4.38 MB of C++ (128,621 lines, measured
-  December 2026 after the tree's pass is deleted;
+- A loop that takes nothing is not bound (step 9's twenty-fifth commit;
+  `impl_specs/for-walk.md`, of that name). A root the proof accepts of which the loop holds
+  no read the rewrite takes - every read an argument a call takes by value, an element
+  write, or a value that feeds one - was traced `bound` and numbered, and nothing was made
+  for it; it is traced `nothing taken` now and spends no number. The corpus's emission is
+  byte-identical with the slots' numbers set aside; five goldens are renumbered, each read.
+  The self-transpile is at parity (11,541 ms at best and 11,564 at median against the
+  published compiler's 11,520 and 11,747, three runs each, the machine at its slow speed).
+  Verified: `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
+  `--for-walk --verify-il`; the self-compile under the verifier, the walk off and on, no
+  finding; the bootstrap fixed point holds, the walk off and on.
+- The single amalgamated translation unit is 4.38 MB of C++ (128,660 lines, measured
+  December 2026 after a loop that takes nothing is not bound;
+  4.38 MB, 128,621 lines after the tree's pass is deleted;
   4.42 MB, 129,784 lines after a place goes through the span;
   4.42 MB, 129,776 lines after a task's span across a suspension is a field of its state;
   4.40 MB, 129,119 lines after the span binding is made on the form; 4.35 MB, 127,632 lines

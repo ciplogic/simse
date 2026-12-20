@@ -1396,10 +1396,13 @@ fun ilSpanSlotText(bound: Int): Str {
     return "_sm_span" + bound.toString()
 }
 
-// One decision, traced (`--diagnostics spanhoist`) in the tree's three shapes, with the
-// line: `hoistSpan refuse <root>: <reason> file=<f> line=<n>`,
-// `hoistSpan <root> -> <conversion> bound <slot> file=<f> line=<n>`, and
-// `hoistSpan <root> -> <conversion> file=<f> line=<n>`.
+// One decision, traced (`--diagnostics spanhoist`) with the line, in four shapes:
+// `hoistSpan refuse <root>: <reason> file=<f> line=<n>`;
+// `hoistSpan <root> -> <conversion> bound <slot> file=<f> line=<n>`, a span bound once before
+// the loop; `hoistSpan <root> -> <conversion> file=<f> line=<n>`, the fallback's, a
+// conversion before each read; and `hoistSpan <root> -> <conversion> nothing taken
+// file=<f> line=<n>`, a root the proof accepts of which the loop holds no read the rewrite
+// takes - nothing is made for it. The first three were the tree's shapes.
 fun ilSpanTrace(il: *IlBody, line: Int, text: Str): Unit {
     // The reading before the class is written leaves the trace to the body pass.
     if (ilSpanReading) {
@@ -1413,10 +1416,11 @@ fun ilSpanTrace(il: *IlBody, line: Int, text: Str): Unit {
 
 // ---- the rewrite -----------------------------------------------------------------
 
-// The binding's number: one counter for the whole compilation, and every decided binding
-// spends one - a loop that binds nothing included, as the tree's `semaSpanHoistId` does. It
-// counts the bodies as they are emitted; the tree's counted in its own walk's order, over
-// prelude bodies too that no emission reaches, so the numbers are not the tree's.
+// The binding's number: one counter for the whole compilation, and a decided binding that
+// takes a read spends one. One that takes none binds nothing and spends none - the tree's
+// `semaSpanHoistId` numbered and traced those too, `bound`, and its emission made nothing
+// for them. It counts the bodies as they are emitted; the tree's counted in its own walk's
+// order, over prelude bodies too that no emission reaches, so the numbers are not the tree's.
 var ilSpanBoundId: Int = 0
 
 // What the pass makes of one decided root: the loop, the ops whose base becomes a span, the
@@ -2251,30 +2255,45 @@ fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
                     ilSpanTrace(il, line, "refuse " + root.name + ": " + decision.refuse)
                 }
                 if (decision.refuse == "" || decision.fallback) {
-                    var taken: Int = -1
-                    // The reading (`ilSpanReadBody`) leaves no trace and spends no number: the
-                    // body pass, over the same ops, does both.
-                    if (!ilSpanReading) {
-                        if (decision.fallback) {
-                            ilSpanTrace(il, line, root.name + " -> " + decision.conversion)
-                        } else {
-                            ilSpanBoundId++
-                            taken = ilSpanBoundId
-                            ilSpanTrace(
-                                il, line, root.name + " -> " + decision.conversion + " bound " + ilSpanSlotText(taken)
-                            )
-                        }
-                    }
+                    // The reads the binding takes are found first. A decided root may have
+                    // none to take: every read of it in the loop an argument a call takes by
+                    // value, an element write, or a value that feeds one - which the rewrite
+                    // keeps on the container (`ilSpanReadTaken`). That root binds nothing, and
+                    // spends no number: its slot is never made. The tree traced such a root
+                    // `bound` and numbered it, and its emission made nothing there either.
                     var reads: List<Int> = List<Int>()
                     var at: Int = loop.headAt
                     while (at < il.ops.size() && at < rewritten.size()) {
                         if (loop.inside[at] && rewritten[at] == 0 && ilSpanOpReadsRoot(*body, at, root)) {
                             if (ilSpanReadTaken(*body, at, root)) {
-                                rewritten[at] = taken
                                 reads.append(at)
                             }
                         }
                         at++
+                    }
+                    var taken: Int = -1
+                    if (reads.size() > 0) {
+                        // The reading (`ilSpanReadBody`) leaves no trace and spends no number:
+                        // the body pass, over the same ops, does both.
+                        if (!ilSpanReading) {
+                            if (decision.fallback) {
+                                ilSpanTrace(il, line, root.name + " -> " + decision.conversion)
+                            } else {
+                                ilSpanBoundId++
+                                taken = ilSpanBoundId
+                                ilSpanTrace(
+                                    il, line,
+                                    root.name + " -> " + decision.conversion + " bound " + ilSpanSlotText(taken)
+                                )
+                            }
+                        }
+                        var r: Int = 0
+                        while (r < reads.size()) {
+                            rewritten[reads[r]] = taken
+                            r++
+                        }
+                    } else if (!ilSpanReading) {
+                        ilSpanTrace(il, line, root.name + " -> " + decision.conversion + " nothing taken")
                     }
                     // A loop of a state the emitter gives a class to, suspending inside: the span
                     // in a field of it where there is one to keep it in (`ilSpanStateField`).

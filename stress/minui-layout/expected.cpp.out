@@ -1970,7 +1970,7 @@ void set(Str* self, Int index, Char value) {
 Bool startsWith(Str* self, Str* prefix) {
     Int count, _sm_expr1, i;
     Bool _sm_expr2;
-    Span<Char> _sm_span2;
+    Span<Char> _sm_span1;
     Char _sm_expr4, _sm_expr5;
     count = simse_lenOf((*prefix));
     _sm_expr1 = simse_lenOf((*self));
@@ -1981,12 +1981,12 @@ Bool startsWith(Str* self, Str* prefix) {
     return false;
     L2:;
     i = 0;
-    _sm_span2 = simse_spanOfStr(prefix);
+    _sm_span1 = simse_spanOfStr(prefix);
     L3:;
     _sm_expr2 = i < count;
     if (!(_sm_expr2)) goto L4;
     _sm_expr4 = (*self)[i];
-    _sm_expr5 = (_sm_span2.ptr[i]);
+    _sm_expr5 = (_sm_span1.ptr[i]);
     _sm_expr2 = _sm_expr4 != _sm_expr5;
     if (_sm_expr2) goto L5;
     goto L6;
@@ -3254,7 +3254,7 @@ void ns2_layoutChildren(ns2_Frame* f, Int box, Int layout) {
         width, height, dx, dy;
     Bool _sm_expr1, column;
     ns2_Rect rect, old;
-    Span<Int> _sm_span4;
+    Span<Int> _sm_span2;
     _sm_base1 = simse_addressOf((*(simse_addressOf(f->nodes)))[box]);
     kids = _sm_base1->children;
     count = simse_lenOf(kids);
@@ -3281,11 +3281,11 @@ void ns2_layoutChildren(ns2_Frame* f, Int box, Int layout) {
     fixed = 0;
     fills = 0;
     i = 0;
-    _sm_span4 = simse_spanOf(&kids);
+    _sm_span2 = simse_spanOf(&kids);
     L3:;
     _sm_expr1 = i < count;
     if (!(_sm_expr1)) goto L4;
-    child = (_sm_span4.ptr[i]);
+    child = (_sm_span2.ptr[i]);
     if (column) goto L5;
     goto L6;
     L5:;
@@ -5093,7 +5093,7 @@ void ns2_xmlRectAttr(Res<ns2_Rect>* _sm_out, ns3_XmlNode* node) {
     List<Str> parts;
     List<Int> numbers;
     Opt<Int> parsed;
-    Span<Str> _sm_span5;
+    Span<Str> _sm_span3;
     ns2_Rect _sm_expr29;
     name = __sm_stringTable[196];
     line = ns2_xmlLine(node);
@@ -5156,11 +5156,11 @@ void ns2_xmlRectAttr(Res<ns2_Rect>* _sm_out, ns3_XmlNode* node) {
     L4:;
     numbers = List<Int>(0);
     i = 0;
-    _sm_span5 = simse_spanOf(&parts);
+    _sm_span3 = simse_spanOf(&parts);
     L5:;
     _sm_expr2 = i < 4;
     if (!(_sm_expr2)) goto L6;
-    parsed = toInt((simse_addressOf((_sm_span5.ptr[i]))));
+    parsed = toInt((simse_addressOf((_sm_span3.ptr[i]))));
     _sm_expr2 = simse_optHasValue(simse_addressOf(parsed));
     _sm_expr16 = !_sm_expr2;
     if (_sm_expr16) goto L7;
@@ -5171,7 +5171,7 @@ void ns2_xmlRectAttr(Res<ns2_Rect>* _sm_out, ns3_XmlNode* node) {
     std::memcpy(__sm_catP, name.data(), name.size());
     __sm_catP = __sm_catP + name.size();
     std::memcpy(__sm_catP, " wants a number, got \"", 22);
-    _sm_expr4 = trim((simse_addressOf((_sm_span5.ptr[i]))));
+    _sm_expr4 = trim((simse_addressOf((_sm_span3.ptr[i]))));
     _sm_expr5.resize(_sm_expr3.size() + _sm_expr4.size());
     __sm_catP = simse_str_data(&_sm_expr5);
     std::memcpy(__sm_catP, _sm_expr3.data(), _sm_expr3.size());
@@ -8845,7 +8845,7 @@ void ns3_xmlWriteLevel(Str* _sm_out, ns3_XmlNode node, Str indent, Int depth) {
     List<Str> texts;
     ns3_XmlNode* child;
     Span<Char> _sm_expr7;
-    Span<Str> _sm_span6;
+    Span<Str> _sm_span4;
     ns3_XmlNode _sm_child_2;
     pad = Str();
     i = 0;
@@ -8916,12 +8916,12 @@ void ns3_xmlWriteLevel(Str* _sm_out, ns3_XmlNode node, Str indent, Int depth) {
     L13:;
     simse_str_append(out, '>');
     t = 0;
-    _sm_span6 = simse_spanOf(&texts);
+    _sm_span4 = simse_spanOf(&texts);
     L14:;
     _sm_expr2 = simse_lenOf(texts);
     _sm_expr1 = t < _sm_expr2;
     if (!(_sm_expr1)) goto L15;
-    ns3_xmlEscape(&_sm_expr15, simse_addressOf((_sm_span6.ptr[t])));
+    ns3_xmlEscape(&_sm_expr15, simse_addressOf((_sm_span4.ptr[t])));
     simse_str_appendStr(out, _sm_expr15);
     t = t + 1;
     goto L14;
