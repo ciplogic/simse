@@ -387,6 +387,11 @@ What this tree adds to it:
   lines at the twenty-fourth commit. An hour went at that commit to a size that did not add
   up - `simse_out.cpp` at 128,621 lines and the self-compile at 136,948 - before the
   difference was found to be the roots, not the compiler.
+- **A failed loop is read before it is run again.** On a commit that changes no source the
+  corpus failed once in the twin (`objects`, the twelfth item below). The twin's artifacts
+  stay in `stress/.work/<case>/` until its next run - `out.cpp` to `cmp` with the golden,
+  `prog.exe` to run directly, a few dozen times - and said in a minute that the compiler
+  was not in it.
 - **A failed assertion stops its script, not the shell lines after it.** `docs32.py` was
   applied to the tree with a sentence still to fix, because the command on the next line
   ran on. The four records had no other change there, so restoring them from the commit was
@@ -523,7 +528,8 @@ What this tree adds to it:
 
 The first three reproduce on `3031bec` with the walk off and the third under `--for-walk`,
 each from the program given; the fourth and the fifth on `499d544`, the sixth to the ninth on
-`4c8c5b9`, the tree's default path; the tenth on `1460a4a`; the eleventh on `9fe250a`.
+`4c8c5b9`, the tree's default path; the tenth on `1460a4a`; the eleventh on `9fe250a`;
+the twelfth in the twin, on `12d8adf`'s tree.
 
 1. *A `val` nothing reads, initialised with `listOf`.* The transpile fails with `internal: the
    body of 'ns1_main_task::run' is not expressible in the IL (... unsupported type 'T')` -
@@ -680,6 +686,20 @@ each from the program given; the fourth and the fifth on `499d544`, the sixth to
     declaration`. Found when the deleted flag was tried once more, on `9fe250a`, with
     `./simse.exe --root stress/span-shapes/src -o a.cpp --span-hoist`. The driver should
     refuse the option by name.
+
+12. *The twin's run of a case once lost its program's output.* `bun tools/iterate.js --full`
+    on `12d8adf`'s tree - the compiler of `36b60ca`, which had passed the corpus four times
+    that evening - stopped at `FAIL objects (stdout differs; line 1 expected "10", actual
+    "")`: the exit code was right and the stdout empty. The twin's own `out.cpp` equalled
+    the golden, and its own `prog.exe`, run directly, printed the expected 458 bytes 30
+    times of 30; the program has no thread, clock, file or input in it, and its emitted
+    `main` cannot swallow a fault (a crash would be a nonzero exit). The machine was at its
+    slow speed then (a self-transpile of 14.8 s), with 16 cases at a time. The next loop was
+    green, in both of its corpus runs; the cause was not found. The output was lost between
+    the program and the twin's capture (`RunProcess`: a redirected pipe read to its end),
+    not made wrong. Once in the nine corpus runs of the twin from the twenty-fourth commit's
+    landing on, and not since. Not fixed: a retry in the twin would hide a program that is
+    wrong once in a while.
 
 Earlier found items, unchanged: `List.getPtr` transpiles though C++ has no such member;
 the compiler's time is square in a body's nesting depth; a name that resolves to nothing is
