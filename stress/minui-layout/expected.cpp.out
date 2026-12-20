@@ -1730,11 +1730,10 @@ Array<T> arrayEmpty() {
 }
 template <class T>
 Array<T> toArray(List<T>* self) {
-    T _sm_base2;
+    T _sm_base1;
     Int count, i;
     Bool _sm_expr1;
     Array<T> _sm_expr2, out;
-    Span<T> _sm_span1;
     count = simse_lenOf((*self));
     _sm_expr1 = count == 0;
     if (_sm_expr1) goto L1;
@@ -1745,12 +1744,11 @@ Array<T> toArray(List<T>* self) {
     L2:;
     out = Array<T>(count);
     i = 0;
-    _sm_span1 = simse_spanOf(&out);
     L3:;
     _sm_expr1 = i < count;
     if (!(_sm_expr1)) goto L4;
-    _sm_base2 = (*self)[i];
-    _sm_span1.ptr[i] = _sm_base2;
+    _sm_base1 = (*self)[i];
+    out[i] = _sm_base1;
     i = i + 1;
     goto L3;
     L4:;

@@ -3,10 +3,10 @@ package spanplace
 // A loop whose span the tree binds used to lose every store made *through* an element.
 // `c[i].value = v` was rewritten to `span[i].value = v`, and an index read on a span is the
 // getter's value (specs/functions.md): the store reached a copy of the element. An index
-// that is a base - a member's or an index's receiver, the operand of a `*`, a call's
-// argument - stays on the container now, and a loop whose every read is one binds nothing.
-// Each function below is one shape of that store on a root a span can be taken of; the
-// expectations are by hand.
+// that is a base or is written - a member's or an index's receiver, the operand of a `*`, a
+// call's argument, an assignment's target - stays on the container now, and a loop whose
+// every read is one binds nothing. Each function below is one shape of that store on a root
+// a span can be taken of; the expectations are by hand.
 
 data class Cell(var value: Int, var notes: List<Int>)
 
@@ -145,6 +145,31 @@ fun argumentAddress(c: List<Cell>): Int {
     return total
 }
 
+// 12: an element written whole, a character literal: the write's target is the container's
+// - on the span it was `set(&span, i, '-')`, which C++ could not resolve.
+fun elementWrite(text: Str): Str {
+    var i: Int = 0
+    var marks: Int = 0
+    while (i < text.size()) {
+        if (text[i] == 'a') {
+            marks++
+        }
+        text[i] = '-'
+        i++
+    }
+    return text + marks.toString()
+}
+
+// 13: an element of a list written whole through a read of itself.
+fun elementDouble(scores: List<Int>): Int {
+    var i: Int = 0
+    while (i < scores.size()) {
+        scores[i] = scores[i] * 2
+        i++
+    }
+    return scores[0] + scores[1] + scores[2]
+}
+
 fun main(): Int {
     println("1 " + fieldStore(cells()).toString())
     val values: List<Int> = listOf(3, 4)
@@ -164,5 +189,7 @@ fun main(): Int {
     println("9 " + seen)
     println("10 " + taskStore(cells()).toString())
     println("11 " + argumentAddress(cells()).toString())
+    println("12 " + elementWrite("banana"))
+    println("13 " + elementDouble(listOf(1, 2, 3)).toString())
     return 0
 }

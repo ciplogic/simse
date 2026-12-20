@@ -1558,19 +1558,22 @@ fun semaSpanCollectIndexRoots(node: AstXmlNode, roots: *List<Str>): Unit {
 
 
 
-// One container accesses rewritten in place: every c[i] under `node` that is *read* keeps
-// its own index and only the receiver becomes the span name; the receiver of a `set` call
-// follows too (c[i] = v on a Str is c.set(i, v), the parser operator rewrite).
+// One container access rewritten in place: every c[i] under `node` that is *read* keeps its
+// own index and only the receiver becomes the span name.
 //
-// An index that is a *base* - the receiver of a member or of an index, the operand of a
-// deref (the author's `*`, the place promotion's), a call's argument - stays on the
-// container. On the span it would be `span[i]`, which the language defines as the getter's
-// value (specs/functions.md), so the store through the element (`c[i].tag = v`) reached a
-// copy of it and was lost, and a field reached through it was a copy's; and an argument a
-// `*T` parameter takes the address of (`convertArgument`) was the copy's address, handed to
-// a callee that may keep it. An argument read whole is a copy from the container as from
-// the span, so nothing is lost by leaving it. Answers how many receivers were replaced:
-// zero when every read is a base, and then the binding would be a dead one.
+// An index that is a *base* or is written - the receiver of a member or of an index, an
+// assignment's target, the operand of a deref (the author's `*`, the place promotion's), a
+// call's argument - stays on the container. On the span it would be `span[i]`, which the
+// language defines as the getter's value (specs/functions.md), so the store through the
+// element (`c[i].tag = v`) reached a copy of it and was lost, and a field reached through
+// it was a copy's; and an argument a `*T` parameter takes the address of
+// (`convertArgument`) was the copy's address, handed to a callee that may keep it. An
+// argument read whole is a copy from the container as from the span, so nothing is lost by
+// leaving it. An element written whole (`c[i] = v`) is in place on the container; on the
+// span it was `SetIndex span, i, v`, spelled `set(&span, i, v)` - a template whose `T` the
+// receiver and a literal value did not agree on, so a `Str` element assigned a character
+// literal did not compile. Answers how many receivers were replaced: zero when every read
+// is a base, and then the binding would be a dead one.
 fun Analyzer.semaSpanRewrite(
     node: *AstXmlNode, root: Str, conversion: Str, slot: Str, reference: Bool, asRead: Bool
 ): Int {
@@ -1595,38 +1598,9 @@ fun Analyzer.semaSpanRewrite(
             at++
         }
     }
-    if (xmlKind(node) == AstNodeCategory.ExprCall) {
-        val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
-        if (xmlKind(callee) == AstNodeCategory.ExprMember
-            && xmlAttr(callee, AstNodeAttributeKind.Name) == "set"
-        ) {
-            val receiver: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
-            if (xmlKind(receiver) == AstNodeCategory.ExprName
-                && xmlAttr(receiver, AstNodeAttributeKind.Name) == root
-            ) {
-                var second: AstXmlNode = semaSpanBuffer(
-                    root, conversion, xmlLine(node), xmlColumn(node), slot, reference
-                )
-                second.name = AstNodeKind.Receiver
-                var swapped: Bool = false
-                var atC: Int = 0
-                while (atC < callee.Children.count()) {
-                    if (callee.Children[atC].name == AstNodeKind.Receiver) {
-                        callee.Children[atC] = second
-                        swapped = true
-                        break
-                    }
-                    atC++
-                }
-                if (!swapped) {
-                    xmlAddChild(callee, second)
-                }
-                rewritten++
-            }
-        }
-    }
     for (*child in node.Children) {
         val base: Bool = child.name == AstNodeKind.Receiver
+            || child.name == AstNodeKind.Target
             || (child.name == AstNodeKind.Arg && xmlKind(node) == AstNodeCategory.ExprCall)
             || (child.name == AstNodeKind.Operand && xmlKind(node) == AstNodeCategory.ExprDeref)
         rewritten += this.semaSpanRewrite(child, root, conversion, slot, reference, !base)

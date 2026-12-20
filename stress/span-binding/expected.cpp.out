@@ -321,9 +321,6 @@ static struct __SmStringTableInitType {
     }
 } __sm_stringTableInit;
 
-Span<Char> simse_spanOfStr(Str* text);
-Span<Char> simse_spanOfStr(Span<Char> view);
-
 #include <cstdint>
 #include <type_traits>
 
@@ -476,15 +473,6 @@ inline void simse_println(const T& value, FILE* out) {
 template <class T>
 Int size(Span<T>* self);
 template <class T>
-T at(Span<T>* self, Int index);
-template <class T>
-T get(Span<T>* self, Int index);
-template <class T>
-void set(Span<T>* self, Int index, T value);
-Int compareTo(Span<Char>* self, Span<Char> other);
-Bool equals(Span<Char>* self, Span<Char> other);
-Str plus(Span<Char>* self, Span<Char> other);
-template <class T>
 Bool simse_optHasValue(Opt<T>* self);
 template <class T>
 T simse_optValue(Opt<T>* self);
@@ -517,93 +505,6 @@ Int size(Span<T>* self) {
     Int _sm_expr1;
     _sm_expr1 = self->len;
     return _sm_expr1;
-}
-template <class T>
-T at(Span<T>* self, Int index) {
-    T _sm_expr1;
-    _sm_expr1 = self->ptr[index];
-    return _sm_expr1;
-}
-template <class T>
-T get(Span<T>* self, Int index) {
-    T _sm_expr1;
-    _sm_expr1 = self->ptr[index];
-    return _sm_expr1;
-}
-template <class T>
-void set(Span<T>* self, Int index, T value) {
-    self->ptr[index] = value;
-}
-Int compareTo(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2, _sm_diff_2, diff;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 <= _sm_expr2;
-    if (_sm_expr3) goto L1;
-    goto L2;
-    L1:;
-    _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_diff_2 != 0;
-    if (_sm_expr3) goto L3;
-    goto L4;
-    L3:;
-    return _sm_diff_2;
-    L4:;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr3) goto L5;
-    goto L6;
-    L5:;
-    return 0;
-    L6:;
-    _sm_expr1 = -1;
-    return _sm_expr1;
-    L2:;
-    diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
-    _sm_expr3 = diff != 0;
-    if (_sm_expr3) goto L7;
-    goto L8;
-    L7:;
-    return diff;
-    L8:;
-    return 1;
-}
-Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 != _sm_expr2;
-    if (_sm_expr3) goto L1;
-    goto L2;
-    L1:;
-    return false;
-    L2:;
-    _sm_expr1 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_expr1 == 0;
-    return _sm_expr3;
-}
-Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at, _sm_expr4;
-    Bool _sm_expr2;
-    Char* _sm_expr5;
-    Str result;
-    simse_str_setBytes(result, self->ptr, 0, self->len);
-    _sm_expr1 = other.len;
-    _sm_expr2 = _sm_expr1 > 0;
-    if (_sm_expr2) goto L1;
-    goto L2;
-    L1:;
-    at = simse_lenOf(result);
-    _sm_expr1 = other.len;
-    _sm_expr4 = at + _sm_expr1;
-    simse_str_resize(result, _sm_expr4);
-    _sm_expr5 = simse_str_data(&result);
-    simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
-    L2:;
-    return result;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
@@ -778,18 +679,16 @@ void set(Str* self, Int index, Char value) {
 void ns1_fill(Str* dst) {
     Char _sm_base1;
     Int w, x, _sm_expr1, _sm_expr3;
-    Span<Char> _sm_span5;
     Bool _sm_expr2;
     w = 64;
     x = 1;
-    _sm_span5 = simse_spanOfStr(dst);
     L1:;
     _sm_expr1 = w - 1;
     _sm_expr2 = x < _sm_expr1;
     if (!(_sm_expr2)) goto L2;
     _sm_expr3 = x & 127;
     _sm_base1 = Char(_sm_expr3);
-    set(simse_addressOf(_sm_span5), x, _sm_base1);
+    set(dst, x, _sm_base1);
     x = x + 1;
     goto L1;
     L2:;
@@ -814,25 +713,23 @@ Int ns1_drain(Str* src) {
 // stress/span-binding/src/main.kt
 Int ns1_growy(Str* dst) {
     Char _sm_base1;
-    Int w, x, _sm_expr3;
+    Int w, x, _sm_expr2;
     List<Int> junk;
     Bool _sm_expr1;
-    Span<Char> _sm_expr2;
     w = 3;
     junk = List<Int>();
     x = 0;
     L1:;
     _sm_expr1 = x < w;
     if (!(_sm_expr1)) goto L2;
-    _sm_expr2 = simse_spanOfStr(dst);
     _sm_base1 = Char(1);
-    set(simse_addressOf(_sm_expr2), x, _sm_base1);
+    set(dst, x, _sm_base1);
     simse_list_append(junk, x);
     x = x + 1;
     goto L1;
     L2:;
-    _sm_expr3 = simse_lenOf(junk);
-    return _sm_expr3;
+    _sm_expr2 = simse_lenOf(junk);
+    return _sm_expr2;
 }
 // stress/span-binding/src/main.kt
 void ns1_rebindy(ns1_Cell* box) {
@@ -882,14 +779,6 @@ int main() {
     _sm_base5 = cell.text;
     simse_println((_sm_base5), stdout);
     return 0;
-}
-
-inline Span<Char> simse_spanOfStr(Str* text) {
-    return Span<Char>{reinterpret_cast<Char*>(text->data()), text->size()};
-}
-
-inline Span<Char> simse_spanOfStr(Span<Char> view) {
-    return view;
 }
 
 template <class T>

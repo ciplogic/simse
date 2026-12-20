@@ -8152,3 +8152,13 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   against 3,875 and 3,894, three runs each). Verified: `bun tools/stress.js` - **215/215**
   with the emission goldens, **215/215** with `--for-walk --verify-il`, **215/215** under
   `--span-hoist`, its emission goldens off; the bootstrap 127,748 lines.
+- **An assignment's target stays on the container under the span binding** (2026-12-20;
+  the linear-form plan's step 9, its nineteenth commit; `impl_specs/for-walk.md`, of that
+  name). An element written whole was still rewritten to the span's, and a `Str` element
+  assigned a character literal did not compile - the emitter's span spelling reads a type
+  node, not through the `StrView` alias, and the operator call has a `T` the receiver and
+  the literal disagree on. The write is on the container now. Two goldens move, each read.
+  The self-transpile is at parity (3,935 ms at best and 3,964 at median against 4,000 and
+  4,074, three runs each). Verified: `bun tools/stress.js` - **215/215** with the emission
+  goldens, **215/215** with `--for-walk --verify-il`, **215/215** under `--span-hoist`, its
+  emission goldens off; the bootstrap 127,632 lines.

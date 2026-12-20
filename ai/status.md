@@ -631,8 +631,18 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   median against 3,875 and 3,894, three runs each). Verified: `bun tools/stress.js` -
   **215/215** with the emission goldens, **215/215** with `--for-walk --verify-il`,
   **215/215** under `--span-hoist`, its emission goldens off.
-- The single amalgamated translation unit is 4.36 MB of C++ (127,748 lines, measured
-  December 2026 after an index read that is a call's argument stays on the container too;
+- An assignment's target stays on the container under the span binding (step 9's
+  nineteenth commit; `impl_specs/for-walk.md`, of that name). An element written whole was
+  still rewritten to the span's, and a `Str` element assigned a character literal did not
+  compile; the write is on the container now. The tree's binding rewrites an element read in
+  an expression and nothing else. `stress/span-place` pins it; two goldens move. The
+  self-transpile is at parity (3,935 ms at best and 3,964 at median against 4,000 and 4,074,
+  three runs each). Verified: `bun tools/stress.js` - **215/215** with the emission goldens,
+  **215/215** with `--for-walk --verify-il`, **215/215** under `--span-hoist`, its emission
+  goldens off.
+- The single amalgamated translation unit is 4.35 MB of C++ (127,632 lines, measured
+  December 2026 after an assignment's target stays on the container too; 4.36 MB,
+  127,748 lines after an index read that is a call's argument stays on the container too;
   4.37 MB, 127,973 lines after an index that is a base stays on the container when a
   loop's span is bound; 4.37 MB, 127,960 lines after a counted reference to a container is read
   through; 4.36 MB, 127,906

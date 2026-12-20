@@ -1573,3 +1573,42 @@ sources: 3,714 ms at best and 3,753 at median against the published compiler's 3
 **Owed next:** the shape corpus as a stress case; the rewrite on the form, which reaches
 every index op through the span - an `IndexAddr` on a span base included - then the
 tree-level pass and what only it uses go.
+## An assignment's target stays on the container too (2026-12-20)
+
+**What was left.** Two commits kept an index that is a base, and one a call takes as an
+argument, on the container. An element *written whole* was still rewritten to the span's:
+`text[i] = 'y'` became `SetIndex _sm_span, i, 'y'`, which the emitter spells through the
+span's pointer only when the base's type node reads `Span<T>` - and a `Str`'s span is typed
+`StrView`, the alias (`src/rtl/StrView.kt`) - so it fell to the operator call
+`set(&span, i, 'y')`, a template whose `T` the receiver (`Char`, `std::int8_t`) and the
+literal (`char`) did not agree on. A `Str` element assigned a character literal in a `while`
+over the string did not compile: `error C2664: cannot convert argument 1 from 'T *' to
+'Str *'` - on main since the binding landed, whenever the loop was bound. A value of the
+element's own type (`Char(33)`, a `Char` name) compiled, which is what the corpus had.
+Found by the shape corpus as a stress case, shape 39.
+
+**The rule.** An assignment's `Target` child is a base role too: the write is in place on
+the container, and the span bought it nothing. The rewrite's `set` branch went with it - no
+parser-written `c.set(i, v)` reaches the rewrite. What the tree's binding rewrites is one
+thing: an element read in an expression.
+
+**The case.** `stress/span-place` takes a twelfth line and a thirteenth: a `Str` element
+assigned a character literal in a loop that also reads (so the loop is bound), and a list's
+element assigned through a read of itself. On the compiler before, the first does not
+compile.
+
+**What moved in the emission.** Two goldens, each read: `minui-layout`'s wrote through
+`_sm_span1.ptr[i]` and `span-binding`'s carried the Span operators its bound writes
+reached (91 lines); both write on the container now. With the walk off, main's compiler at
+`4371935` and this one differ in 16 of the 215 cases and agree in 199, the walk on under
+`--verify-il` the same; no case's output moves. In the compiler's own emission (main's
+sources, the two compilers) the element writes through a span's pointer are 65 → 0 and the
+bound spans 49 → 43. The tree's decisions over the corpus did not move.
+
+**Measured.** The self-transpile, three runs each in `tools/bootstrap.js` on the same
+sources: 3,935 ms at best and 3,964 at median against the published compiler's 4,000 and
+4,074. The compiler's own C++ is 127,632 lines, 4.35 MB.
+
+**Owed next:** the shape corpus as a stress case; the rewrite on the form, then the
+tree-level pass and what only it uses go. The emitter's span check reads the type node and
+not through an alias (`IlEmit.kt`, the `SetIndex` spelling): found, not fixed.
