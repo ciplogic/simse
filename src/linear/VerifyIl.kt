@@ -34,9 +34,12 @@
 // are left out - taken, they would say nothing was written - and each return hands its state
 // to the label of its own literal (`ilVerifyResumes`). The finding is the slots': a field
 // read where no write reaches it on every path, the form's own passed over and one a pass
-// added reported. It is what a loop variable's field is when a rewrite writes it after the
-// body's first read of it - on the resumption's path as on the first entry - and the slots'
-// finding cannot see that (impl_specs/for-walk.md, "The index nothing reads").
+// added reported - by the field and its line; and for a field the body never writes (a
+// task's parameter, which its factory fills) by the field alone, such a one being read
+// unwritten wherever it is read (`ilVerifyNeverWritten`). It is what a loop variable's field
+// is when a rewrite writes it after the body's first read of it - on the resumption's path as
+// on the first entry - and the slots' finding cannot see that (impl_specs/for-walk.md, "The
+// index nothing reads").
 
 package linear
 import compiler
@@ -845,6 +848,9 @@ fun ilVerifyBaseline(unit: *IlUnit): List<List<Str>> {
     var baseline: List<List<Str>> = List<List<Str>>()
     var found: List<Str> = List<Str>()
     ilVerifyFindings(*unit.body, *found)
+    for (star in ilVerifyNeverWritten(*unit.body, *found)) {
+        found.append(star)
+    }
     baseline.append(found)
     if (diagOn("il")) {
         ilVerifyTraceDispatch(*unit.body)
@@ -862,9 +868,76 @@ fun ilVerifyBaseline(unit: *IlUnit): List<List<Str>> {
     for (*lambda in unit.lambdas) {
         var lambdaFound: List<Str> = List<Str>()
         ilVerifyFindings(lambda, *lambdaFound)
+        for (star in ilVerifyNeverWritten(lambda, *lambdaFound)) {
+            lambdaFound.append(star)
+        }
         baseline.append(lambdaFound)
     }
     return baseline
+}
+
+// A finding's key with any line at all: `<name>:*`.
+fun ilVerifyAnyLine(key: Str): Str {
+    val colon: Int = key.indexOf(":")
+    if (colon < 0) {
+        return key
+    }
+    return key.substr(0, colon) + ":*"
+}
+
+// For each field of the state object the form reads unwritten and never writes - a task's
+// parameter, which its factory fills before the first entry - one more key of the baseline,
+// its line a star. Such a field is read unwritten wherever it is read, and the form reads it
+// so itself: a pass that reads it where the form did not (the span binding's conversion of
+// a second root, before the loop: `self.b` at the loop's line, where the form first read it
+// in the body) has made no unwritten read. A field the form writes somewhere keeps its
+// findings by line: there a line is a path, and a path can be new.
+fun ilVerifyNeverWritten(il: *IlBody, found: *List<Str>): List<Str> {
+    var out: List<Str> = List<Str>()
+    val slots: Int = il.vars.size()
+    if (slots == 0 || il.ops.size() == 0) {
+        return out
+    }
+    val dispatch: IlVerifyDispatch = ilVerifyDispatch(il)
+    val fields: IlVerifyFields = ilVerifyFieldsOf(il, *dispatch, slots)
+    val fieldCount: Int = fields.pool.size()
+    if (fieldCount == 0) {
+        return out
+    }
+    var written: List<Bool> = List<Bool>(fieldCount, false)
+    var i: Int = 0
+    while (i < il.ops.size()) {
+        var reads: List<Int> = List<Int>()
+        var defs: List<Int> = List<Int>()
+        ilVerifyFieldUses(il, *il.ops[i], *fields, *reads, *defs)
+        for (d in defs) {
+            if (d >= slots && d - slots < fieldCount) {
+                written[d - slots] = true
+            }
+        }
+        i++
+    }
+    for (key in found) {
+        val colon: Int = key.indexOf(":")
+        if (colon < 0) {
+            continue
+        }
+        val name: Str = key.substr(0, colon)
+        // A field's key is `<object>.<field>`; a slot's name has no dot.
+        val dot: Int = name.indexOf(".")
+        if (dot < 0) {
+            continue
+        }
+        val fieldText: Str = name.substr(dot + 1, name.size() - dot - 1)
+        var f: Int = 0
+        while (f < fieldCount) {
+            if (!written[f] && ilPoolText(il, fields.pool[f]) == fieldText) {
+                out.append(name + ":*")
+            }
+            f++
+        }
+    }
+    return out
 }
 
 fun ilStrListHas(list: *List<Str>, wanted: Str): Bool {
@@ -894,7 +967,9 @@ fun ilVerifyTraceDispatch(il: *IlBody): Unit {
 }
 
 // One body after one stage: its findings against the form's own. A finding the stage
-// added is the stage's, and is reported with the stage's name.
+// added is the stage's, and is reported with the stage's name. The form's own is the key as
+// it stands, or - for a field the body never writes - the key's name with any line
+// (`ilVerifyNeverWritten`).
 fun ilVerifyCompare(il: *IlBody, baseline: *List<Str>, stage: Str): Unit {
     val symbol: Str = il.symbol
     val structural: Str = ilVerifyStructure(il)
@@ -907,7 +982,8 @@ fun ilVerifyCompare(il: *IlBody, baseline: *List<Str>, stage: Str): Unit {
     var found: List<Str> = List<Str>()
     ilVerifyFindings(il, *found)
     for (key in found) {
-        if (!ilStrListHas(baseline, key) && ilVerifySeenFirst(`@symbol|@key`)) {
+        val known: Bool = ilStrListHas(baseline, key) || ilStrListHas(baseline, ilVerifyAnyLine(key))
+        if (!known && ilVerifySeenFirst(`@symbol|@key`)) {
             ilVerifyReports++
             if (ilVerifyReports <= 40) {
                 val colon: Int = key.indexOf(":")

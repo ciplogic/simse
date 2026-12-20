@@ -218,6 +218,17 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     if (this.failed) {
         return
     }
+    // The span binding on the form (`--span-hoist`, linear/SpanHoistIl.kt) keeps a span in a
+    // field of the state where the loop suspends inside. The class is the prototype pass's and
+    // its type is registered on the body pass, each before that pass walks the body: so the
+    // body is read before either (`ilSpanReadTask`) - once, on the prototype pass with the walk
+    // off, or in the for-walk's planning stage, which is a body pass before
+    // `ilForWalkPlanned` - and what it needs is added to the lowering's fields
+    // (`taskSpanFields`): written with the struct, named by the registered type.
+    if (semaSpanHoistIl() && !ilForWalkPlanned && (prototypeOnly || this.countingIlCalls)) {
+        this.ilSpanReadTask(fn, className, *task, facts)
+    }
+    this.taskSpanFields(className, *task)
     if (prototypeOnly) {
         // The struct's fields hold machines by value, so it is written after the functions
         // that make them (`structWaits`) - which may be later in the pass.
@@ -419,6 +430,41 @@ fun Emitter.registerTaskType(className: *Str, task: TskTask): Unit {
     }
     this.types.insert(className, declNode)
     this.machineDecl = declNode
+}
+
+// The spans the binding on the form keeps in fields of this task's state
+// (linear/SpanHoistIl.kt, `ilSpanStateFields`): appended to the lowering's fields where they
+// are not yet. Written with the struct on the prototype pass, registered with the type on
+// the body pass - by which a read's spelling infers the field's type and goes through the
+// span's own pointer, and the class writer's loops need nothing of their own.
+fun Emitter.taskSpanFields(className: *Str, task: *TskTask): Unit {
+    if (!semaSpanHoistIl()) {
+        return
+    }
+    for (*field in ilSpanStateFieldsOf(className)) {
+        var there: Bool = false
+        for (*own in task.fields) {
+            if (own.member == field.name) {
+                there = true
+            }
+        }
+        if (!there) {
+            task.fields.append(TskField(field.name, field.name, field.typeNode))
+        }
+    }
+}
+
+// The prototype pass - or the for-walk's planning stage - reads a task's `run()` before its
+// class is written and its type registered: the frame as the body pass makes it
+// (`ilTaskMethod`, over the type registered as it is there), the unit extracted from it, and
+// the pass over that recording what the body needs of the class (`ilSpanReadBody`). Nothing
+// is written.
+fun Emitter.ilSpanReadTask(fn: *CgFn, className: *Str, task: *TskTask, facts: *SemFacts): Unit {
+    val savedDecl: AstXmlNode = this.machineDecl
+    this.registerTaskType(className, *task)
+    val info: IlFunction = this.ilTaskMethod(className, *task, this.machineDecl, facts)
+    this.machineDecl = savedDecl
+    ilSpanReadBody(info, task.body, fn.file)
 }
 
 // The factory: build the task, hand it the loop, fill its parameters from the call's. It does

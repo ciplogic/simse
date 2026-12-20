@@ -127,9 +127,11 @@ loop is then rewritten, and one the rewrite keeps says why (`forWalk kept ...`);
 under `--span-hoist` - the span binding read off the ops and made there, in place of the
 tree-level pass, which answers nothing there - `spanhoist` prints its decision for each loop
 of a body and `spandump` each unit as that pass reads it, before the fusion, the promotion
-and the reuse, and again as it leaves the pass where it changed
-(`impl_specs/for-walk.md`, "The span binding on the form"); `codegen` follows the
-emitter's sections. `--showBorrow`/`--showEscape` stay the standalone per-decision views.
+and the reuse, and again as it leaves the pass where it changed; a task's body is read once
+more, before its class is written, for a span its state keeps across a suspension, and that
+reading dumps nothing (`impl_specs/for-walk.md`, "The span binding on the form"). `codegen`
+follows the emitter's sections. `--showBorrow`/`--showEscape` stay the standalone
+per-decision views.
 Trace text is built only when the topic is on (`diagOn` guards) - the flag-off path pays
 nothing.
 

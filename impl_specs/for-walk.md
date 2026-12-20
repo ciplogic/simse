@@ -1736,7 +1736,7 @@ counter needed a planning stage for its own. A loop that does not suspend inside
 local, sound because the method is entered at the loop only through the back edges; one that
 does (`tasksSuspendAt` inside) takes the conversion before each read. The state's fields are
 then the unbound program's, not the tree's: the place promotion ran on a tree without the
-binding. A field of the state is owed.
+binding. A field of the state is owed - and is the next section's.
 
 **The reach, read to its rules.** Two findings here were the tree's binding's accidents
 showing.
@@ -1821,3 +1821,94 @@ the emitted C++ does not compile (`error C2228`).
 as the walk's counter is; the places through the span as a commit of their own (an
 `IndexAddr` on a span base, `&(span.ptr[i])`); then the tree's pass and what only it uses
 deleted.
+## A task's span across a suspension is a field of its state (2026-12-20)
+
+**Status: under `--span-hoist` a loop of a task that suspends inside reads one span bound
+before it, kept in a field of the task's state - as the tree's binding keeps it.** The
+twenty-first commit's first cut took the conversion before each read in such a loop, because
+a local does not live across a suspension. The tree's binding declares a `val` before the
+loop, and the lowering lifts it into the state.
+
+**Why it is not one line.** The task's class is the prototype pass's (`emitTask`,
+`src/codegen/CgTask.kt`) and its type is registered on the body pass - each before that pass
+walks the body, where the binding reads the loops. The for-walk met the same order for its
+counter and took a planning stage; none is needed here. The task's emitter has the lowered
+body in hand on both passes, and it reads the body once, before either (`ilSpanReadTask`):
+on the prototype pass with the walk off, in the for-walk's planning stage with it on - the
+two that come before `ilForWalkPlanned`. The reading is the frame as the body pass makes it,
+the unit as `emitBodyAt` extracts it, and the pass over that in its reading mode
+(`ilSpanReading`), which records and does nothing else - no trace, no number, no rewrite.
+What it records is the field each suspending loop needs (`ilSpanStateFields`: the class, the
+method, the line and the root - the same body, extracted twice, decides the same). The
+emitter appends those to the lowering's fields (`taskSpanFields`), so the struct carries
+them and the registered type names them. The reading opens the class's record where it finds
+nothing too: a body pass keeps a span in a field only of a class that was read, and every
+other body takes the conversion before each read.
+
+**What it makes.** For a loop that suspends inside and has a field: the conversion into a
+temporary of the hoisted storage and the field written from it before the header label
+(`SetField`), where the local's conversion stands; and before each read the field read into
+a temporary with no type (`GetField`), which the emitter folds into the read (`ilFolded`).
+The read's receiver is then the member itself, its type read off the registered class, and
+the emitter's own spelling goes through the span's pointer:
+`this->_sm_span_xs_43.ptr[this->_sm_f3]`. The verifier learns the field from the ops, as it
+learns the lowering's. No emitter change: the tree's read through a field's address is the
+operator's call (`get(simse_addressOf(this->_sm_f4), i)` - found item 7's second half) only
+because its extraction spells the base as a borrow of the member.
+
+**A loop that does not suspend keeps a local**, a generator's included. The tree's binding
+keeps a field in every flattened body, by the lowering's habit; a field is what a suspension
+needs. A machine's method never suspends inside a loop: a yield there is no candidate, and
+without one the loop is run out within one call of the method.
+
+**`stress/span-task`** pins three shapes of the field, none of them in `span-shapes`: two
+roots in one suspending loop, a field for each - the second a root the loop's condition
+never reads; a header that is the join label of an `if` before the loop, split, the field
+written after the label; and a loop in a loop, the inner one suspending, a field for each
+loop. The expectations are by hand (`1 76`, `2 0`, `3 16`, `4 30`). The output was right on
+the compiler before too: the case is for the shapes, and it was this program, a probe, that
+found the last two below.
+
+**Found on the way.** Three.
+
+- *The walk's order.* The first cut read the body on the prototype pass only, and under the
+  walk the planning stage is a body pass: the type was registered before the reading, the
+  read's type did not resolve, and the emitter fell to the operator's call - which ran, by
+  the walk's reach, and was not the walk-off spelling. The reading stands before both now,
+  once, and the walk on and off give the same body.
+- *The verifier's key.* A field's findings are keyed by the field and its line, and the
+  form's own are passed over. A task's parameter fields are the form's own unwritten reads -
+  the frame writes no field, the factory does - so the conversion's read of a second root at
+  the loop's line, where the form first read it a line later, was reported as creating one:
+  `self._sm_f2 is read where no write reaches it on every path - first after the span binding`,
+  on the probe's two-root task and its loop in a loop. A field the body never writes is read
+  unwritten wherever it is read: such a one has a star for its line in the baseline now
+  (`ilVerifyNeverWritten`, `src/linear/VerifyIl.kt`), and a pass's read of it is the form's
+  own. A field the form writes somewhere keeps its findings by line: there a line is a path,
+  and a path can be new.
+- *The dead base's declaration.* The first cut dropped a taken read's dead base - the
+  temporary the extraction made from a field of `self` for that read alone - "with its
+  `Declare`", and its record says so. The definition went and the declaration stayed:
+  `ilSpanDeadBases` answered the two unsorted, and the insertion reads its list in order. A
+  declared, never-named temporary in every flattened body with a taken read since the
+  twenty-first commit - sound, and `C4101` from cl.exe on each, found on the probe's. Sorted
+  now, and no task body of `span-shapes` declares one.
+
+**Read against the golden** (`stress/span-shapes`, function by function, with a splitter
+that finds `X::run()` - the corpus comparer files those under "between"): the two tasks that
+suspend inside their loops (31, 42) are the golden's in every op but three - the field's
+name (`_sm_f4` there, `_sm_span_<root>_<line>` here), the order of the temporaries'
+declarations, and the read's spelling, the operator's call there and the pointer's here. The
+two that do not (30, 41) keep a local where the golden has a field, and read through the
+pointer.
+
+**Measured.** Over the corpus, the compiler before against this one: the walk off and on,
+the 145 cases that emit identical; under the flag, and under it with the walk, 142 identical
+and three moved: `span-shapes`, `task-condition` and `span-task`. The compiler's own sources
+keep no span across a suspension: no field of theirs stands in its emission. The
+self-transpile is at 3,942 ms at best and 3,949 at median, the published bootstrap's 3,983
+and 4,013, three runs each. The corpus is 218 cases, 53 with an emission golden. Verified:
+`bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
+`--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission goldens off,
+**218/218** under the flag with the walk and the verifier; the self-compile under the
+verifier, each flag, no finding; the bootstrap fixed point holds with the flag on too.

@@ -37,9 +37,18 @@
 // - a header that is the join label of an `if` before the loop - entered by a jump, which
 //   would skip the conversion - split: the conversion after the label, a label of its own
 //   for the back edges (`ilSpanEnter`);
-// - the fallback, and a loop in a flattened body that suspends: the conversion before each
-//   read, into a temporary. (The tree's keeps the span in a field of the state; a local does
-//   not live across a suspension, and a field is the class writer's to add.)
+// - the fallback: the conversion before each read, into a temporary;
+// - a loop of a task that suspends inside: the span in a field of the task's state
+//   (`ilSpanStateFields`), written before the header and read through the field at each
+//   access, as the tree's binding keeps it. (The tree declares a `val` before the loop and
+//   the lowering lifts it into the state, for every loop of a flattened body. The form's
+//   class is the prototype pass's and its type is registered on the body pass, each before
+//   that pass walks the body - so the task's emitter reads the body before either, once
+//   (`ilSpanReadBody`), and adds the fields it needs to the lowering's. A loop that does not
+//   suspend keeps a local, a machine's included: a yield inside a loop makes it no candidate,
+//   and without one the loop is run out within one call of the method. A lambda's state has
+//   no field to add, and a body the emitter has not read takes the conversion before each
+//   read.)
 // - the read's own base, a temporary the extraction made from a field of `self` for that
 //   read alone, dropped with its declaration once nothing reads it.
 //
@@ -106,13 +115,17 @@ data class IlSpanRoot(
 // What one body's pass reads: the body; - when it is a flattened one (a task's `run`, a
 // machine's method, a lambda) - the slot `self` names and the names a task's fields were
 // written as; and the unit's lambdas beside their closure records, for the closures a loop
-// builds (`ilSpanClosureBody`).
+// builds (`ilSpanClosureBody`). `className` is the class the emitter gives the state, where
+// the body's record carries it - a task's and a machine's do; by it a span a suspending loop
+// needs is kept in a field of the state, for a class the emitter has read
+// (`ilSpanStateFields`).
 data class IlSpanBody(
     var il: *IlBody,
     var self: Int,
     var stateNames: *Dictionary<Str, Str>,
     var lambdas: *List<IlBody>,
-    var closures: *List<IlClosure>
+    var closures: *List<IlClosure>,
+    var className: Str
 )
 
 // What the pass says of one root: the refusal's reason ("" - none), whether the
@@ -1383,6 +1396,10 @@ fun ilSpanSlotText(bound: Int): Str {
 // `hoistSpan <root> -> <conversion> bound <slot> file=<f> line=<n>`, and
 // `hoistSpan <root> -> <conversion> file=<f> line=<n>`.
 fun ilSpanTrace(il: *IlBody, line: Int, text: Str): Unit {
+    // The reading before the class is written leaves the trace to the body pass.
+    if (ilSpanReading) {
+        return
+    }
     if (diagOn("spanhoist")) {
         val fileDiag: Str = il.file
         diagTrace("spanhoist", `hoistSpan @text file=@fileDiag line=@line`)
@@ -1397,15 +1414,17 @@ fun ilSpanTrace(il: *IlBody, line: Int, text: Str): Unit {
 // prelude bodies too that no emission reaches, so the numbers are not the tree's.
 var ilSpanBoundId: Int = 0
 
-// What the pass makes of one decided root: the loop, the ops whose base becomes a span, and
-// the binding's number (the fallback's is -1).
+// What the pass makes of one decided root: the loop, the ops whose base becomes a span, the
+// binding's number (the fallback's is -1), and the field of the state the span is kept in
+// where the loop suspends inside ("" - a local, or the conversion before each read).
 data class IlSpanBind(
     var loop: IlSpanLoop,
     var root: IlSpanRoot,
     var conversion: Str,
     var number: Int,
     var fallback: Bool,
-    var reads: List<Int>
+    var reads: List<Int>,
+    var field: Str
 )
 
 // Ops to insert at one position of a body, with the position they report.
@@ -1904,14 +1923,139 @@ fun ilSpanDeadBases(body: *IlSpanBody, bases: *List<Int>): List<Int> {
             d++
         }
     }
-    return dropped
+    // In order of position, as the insertion reads them: a declaration stands before its
+    // definition, and a list unsorted dropped the first of its entries only.
+    var ordered: List<Int> = List<Int>()
+    for (at in dropped) {
+        var k: Int = ordered.size()
+        while (k > 0 && ordered[k - 1] > at) {
+            k--
+        }
+        var shifted: List<Int> = List<Int>()
+        var m: Int = 0
+        while (m < k) {
+            shifted.append(ordered[m])
+            m++
+        }
+        shifted.append(at)
+        while (m < ordered.size()) {
+            shifted.append(ordered[m])
+            m++
+        }
+        ordered = shifted
+    }
+    return ordered
+}
+
+// ---- the state's field -------------------------------------------------------------
+
+// A span the binding keeps in a field of a task's state, because the loop suspends inside and
+// a local does not live across a suspension. The tree's binding has the field for free - a
+// `val` before the loop, which the lowering lifts into the state. The form's class is the
+// prototype pass's and its type is registered on the body pass, each before the body pass
+// walks the body, so the task's emitter reads the body before either (`Emitter.ilSpanReadTask`
+// → `ilSpanReadBody`) - once, wherever that comes first: the prototype pass with the walk
+// off, the for-walk's planning stage with it on - and adds what the reading needs to the
+// lowering's fields (`Emitter.taskSpanFields`). The reading opens the class's record here,
+// with a field or without one: a body pass keeps a span in a field only of a class that was
+// read, and every other body - a machine's method, a lambda's - takes the conversion before
+// each read. The key is the method, the loop's line and the root: the same body, extracted
+// twice, decides the same, and nothing else is carried from the reading.
+data class IlSpanStateField(var key: Str, var name: Str, var typeNode: AstXmlNode)
+
+var ilSpanStateFields: Dictionary<Str, List<IlSpanStateField>> = Dictionary<Str, List<IlSpanStateField>>()
+
+// The pass's run before the class is written (`ilSpanReadUnit`): it records and nothing
+// else - no trace, no number, no rewrite; the unit is thrown away, and the body pass, over
+// the same ops, does all three.
+var ilSpanReading: Bool = false
+
+// The fields recorded for a class, in the order they were.
+fun ilSpanStateFieldsOf(className: *Str): List<IlSpanStateField> {
+    val fields: *List<IlSpanStateField> = ilSpanStateFields.getPtr(*className)
+    if (fields == null) {
+        return List<IlSpanStateField>()
+    }
+    return *fields
+}
+
+// The field of the state a binding of this loop keeps its span in: the one recorded, else -
+// in the reading - one recorded now; "" where the class was read and has none for it (the
+// conversion before each read stands), was never read, or the body has no class of its own.
+fun ilSpanStateField(body: *IlSpanBody, loop: *IlSpanLoop, root: *IlSpanRoot): Str {
+    if (body.className == "") {
+        return ""
+    }
+    val il: *IlBody = body.il
+    val key: Str = il.symbol + "|" + loop.line.toString() + "|" + root.name
+    var fields: List<IlSpanStateField> = ilSpanStateFieldsOf(body.className)
+    var f: Int = 0
+    while (f < fields.size()) {
+        if (fields[f].key == key) {
+            return fields[f].name
+        }
+        f++
+    }
+    // A class the emitter never read has no record: nothing of it can be added.
+    if (!ilSpanReading || ilSpanStateFields.getPtr(body.className) == null) {
+        return ""
+    }
+    // The root's own state field and the loop's line: the same in the reading and on the body
+    // pass, where the binding's number is another.
+    var name: Str = "_sm_span_" + root.name + "_" + loop.line.toString()
+    var taken: Int = 2
+    f = 0
+    while (f < fields.size()) {
+        if (fields[f].name == name) {
+            name = "_sm_span_" + root.name + "_" + loop.line.toString() + "_" + taken.toString()
+            taken++
+            f = 0
+            continue
+        }
+        f++
+    }
+    val outer: AstXmlNode = ilSpanOuterType(ilSpanRootType(body, *root))
+    fields.append(IlSpanStateField(key, name, ilSpanTypeNode(*outer)))
+    ilSpanStateFields.insert(body.className, fields)
+    return name
+}
+
+// A state field's name in the body's pool, -1 where the binding keeps none.
+fun ilSpanFieldAt(il: *IlBody, field: Str): Int {
+    if (field == "") {
+        return -1
+    }
+    return ilForPool(il, field)
+}
+
+// The pass over a unit in its reading mode (`ilSpanReading`), before a state class is
+// written: it records what the body needs of the class. Nothing else of the unit is kept.
+fun ilSpanReadUnit(unit: *IlUnit, info: *IlFunction): Unit {
+    val saved: Bool = ilSpanReading
+    ilSpanReading = true
+    ilSpanHoistUnit(*unit, info)
+    ilSpanReading = saved
+}
+
+// The reading over a body the task's emitter has lowered: the unit as `emitBodyAt` extracts
+// it, then the pass over that (`Emitter.ilSpanReadTask`).
+fun ilSpanReadBody(info: *IlFunction, body: *List<AstXmlNode>, file: *Str): Unit {
+    if (bpNoBorrow()) {
+        return
+    }
+    val unit: IlUnit = ilExtractUnit(info, body, file)
+    ilSpanReadUnit(*unit, info)
 }
 
 // The rewrites made, each where it was decided. A binding: a fresh local, the conversion
 // and what it reads before the loop's header label, the reads' base replaced by the slot -
-// their operator record by the span's own. A loop with no read to take binds nothing - the
-// number is spent, as the tree's is. The fallback, and a binding in a flattened body whose
-// loop suspends: a conversion before each read, into a temporary of its own.
+// their operator record by the span's own. Where the loop suspends inside and the state has
+// a field for it (`IlSpanBind.field`): the conversion into a temporary and the field written
+// from it before the header, and before each read the field read into a temporary with no
+// type, which the emitter folds into the read - through the field's own pointer. A loop with
+// no read to take binds nothing - the number is spent, as the tree's is. The fallback, and a
+// loop that suspends where the state has no field: a conversion before each read, into a
+// temporary of its own.
 fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): Bool {
     val il: *IlBody = body.il
     if (binds.size() == 0) {
@@ -1942,7 +2086,10 @@ fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): 
                 val spanType: Int = ilForType(il, *spanNode)
                 val ptrType: Int = ilForType(il, *ilPointerNode(*outer))
                 val method: Int = ilSpanMethod(il, facts, bind.conversion, spanType, ptrType)
-                val perAccess: Bool = bind.fallback || (body.self >= 0 && ilSpanSuspends(body, *bind.loop))
+                // The field of the state the span is kept in, in the body's pool (-1: none).
+                val fieldAt: Int = ilSpanFieldAt(il, *bind.field)
+                val perAccess: Bool =
+                    bind.fallback || (fieldAt < 0 && body.self >= 0 && ilSpanSuspends(body, *bind.loop))
                 var span: Int = -1
                 var get: Int = -1
                 var r: Int = 0
@@ -1964,11 +2111,17 @@ fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): 
                     } else {
                         if (span < 0) {
                             var own: List<IlOp> = List<IlOp>()
-                            span = ilSpanFresh(
-                                il, *own, ilSpanSlotText(bind.number), spanType, IlVarKind.Local
-                            )
-                            val declareAt: Int = ilSpanDeclareAt(il, *bind.loop)
-                            owns.append(IlSpanEdit(declareAt, own, il.lines[declareAt], il.cols[declareAt]))
+                            if (fieldAt >= 0) {
+                                // A field of the state: the conversion into a temporary of the
+                                // hoisted storage, and the field written from it with the conversion.
+                                span = ilSpanFresh(il, *late, ilSpanTempName(il), spanType, IlVarKind.Temp)
+                            } else {
+                                span = ilSpanFresh(
+                                    il, *own, ilSpanSlotText(bind.number), spanType, IlVarKind.Local
+                                )
+                                val declareAt: Int = ilSpanDeclareAt(il, *bind.loop)
+                                owns.append(IlSpanEdit(declareAt, own, il.lines[declareAt], il.cols[declareAt]))
+                            }
                             var entryAt: Int = entryHeads.size() - 1
                             while (entryAt >= 0 && entryHeads[entryAt] != bind.loop.headAt) {
                                 entryAt--
@@ -1982,6 +2135,9 @@ fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): 
                             val entry: IlSpanEntry = entries[entryAt]
                             var converting: List<IlOp> =
                                 ilSpanConvert(body, *bind.root, *late, span, method, ptrType)
+                            if (fieldAt >= 0) {
+                                converting.append(IlOp(IlOpKind.SetField, ilOps3(body.self, fieldAt, span)))
+                            }
                             // Of a split header the first-decided root's conversion is the last
                             // to stand once the order is reversed below, and the label the back
                             // edges jump to follows it.
@@ -2000,7 +2156,18 @@ fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): 
                     if (!ilSpanNamed(il, op.operands[1]) && !bases.contains(op.operands[1])) {
                         bases.append(op.operands[1])
                     }
-                    op.operands[1] = span
+                    if (fieldAt >= 0) {
+                        // The field read into a temporary with no type, which the emitter folds
+                        // into the read (`ilFolded`): through the field's own pointer.
+                        val read: Int =
+                            ilSpanFresh(il, *late, ilSpanTempName(il), ilForType(il, xmlEmptyNode()), IlVarKind.Temp)
+                        var reading: List<IlOp> = List<IlOp>()
+                        reading.append(IlOp(IlOpKind.GetField, ilOps3(read, body.self, fieldAt)))
+                        edits.append(IlSpanEdit(at, reading, il.lines[at], il.cols[at]))
+                        op.operands[1] = read
+                    } else {
+                        op.operands[1] = span
+                    }
                     op.operands[3] = get
                     il.ops[at] = op
                     r += step
@@ -2068,14 +2235,18 @@ fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
                 }
                 if (decision.refuse == "" || decision.fallback) {
                     var taken: Int = -1
-                    if (decision.fallback) {
-                        ilSpanTrace(il, line, root.name + " -> " + decision.conversion)
-                    } else {
-                        ilSpanBoundId++
-                        taken = ilSpanBoundId
-                        ilSpanTrace(
-                            il, line, root.name + " -> " + decision.conversion + " bound " + ilSpanSlotText(taken)
-                        )
+                    // The reading (`ilSpanReadBody`) leaves no trace and spends no number: the
+                    // body pass, over the same ops, does both.
+                    if (!ilSpanReading) {
+                        if (decision.fallback) {
+                            ilSpanTrace(il, line, root.name + " -> " + decision.conversion)
+                        } else {
+                            ilSpanBoundId++
+                            taken = ilSpanBoundId
+                            ilSpanTrace(
+                                il, line, root.name + " -> " + decision.conversion + " bound " + ilSpanSlotText(taken)
+                            )
+                        }
                     }
                     var reads: List<Int> = List<Int>()
                     var at: Int = loop.headAt
@@ -2088,14 +2259,24 @@ fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
                         }
                         at++
                     }
+                    // A loop of a state the emitter gives a class to, suspending inside: the span
+                    // in a field of it where there is one to keep it in (`ilSpanStateField`).
+                    var field: Str = ""
+                    if (!decision.fallback && reads.size() > 0 && ilSpanSuspends(*body, loop)) {
+                        field = ilSpanStateField(body, loop, root)
+                    }
                     binds.append(
-                        IlSpanBind(*loop, *root, decision.conversion, taken, decision.fallback, reads)
+                        IlSpanBind(*loop, *root, decision.conversion, taken, decision.fallback, reads, field)
                     )
                 }
                 r++
             }
         }
         i++
+    }
+    // The reading decides and records; the body pass rewrites.
+    if (ilSpanReading) {
+        return false
     }
     return ilSpanApply(*body, *binds, facts)
 }
@@ -2123,8 +2304,9 @@ fun ilSpanHoistUnit(unit: *IlUnit, info: *IlFunction): Unit {
     // `--diagnostics spandump`: each unit as this pass reads it - as extracted, before the
     // concat fusion, the reference promotion and the pure-call reuse - where
     // `--showLinearRepresentation` shows it after them (impl_specs/linear-il.md). A unit the
-    // pass changes follows again, as it leaves the pass (`ilSpanDumpAfter`).
-    if (diagOn("spandump")) {
+    // pass changes follows again, as it leaves the pass (`ilSpanDumpAfter`). The reading
+    // before the class is written dumps nothing: the body pass reads the same ops.
+    if (diagOn("spandump") && !ilSpanReading) {
         val text: Str = printIlUnit(*unit)
         // `eprintln` adds a newline the dump already ends with: drop that byte.
         if (text.size() > 0) {
@@ -2132,17 +2314,28 @@ fun ilSpanHoistUnit(unit: *IlUnit, info: *IlFunction): Unit {
         }
     }
     // A lambda's, a machine's method's and a task's record has no declaration; a class
-    // method's has, and its `this.<field>` is a member chain, not a variable.
+    // method's has, and its `this.<field>` is a member chain, not a variable. A task's and a
+    // machine's carry their class as `selfDecl` (`ilTaskMethod`, `ilMachineMethod`). The
+    // reading opens its class's record (`ilSpanStateFields`): a body pass keeps a span in a
+    // field only of a class that was read.
     val flattened: Bool = xmlIsEmpty(info.decl)
+    var className: Str = ""
+    if (flattened && !xmlIsEmpty(info.selfDecl)) {
+        className = xmlAttr(info.selfDecl, AstNodeAttributeKind.Name)
+    }
+    if (ilSpanReading && className != "" && ilSpanStateFields.getPtr(className) == null) {
+        var none: List<IlSpanStateField> = List<IlSpanStateField>()
+        ilSpanStateFields.insert(className, none)
+    }
     val own: IlSpanBody = IlSpanBody(
-        *unit.body, ilSpanSelf(*unit.body, flattened), info.stateNames, *unit.lambdas, *unit.closures
+        *unit.body, ilSpanSelf(*unit.body, flattened), info.stateNames, *unit.lambdas, *unit.closures, className
     )
     if (ilSpanHoistBody(own, info.facts)) {
         ilSpanDumpAfter(*unit.body)
     }
     for (*lambda in unit.lambdas) {
         val inner: IlSpanBody = IlSpanBody(
-            *lambda, ilSpanSelf(*lambda, true), info.stateNames, *unit.lambdas, *unit.closures
+            *lambda, ilSpanSelf(*lambda, true), info.stateNames, *unit.lambdas, *unit.closures, ""
         )
         if (ilSpanHoistBody(inner, info.facts)) {
             ilSpanDumpAfter(*lambda)

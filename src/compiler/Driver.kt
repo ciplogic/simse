@@ -367,7 +367,8 @@ fun main(args: List<Str>): Int {
             // spell and their roots, weighed as the tree-level pass weighs them
             // (`SemaCall.kt`, `hoistSpanAt`), which answers nothing while this is on. A loop
             // the proof accepts reads one span bound before it, a fresh slot the conversion
-            // fills ahead of the header; a place, an argument's read and a write stay on the
+            // fills ahead of the header - in a task whose loop suspends inside, a field of
+            // its state; a place, an argument's read and a write stay on the
             // container, as they do under the tree's. `--diagnostics spanhoist` is the trace.
             // Off by default.
             "--span-hoist" -> {

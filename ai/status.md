@@ -665,9 +665,28 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   emission goldens off, **217/217** under the flag with the walk and the verifier; the
   self-compile under the verifier, each flag, no finding; the bootstrap fixed point holds
   with the flag on too.
-- The single amalgamated translation unit is 4.40 MB of C++ (129,119 lines, measured
-  December 2026 after the span binding is made on the form; 4.35 MB, 127,632 lines after an
-  assignment's target stays on the container too; 4.36 MB,
+- A task's span across a suspension is a field of its state, under `--span-hoist` (step
+  9's twenty-second commit; `impl_specs/for-walk.md`, of that name). A loop of a task that
+  suspends inside had the conversion before each read; it keeps its span in a field of the
+  task's state now, as the tree's binding does. The task's class is the prototype pass's and
+  its type is registered on the body pass, each before the body is walked: the task's
+  emitter reads the body once, before either (`ilSpanReadTask`), the pass recording the
+  field each suspending loop needs, and appends the fields to the lowering's; the body pass
+  makes the conversion and a `SetField` before the header, each read through the field. A
+  loop that does not suspend keeps a local. `stress/span-task` pins three shapes of the
+  field. Found on the way, each closed: under the walk the reading must precede the type's
+  registration; the verifier passes over a pass's read of a field the body never writes now;
+  and the first cut's dead base kept its declaration - sorted. With the flag off the
+  emission is byte-identical to main's for the 145 cases that emit. The self-transpile is
+  ahead (3,942 ms at best and 3,949 at median against 3,983 and 4,013, three runs each).
+  Verified: `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
+  `--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission goldens off,
+  **218/218** under the flag with the walk and the verifier; the self-compile under the
+  verifier, each flag, no finding; the bootstrap fixed point holds with the flag on too.
+- The single amalgamated translation unit is 4.42 MB of C++ (129,776 lines, measured
+  December 2026 after a task's span across a suspension is a field of its state;
+  4.40 MB, 129,119 lines after the span binding is made on the form; 4.35 MB, 127,632 lines
+  after an assignment's target stays on the container too; 4.36 MB,
   127,748 lines after an index read that is a call's argument stays on the container too;
   4.37 MB, 127,973 lines after an index that is a base stays on the container when a
   loop's span is bound; 4.37 MB, 127,960 lines after a counted reference to a container is read

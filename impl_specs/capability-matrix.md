@@ -8187,3 +8187,17 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   goldens off, **217/217** under the flag with the walk and the verifier; the self-compile
   under the verifier, each flag, no finding; the bootstrap fixed point holds with the flag
   on too.
+- **A task's span across a suspension is a field of its state** (2026-12-20; the
+  linear-form plan's step 9, its twenty-second commit; `impl_specs/for-walk.md`, of that
+  name). Under `--span-hoist` a loop of a task that suspends inside keeps its span in a
+  field of the state: the task's emitter reads the body once, before the class is written
+  and its type registered (`ilSpanReadTask`), and appends the fields the reading needs to
+  the lowering's; the body pass writes the field before the header and reads through it. A
+  loop that does not suspend keeps a local. `stress/span-task` pins three shapes of the
+  field. The verifier passes over a pass's read of a field the body never writes
+  (`ilVerifyNeverWritten`). With the flag off the emission is byte-identical to main's for
+  the 145 cases that emit. The corpus is 218 cases, 53 with a golden. Verified:
+  `bun tools/stress.js` - **218/218** with the emission goldens, **218/218** with
+  `--for-walk --verify-il`, **218/218** under `--span-hoist`, its emission goldens off,
+  **218/218** under the flag with the walk and the verifier; the self-compile under the
+  verifier, each flag, no finding; the bootstrap fixed point holds with the flag on too.
