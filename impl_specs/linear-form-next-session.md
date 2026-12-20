@@ -1,29 +1,30 @@
 # The linear form: the plan for the next session
 
-Written 2026-12-20, at the end of the session that landed step 9's twenty-fourth commit - the
-tree's pass deleted, the binding on the form the only one - for the session that continues
-the work. The design, the decisions and every commit's record are in `linear-form-plan.md`;
-the walk's own record, and the span binding's on the form, are in `for-walk.md`. This file
-says where the work stands, what to do next and how. It is replaced when its work is in.
+Written 2026-12-20, at the end of the session that landed step 9's twenty-fifth commit - a
+loop that takes nothing is not bound, the tree's last habit gone with its pass - for the
+session that continues the work. The design, the decisions and every commit's record are in
+`linear-form-plan.md`; the walk's own record, and the span binding's on the form, are in
+`for-walk.md`. This file says where the work stands, what to do next and how. It is replaced
+when its work is in.
 
-Read this file first, then step 9 of `linear-form-plan.md` (its twenty-four commit
-paragraphs are the record of what is described below), then the last five sections of
+Read this file first, then step 9 of `linear-form-plan.md` (its twenty-five commit
+paragraphs are the record of what is described below), then the last six sections of
 `for-walk.md` ("The span binding on the form: the classifier, traced", "The span binding is
 made on the form", "A task's span across a suspension is a field of its state", "A place
-goes through the span" and "The tree's pass is deleted: the binding is the form's alone"),
-then `ai/contributing.md` for the rules.
+goes through the span", "The tree's pass is deleted: the binding is the form's alone" and
+"A loop that takes nothing is not bound"), then `ai/contributing.md` for the rules.
 
 ## Where the work stands
 
-- The last commit that changes the compiler is `9fe250a`; `main` and `origin/main` are those
-  with this file's own commit on top. The published bootstrap is `5c1fa91` (128,621 lines),
+- The last commit that changes the compiler is `36b60ca`; `main` and `origin/main` are those
+  with this file's own commit on top. The published bootstrap is `7e1c7d4` (128,660 lines),
   byte for byte the new compiler's own emission (main's `simse_out.cpp` after the loop is the
-  compiler before's, 128,504 lines, this once: the refresh is a second transpile, by the new
-  compiler). The full loop is green there, run before this file was written:
+  compiler before's emission of the same sources: the refresh is a second transpile, by the
+  new compiler). The full loop is green there, run before this file was written:
   `bun tools/iterate.js --full` - 218/218 with the goldens, 218/218 with
   `--for-walk --verify-il`, the fixed point holding.
 - Steps 0 to 8 and 10 to 14 of the plan are in. Step 9 - `SpanOf`, and the proofs on the
-  form - is twenty-four commits in:
+  form - is twenty-five commits in:
 
   | | Commit | |
   | --- | --- | --- |
@@ -51,14 +52,16 @@ then `ai/contributing.md` for the rules.
   | 22 | `b578459` | a task's span across a suspension is a field of its state - the task's emitter reads the body before the class is written (`ilSpanReadTask`); a loop that does not suspend keeps a local; `stress/span-task` |
   | 23 | `8921393` | a place goes through the span - `ilSpanReadTaken` takes an `IndexAddr`; a loop that holds only places binds; `stress/span-task`'s fourth shape, a place through the field |
   | 24 | `9fe250a` | the tree's pass is deleted - `hoistSpanAt`, its proof and `--span-hoist` are gone; the binding on the form is the default path |
+  | 25 | `36b60ca` | a loop that takes nothing is not bound - the reads are found first; such a root is traced `nothing taken` and spends no number |
 
 - **The form binds, for every compile.** `src/linear/SpanHoistIl.kt` runs in `emitBodyAt`
   before the for-walk, on the body as extracted: `ilSpanHoistBody` finds and weighs the loops,
   `ilSpanApply` rewrites. Under `--verify-il` what it adds is its own against the
   extraction's (the stage "the span binding"). `--diagnostics spanhoist` is the decision for
   each loop, `spandump` each unit as the pass reads it and, where it changed, as it leaves
-  it; `--no-borrow` turns it off with the rest of the rewrites. For a loop the proof accepts
-  it makes:
+  it; `--no-borrow` turns it off with the rest of the rewrites. A decided root of which the
+  loop holds no read the rewrite takes is traced `nothing taken` and numbered not at all.
+  For a loop the proof accepts, where it takes a read, it makes:
   - a fresh local `_sm_span<n>` typed as the conversion answers - `Span<T>` for a `List<T>`
     or an `Array<T>`, `Span<Char>` for a `Str` - declared in the hoisted storage the body
     opens with, at the loop's line, never after a jump that may cross it;
@@ -88,11 +91,11 @@ then `ai/contributing.md` for the rules.
   lambda's take the local.
 - **The default path is the form's.** With the tree's pass deleted the emission is what the
   flag's was at the twenty-third commit, byte for byte: the 218 corpus cases, plain and with
-  the walk and the verifier (`exp32.sh`, P and W: identical 218, different 0). The compiler
-  before's emission of these sources is 128,504 lines and the new one's 128,621. No flag is
+  the walk and the verifier (`exp32.sh`, P and W: identical 218, different 0). No flag is
   left: `--span-hoist` is taken by the driver for a source file and the compile fails on it as
   on a file that is no source (the eleventh item below). Thirteen goldens were rewritten for
-  it and read (`goldiff32.py`, `goldiff32.txt`).
+  it and read (`goldiff32.py`, `goldiff32.txt`); five were renumbered at the twenty-fifth
+  commit, each line in a slot's number.
 - **What the form's binding does, against what the tree's did, on record** (`for-walk.md`,
   "The reach, read to its rules", and the classifier's section's table of families). The
   tree's pass is deleted; these are the differences that stood to its end, with the reason
@@ -114,7 +117,7 @@ then `ai/contributing.md` for the rules.
     and `ilSpanInsert` whose every op on the root is a place an inner loop holds - the inner
     binding takes it, and the outer is left with the compiler's own name for the span,
     refused as a template's, where the tree's trace answered bound and its emission made
-    nothing (the ninth item below);
+    nothing - `nothing taken` since the twenty-fifth commit (the ninth item below);
   - a loop that does not suspend binds a local where the tree's kept a field of the state -
     in every flattened body, a machine's method's and a lambda's too, by the lowering's
     habit. A loop of a task that suspends inside keeps a field (`_sm_span_<root>_<line>`;
@@ -123,9 +126,9 @@ then `ai/contributing.md` for the rules.
     no field to add: those keep a local, sound, because the method is entered at the loop
     only through the back edges;
   - the number is one counter in emission order (a machine's methods, the prelude's bodies,
-    the program's), not the tree's, which counted every declaration; a loop that binds
-    nothing spends one, the tree's last habit, still kept (`groups` in `ilDeclGroups`: bound,
-    no read taken);
+    the program's), not the tree's, which counted every declaration and numbered a root
+    that took nothing: such a root is traced `nothing taken` and numbered not at all since
+    the twenty-fifth commit;
   - one read the form keeps on the container that the tree took: a read whose value feeds an
     element write of its own root (`c[i] = c[i] * 2`, a compound assignment's old value) -
     the same ops on the form as a write's target's own read;
@@ -134,25 +137,27 @@ then `ai/contributing.md` for the rules.
     conversion where the tree refused it - four loops of `span-shapes` (lines 114, 125, 292
     and 337), the one case whose decisions differed while the two were compared.
 - **The numbers.** The corpus is 218 cases, 53 with an emission golden. The compiler's own
-  C++ is 128,621 lines, 4.38 MB, by its own roots (`tools/roots.mjs`), 117 lines more than
-  the compiler before's emission of these sources. In its own emission with every module a
-  root - the readings' basis, `--root src --root modules`, 136,948 lines - there are 165
+  C++ is 128,660 lines, 4.38 MB, by its own roots (`tools/roots.mjs`), 147 bytes under the
+  compiler before's emission of the same sources. In its own emission with every module a
+  root - the readings' basis, `--root src --root modules`, 136,987 lines - there are 166
   conversions into a slot, 81 places through the span (56 through a slot, 25 through the
-  fallback's temporary), 153 reads through the pointer, no field of a state. Over the
-  corpus's 145 cases that emit: 111 conversions into a slot, 41 places through a span, nine
-  fields of a state, 240,635 lines. The self-transpile is at parity (4,282 ms at best and
-  4,284 at median against the published compiler before's 4,378 and 4,419, three runs each,
-  the machine at its fast speed for that run). The goldens are the form's: of the 13 the
-  deletion changed, 60 functions moved within themselves and 31 are gone or new (21 gone, 10
-  new: the range machine's, the span machine's, `json`'s nine `Span` operators); the 52
-  lines the classification left out were read by hand (`goldiff32.txt`, its lines of no kind).
+  fallback's temporary), 154 reads through the pointer, no field of a state; its trace
+  answers bound 167 times and nothing taken 151, refused 434, the fallback 47 - at the
+  twenty-fourth commit it answered bound 299 times for 165 slots. Over the corpus's 145
+  cases that emit the trace answers bound 120 times and nothing taken 147 (refused 376, the
+  fallback 15): 111 conversions into a slot, 41 places through a span, nine fields of a
+  state, 240,635 lines. The self-transpile is at parity at the machine's slow speed (11,541
+  ms at best and 11,564 at median against the published compiler's 11,520 and 11,747; at its
+  fast speed, the commit before: 4,282 against 4,378). The goldens are the form's: 13 were
+  rewritten at the twenty-fourth commit and read, five renumbered at the twenty-fifth, 152
+  lines, each in a `_sm_span`'s number (`goldiff32.txt`, its lines of no kind).
 - The walk is still off by default: `--for-walk` turns it on. The flip waits for the Linux
   twin of the loop. With the walk the corpus passes (218/218) and refuses no case that the
   walk off emits: 145 both ways, 73 neither (`ledger33.sh`, `ledger33.txt`). The ledger,
   taken again at the twenty-fourth commit: over the 145 cases that emit, 238,062 lines and
   15,507 function definitions with the walk on, against 240,635 and 15,676 with it off - 36
   cases move, all smaller but `yieldable-receiver` (2,157 to 2,163 lines). The compiler's
-  own emission by its own roots is 128,621 lines with the walk off and 129,340 with it on.
+  own emission by its own roots is 128,660 lines with the walk off and 129,379 with it on.
   Its transpile was timed both ways only at the machine's slow speed, an hour after the
   run above (12.2 to 14.1 s a run: `time33.mjs`), where the walk's cost is within the
   noise: it is to be taken again at the fast speed.
@@ -171,8 +176,8 @@ then `ai/contributing.md` for the rules.
 ## The next piece
 
 The plan's step 9 is worked through but for the flip: the binding is the form's alone, no
-flag is left, and the tree's pass is deleted. Nothing is owed to the binding itself. What is
-left, in the order to take it:
+flag is left, and the tree's pass is deleted with its last habit. Nothing is owed to the
+binding itself. What is left, in the order to take it:
 
 **The flip: the walk on by default**, when the corpus has run with the walk on, by the twin
 on Linux (`ai/building.md`), measured on the new form and not assumed. That run has not been
@@ -200,19 +205,10 @@ a commit of its own: the default and an option to turn the walk off in the drive
 today; each copied from the harness's output after its case passes and read, `goldiff.py` to
 classify), the records, the bootstrap refresh.
 
-**Two leftovers, each a small commit of its own and neither owed:**
-
-- *The number spent on a loop that binds nothing* (the ninth item below, the tree's last
-  habit). The trace says `bound` where the form takes no op - a loop whose every op on the
-  root is a place an inner loop holds, as in `ilVerifyFindings` and `ilSpanInsert` - and a
-  `_sm_span<n>` is spent. To drop it is a change in `ilDeclGroups` and the trace's word, and
-  it renumbers `_sm_span<n>` in every golden that holds one (eight at least): each copied
-  again and read, `goldiff.py` telling a renumbering from a move. Or the classifier refuses
-  such a loop, as it refuses a read under a deref - a rule, and a reading of the families
-  before it.
-- *An option the driver does not know is taken for a source* (the eleventh item below): a
-  refusal in `Driver.kt`'s argument loop, with a case under `stress/` of the kind the corpus
-  refuses (`diagnostic-*`). Not this step's; found at it.
+**One leftover, a small commit of its own and not owed:** *An option the driver does not
+know is taken for a source* (the eleventh item below) - a refusal in `Driver.kt`'s argument
+loop, with a case under `stress/` of the kind the corpus refuses (`diagnostic-*`). Not this
+step's; found at it.
 
 **After the flip:** 105 loops are not of the walk's shape (a stepped range, a machine's own
 iteration), and the contract keeps a real iterator's machine (`for-walk.md`) - each a plan
@@ -259,6 +255,15 @@ What this tree adds to it:
   tools that compare two passes - `cmpform.py`, `hoistcmp29.py`, `tracecmp.py`,
   `places31.py` - are of the time when there were two passes and a flag: kept for what they
   measured, with nothing left to compare. `final18.sh` is the walk's own.
+- **A change to the pass itself** is validated by `final34.sh` (about 40 minutes at the
+  machine's slow speed, `final34.txt`, ending `done`): the build, twice; the corpus's
+  emission against the landed compiler's (`build/probe13/l33/off/`) with the slots' numbers
+  set aside - every case that emitted before must be byte-identical so, and with the numbers
+  a count of the renumbered; the trace against the emission (`take34.py <trace> <emission>
+  [show]`: the four shapes counted, and the numbers bound of which no slot stands in the
+  emission), on the compiler's own sources and summed over the corpus; the harness twice;
+  the self-compile under the verifier; the fixed point by the compiler's own roots, the walk
+  off and on, with a compiler built from the emission; `bootstrap.js`; the sizes.
 - **What `final32.txt` says, and what it does not.** Its `simse_out.cpp` line is the
   emission of the tree by the *previous* compiler: `build.js` transpiles with the
   `simse.exe` that is in the tree and compiles the result, so one build never shows the new
@@ -295,7 +300,9 @@ What this tree adds to it:
   operator, a place through a span, a conversion, a state's field - and a line of no kind
   printed in full: `goldiff32.txt` the 13 that changed, `goldiff32o.txt` all 53),
   `del32.py` (the deletion of the twenty-fourth commit; the three files as they were are in
-  `pre32/`),
+  `pre32/`), `take34.py <trace> <emission> [show]` (what the trace says against what the
+  emission made of it: the four shapes counted, the numbers bound with no slot in the
+  emission listed),
   `places31.py <spandump text> <spanhoist trace> [-v]` (the places that stand in loops which
   decided to bind their root, with the op that reads each: the dump of
   `--diagnostics spandump` against the trace of `--diagnostics spanhoist`, two
@@ -319,7 +326,9 @@ What this tree adds to it:
   them), `e30/` (`span-task` emitted by both compilers under the flag), `e10/` (the tenth
   item's program), `s32/` (the twenty-fourth commit's self-compiles, every module a root),
   `l33/` (the corpus emitted with the walk off and on, for the ledger), `e33/` (the corpus
-  emitted by both compilers for the twenty-fourth commit's comparison).
+  emitted by both compilers for the twenty-fourth commit's comparison), `s33/` and `s34/`
+  (the traces and self-compiles of the two readings), `v34/` (the corpus emitted and traced
+  for the twenty-fifth commit's validation).
 - All of these are untracked, in the worktree's ignored `build/probe13/`, with its paths
   written into them. Nothing there is recovered once cleaned.
 - Never two validations at once: they write the same files. Stopping a background command
@@ -333,22 +342,24 @@ What this tree adds to it:
   compiler that was there), or `build/release/bootstrap/simse_working_out.cpp`; the
   megabytes are decimal (`stat -c %s`, divided by a million). The published file after the
   refresh is that emission. Main's `simse_out.cpp` equals it only where the emission rules
-  did not move at the commit: at the twenty-fourth they did (main's is the compiler
-  before's, 128,504 lines) and `cmp` against main's would have said no where nothing was
+  did not move at the commit: at the twenty-fourth and the twenty-fifth they did (main's is
+  the compiler before's) and `cmp` against main's would have said no where nothing was
   wrong. `cmp` the refreshed file against the worktree's validated emission, and read
   `iterate`'s `bootstrap - fixed point holds` line.
-- **The records** are edited by a script per commit (`docs19.py` to `docs32.py` in
+- **The records** are edited by a script per commit (`docs19.py` to `docs33.py` in
   `build/probe13/`: the section in `for-walk.md`, step 9's paragraph in the plan and its
   table, a bullet each in `capability-matrix.md` and `ai/status.md`). From `docs29.py` on
-  what it writes is in text files beside it (`docs32_forwalk.txt`, `docs32_plan.txt`,
-  `docs32_matrix.txt`, `docs32_status.txt`); `docs30.py` is the twenty-second commit's,
-  `docs31.py` the twenty-third's, and `docs29.py`, `docs29b.py` (a correction after a second
-  validation) and `docs29sync.py` the twenty-first's. Run one on scratch copies first -
-  `DOCS_ROOT=<a tree with copies of the files>`, `dry32.sh` - and read its diff there
-  (`dry32.txt`): the copies are the previous commit's records, so what it writes is what
-  will be committed. Write a script whole with the editor: a script derived from another by
-  a patch script kept the old commit's text in half its sections once, and a here-document
-  halves its backslashes.
+  what it writes is in text files beside it (`docs33_forwalk.txt`, `docs33_plan.txt`,
+  `docs33_matrix.txt`, `docs33_status.txt`); `docs30.py` is the twenty-second commit's,
+  `docs31.py` the twenty-third's, `docs32.py` the twenty-fourth's, and `docs29.py`,
+  `docs29b.py` (a correction after a second validation) and `docs29sync.py` the
+  twenty-first's. A text file's paragraphs are written each on one line and the script wraps
+  them (`reflow`), so a mark's value cannot leave a short line behind. Run one on scratch
+  copies first - `DOCS_ROOT=<a tree with copies of the files>`, `dry33b.sh` - and read its
+  diff there (`dry33b.txt`): the copies are the previous commit's records, so what it writes
+  is what will be committed. Write a script whole with the editor: a script derived from
+  another by a patch script kept the old commit's text in half its sections once, and a
+  here-document halves its backslashes.
 - **The records' wrap** (`reflow` in the scripts) keeps a code span and all that follows it
   at once as one word; from `docs29.py` it keeps a list's bullets together (before, it
   parted them with a blank line). An anchor for an edit is the record's line as an earlier
@@ -640,12 +651,14 @@ each from the program given; the fourth and the fifth on `499d544`, the sixth to
    own list. The form's binding takes a place through the span (the twenty-third commit): it
    spells the pointer itself, and the language's `span[i]` is not what it writes.
 
-9. *The trace says `bound` where nothing is bound,* and the numbering counts those loops: a
-   loop whose every op on the root is a place an inner loop holds. The habit was the tree's
-   (deliberate, since the seventeenth commit, so that the form's classifier equalled the
-   trace); the tree's pass is deleted and the form keeps it (`groups` in `ilDeclGroups`:
-   bound, no read taken) - five decisions of the compiler's own sources, a number spent on
-   each. A leftover of the twenty-fourth commit, and one of the two above.
+9. *The trace said `bound` where nothing was bound,* and the numbering counted those loops:
+   a root the proof accepted of which the loop held no read the rewrite takes - every read
+   an argument a call took by value, an element write, or a value that fed one. The habit
+   was the tree's (deliberate, since the seventeenth commit, so that the form's classifier
+   equalled the trace): on the compiler's own sources at the twenty-fourth commit 134 of the
+   299 `bound` lines named a slot the emission never made. Closed at the twenty-fifth: the
+   reads are found first, and such a root is traced `nothing taken` and numbered not at all
+   (`impl_specs/for-walk.md`, "A loop that takes nothing is not bound").
 
 10. *A `toString()` called on an enum value is not refused, and the generated C++ does not
     compile:* `error C2228: left of '.toString' must have class/struct/union`, then
