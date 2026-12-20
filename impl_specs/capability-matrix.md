@@ -8162,3 +8162,11 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   4,074, three runs each). Verified: `bun tools/stress.js` - **215/215** with the emission
   goldens, **215/215** with `--for-walk --verify-il`, **215/215** under `--span-hoist`, its
   emission goldens off; the bootstrap 127,632 lines.
+- **The span binding's shape corpus is a stress case** (2026-12-20; the linear-form plan's
+  step 9, its twentieth commit; `impl_specs/for-walk.md`, of that name).
+  `stress/span-shapes`: fifty loops, one shape each - the classifier's thirty-one and
+  nineteen that take an element whole on every root a span can be taken of - the
+  expectations by hand, the golden the tree's emission, read shape by shape. No compiler
+  change; the corpus is 216 cases, 53 with a golden. Verified: `bun tools/stress.js` -
+  **216/216** with the emission goldens, **216/216** with `--for-walk --verify-il`,
+  **216/216** under `--span-hoist`, its emission goldens off.

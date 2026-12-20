@@ -631,6 +631,12 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   median against 3,875 and 3,894, three runs each). Verified: `bun tools/stress.js` -
   **215/215** with the emission goldens, **215/215** with `--for-walk --verify-il`,
   **215/215** under `--span-hoist`, its emission goldens off.
+- The span binding's shape corpus is a stress case, `stress/span-shapes` (step 9's
+  twentieth commit; `impl_specs/for-walk.md`, of that name): fifty loops, one shape each,
+  the expectations by hand, the golden the tree's emission. The corpus is 216 cases, 53 with
+  a golden. Verified: `bun tools/stress.js` - **216/216** with the emission goldens,
+  **216/216** with `--for-walk --verify-il`, **216/216** under `--span-hoist`, its emission
+  goldens off.
 - An assignment's target stays on the container under the span binding (step 9's
   nineteenth commit; `impl_specs/for-walk.md`, of that name). An element written whole was
   still rewritten to the span's, and a `Str` element assigned a character literal did not

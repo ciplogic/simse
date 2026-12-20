@@ -1612,3 +1612,54 @@ sources: 3,935 ms at best and 3,964 at median against the published compiler's 4
 **Owed next:** the shape corpus as a stress case; the rewrite on the form, then the
 tree-level pass and what only it uses go. The emitter's span check reads the type node and
 not through an alias (`IlEmit.kt`, the `SetIndex` spelling): found, not fixed.
+## The shape corpus is a stress case, `stress/span-shapes` (2026-12-20)
+
+**What it is.** The classifier's shapes were a probe under `build/probe13`, compiled for its
+trace and never run. They are a case now: fifty `while` loops, each one shape, `main`
+printing one line per shape with its number. Shapes 1 to 31 are the classifier's, on a list
+of two rows: a field read and stored through an element, a member chain read, stored and
+called on, an element's own address and a field's handed to a callee, an argument a `*Row`
+parameter takes, the place promotion of an element and of a field, a copy the block writes,
+an explicit `&`, the element's element, a `for` over a field, closures over the root, a
+growing and a shrinking call in a chain, a pointer root immobile and not, a reference root,
+the root's name declared in the loop, a closure's parameter spelled like the root, the
+condition's read, a generator's two loops and a suspending function's. Shapes 32 to 50
+take an element *whole*, on every root a span can be taken of and with every decision the
+tree makes: a plain name, a pointer, a reference, a `Str`, a pointer to a `Str`; bound and
+the fallback; an element written whole and compounded; an argument and a read beside it;
+two roots; a root read through a field and one read whole; a loop in a loop; the
+condition's read; a read after the loop; a generator's and two suspending functions'
+bodies, one with the suspension inside the loop. The expectations are by hand (one was
+wrong when written - shape 43's - and is by hand again).
+
+**What the golden shows, shape by shape.** Three outcomes:
+
+- *A span bound once before the loop, the reads through it* - 11, 29, 30, 31, 32, 33, 34,
+  36, 37, 38, 41, 42, 43, 46 (two spans), 47 (one of two roots), 49, 50.
+- *`bound` in the trace and no span in the emission* - every read of the root is a base, an
+  argument or a target, which stay on the container: 1, 2, 3, 4, 8, 12, 14, 19, 22, 23, 24,
+  28, 39, 40, 44. (15's `while` is one of these too; the `for` inside it takes its own
+  span, the for-promotion's.)
+- *Refused:* "storage not stable in the loop" - 5, 13, 16, 17, 26, 27, 45; "index read under
+  a deref" - 6, 7, 9, 10, 21, 25; "pointer root: loop not immobile" - 18 and 35, whose read
+  takes the per-access conversion (the fallback); 48's outer loop, "template, receiver or
+  static". Shape 20 has no decision: its root is not indexed.
+
+A read through a bound span has three spellings in the golden: `(_sm_span23.ptr[i])` on a
+plain function's slot; `get(simse_addressOf(_sm_span4), i)` for a `Str`'s span - it is
+typed `StrView`, and the emitter's direct spelling reads a `Span<T>` type node, not through
+the alias; and the same call in a flattened body, where the span is a field of the state -
+a generator's `self->_sm_span20`, a task's `this->_sm_f4` - bound before the loop's header
+in `advance`/`run` and living across a suspension (42). A binding's number counts every
+decision before it, the ones that bind nothing included.
+
+**What running it found.** One shape at a time, on the compiler at `627ff6f`: shape 2
+answered 3 for 1 and shape 4 the like (a store through an element lost - the seventeenth
+commit); shape 8 handed a callee a copy's address (the eighteenth); shape 39 did not
+compile (the nineteenth). Found on the way and not fixed: `List.insert` is not declared,
+and a call to it compiles to the C++ container's own `insert` - shape 17 first used it and
+aborted (0xC0000409), and uses `removeAt` now; a `val` nothing reads, initialised with
+`listOf`, does not lower (`internal: the body of 'main' is not expressible in the IL`,
+the prelude's line 120 printed under the caller's file name).
+
+**No compiler change.** The corpus is 216 cases, 53 with an emission golden.
