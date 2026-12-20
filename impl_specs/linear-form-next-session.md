@@ -1,8 +1,8 @@
 # The linear form: the plan for the next session
 
-Written 2026-12-20, at the end of the session that landed step 9's twenty-fifth commit - a
-loop that takes nothing is not bound, the tree's last habit gone with its pass - for the
-session that continues the work. The design, the decisions and every commit's record are in
+Written 2026-12-20, at the end of the session that landed step 9's twenty-fourth and
+twenty-fifth commits and the driver's refusal of an unknown option, for the session that
+continues the work. The design, the decisions and every commit's record are in
 `linear-form-plan.md`; the walk's own record, and the span binding's on the form, are in
 `for-walk.md`. This file says where the work stands, what to do next and how. It is replaced
 when its work is in.
@@ -16,8 +16,8 @@ goes through the span", "The tree's pass is deleted: the binding is the form's a
 
 ## Where the work stands
 
-- The last commit that changes the compiler is `36b60ca`; `main` and `origin/main` are those
-  with this file's own commit on top. The published bootstrap is `7e1c7d4` (128,660 lines),
+- The last commit that changes the compiler is `f02c204`; `main` and `origin/main` are those
+  with this file's own commit on top. The published bootstrap is `218f20c` (128,678 lines),
   byte for byte the new compiler's own emission (main's `simse_out.cpp` after the loop is the
   compiler before's emission of the same sources: the refresh is a second transpile, by the
   new compiler). The full loop is green there, run before this file was written:
@@ -92,10 +92,10 @@ goes through the span", "The tree's pass is deleted: the binding is the form's a
 - **The default path is the form's.** With the tree's pass deleted the emission is what the
   flag's was at the twenty-third commit, byte for byte: the 218 corpus cases, plain and with
   the walk and the verifier (`exp32.sh`, P and W: identical 218, different 0). No flag is
-  left: `--span-hoist` is taken by the driver for a source file and the compile fails on it as
-  on a file that is no source (the eleventh item below). Thirteen goldens were rewritten for
-  it and read (`goldiff32.py`, `goldiff32.txt`); five were renumbered at the twenty-fifth
-  commit, each line in a slot's number.
+  left: `--span-hoist` is refused by name, as any option the driver does not know is since
+  `f02c204` (the eleventh item below, closed). Thirteen goldens were rewritten for the
+  deletion and read (`goldiff32.py`, `goldiff32.txt`); five were renumbered at the
+  twenty-fifth commit, each line in a slot's number.
 - **What the form's binding does, against what the tree's did, on record** (`for-walk.md`,
   "The reach, read to its rules", and the classifier's section's table of families). The
   tree's pass is deleted; these are the differences that stood to its end, with the reason
@@ -136,31 +136,35 @@ goes through the span", "The tree's pass is deleted: the binding is the form's a
     bound by reference is a pointer root, a read under a deref is bound or given the
     conversion where the tree refused it - four loops of `span-shapes` (lines 114, 125, 292
     and 337), the one case whose decisions differed while the two were compared.
-- **The numbers.** The corpus is 218 cases, 53 with an emission golden. The compiler's own
-  C++ is 128,660 lines, 4.38 MB, by its own roots (`tools/roots.mjs`), 147 bytes under the
+- **The numbers.** The corpus is 219 cases, 53 with an emission golden;
+  `diagnostic-unknown-option` is the new one, refused by design. The compiler's own C++ is
+  128,678 lines, 4.39 MB, by its own roots (`tools/roots.mjs`) - the driver's own `main` the
+  longer since `f02c204`; at the twenty-fifth commit 128,660 lines, 147 bytes under the
   compiler before's emission of the same sources. In its own emission with every module a
-  root - the readings' basis, `--root src --root modules`, 136,987 lines - there are 166
-  conversions into a slot, 81 places through the span (56 through a slot, 25 through the
-  fallback's temporary), 154 reads through the pointer, no field of a state; its trace
-  answers bound 167 times and nothing taken 151, refused 434, the fallback 47 - at the
-  twenty-fourth commit it answered bound 299 times for 165 slots. Over the corpus's 145
-  cases that emit the trace answers bound 120 times and nothing taken 147 (refused 376, the
-  fallback 15): 111 conversions into a slot, 41 places through a span, nine fields of a
-  state, 240,635 lines. The self-transpile is at parity at the machine's slow speed (11,541
-  ms at best and 11,564 at median against the published compiler's 11,520 and 11,747; at its
-  fast speed, the commit before: 4,282 against 4,378). The goldens are the form's: 13 were
-  rewritten at the twenty-fourth commit and read, five renumbered at the twenty-fifth, 152
-  lines, each in a `_sm_span`'s number (`goldiff32.txt`, its lines of no kind).
+  root - the readings' basis, `--root src --root modules`, 136,987 lines at the twenty-fifth
+  commit - there are 166 conversions into a slot, 81 places through the span (56 through a
+  slot, 25 through the fallback's temporary), 154 reads through the pointer, no field of a
+  state; its trace answers bound 167 times and nothing taken 151, refused 434, the fallback
+  47 - at the twenty-fourth commit it answered bound 299 times for 165 slots. Over the
+  corpus's 145 cases that emit the trace answers bound 120 times and nothing taken 147
+  (refused 376, the fallback 15): 111 conversions into a slot, 41 places through a span,
+  nine fields of a state, 240,635 lines. The self-transpile is at parity at each of the
+  machine's three speeds: 11,541 ms at best and 11,564 at median against the published
+  compiler's 11,520 and 11,747 at its slow speed (the twenty-fifth commit), 5,982 against
+  6,059 at its middle (`f02c204`), 4,282 against 4,378 at its fast (the twenty-fourth). The
+  goldens are the form's: 13 were rewritten at the twenty-fourth commit and read, five
+  renumbered at the twenty-fifth, 152 lines, each in a `_sm_span`'s number (`goldiff32.txt`,
+  its lines of no kind).
 - The walk is still off by default: `--for-walk` turns it on. The flip waits for the Linux
-  twin of the loop. With the walk the corpus passes (218/218) and refuses no case that the
-  walk off emits: 145 both ways, 73 neither (`ledger33.sh`, `ledger33.txt`). The ledger,
-  taken again at the twenty-fourth commit: over the 145 cases that emit, 238,062 lines and
-  15,507 function definitions with the walk on, against 240,635 and 15,676 with it off - 36
-  cases move, all smaller but `yieldable-receiver` (2,157 to 2,163 lines). The compiler's
-  own emission by its own roots is 128,660 lines with the walk off and 129,379 with it on.
-  Its transpile was timed both ways only at the machine's slow speed, an hour after the
-  run above (12.2 to 14.1 s a run: `time33.mjs`), where the walk's cost is within the
-  noise: it is to be taken again at the fast speed.
+  twin of the loop. With the walk the corpus passes (219/219) and refuses no case that the
+  walk off emits: 145 both ways, 74 neither. The ledger and what follows were taken at the
+  twenty-fourth commit, with the compiler then (`ledger33.sh`, `ledger33.txt`): over the 145
+  cases that emit, 238,062 lines and 15,507 function definitions with the walk on, against
+  240,635 and 15,676 with it off - 36 cases move, all smaller but `yieldable-receiver`
+  (2,157 to 2,163 lines). The compiler's own emission by its own roots was 128,621 lines
+  with the walk off and 129,340 with it on. Its transpile was timed both ways only at the
+  machine's slow speed, an hour after the run above (12.2 to 14.1 s a run: `time33.mjs`),
+  where the walk's cost is within the noise: it is to be taken again at the fast speed.
 - No loop is refused for its counter and no wrap counts outside the plan. 11 of the 213 cases
   before `span-reference` still hold a prelude machine with the walk on, for three reasons; by
   the walk's trace, each loop of a file and line counted once, 346 read - 225 walked, 105
@@ -205,10 +209,9 @@ a commit of its own: the default and an option to turn the walk off in the drive
 today; each copied from the harness's output after its case passes and read, `goldiff.py` to
 classify), the records, the bootstrap refresh.
 
-**One leftover, a small commit of its own and not owed:** *An option the driver does not
-know is taken for a source* (the eleventh item below) - a refusal in `Driver.kt`'s argument
-loop, with a case under `stress/` of the kind the corpus refuses (`diagnostic-*`). Not this
-step's; found at it.
+Nothing is left of the step but the flip. The ninth item below was closed at the
+twenty-fifth commit, and the eleventh at `f02c204`: the driver refuses an option it does not
+know by name, `stress/diagnostic-unknown-option` pins it, and the corpus is 219 cases since.
 
 **After the flip:** 105 loops are not of the walk's shape (a stepped range, a machine's own
 iteration), and the contract keeps a real iterator's machine (`for-walk.md`) - each a plan
@@ -346,20 +349,22 @@ What this tree adds to it:
   the compiler before's) and `cmp` against main's would have said no where nothing was
   wrong. `cmp` the refreshed file against the worktree's validated emission, and read
   `iterate`'s `bootstrap - fixed point holds` line.
-- **The records** are edited by a script per commit (`docs19.py` to `docs33.py` in
+- **The records** are edited by a script per commit (`docs19.py` to `docs34.py` in
   `build/probe13/`: the section in `for-walk.md`, step 9's paragraph in the plan and its
   table, a bullet each in `capability-matrix.md` and `ai/status.md`). From `docs29.py` on
   what it writes is in text files beside it (`docs33_forwalk.txt`, `docs33_plan.txt`,
   `docs33_matrix.txt`, `docs33_status.txt`); `docs30.py` is the twenty-second commit's,
-  `docs31.py` the twenty-third's, `docs32.py` the twenty-fourth's, and `docs29.py`,
-  `docs29b.py` (a correction after a second validation) and `docs29sync.py` the
-  twenty-first's. A text file's paragraphs are written each on one line and the script wraps
-  them (`reflow`), so a mark's value cannot leave a short line behind. Run one on scratch
-  copies first - `DOCS_ROOT=<a tree with copies of the files>`, `dry33b.sh` - and read its
-  diff there (`dry33b.txt`): the copies are the previous commit's records, so what it writes
-  is what will be committed. Write a script whole with the editor: a script derived from
-  another by a patch script kept the old commit's text in half its sections once, and a
-  here-document halves its backslashes.
+  `docs31.py` the twenty-third's, `docs32.py` the twenty-fourth's, `docs33.py` the
+  twenty-fifth's, and `docs29.py`, `docs29b.py` (a correction after a second validation) and
+  `docs29sync.py` the twenty-first's; `docs34.py` is the driver's refusal's - a bullet in
+  the matrix and the status, the plan's two rows, and no section in `for-walk.md`, the fix
+  being no step's. A text file's paragraphs are written each on one line and the script
+  wraps them (`reflow`), so a mark's value cannot leave a short line behind. Run one on
+  scratch copies first - `DOCS_ROOT=<a tree with copies of the files>`, `dry36.sh` - and
+  read its diff there (`dry36.txt`): the copies are the previous commit's records, so what
+  it writes is what will be committed. Write a script whole with the editor: a script
+  derived from another by a patch script kept the old commit's text in half its sections
+  once, and a here-document halves its backslashes.
 - **The records' wrap** (`reflow` in the scripts) keeps a code span and all that follows it
   at once as one word; from `docs29.py` it keeps a list's bullets together (before, it
   parted them with a blank line). An anchor for an edit is the record's line as an earlier
@@ -371,9 +376,11 @@ What this tree adds to it:
   dry run doubled both where the text had the lead-in too.
 - **Two agents beside a validation**: the machine is held by it, so what can run then is
   reading.
-- **The machine has two speeds, and the cause was not found.** A self-transpile took 4.0 s,
-  8.3 s and 6.2 s in one day. Three timed self-transpiles tell which state it is in:
-  `prio.ps1 -Exe C:/code/simse/simse.exe -Out <file> -Priority Normal`.
+- **The machine has two speeds, and the cause was not found** (three by this day's
+  readings). A self-transpile took 4.0 s, 8.3 s and 6.2 s in one day, and 4.3 s, 6.0 s and
+  14.8 s in another, from the twenty-fourth commit's run to the driver's fix's. Three timed
+  self-transpiles tell which state it is in: `prio.ps1 -Exe C:/code/simse/simse.exe -Out
+  <file> -Priority Normal`.
 
 ## What cost time, and is easy to miss
 
@@ -528,8 +535,8 @@ What this tree adds to it:
 
 The first three reproduce on `3031bec` with the walk off and the third under `--for-walk`,
 each from the program given; the fourth and the fifth on `499d544`, the sixth to the ninth on
-`4c8c5b9`, the tree's default path; the tenth on `1460a4a`; the eleventh on `9fe250a`;
-the twelfth in the twin, on `12d8adf`'s tree.
+`4c8c5b9`, the tree's default path; the tenth on `1460a4a`; the eleventh on `9fe250a`,
+closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
 
 1. *A `val` nothing reads, initialised with `listOf`.* The transpile fails with `internal: the
    body of 'ns1_main_task::run' is not expressible in the IL (... unsupported type 'T')` -
@@ -680,12 +687,13 @@ the twelfth in the twin, on `12d8adf`'s tree.
     }
     ```
 
-11. *An option the driver does not know is taken for a source.* Any argument that begins
-    with a dash and is not an option (`--span-hoist` now, `--zzz`, `-q`) is a file to
-    transpile, and the compile fails inside it: `--span-hoist:1:1: error: expected 'package'
-    declaration`. Found when the deleted flag was tried once more, on `9fe250a`, with
-    `./simse.exe --root stress/span-shapes/src -o a.cpp --span-hoist`. The driver should
-    refuse the option by name.
+11. *An option the driver does not know was taken for a source.* Any argument that began
+    with a dash and was not an option (`--span-hoist` once the flag was deleted, `--zzz`,
+    `-q`, a lone dash) was a file to transpile, and the compile failed inside it:
+    `--span-hoist:1:1: error: expected 'package' declaration`. Found when the deleted flag
+    was tried once more, on `9fe250a`. Closed at `f02c204`: the driver refuses it by name -
+    `simse: unknown option '<it>' (try --help)`, exit 2, before a source is read - and
+    `stress/diagnostic-unknown-option` pins it.
 
 12. *The twin's run of a case once lost its program's output.* `bun tools/iterate.js --full`
     on `12d8adf`'s tree - the compiler of `36b60ca`, which had passed the corpus four times
