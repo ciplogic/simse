@@ -1221,6 +1221,22 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
             }
         }
     }
+    // `--span-hoist`: a span the binding makes on the form (src/linear/SpanHoistIl.kt) is a
+    // local typed `Span` that no syntax declares - the tree's binding put one in the tree for
+    // this walk to see. A body that indexes a plain name, through a pointer's deref or not,
+    // may bind one: noted here, and the two rules of a prelude body's reach read the `Span`
+    // type as named for a *machine* on it (`spanMachineReached`) - the span's iterator is
+    // then told from the one it shares a name with - and for nothing else: an operator's
+    // body reached for it would name the type in the fixpoint, and every operator with it.
+    if (semaSpanHoistIl() && xmlKind(node) == AstNodeCategory.ExprIndex) {
+        var recv: AstXmlNode = xmlChildPtr(node, AstNodeKind.Receiver)
+        if (xmlKind(recv) == AstNodeCategory.ExprDeref) {
+            recv = xmlChildPtr(recv, AstNodeKind.Operand)
+        }
+        if (xmlKind(recv) == AstNodeCategory.ExprName) {
+            cgSpanIndexed = true
+        }
+    }
     if (xmlKind(node) == AstNodeCategory.ExprCall) {
         val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
         val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
@@ -1431,7 +1447,7 @@ fun Emitter.reachesPreludeBody(fn: *CgFn): Bool {
     if (xmlIsTypeParam(receiverName, fn.templateParams)) {
         return true
     }
-    if (this.referencedTypes.has(receiverName)) {
+    if (this.referencedTypes.has(receiverName) || this.spanMachineReached(fn)) {
         return true
     }
     // The name is called but no body of it names its receiver's type (`"".isEmpty()` need
@@ -1469,11 +1485,26 @@ fun Emitter.preludeReceiverNamed(name: *Str): Bool {
             continue
         }
         val otherReceiver: Str = this.outerTypeName(other.receiver)
-        if (otherReceiver != "" && this.referencedTypes.has(otherReceiver)) {
+        if (otherReceiver != ""
+            && (this.referencedTypes.has(otherReceiver) || this.spanMachineReached(other))
+        ) {
             return true
         }
     }
     return false
+}
+
+// Whether a prelude body is a machine on the `Span` type for a program that may bind a span
+// on the form (`--span-hoist`, `cgSpanIndexed`): the tree's binding named the type in the
+// syntax, and by that name the span's iterator was told from the one it shares it with
+// (`iterValues` over a range). The type itself is not marked reached for it - a body reached
+// by it would name the type in the fixpoint, and with it every operator of the `Span`, which
+// the form's read through a span does not call.
+fun Emitter.spanMachineReached(fn: *CgFn): Bool {
+    if (!cgSpanIndexed || fn.isNative || !semMachineYielder(fn.decl)) {
+        return false
+    }
+    return this.outerTypeName(fn.receiver) == "Span"
 }
 
 // The type names that declare an `initByValue` extension. A construction of one is a call
@@ -1513,6 +1544,7 @@ fun Emitter.collectProgramNames(): Unit {
         this.forOtherCalls = Dictionary<Str, Int>()
         cgReachWrapNames = Dictionary<Str, Bool>()
     }
+    cgSpanIndexed = false
     this.collectInitByValueTypes()
     for (*input in this.inputs) {
         if (!input.prelude) {

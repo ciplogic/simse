@@ -1331,10 +1331,11 @@ as `ilSpanHoist`, its stability proof a dataflow; then the flip, with the Linux 
 ## The span binding on the form: the classifier, traced (2026-12-20)
 
 **Status: the finding and the eight refusals are in, under `--span-hoist`; nothing is
-rewritten yet.** The pass is `src/linear/SpanHoistIl.kt`, run from `emitBodyAt` before the
-for-walk. On the flag the tree-level pass answers nothing - `hoistSpanAt` returns at once -
-so at this step a program compiled with `--span-hoist` gets no span binding: the step's work
-is the classification, and its proof is that the two decision traces are the same sets.
+rewritten at this commit** - the rewrite is the next section's. The pass is
+`src/linear/SpanHoistIl.kt`, run from `emitBodyAt` before the for-walk. On the flag the
+tree-level pass answers nothing - `hoistSpanAt` returns at once - so at this step a program
+compiled with `--span-hoist` gets no span binding: the step's work is the classification,
+and its proof is that the two decision traces are the same sets.
 
 **What was wrong.** The binding ran on the syntax alone (`SemaCall.kt`, `hoistSpanAt`), and
 nothing could say whether its proof reads the same loop off the ops: a `while` whose
@@ -1663,3 +1664,160 @@ aborted (0xC0000409), and uses `removeAt` now; a `val` nothing reads, initialise
 the prelude's line 120 printed under the caller's file name).
 
 **No compiler change.** The corpus is 216 cases, 53 with an emission golden.
+## The span binding is made on the form (2026-12-20)
+
+**Status: under `--span-hoist` the form's pass binds - a loop the proof accepts reads one
+span bound before it - and the tree's pass is the default path until it is deleted.** The
+rewrite is `ilSpanApply` (`src/linear/SpanHoistIl.kt`), run where the classifier is
+(`emitBodyAt`, before the for-walk) and checked like a pass: under `--verify-il` what it
+adds is its own against the extraction's (`ilVerifyStage`, "the span binding"). With the
+flag off the emission does not move: main's compiler and this one give the same bytes for
+the 144 corpus cases that emit, and the same reports from the 73 that do not, the walk
+off and on.
+
+**What was wrong.** The classifier answered and nothing was rewritten: a program compiled
+with the flag got no binding at all. The rewrite was written to the reading above and then
+corrected one finding at a time, each by a probe - the shape corpus compiled one shape at a
+time, two small probes (`build/probe13/h3`, `h4`: a pointer, a value and a reference root, a
+`Str`, a pointer to one, an array), and the compiler's own sources under `--verify-il`:
+
+- a pointer root bound nothing: the span's type was looked for on the pointer (`xs:
+  *List<Int>`) and is under it (`ilSpanOuterType`);
+- a read's operator record: a `GetIndex` carries the operator's record as its last operand -
+  -1 for the built-in index - asked once at the extraction. The base replaced, the record
+  still named the container's, and for a `Str` none: the emitter spelled a raw index, which
+  `Span<Char>` has no `operator[]` for in C++. The record is the `get` the span's type
+  declares now (`ilSpanGetRecord`, built as the walk builds its own);
+- the conversion's declaration was not emitted (`simse_spanOfStr: identifier not found`): a
+  call the syntax never wrote has no node for the first collection. The record is built from
+  the facts as the extraction builds a plain call's (`ilSpanMethod`: the declaration, its
+  package, a native's symbol), and the reach is recorded where it is spelled (`ilCallNode`),
+  the rule the indexers follow;
+- a temporary's declaration landed after its use: it was put after the body's last
+  `Declare`, and in a flattened body the later ones stand in the blocks they belong to - a
+  declaration is storage a jump may not cross. Everything the pass declares goes into the
+  hoisted storage the body opens with (`ilSpanStorageEnd`);
+- a loop whose header is the join label of an `if` before it (`if (c) { i = 0 }` ahead of
+  `while (i < xs.size())`, and the `&&` of a condition the same way): the jump into the
+  branch enters the loop past a conversion standing before the label. The verifier said so
+  on the compiler's own sources - three loops, `_sm_span60 is read where no write reaches it
+  on every path`. The header is split now (`ilSpanEnter`): the conversion after the label, a
+  label of the form's own after it, and every back edge jumping to that one instead.
+  `stress/span-join` pins it; without the split its first line answers `3 0` for `1 0`.
+
+**What it makes.** The tree's binding rewrites one thing, an element read whole in an
+expression (the seventeenth to nineteenth commits), and the rewrite keeps step with it
+(`ilSpanReadTaken`): a place, an argument's read and a write stay on the container, and a
+loop with no read to take binds nothing, its number spent as the tree's is. One read the
+form keeps that the tree does not: a read whose value feeds an element write of its own
+root. A compound assignment's old value has that shape on the form, and so has
+`c[i] = c[i] * 2`, which the tree reads as a target on one side and an expression on the
+other and rewrites (`span-place`'s 13, `elementDouble`); the two are the same ops here, and
+both stay. For a loop that binds:
+
+- a fresh local `_sm_span<n>` typed as the conversion answers - `Span<T>` for a `List<T>`
+  or an `Array<T>`, `Span<Char>` for a `Str` - declared among the hoisted declarations where
+  the tree's stood, ahead of the first temporary the loop's header made for an expression,
+  and the conversion before the header label, over what the root is: the slot for a pointer
+  root; a value's address (`Addr`); a counted reference read through (`Deref`); in a
+  flattened body the field of `self`, read into a temporary with no type, which the emitter
+  spells as the field's own place. Of two roots of one loop the later decided stands first,
+  as the tree's insertion order made them;
+- each read's base replaced by the slot, its record by the span's `get`;
+- the read's own base dropped, where the extraction had made a temporary from a field of
+  `self` for that read alone, with its declaration once nothing reads it: its load would
+  have stayed in the loop for nothing;
+- the fallback's conversion before each read, into a temporary of the form's own.
+
+**A flattened body.** The tree's binding keeps the span in a field of the state - written
+before the loop's header, read at each access through the field - so it lives across a
+suspension. The form has no field to add: the class is the prototype pass's, and the walk's
+counter needed a planning stage for its own. A loop that does not suspend inside binds a
+local, sound because the method is entered at the loop only through the back edges; one that
+does (`tasksSuspendAt` inside) takes the conversion before each read. The state's fields are
+then the unbound program's, not the tree's: the place promotion ran on a tree without the
+binding. A field of the state is owed.
+
+**The reach, read to its rules.** Two findings here were the tree's binding's accidents
+showing.
+
+- *A `Str`'s span.* The tree types it `StrView`; the emitter reads the slot's type node and
+  not through the alias, and spells each read as the operator's call,
+  `get(simse_addressOf(_sm_span), i)` - a prelude body, and a prelude body is decided before
+  a program's is spelled: a program that bound only `Str` roots never got it, and the first
+  emission of the shape corpus did not compile. Typed `Span<Char>` the read goes through the
+  pointer, `(_sm_span.ptr[i])`, and no operator is reached for it.
+- *The type.* The tree's binding put a `Span<T>` declaration in the syntax, and the first
+  collection marked the type reached with it: every operator of the `Span` by name, and by
+  those names the resource sections that hold bodies of the same names. Marking it for the
+  form wherever a plain name is indexed - the first try - cost a program that binds nothing
+  34 functions (`ref-promote`: 39 in its golden, 85 with the type marked), and marking it
+  after the collection's fixpoint left a range's machine in every emission that iterates a
+  span. The form needs the type for one thing: the rule that tells a prelude extension from
+  the one it shares a name with (`reachesPreludeBody`), by which the span's iterator is told
+  from a range's. The type is not marked: the two rules read it as named for a *machine* on
+  the span and for nothing else (`spanMachineReached`, for a program that indexes a plain
+  name - `cgSpanIndexed`, noted by the reach walk). The conversion's own record, at its
+  spelling (`ilCallNode`), had marked the type with its name at first: dead with the flag
+  alone, the prelude's bodies being decided before a program's is spelled, and under the
+  walk a function spent - the planning stage spells the program's bodies before the reach is
+  taken again and keeps what joined (`json`: the operator `set`, which nothing calls). It
+  marks the name and a native's symbol only. A program that only binds, then, reaches no
+  `Span` operator and none of the sections their names carry (`json`: nine functions fewer
+  than its golden); one that iterates a span reaches them as the tree's binding does. What a
+  bound loop costs over the same loop with no element read (`ref-promote` with one added, a
+  control each): four functions by the tree's binding, two by the form's.
+- *The number.* One counter over the compilation, as the tree's, every decided binding
+  spending one. It counts the bodies as they are emitted - a machine's methods, then the
+  prelude's, then the program's - where the tree's walked every declaration, the prelude's
+  unreached ones too. The numbers are not the tree's, and are not read below.
+
+**Read against the golden.** `stress/span-shapes`, the tree's emission, compared function by
+function with the spans' numbers and the temporaries' names normalised per function
+(`build/probe13/cmpform.py`): 208 functions each way and none only in one's, 199 equal. The
+nine: the four tasks' `run` and the two generators' `advance` - a local or a per-access
+conversion where the tree's has a field of the state, among the unbound program's fields;
+the fallback's shape, where the tree's per-access span is an expression slot the temporaries
+after it are numbered past, and the form's is a `_sm_base` temporary; the two `Str` shapes,
+the read's spelling.
+
+Over the corpus's 53 goldens the flag's emission is 5,722 functions to the tree's 5,733, and
+5,657 functions are equal after the normalising. Of the 49 that are not: nine are the
+shapes'; twelve are the spellings and the fallback's temporary in seven cases (`startsWith`,
+`endsWith`, `jsonQuoted`, `xmlEscape`, `noisy`, `elementWrite`, and `elementDouble` above);
+the rest are in the cases that iterate, where the flag's emission has no range machine
+(`for-promote`, `machines`), has the `get` the golden has not (`yield-block`,
+`yield-lambda`: the golden carried the range machine in its place), or has none of the
+`Span` operators the golden reached by name (`json`).
+
+**The traces.** Over the corpus the form's decisions are the tree's as sets on 216 of 217
+cases; `span-shapes` differs in the recorded family, four loops the tree refuses as an index
+read under a deref - three the form binds and the fourth it gives the per-access conversion.
+On the compiler's own sources, 296 are bound each way, and 295 are the same decisions -
+root and line, the prelude's four among them - spelled by their own file there
+(`src/rtl/rtl.kt`) and by their root directory here (`src/rtl`). The tree's one other is
+`spec` (`LinearFormSig.kt:436`), bound there and a pointer root's fallback here; the form's
+one other is `groups` (`IlSlot.kt:552`), bound in the trace with nothing taken - its reads
+are a call's arguments. The whole traces differ in the families on record above: 754 lines
+of the tree's and 771 of the form's.
+
+**A compiler built from its own span-bound emission** passes the corpus with the goldens on,
+217 of 217, and transpiles the sources under the flag to the same bytes as the compiler
+built from the tree's binding does: the fixed point holds both ways.
+
+**Measured.** The compiler's own emission, `src` and `modules`, under the flag: 120 spans
+bound to the tree's 123, 151 reads through the pointer to its 101, 2 by the operator to its
+56; its file is 622 bytes less (137,458 lines to 137,447). The self-transpile is at 3,889 ms
+at best and 3,893 at median, the published bootstrap's 3,949 and 3,954. The corpus is 217
+cases, 53 with an emission golden. Verified: `bun tools/stress.js` - **217/217** with the
+emission goldens, **217/217** with `--for-walk --verify-il`, **217/217** under
+`--span-hoist`, its emission goldens off, and **217/217** under the flag with the walk and
+the verifier; the self-compile under the verifier, each flag, no finding.
+
+**Found on the way, not fixed.** A `toString()` called on an enum value is not refused, and
+the emitted C++ does not compile (`error C2228`).
+
+**Owed next:** a flattened body's span a field of the state, written by the prototype pass
+as the walk's counter is; the places through the span as a commit of their own (an
+`IndexAddr` on a span base, `&(span.ptr[i])`); then the tree's pass and what only it uses
+deleted.

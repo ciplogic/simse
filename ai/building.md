@@ -124,9 +124,10 @@ counts and dumps the extracted IL; `walk` prints, for every `for` a body holds, 
 walk's decision read off the IL's ops - walked, another machine, or refused and by which
 op (`impl_specs/for-walk.md`, "The walk on the form"); under `--for-walk` each walked
 loop is then rewritten, and one the rewrite keeps says why (`forWalk kept ...`);
-under `--span-hoist` - the span binding read off the ops, in place of the tree-level pass,
-which answers nothing there - `spanhoist` prints its decision for each loop of a body and
-`spandump` each unit as that pass reads it, before the fusion, the promotion and the reuse
+under `--span-hoist` - the span binding read off the ops and made there, in place of the
+tree-level pass, which answers nothing there - `spanhoist` prints its decision for each loop
+of a body and `spandump` each unit as that pass reads it, before the fusion, the promotion
+and the reuse, and again as it leaves the pass where it changed
 (`impl_specs/for-walk.md`, "The span binding on the form"); `codegen` follows the
 emitter's sections. `--showBorrow`/`--showEscape` stay the standalone per-decision views.
 Trace text is built only when the topic is on (`diagOn` guards) - the flag-off path pays
@@ -149,7 +150,8 @@ nothing.
 ./simse.exe --root my/src -o a.cpp --for-walk --diagnostics walk          # the for-walk: each loop it proves rewritten,
                                                                       # each decision a line
 ./simse.exe --root my/src -o a.cpp --span-hoist --diagnostics spanhoist  # the span binding's decisions on the form
-                                                                      # (off the tree's pass; rewrites nothing yet)
+                                                                      # (off the tree's pass; each loop it
+                                                                      # accepts reads a span bound before it)
 ./simse.exe --root src --root modules -o unborrowed.cpp --no-borrow                    # the auto-borrow rewrite off (params and for)
 ./simse.exe --root src --root modules -o noescape.cpp --no-escape                      # the escape-parameter analysis off (promotion's call rules)
 ./simse.exe --root stress/when-strings/src -o when.cpp                  # the when-over-strings lowering

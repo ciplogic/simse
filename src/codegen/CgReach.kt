@@ -92,6 +92,14 @@ var cgReachHoldCount: Bool = false
 // `collectNames` decides by it whether a call is the template's own.
 var cgForWrapNext: Bool = false
 
+// Set by the reach walk under `--span-hoist` at an index of a plain name - a loop of the
+// kind the binding on the form may take (src/linear/SpanHoistIl.kt): the two rules of a
+// prelude body's reach then read the `Span` type as named for a *machine* on it
+// (`spanMachineReached`, CgEmitType.kt) and for nothing else. The type is not put in
+// `referencedTypes`: the tree's binding had it in the syntax, and by that name every
+// operator of the `Span` came along, and the sections their names carry.
+var cgSpanIndexed: Bool = false
+
 
 // A `for` template's machine declaration (`ForTemplate = "machine"`, ParserStmt.parseFor).
 // The attribute is asked only of a var declaration, the one kind that carries it as its own.

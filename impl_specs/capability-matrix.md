@@ -8170,3 +8170,20 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   change; the corpus is 216 cases, 53 with a golden. Verified: `bun tools/stress.js` -
   **216/216** with the emission goldens, **216/216** with `--for-walk --verify-il`,
   **216/216** under `--span-hoist`, its emission goldens off.
+- **The span binding is made on the form** (2026-12-20; the linear-form plan's step 9, its
+  twenty-first commit; `impl_specs/for-walk.md`, of that name). Under `--span-hoist` a loop
+  the proof accepts reads one span bound before it, bound by `ilSpanApply`
+  (`src/linear/SpanHoistIl.kt`) on the body's ops: a fresh local in the hoisted storage, the
+  conversion before the header's label, the header split where a jump enters the loop past
+  it, each read's base and record replaced by the span's; a loop that suspends inside takes
+  the conversion before each read. The tree's pass is the default path until it is deleted.
+  `stress/span-join` pins the split header. With the flag off the emission is byte-identical
+  to main's for the 144 cases that emit and the reports of the 73 that do not; the form's
+  decisions are the tree's as sets on 216 of 217 cases. The `Span` type is not marked: a
+  program that only binds reaches no `Span` operator. In the compiler's own emission under
+  the flag the spans bound are 120 to the tree's 123. The corpus is 217 cases, 53 with a
+  golden. Verified: `bun tools/stress.js` - **217/217** with the emission goldens,
+  **217/217** with `--for-walk --verify-il`, **217/217** under `--span-hoist`, its emission
+  goldens off, **217/217** under the flag with the walk and the verifier; the self-compile
+  under the verifier, each flag, no finding; the bootstrap fixed point holds with the flag
+  on too.

@@ -365,9 +365,11 @@ fun main(args: List<Str>): Int {
             // The span binding on the linear form (src/linear/SpanHoistIl.kt,
             // impl_specs/for-walk.md, "The span binding on the form"): the loops a body's ops
             // spell and their roots, weighed as the tree-level pass weighs them
-            // (`SemaCall.kt`, `hoistSpanAt`), which answers nothing while this is on. At this
-            // step the pass classifies and traces (`--diagnostics spanhoist`) and rewrites
-            // nothing. Off by default.
+            // (`SemaCall.kt`, `hoistSpanAt`), which answers nothing while this is on. A loop
+            // the proof accepts reads one span bound before it, a fresh slot the conversion
+            // fills ahead of the header; a place, an argument's read and a write stay on the
+            // container, as they do under the tree's. `--diagnostics spanhoist` is the trace.
+            // Off by default.
             "--span-hoist" -> {
                 semaSetSpanHoistIl(true)
             }

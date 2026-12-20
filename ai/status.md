@@ -646,8 +646,28 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   three runs each). Verified: `bun tools/stress.js` - **215/215** with the emission goldens,
   **215/215** with `--for-walk --verify-il`, **215/215** under `--span-hoist`, its emission
   goldens off.
-- The single amalgamated translation unit is 4.35 MB of C++ (127,632 lines, measured
-  December 2026 after an assignment's target stays on the container too; 4.36 MB,
+- The span binding is made on the form, under `--span-hoist` (step 9's twenty-first
+  commit; `impl_specs/for-walk.md`, of that name). The classifier answered and nothing was
+  rewritten; `ilSpanApply` (`src/linear/SpanHoistIl.kt`) binds now, on the body's ops: a
+  loop the proof accepts reads one span bound before it, by a fresh local in the hoisted
+  storage, the conversion before the header's label - the header split where a jump enters
+  the loop past it - and each read's base and record replaced by the span's; a loop that
+  suspends inside takes the conversion before each read. The tree's pass is the default path
+  until it is deleted. With the flag off the emission is byte-identical to main's for the
+  144 cases that emit and the reports of the 73 that do not; the form's decisions are the
+  tree's as sets on 216 of them. A `Str`'s span is typed `Span<Char>`, not `StrView`; the
+  `Span` type is not marked, and a program that only binds reaches no `Span` operator.
+  `stress/span-join` pins the split header. In the compiler's own emission under the flag
+  the spans bound are 120 to the tree's 123 and the reads through the pointer 151 to its
+  101. The self-transpile is ahead (3,889 ms at best and 3,893 at median against 3,949 and
+  3,954, three runs each). Verified: `bun tools/stress.js` - **217/217** with the emission
+  goldens, **217/217** with `--for-walk --verify-il`, **217/217** under `--span-hoist`, its
+  emission goldens off, **217/217** under the flag with the walk and the verifier; the
+  self-compile under the verifier, each flag, no finding; the bootstrap fixed point holds
+  with the flag on too.
+- The single amalgamated translation unit is 4.40 MB of C++ (129,119 lines, measured
+  December 2026 after the span binding is made on the form; 4.35 MB, 127,632 lines after an
+  assignment's target stays on the container too; 4.36 MB,
   127,748 lines after an index read that is a call's argument stays on the container too;
   4.37 MB, 127,973 lines after an index that is a base stays on the container when a
   loop's span is bound; 4.37 MB, 127,960 lines after a counted reference to a container is read
