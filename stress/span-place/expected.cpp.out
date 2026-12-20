@@ -303,13 +303,13 @@ SIMSE_PACK_POP
 // The program's string literals: one pool, and two run-length encoded index
 // series (offsets as deltas, then lengths), each as what to subtract from the
 // previous value; strtable.hpp has the stream format.
-static const Int __sm_stringCount = 13;
+static const Int __sm_stringCount = 14;
 static const char __sm_stringPool[] =
-    "false" "true" "10 " "1 " "2 " "3 " "4 " "5 " "6 " "7 " "8 " "9 " "" 
+    "false" "true" "10 " "11 " "1 " "2 " "3 " "4 " "5 " "6 " "7 " "8 " "9 " "" 
 ;
-static const Int16 __sm_stringStarts[] = {13,2,0,-5,2,3,1,8,0};
-static const Int16 __sm_stringLens[] = {13,1,-5,2,3,1,8,0,1,2};
-static_assert(sizeof(__sm_stringPool) - 1 == 30, "the string pool and its length index disagree");
+static const Int16 __sm_stringStarts[] = {14,2,0,-5,1,2,1,2,0,1,1,8,0};
+static const Int16 __sm_stringLens[] = {14,1,-5,1,2,1,2,0,1,1,8,0,1,2};
+static_assert(sizeof(__sm_stringPool) - 1 == 33, "the string pool and its length index disagree");
 static Span<Char> __sm_stringTable[__sm_stringCount];
 static struct __SmStringTableInitType {
     __SmStringTableInitType() {
@@ -326,9 +326,6 @@ template <class T>
 Span<T> simse_spanOf(List<T>* items);
 template <class T>
 Span<T> simse_spanOf(Array<T>* items);
-
-Span<Char> simse_spanOfStr(Str* text);
-Span<Char> simse_spanOfStr(Span<Char> view);
 
 #include <cstdint>
 #include <type_traits>
@@ -772,6 +769,8 @@ struct ns1_taskStore_task : simse_tasks::Task {
     void run() override;
 };
 
+Int ns1_peek(ns1_Cell* p);
+Int ns1_argumentAddress(List<ns1_Cell>* c);
 // stress/span-place/src/main.kt
 struct ns1_main_task : simse_tasks::Task {
     Int _sm_f0{};
@@ -1155,7 +1154,6 @@ Str intToStr(Int64 value) {
     Str reversed, out;
     Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
     Char ch;
-    Span<Char> _sm_span4;
     rest = value;
     _sm_expr1 = rest > 0;
     if (_sm_expr1) goto L1;
@@ -1163,7 +1161,7 @@ Str intToStr(Int64 value) {
     L1:;
     rest = 0 - rest;
     L2:;
-    reversed = __sm_stringTable[12];
+    reversed = __sm_stringTable[13];
     _sm_expr1 = rest == 0;
     if (_sm_expr1) goto L3;
     goto L4;
@@ -1181,7 +1179,7 @@ Str intToStr(Int64 value) {
     rest = rest / 10;
     goto L4;
     L6:;
-    out = __sm_stringTable[12];
+    out = __sm_stringTable[13];
     _sm_expr5 = simse_lenOf(reversed);
     _sm_expr8 = _sm_expr5 + 1;
     simse_str_reserve(out, _sm_expr8);
@@ -1193,11 +1191,10 @@ Str intToStr(Int64 value) {
     L8:;
     _sm_expr5 = simse_lenOf(reversed);
     i = _sm_expr5 - 1;
-    _sm_span4 = simse_spanOfStr(&reversed);
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
-    simse_str_append(out, get(simse_addressOf(_sm_span4), i));
+    simse_str_append(out, reversed[i]);
     i = i - 1;
     goto L9;
     L10:;
@@ -1469,19 +1466,45 @@ Int ns1_taskStore_smResult(RawPtr _sm_h) {
     return ((ns1_taskStore_task*) _sm_h)->_sm_f0;
 }
 // stress/span-place/src/main.kt
+Int ns1_peek(ns1_Cell* p) {
+    Int _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4;
+    _sm_expr1 = p->value;
+    _sm_expr2 = _sm_expr1 * 10;
+    _sm_expr3 = simse_lenOf((*(simse_addressOf(p->notes))));
+    _sm_expr4 = _sm_expr2 + _sm_expr3;
+    return _sm_expr4;
+}
+// stress/span-place/src/main.kt
+Int ns1_argumentAddress(List<ns1_Cell>* c) {
+    Int _sm_base1, total, i, _sm_expr1;
+    Bool _sm_expr2;
+    total = 0;
+    i = 0;
+    L1:;
+    _sm_expr1 = simse_lenOf((*c));
+    _sm_expr2 = i < _sm_expr1;
+    if (!(_sm_expr2)) goto L2;
+    _sm_base1 = ns1_peek(simse_addressOf((*c)[i]));
+    total = total + _sm_base1;
+    i = i + 1;
+    goto L1;
+    L2:;
+    return total;
+}
+// stress/span-place/src/main.kt
 void ns1_main_task::run() {
     Char* __sm_catP;
     Int __sm_catC0;
     List<Int> _sm_base5, _sm_base6, _sm_base18;
     List<ns1_Cell>* _sm_base8, * _sm_base14;
     List<ns1_Cell> _sm_base9, _sm_base11, _sm_base30, _sm_base32, _sm_expr1, _sm_expr5, _sm_expr9,
-        _sm_expr13, _sm_expr17, _sm_expr21, _sm_expr25;
+        _sm_expr13, _sm_expr17, _sm_expr21, _sm_expr25, _sm_expr45;
     Int _sm_base10, _sm_expr2, _sm_expr6, _sm_expr10, _sm_expr14, _sm_expr18, _sm_expr22, _sm_expr26,
-        _sm_expr29, _sm_expr30, _sm_expr31, _sm_expr32, _sm_expr33;
+        _sm_expr29, _sm_expr30, _sm_expr31, _sm_expr32, _sm_expr33, _sm_expr46;
     Ref<List<ns1_Cell>> _sm_base12;
     ns1_genValues_yieldable _sm_base19, _sm_base22;
-    Str _sm_base27, _sm_base28, _sm_base29, _sm_expr3, _sm_expr4, _sm_expr8, _sm_expr12, _sm_expr16,
-        _sm_expr20, _sm_expr24, _sm_expr28, _sm_expr35, _sm_expr40, _sm_expr44;
+    Str _sm_base27, _sm_base28, _sm_base29, _sm_expr3, _sm_expr4, _sm_expr7, _sm_expr8, _sm_expr12,
+        _sm_expr16, _sm_expr20, _sm_expr24, _sm_expr28, _sm_expr35, _sm_expr40, _sm_expr44, _sm_expr48;
     RawPtr _sm_base33, _sm_base36;
     Bool _sm_expr38;
     if (this->branch == -1) goto LTend;
@@ -1500,12 +1523,12 @@ void ns1_main_task::run() {
     _sm_expr5 = ns1_cells();
     _sm_base6 = this->_sm_f1;
     _sm_expr6 = ns1_twoLists(_sm_base6, _sm_expr5);
-    __sm_catC0 = strCountDigits(_sm_expr6);
-    _sm_expr8.resize(2 + __sm_catC0);
+    _sm_expr7 = toString(simse_addressOf(_sm_expr6));
+    _sm_expr8.resize(2 + _sm_expr7.size());
     __sm_catP = simse_str_data(&_sm_expr8);
     std::memcpy(__sm_catP, "2 ", 2);
     __sm_catP = __sm_catP + 2;
-    strAddInt(__sm_catP, _sm_expr6, __sm_catC0);
+    std::memcpy(__sm_catP, _sm_expr7.data(), _sm_expr7.size());
     simse_println((_sm_expr8), stdout);
     _sm_expr9 = ns1_cells();
     _sm_expr10 = ns1_chainStore(_sm_expr9);
@@ -1572,7 +1595,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 2;
     strAddInt(__sm_catP, _sm_expr33, __sm_catC0);
     simse_println((_sm_expr35), stdout);
-    this->_sm_f4 = __sm_stringTable[12];
+    this->_sm_f4 = __sm_stringTable[13];
     _sm_base18 = List<Int>{1, 2, 3};
     this->_sm_f9 = _sm_base18;
     _sm_base19 = ns1_genValues(simse_addressOf(this->_sm_f9));
@@ -1618,6 +1641,15 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     std::memcpy(__sm_catP, _sm_expr3.data(), _sm_expr3.size());
     simse_println((_sm_expr44), stdout);
+    _sm_expr45 = ns1_cells();
+    _sm_expr46 = ns1_argumentAddress(&_sm_expr45);
+    _sm_expr7 = toString(simse_addressOf(_sm_expr46));
+    _sm_expr48.resize(3 + _sm_expr7.size());
+    __sm_catP = simse_str_data(&_sm_expr48);
+    std::memcpy(__sm_catP, "11 ", 3);
+    __sm_catP = __sm_catP + 3;
+    std::memcpy(__sm_catP, _sm_expr7.data(), _sm_expr7.size());
+    simse_println((_sm_expr48), stdout);
     this->_sm_f0 = 0;
     simse_tasksFinish();
     return;
@@ -1653,14 +1685,6 @@ template <class T>
 inline Span<T> simse_spanOf(Array<T>* items) {
     const Int count = items->count();
     return Span<T>(count > 0 ? &(*items)[0] : nullptr, count);
-}
-
-inline Span<Char> simse_spanOfStr(Str* text) {
-    return Span<Char>{reinterpret_cast<Char*>(text->data()), text->size()};
-}
-
-inline Span<Char> simse_spanOfStr(Span<Char> view) {
-    return view;
 }
 
 template <class T>

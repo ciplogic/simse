@@ -797,16 +797,14 @@ void ns1_fill(Str* dst) {
 // stress/span-binding/src/main.kt
 Int ns1_drain(Str* src) {
     Int total, k, _sm_expr1;
-    Span<Char> _sm_span6;
     Bool _sm_expr2;
     total = 0;
     k = 0;
-    _sm_span6 = simse_spanOfStr(src);
     L1:;
     _sm_expr1 = simse_lenOf((*src));
     _sm_expr2 = k < _sm_expr1;
     if (!(_sm_expr2)) goto L2;
-    _sm_expr1 = Int(get(simse_addressOf(_sm_span6), k));
+    _sm_expr1 = Int((*src)[k]);
     total = total + _sm_expr1;
     k = k + 1;
     goto L1;

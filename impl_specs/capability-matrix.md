@@ -8142,3 +8142,13 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `bun tools/stress.js` - **215/215** with the emission goldens, **215/215** with
   `--for-walk --verify-il`, **215/215** under `--span-hoist`, its emission goldens off; the
   bootstrap 127,973 lines.
+- **An index read that is a call's argument stays on the container under the span
+  binding** (2026-12-20; the linear-form plan's step 9, its eighteenth commit;
+  `impl_specs/for-walk.md`, of that name). An argument a `*T` parameter takes the address of
+  was a copy's once rewritten to the span's index: the callee read a copy and held a
+  temporary's pointer. A call's argument is a base role now. 32 goldens move, each read; the
+  prelude's Span operator `get` is no longer reached in most programs. The corpus is 215
+  cases, 52 with a golden. The self-transpile is ahead (3,714 ms at best and 3,753 at median
+  against 3,875 and 3,894, three runs each). Verified: `bun tools/stress.js` - **215/215**
+  with the emission goldens, **215/215** with `--for-walk --verify-il`, **215/215** under
+  `--span-hoist`, its emission goldens off; the bootstrap 127,748 lines.

@@ -314,9 +314,6 @@ static struct __SmStringTableInitType {
     }
 } __sm_stringTableInit;
 
-Span<Char> simse_spanOfStr(Str* text);
-Span<Char> simse_spanOfStr(Span<Char> view);
-
 #include <cstdint>
 #include <type_traits>
 
@@ -865,7 +862,6 @@ Str intToStr(Int64 value) {
     Str reversed, out;
     Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
     Char ch;
-    Span<Char> _sm_span4;
     rest = value;
     _sm_expr1 = rest > 0;
     if (_sm_expr1) goto L1;
@@ -903,11 +899,10 @@ Str intToStr(Int64 value) {
     L8:;
     _sm_expr5 = simse_lenOf(reversed);
     i = _sm_expr5 - 1;
-    _sm_span4 = simse_spanOfStr(&reversed);
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
-    simse_str_append(out, get(simse_addressOf(_sm_span4), i));
+    simse_str_append(out, reversed[i]);
     i = i - 1;
     goto L9;
     L10:;
@@ -1009,14 +1004,6 @@ int main() {
     ns1_markIt(3);
     ns1_apply(ns1_markIt);
     return 0;
-}
-
-inline Span<Char> simse_spanOfStr(Str* text) {
-    return Span<Char>{reinterpret_cast<Char*>(text->data()), text->size()};
-}
-
-inline Span<Char> simse_spanOfStr(Span<Char> view) {
-    return view;
 }
 
 template <class T>

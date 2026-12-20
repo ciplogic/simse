@@ -3,9 +3,10 @@ package spanplace
 // A loop whose span the tree binds used to lose every store made *through* an element.
 // `c[i].value = v` was rewritten to `span[i].value = v`, and an index read on a span is the
 // getter's value (specs/functions.md): the store reached a copy of the element. An index
-// that is a base - a member's or an index's receiver, the operand of a `*` - stays on the
-// container now, and a loop whose every read is one binds nothing. Each function below is
-// one shape of that store on a root a span can be taken of; the expectations are by hand.
+// that is a base - a member's or an index's receiver, the operand of a `*`, a call's
+// argument - stays on the container now, and a loop whose every read is one binds nothing.
+// Each function below is one shape of that store on a root a span can be taken of; the
+// expectations are by hand.
 
 data class Cell(var value: Int, var notes: List<Int>)
 
@@ -128,6 +129,22 @@ suspend fun taskStore(c: List<Cell>): Int {
     return c[0].value + c[1].value + n
 }
 
+fun peek(p: *Cell): Int {
+    return p.value * 10 + p.notes.size()
+}
+
+// 11: an argument a `*Cell` parameter takes the address of: the element's own, not a
+// copy's.
+fun argumentAddress(c: List<Cell>): Int {
+    var total: Int = 0
+    var i: Int = 0
+    while (i < c.size()) {
+        total += peek(c[i])
+        i++
+    }
+    return total
+}
+
 fun main(): Int {
     println("1 " + fieldStore(cells()).toString())
     val values: List<Int> = listOf(3, 4)
@@ -146,5 +163,6 @@ fun main(): Int {
     }
     println("9 " + seen)
     println("10 " + taskStore(cells()).toString())
+    println("11 " + argumentAddress(cells()).toString())
     return 0
 }

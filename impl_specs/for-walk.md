@@ -1532,3 +1532,44 @@ sources: 3,972 ms at best and 3,980 at median against the published compiler's 4
 **Owed next:** the shape corpus as a stress case; the rewrite on the form, which binds the
 places too (an `IndexAddr` on a span base, spelled `&(span.ptr[i])`), then the tree-level
 pass and what only it uses go.
+## A call's argument stays on the container too (2026-12-20)
+
+**What was left.** The rule before kept an index that is a base on the container; an index
+that is a *call's argument* was still rewritten to the span's, and an argument a `*T`
+parameter takes the address of (`convertArgument`, `src/linear/LinearFormExpr.kt`: `*T`
+from `T` is the place's address) was then a copy's. `takesRow(c[i])` with `p: *Row` was
+emitted `ns1_Row _sm_base3; _sm_base3 = (_sm_span9.ptr[i]); takesRow(&_sm_base3)`: the
+callee read a copy of the element and held a pointer that dies with the iteration - right
+only while the callee neither writes through the pointer (one that does is refused,
+"storage not stable in the loop") nor keeps it. No case answered wrong: the copy was a
+copy, and the pointer a temporary's. Read on the classifier's shape corpus, run one shape
+at a time.
+
+**The rule.** A call's `Arg` child is a base role too (`semaSpanRewrite`): an argument read
+whole is a copy from the container as from the span, so nothing is lost by leaving it.
+What the tree's binding rewrites is thus one thing: an element read in an expression -
+into a sum, a condition, an assigned value, a `return`, a `yield`.
+
+**The case.** `stress/span-place` takes an eleventh line: `peek(c[i])` with
+`peek(p: *Cell)`, whose golden shows the element's own address,
+`(simse_addressOf(c[i]))`, and no span in that loop.
+
+**What moved in the emission.** 32 goldens, each read by classification: a removed line is
+the span's declaration, binding, a read through it or its operator `get`; a line of a
+function the new emission no longer has; or it comes back with another temporary's number -
+and no line is anything else. The functions are the prelude's: its own loops hand their
+elements to calls (`out.append(reversed[i])`), which were the last use of the Span
+operator `get` and its neighbours in a program, so some 175 lines leave most programs'
+emission. With the walk off, main's compiler at `6bd9209` and this one differ in 93 of the
+215 cases and agree in 122 - the walk on under `--verify-il` the same - and no case's
+output moves. In the compiler's own emission (main's sources, the two compilers) the span
+copies are 158 → 90, the copies whose address is handed on 37 → 9, the bound spans
+71 → 49. The tree's decisions over the corpus did not move.
+
+**Measured.** The self-transpile, three runs each in `tools/bootstrap.js` on the same
+sources: 3,714 ms at best and 3,753 at median against the published compiler's 3,875 and
+3,894. The compiler's own C++ is 127,748 lines, 4.36 MB.
+
+**Owed next:** the shape corpus as a stress case; the rewrite on the form, which reaches
+every index op through the span - an `IndexAddr` on a span base included - then the
+tree-level pass and what only it uses go.

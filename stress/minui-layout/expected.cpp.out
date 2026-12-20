@@ -2233,7 +2233,6 @@ Str intToStr(Int64 value) {
     Str reversed, out;
     Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
     Char ch;
-    Span<Char> _sm_span4;
     rest = value;
     _sm_expr1 = rest > 0;
     if (_sm_expr1) goto L1;
@@ -2271,11 +2270,10 @@ Str intToStr(Int64 value) {
     L8:;
     _sm_expr5 = simse_lenOf(reversed);
     i = _sm_expr5 - 1;
-    _sm_span4 = simse_spanOfStr(&reversed);
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
-    simse_str_append(out, get(simse_addressOf(_sm_span4), i));
+    simse_str_append(out, reversed[i]);
     i = i - 1;
     goto L9;
     L10:;
@@ -8231,41 +8229,38 @@ void ns3_xmlDecodeEntity(Res<Str>* _sm_out, ns3_XmlParser* p) {
 void ns3_xmlCodePoint(Res<Str>* _sm_out, Str* digits, Int base, Int line) {
     Char* __sm_catP;
     Int __sm_catC0;
-    Str _sm_base1, _sm_expr7, _sm_expr9, out;
+    Str _sm_base2, _sm_expr5, _sm_expr7, out;
     Int value, i, _sm_expr1, d;
     Bool _sm_expr2;
-    Span<Char> _sm_expr3;
-    Char _sm_expr4, _sm_expr12;
-    Res<Str> _sm_expr10;
+    Res<Str> _sm_expr8;
+    Char _sm_expr10;
     value = 0;
     i = 0;
     L1:;
     _sm_expr1 = simse_lenOf((*digits));
     _sm_expr2 = i < _sm_expr1;
     if (!(_sm_expr2)) goto L2;
-    _sm_expr3 = simse_spanOfStr(digits);
-    _sm_expr4 = get(simse_addressOf(_sm_expr3), i);
-    d = ns3_xmlDigitValue(_sm_expr4, base);
+    d = ns3_xmlDigitValue((*digits)[i], base);
     _sm_expr2 = d < 0;
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
-    _sm_base1 = *(digits);
-    _sm_expr7.resize(38 + _sm_base1.size());
-    __sm_catP = simse_str_data(&_sm_expr7);
+    _sm_base2 = *(digits);
+    _sm_expr5.resize(38 + _sm_base2.size());
+    __sm_catP = simse_str_data(&_sm_expr5);
     std::memcpy(__sm_catP, "xml: bad character reference ", 29);
     __sm_catP = __sm_catP + 29;
-    std::memcpy(__sm_catP, _sm_base1.data(), _sm_base1.size());
-    __sm_catP = __sm_catP + _sm_base1.size();
+    std::memcpy(__sm_catP, _sm_base2.data(), _sm_base2.size());
+    __sm_catP = __sm_catP + _sm_base2.size();
     std::memcpy(__sm_catP, " at line ", 9);
     __sm_catC0 = strCountDigits(line);
-    _sm_expr9.resize(_sm_expr7.size() + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr9);
-    std::memcpy(__sm_catP, _sm_expr7.data(), _sm_expr7.size());
-    __sm_catP = __sm_catP + _sm_expr7.size();
+    _sm_expr7.resize(_sm_expr5.size() + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr7);
+    std::memcpy(__sm_catP, _sm_expr5.data(), _sm_expr5.size());
+    __sm_catP = __sm_catP + _sm_expr5.size();
     strAddInt(__sm_catP, line, __sm_catC0);
-    _sm_expr10 = simse_resErr<Str>(&_sm_expr9);
-    *_sm_out = _sm_expr10;
+    _sm_expr8 = simse_resErr<Str>(&_sm_expr7);
+    *_sm_out = _sm_expr8;
     return;
     L4:;
     _sm_expr1 = value * base;
@@ -8274,10 +8269,10 @@ void ns3_xmlCodePoint(Res<Str>* _sm_out, Str* digits, Int base, Int line) {
     goto L1;
     L2:;
     out = Str();
-    _sm_expr12 = Char(value);
-    simse_str_append(out, _sm_expr12);
-    _sm_expr10 = simse_resOk<Str>(out);
-    *_sm_out = _sm_expr10;
+    _sm_expr10 = Char(value);
+    simse_str_append(out, _sm_expr10);
+    _sm_expr8 = simse_resOk<Str>(out);
+    *_sm_out = _sm_expr8;
     return;
 }
 // modules/xml/parse.kt
@@ -8840,17 +8835,16 @@ void ns3_xmlWritePretty(Str* _sm_out, ns3_XmlNode node) {
 }
 // modules/xml/write.kt
 void ns3_xmlWriteLevel(Str* _sm_out, ns3_XmlNode node, Str indent, Int depth) {
-    Str _sm_base1, _sm_base5, _sm_base15, _sm_base16, _sm_base22, pad, out, _sm_expr4, _sm_expr9,
-        _sm_expr15, _sm_expr20, _sm_expr21, _sm_expr23;
+    Str _sm_base1, _sm_base5, _sm_base15, _sm_base21, pad, out, _sm_expr4, _sm_expr9, _sm_expr15,
+        _sm_expr20, _sm_expr21, _sm_expr23;
     List<ns3_Attribute>* _sm_base2;
-    Array<ns3_XmlNode>* _sm_base8, * _sm_base17;
+    Array<ns3_XmlNode>* _sm_base8, * _sm_base16;
     Int i, a, _sm_expr2, elements, c, t, k, _sm_expr22;
     Bool _sm_expr1;
     ns3_Attribute* attribute;
     List<Str> texts;
     ns3_XmlNode* child;
     Span<Char> _sm_expr7;
-    Span<Str> _sm_span7;
     ns3_XmlNode _sm_child_2;
     pad = Str();
     i = 0;
@@ -8921,20 +8915,18 @@ void ns3_xmlWriteLevel(Str* _sm_out, ns3_XmlNode node, Str indent, Int depth) {
     L13:;
     simse_str_append(out, '>');
     t = 0;
-    _sm_span7 = simse_spanOf(&texts);
     L14:;
     _sm_expr2 = simse_lenOf(texts);
     _sm_expr1 = t < _sm_expr2;
     if (!(_sm_expr1)) goto L15;
-    _sm_base15 = (_sm_span7.ptr[t]);
-    ns3_xmlEscape(&_sm_expr15, &_sm_base15);
+    ns3_xmlEscape(&_sm_expr15, simse_addressOf(texts[t]));
     simse_str_appendStr(out, _sm_expr15);
     t = t + 1;
     goto L14;
     L15:;
     simse_str_appendStr(out, __sm_stringTable[222]);
-    _sm_base16 = node.name;
-    simse_str_appendStr(out, _sm_base16);
+    _sm_base15 = node.name;
+    simse_str_appendStr(out, _sm_base15);
     simse_str_appendStr(out, __sm_stringTable[204]);
     *_sm_out = out;
     return;
@@ -8942,11 +8934,11 @@ void ns3_xmlWriteLevel(Str* _sm_out, ns3_XmlNode node, Str indent, Int depth) {
     simse_str_appendStr(out, __sm_stringTable[204]);
     k = 0;
     L16:;
-    _sm_base17 = simse_addressOf(node.Children);
-    _sm_expr2 = simse_array_count((*_sm_base17));
+    _sm_base16 = simse_addressOf(node.Children);
+    _sm_expr2 = simse_array_count((*_sm_base16));
     _sm_expr1 = k < _sm_expr2;
     if (!(_sm_expr1)) goto L17;
-    _sm_child_2 = (*_sm_base17)[k];
+    _sm_child_2 = (*_sm_base16)[k];
     _sm_expr7 = simse_spanOfStr(simse_addressOf(_sm_child_2.name));
     _sm_expr1 = equals(simse_addressOf(_sm_expr7), __sm_stringTable[162]);
     if (_sm_expr1) goto L18;
@@ -8969,8 +8961,8 @@ void ns3_xmlWriteLevel(Str* _sm_out, ns3_XmlNode node, Str indent, Int depth) {
     L17:;
     simse_str_appendStr(out, pad);
     simse_str_appendStr(out, __sm_stringTable[222]);
-    _sm_base22 = node.name;
-    simse_str_appendStr(out, _sm_base22);
+    _sm_base21 = node.name;
+    simse_str_appendStr(out, _sm_base21);
     simse_str_appendStr(out, __sm_stringTable[204]);
     *_sm_out = out;
     return;
