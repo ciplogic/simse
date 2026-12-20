@@ -1,27 +1,26 @@
 # The linear form: the plan for the next session
 
-Written 2026-12-20, at the end of the session that landed step 9's twenty-second commit - a
-task's span across a suspension a field of its state, under `--span-hoist` - for the session
-that continues the work. The design, the decisions and every commit's record are in
-`linear-form-plan.md`; the walk's own record, and the span binding's on the form, are in
-`for-walk.md`. This file says where the work stands, what to do next and how. It is replaced
-when its work is in.
+Written 2026-12-20, at the end of the session that landed step 9's twenty-third commit - a
+place through the span, under `--span-hoist` - for the session that continues the work. The
+design, the decisions and every commit's record are in `linear-form-plan.md`; the walk's own
+record, and the span binding's on the form, are in `for-walk.md`. This file says where the
+work stands, what to do next and how. It is replaced when its work is in.
 
-Read this file first, then step 9 of `linear-form-plan.md` (its twenty-two commit paragraphs
-are the record of what is described below), then the last three sections of `for-walk.md` ("The
-span binding on the form: the classifier, traced", "The span binding is made on the form" and
-"A task's span across a suspension is a field of its state"), then `ai/contributing.md` for the
-rules.
+Read this file first, then step 9 of `linear-form-plan.md` (its twenty-three commit
+paragraphs are the record of what is described below), then the last four sections of
+`for-walk.md` ("The span binding on the form: the classifier, traced", "The span binding is
+made on the form", "A task's span across a suspension is a field of its state" and "A place
+goes through the span"), then `ai/contributing.md` for the rules.
 
 ## Where the work stands
 
-- The last commit that changes the compiler is `b578459`; `main` and `origin/main` are those
-  with this file's own commit on top. The published bootstrap is `e3c1759` (129,776 lines),
+- The last commit that changes the compiler is `8921393`; `main` and `origin/main` are those
+  with this file's own commit on top. The published bootstrap is `acc3f1c` (129,784 lines),
   byte for byte main's `simse_out.cpp`. The full loop is green there, run before this file
   was written: `bun tools/iterate.js --full` - 218/218 with the goldens, 218/218 with
   `--for-walk --verify-il`, the fixed point holding.
 - Steps 0 to 8 and 10 to 14 of the plan are in. Step 9 - `SpanOf`, and the proofs on the
-  form - is twenty-two commits in:
+  form - is twenty-three commits in:
 
   | | Commit | |
   | --- | --- | --- |
@@ -47,6 +46,7 @@ rules.
   | 20 | `4c8c5b9` | the span binding's shape corpus is a stress case, `stress/span-shapes`: fifty loops, the golden the tree's emission |
   | 21 | `1460a4a` | the span binding is made on the form under `--span-hoist` - `ilSpanApply`; a `Str`'s span typed `Span<Char>`, the `Span` type not marked; `stress/span-join` pins a split header |
   | 22 | `b578459` | a task's span across a suspension is a field of its state - the task's emitter reads the body before the class is written (`ilSpanReadTask`); a loop that does not suspend keeps a local; `stress/span-task` |
+  | 23 | `8921393` | a place goes through the span - `ilSpanReadTaken` takes an `IndexAddr`; a loop that holds only places binds; `stress/span-task`'s fourth shape, a place through the field |
 
 - **Under `--span-hoist` the form binds now.** `src/linear/SpanHoistIl.kt` runs in
   `emitBodyAt` before the for-walk, on the body as extracted: `ilSpanHoistBody` finds and
@@ -60,9 +60,9 @@ rules.
   - the conversion before the header's label, over the root's kind: the slot for a pointer
     root, a value's address (`Addr`), a counted reference read through (`Deref`), in a
     flattened body the field of `self`;
-  - each read taken - an element read whole in an expression - with its base replaced by the
-    slot and its operator record by the span's `get`; the read's own base dropped where the
-    extraction made a temporary of it for that read alone;
+  - each read and each place taken - an element read whole in an expression, an element's
+    address - with its base replaced by the slot and its operator record by the span's `get`;
+    the op's own base dropped where the extraction made a temporary of it for that op alone;
   - the header split where a jump from before the loop enters it (`ilSpanEnter`): the
     conversion after the label, a fresh label after it, the back edges retargeted;
   - the per-access conversion into a `_sm_base<n>` temporary for the fallback;
@@ -82,7 +82,7 @@ rules.
   pass keeps a span in a field only of a class that was read - a machine's method and a
   lambda's take the local.
 - **The tree's pass is the default path** until it is deleted: with the flag off the emission
-  is what it was before the twenty-second commit, byte for byte - the 145 corpus cases that
+  is what it was before the twenty-third commit, byte for byte - the 145 corpus cases that
   emit, the walk off and on; the other 73 both compilers refuse, with the same reports. The
   tree's decisions did not move over the 213 cases of the baseline `hoist_base.txt` (the same
   59 lines; the baseline predates `span-place`, `span-join`, `span-reference`, `span-shapes`
@@ -96,6 +96,16 @@ rules.
     no `Span` operator (`json`: nine functions fewer than its golden); the two rules of a
     prelude body's reach read the type as named for a machine on it (`spanMachineReached`,
     `cgSpanIndexed`), which keeps the span's iterator apart from a range's;
+  - a place goes through the span where the tree's keeps it on the container: by the spec an
+    index on a span is the getter's value, so the tree's spelling, the operator's call, has
+    no place to give; the emitter spells a span's index through its pointer, an lvalue, and
+    the form's place is `simse_addressOf((_sm_span.ptr[i]))`. The classifier's refusals
+    stand - a read dereferenced or stored through, a promoted field's address - and an
+    argument's read and every write stay on the container, as the tree's keep them. In the
+    compiler's own sources five decisions differ for it: three loops in `ilVerifyFindings`
+    and `ilSpanInsert` whose every op on the root is a place an inner loop holds - the inner
+    binding takes it, and the outer is left with the compiler's own name for the span, where
+    the tree's trace answers bound and its emission makes nothing;
   - a loop that does not suspend binds a local where the tree's keeps a field of the state -
     in every flattened body, a machine's method's and a lambda's too, by the lowering's
     habit. Under the flag a loop of a task that suspends inside keeps a field
@@ -114,27 +124,33 @@ rules.
     conversion where the tree refuses it - four loops of `span-shapes` (lines 114, 125, 292
     and 337), the one case whose decisions differ.
 - **The numbers.** The corpus is 218 cases, 53 with an emission golden. In the compiler's own
-  emission under the flag the spans bound are 304 to the tree's 304 (299 the same decisions),
-  the reads through the pointer 153 to its 103, by the operator 2 to its 56, and the file
-  1,984 bytes less (138,800 lines to 138,117). Its C++ is 129,776 lines, 4.42 MB. The
-  self-transpile is at 3,942 ms at best and 3,949 at median against the published compiler's
-  3,983 and 4,013 (the bootstrap before `e3c1759`), three runs each. The compiler's own
-  sources keep no span across a suspension: no field of theirs stands in its emission. Read
-  against the goldens with the spans' numbers normalised (`cmpform.py`): over the 53, 5,722
-  functions to the tree's 5,733, 5,657 equal; `span-shapes` 208 each way, 199 equal - the
-  nine are the six flattened bodies' (four tasks' `run`, two generators' `advance`), the
-  fallback's and the two `Str` shapes'. Of the four tasks, the two that suspend inside their
-  loops (31, 42) are the golden's but for the field's name, the order of the temporaries'
-  declarations and the read's spelling; the other two (30, 41) keep a local. Under the flag,
-  the compiler before the twenty-second commit against the one after: three cases moved over
-  the corpus - `span-shapes`, `task-condition` and `span-task`.
+  emission under the flag the conversions into a slot are 165 to the tree's 125, 81 places go
+  through the span, the reads through the pointer 153 to its 103, by the operator 2 to its
+  56; the decisions 299 bound to the tree's 304, 294 the same; and the file 3,081 bytes the
+  larger (138,808 lines to 138,228), for the loops that bind for a place alone. Its C++ is
+  129,784 lines, 4.42 MB. The self-transpile is at 4,869 ms at best and 4,934 at median
+  against the published compiler's 5,063 and 5,120 (the bootstrap before `acc3f1c`), three
+  runs each - the machine at its slower speed for that run: the one before had 3,942 and
+  3,949 against 3,983 and 4,013. The compiler's own sources keep no span across a suspension:
+  no field of theirs stands in its emission. Read against the goldens with the spans' numbers
+  normalised (`cmpform.py`): over the 53, 5,722 functions to the tree's 5,733, 5,626 equal,
+  80 different - 31 of them the places' (twenty in `span-shapes`, eight in `span-place`, two
+  in `minui-layout`, one in `strings`); `span-shapes` 208 each way, 179 equal - the six
+  flattened bodies' (four tasks' `run`, two generators' `advance`), the fallback's, the two
+  `Str` shapes' and the twenty place shapes'. Of the four tasks, the two that suspend inside
+  their loops (31, 42) are the golden's but for the field's name, the order of the
+  temporaries' declarations and the read's spelling; the other two (30, 41) keep a local.
+  Under the flag, the compiler before the twenty-third commit against the one after: 13
+  cases moved over the corpus - `gzip`, `linq`, `minui-dispatch`, `minui-layout`,
+  `minui-xml`, `read-lines`, `span-place`, `span-shapes`, `span-task`, `strings`,
+  `xml-module`, `xml-parse` and `zip`.
 - The walk is still off by default: `--for-walk` turns it on. The flip waits for the Linux
   twin of the loop. Under the flag with the walk the corpus passes (218/218), and on the
   seven cases probed (`build/probe13/w29`) the function count under both is the walk's on six
   and the flag's on `json`: 95, where the walk alone has 104 - the reach is the binding's
   rule, as it is without the walk. With the walk on, over the 140 corpus cases that emit:
   232,423 lines against 236,034 with it off - the ledger was not taken again for the last
-  six commits.
+  seven commits.
 - No loop is refused for its counter and no wrap counts outside the plan. 11 of the 213 cases
   before `span-reference` still hold a prelude machine with the walk on, for three reasons; by
   the walk's trace, each loop of a file and line counted once, 346 read - 225 walked, 105
@@ -149,47 +165,41 @@ rules.
 
 ## The next piece
 
-Two commits, in this order: the binding's second cut, then the plan's fourth line for this
-step. (The first of the three the last file set out - a flattened body's span a field of the
-state - is the twenty-second commit: a task's, where the loop suspends inside.)
+One commit: the plan's fourth line for this step. (The two the last file set out are in - a
+flattened body's span a field of the state, the twenty-second commit, and the places through
+the span, the twenty-third.)
 
-**1. The places through the span, as its own commit.** On the form an element's address
-through a span *can* be said - `IndexAddr t, _sm_span<n>, i` - and the classifier already
-answers `bound` where the tree binds nothing (shapes 1 to 4, 8, 12, 14, 19, 22 to 24, 28,
-44), since the place is addressable through the span. What stands in the way is the emitter:
-`IlEmit.kt` builds `ExprDeref(ExprIndex(span, i))`, which the tree-level `expr` spells
-through `simse_addressOf` only where the receiver's type node reads `Span<T>` - a slot is,
-under the flag, even for a `Str`; a field's address is not - and `--verify-il` must accept
-the operand's type. With the field of the state in a loop that suspends inside, the base of
-such a place is the field's, as each read's is now (`GetField` of `self`): either the emitter
-spells that too, or the pass reads the field into a temporary first, as it does for a read.
-The golden then differs by rule for those shapes: recorded beside the families of
-`for-walk.md`. An argument's read and a write stay on the container either way: a copy is a
-copy, and a write through a span is the spelling that did not compile. Measured over
-`span-shapes` and the goldens that hold a place, with the count of `IndexAddr`s on a span
-base in the compiler's own emission.
-
-*The first move, before any build:* count them. With `--span-hoist --diagnostics spanhoist`
-and `--diagnostics spandump` on `stress/span-shapes` (one shape at a time through
-`ss_bisect.py`), find each `IndexAddr` whose base is the slot as the pass leaves the unit,
-and say for each what `IlEmit.kt` makes of it and what the emitted C++ spells: the shapes
-above compiled under the flag are the measure. Then read `IlEmit.kt`'s `IndexAddr`,
-`CgCall.kt`'s `ExprIndex` and the `ExprDeref` over it, before the change is designed.
-
-**2. The twin goes** (the plan's fourth line): `hoistSpanAt` and what only it uses -
-`semaSpanBinding`, `semaSpanRewrite`, `semaSpanBuffer`, `semaSpanCollectIndexRoots`,
-`semaSpanPlaceContext`, `semaSpanImmobile`, `semaSpanHoistId`, the flag `--span-hoist` and
-`semaSpanHoistIl` with it, `hoistSpanAt`'s call in `SemaCall.kt`; `spanConversion` stays if
-the `for`'s promotion reads it, as `semaSpanArgument` does. The gates `semaSpanHoistIl()`
-goes with - `emitBodyAt`'s, `emitTask`'s (`ilSpanReadTask`, `taskSpanFields`) - and the
-  flag's passage in `ai/building.md`. With it:
+**The twin goes** (the plan's fourth line): `hoistSpanAt` and what only it uses -
+`semaSpanBinding`, `semaSpanBindingName`, `semaSpanRewrite`, `semaSpanBuffer`,
+`semaSpanCollectIndexRoots`, `semaSpanPlaceContext`, `semaSpanImmobile`, `semaSpanHoistId`,
+the flag `--span-hoist` and `semaSpanHoistIl` with it, `hoistSpanAt`'s call in `SemaCall.kt`
+(line 1000; the pass itself is lines 1253 to the file's end, 1699 - `semaBodyYields` is
+`hoistSpanAt`'s alone, `semaDerefOf` is `semaSpanArgument`'s and `semaSpanBuffer`'s, and
+`placeRootName` has a user at line 1149, outside the pass). `spanConversion` stays if the
+`for`'s promotion reads it, as `semaSpanArgument` does - it is read at lines 550 and 672 too.
+The gates of `semaSpanHoistIl()` go with it: `emitBodyAt`'s (`IlMachine.kt`), the emitter's
+span spelling's (`CgEmitType.kt`), `emitTask`'s (`ilSpanReadTask`, `taskSpanFields`), the
+flag's case in `Driver.kt`, and the flag's passage in `ai/building.md`. With it:
 
 - the form's pass becomes the only one, and what it makes is the default path: the emission
-  moves for every program that binds, and every golden holding a `_sm_span` moves with it -
-  the flag's emission against the goldens is already read (5,657 of 5,722 functions equal
-  after normalising; the others are the flattened bodies', the `Str` shapes' and the cases
-  that iterate). The goldens are regenerated at that commit, each read (`goldiff.py`,
-  `cmpform.py`), never before: until it the emission goldens are off under the flag;
+  moves for every program that binds. Eight goldens hold a `_sm_span` today (`span-shapes`,
+  `span-place`, `strings`, `objects`, `borrow-prelude`, `minui-layout`, `span-reference`,
+  `for-walk-prelude`), and the other goldens move too where the tree's binding refused and
+  the form's binds - at the twenty-third commit four took new differences (`span-shapes`,
+  `span-place`, `minui-layout`, `strings`). Nine cases with no golden moved under the flag at
+  that commit alone (`gzip`, `linq`, `minui-dispatch`, `minui-xml`, `read-lines`,
+  `span-task`, `xml-module`, `xml-parse`, `zip`). The flag's emission against the goldens is
+  already read (5,626 of 5,722 functions equal after normalising; the others are the
+  flattened bodies', the `Str` shapes', the places' and the cases that iterate). The goldens
+  are rewritten at that commit, each read (`goldiff.py`, `cmpform.py`), never before;
+- how a golden is rewritten (`ai/contributing.md`): the harness's `--update` never touches
+  `expected.cpp.out`. With the emission goldens off the corpus passes on what the programs
+  do; then for each golden case `stress/.work/<case>/out.cpp` is read against
+  `expected.cpp.out` (`cmpform.py <golden> <out.cpp> --show`) and copied over it;
+- `final28.sh` compares two passes; after the deletion its first two sections have nothing to
+  compare, and its flag-off comparison is of one compiler with itself. What it keeps is the
+  rest: the goldens function by function (now without normalising - the goldens are the
+  form's), `bootstrap.js`, the harness three ways, the self-compile under the verifier;
 - the trace's `bound` where nothing is bound can go with the tree's numbering: the form's
   numbers are its own, and nothing compares them once the tree's pass is gone - or the
   number is not spent on a loop that binds nothing, the tree's last habit dropped;
@@ -258,9 +268,14 @@ What this tree adds to it:
   old baseline too. For the tree against the form, both as the run took them, compare
   `hoist_new28.txt` with `hoist_form28.txt` (`hoistcmp29.py` with its two names changed);
   for the traces on the compiler's own sources, `tracecmp.py`.
-- **Its parts:** `exp30.sh` (the compiler before a change, kept as
-  `build/probe13/simse22_before.exe` - the one at `1460a4a` - against the worktree's on every
-  corpus case: the flag, the flag with the walk, the walk, neither), `tracecmp.py` (the
+- **Its parts:** `exp31.sh` (the compiler before a change - kept as
+  `build/probe13/simse23_before.exe`, the one at `b578459`; `simse22_before.exe` is the one
+  at `1460a4a` - against the worktree's on every corpus case: the flag, the flag with the
+  walk, the walk, neither; it writes `exp32.txt`, `exp30.sh` writes `exp31.txt`),
+  `places31.py <spandump text> <spanhoist trace> [-v]` (the places that stand in loops which
+  decided to bind their root, with the op that reads each: the dump of
+  `--span-hoist --diagnostics spandump` against the trace of `--diagnostics spanhoist`, two
+  runs - one `--diagnostics` a run keeps the last of), `tracecmp.py` (the
   tree's and the form's traces on the compiler's own sources, every kind of decision, out of
   `s28/off1.sema.txt` and `s28/span1.hoist.txt`), `hoistcmp29.py` (the same over the corpus,
   as sets per case, out of `hoist_new28.txt` and `hoist_form28.txt`), `cmpform.py <tree.cpp>
@@ -275,8 +290,10 @@ What this tree adds to it:
   document is CRLF; the editor writes LF), `cl1.mjs <dir>` (compile `<dir>/out.cpp` as the
   harness does, into `<dir>/out.exe`). Outputs kept to read: `g28/` (the flag's emission of
   every golden case), `s28/` (the self-compiles and `simse_span.exe`), `w29/` (seven cases
-  emitted four ways, for function counts), `e30/` (`span-task` emitted by both compilers
-  under the flag), `e10/` (the tenth item's program).
+  emitted four ways, for function counts), `p31/` (the dumps and emissions of the
+  twenty-third commit's reading, `gb/` in it the goldens as the compiler before it emitted
+  them), `e30/` (`span-task` emitted by both compilers under the flag), `e10/` (the tenth
+  item's program).
 - All of these are untracked, in the worktree's ignored `build/probe13/`, with its paths
   written into them. Nothing there is recovered once cleaned.
 - Never two validations at once: they write the same files. Stopping a background command
@@ -289,18 +306,18 @@ What this tree adds to it:
   (`wc -l`), and the megabytes are decimal (`stat -c %s`, divided by a million). The
   published file after the refresh is main's `simse_out.cpp`: `cmp` the two before the
   bootstrap commit (it was one line longer than the records said once).
-- **The records** are edited by a script per commit (`docs19.py` to `docs30.py` in
+- **The records** are edited by a script per commit (`docs19.py` to `docs31.py` in
   `build/probe13/`: the section in `for-walk.md`, step 9's paragraph in the plan and its
   table, a bullet each in `capability-matrix.md` and `ai/status.md`). From `docs29.py` on
-  what it writes is in text files beside it (`docs30_forwalk.txt`, `docs30_plan.txt`,
-  `docs30_matrix.txt`, `docs30_status.txt`); `docs29.py`, `docs29b.py` (a correction after a
-  second validation) and `docs29sync.py` (which reads the `docs29_*` texts back off the
-  records, into `head29/`) are the twenty-first commit's. Run one on scratch copies first -
-  `DOCS_ROOT=<a tree with copies of the files>`, `dry30.sh` - and read its diff there
-  (`dry30.txt`): the copies are the previous commit's records, so what it writes is what
-  will be committed. Write a script whole with the editor: a script derived from another by
-  a patch script kept the old commit's text in half its sections once, and a here-document
-  halves its backslashes.
+  what it writes is in text files beside it (`docs31_forwalk.txt`, `docs31_plan.txt`,
+  `docs31_matrix.txt`, `docs31_status.txt`); `docs30.py` is the twenty-second commit's and
+  `docs29.py`, `docs29b.py` (a correction after a second validation) and `docs29sync.py`
+  (which reads the `docs29_*` texts back off the records, into `head29/`) the twenty-first's.
+  Run one on scratch copies first - `DOCS_ROOT=<a tree with copies of the files>`,
+  `dry31.sh` - and read its diff there (`dry31.txt`): the copies are the previous commit's
+  records, so what it writes is what will be committed. Write a script whole with the
+  editor: a script derived from another by a patch script kept the old commit's text in half
+  its sections once, and a here-document halves its backslashes.
 - **The records' wrap** (`reflow` in the scripts) keeps a code span and all that follows it
   at once as one word; from `docs29.py` it keeps a list's bullets together (before, it
   parted them with a blank line). An anchor for an edit is the record's line as an earlier
@@ -328,6 +345,22 @@ What this tree adds to it:
   cases that emit" was 145 once `span-task` was in, and two of the plan's were the
   twenty-first commit's. An example's spelling is taken from the emission at hand, not from
   memory: one was a probe's, of a line that is in no committed source.
+- **A script derived from another with `sed` is read before it runs.** `exp31.sh` came out
+  of `exp30.sh` with its output paths renamed; its `mkdir` line matched none of the patterns,
+  the output directory was never made, neither compiler could write, and every case read as
+  moved - 218 of 218, four ways.
+- **A stress case's line numbers are part of what it pins.** A field of the state carries
+  its loop's line in its name (`_sm_span_rows_67`), and two lines added to the case's header
+  comment moved it from 65: an example in a record is grepped from the final emission, after
+  the last edit to the case.
+- **A place in a loop nested in another.** The inner binding takes it, and the outer is left
+  with the compiler's own name for the span, refused as a template's - five decisions of the
+  compiler's own sources at the twenty-third commit, in `ilVerifyFindings` and
+  `ilSpanInsert`, where the tree's trace answers bound for the outer and its emission makes
+  nothing.
+- **The machine's slower speed shows in a run's timings**, both compilers alike (4.9 s
+  against 3.9 s for the same sources, 5.1 against 4.0 for the published one): the record
+  says so, and the standing is read against the other compiler of the same run.
 - **A script's output file is the one the script names** (`O=` in its first lines), not the
   one like its name: `exp30.sh` writes `exp31.txt`, and `exp30.txt` was the run before
   `span-task` was in the corpus. Its totals did not add to 218, and the search was for a
@@ -549,14 +582,17 @@ each from the program given; the fourth and the fifth on `499d544`, the sixth to
    alias is out of the way there. The field of the state (the twenty-second commit) does not
    meet the second half either: the form reads the field into a temporary with no type
    before each read, which the emitter folds, so the read's receiver is the member and the
-   spelling the pointer's. The emitter's rule is as it was, and a field's address is what
-   the places through the span may meet.
+   spelling the pointer's. The places through the span (the twenty-third commit) meet it the
+   same way: a place's base is a slot, or the field read into a temporary with no type
+   before the place, as a read's is. The emitter's rule is as it was.
 
 8. *By the spec, an index on a span is the getter's value in a place's clothing.*
    `specs/functions.md`: `span[i].f = v` stores into a temporary and is lost, and
    `f(span[i])` with `p: *T` hands the callee a temporary's address - both compile. The place
    is `span.atPtr(i)`. Not a fault of the compiler; a trap in the rule, and the reason the
    tree's binding keeps every place on the container. A candidate for the spec's own list.
+   The form's binding takes a place through the span all the same (the twenty-third commit):
+   it spells the pointer itself, and the language's `span[i]` is not what it writes.
 
 9. *The tree's trace says `bound` where nothing is bound,* and its numbering counts those
    loops. Deliberate, since the seventeenth commit, so that the form's classifier equals the
