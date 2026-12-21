@@ -1,222 +1,79 @@
-# The linear form: the plan for the next session
+# The linear form: what is left, and how to work here
 
-Written 2026-12-20, at the end of the session that landed step 9's twenty-fourth and
-twenty-fifth commits and the driver's refusal of an unknown option, for the session that
-continues the work. The design, the decisions and every commit's record are in
-`linear-form-plan.md`; the walk's own record, and the span binding's on the form, are in
-`for-walk.md`. This file says where the work stands, what to do next and how. It is replaced
-when its work is in.
+Written 2026-12-22, at the end of the session that closed this plan's order of work: the flip
+first - the walk on by default - then every found item of the record this replaces, and two found
+on the way. The design, the decisions and every commit's record are in `linear-form-plan.md`; the
+walk's own record, and the span binding's on the form, are in `for-walk.md`. This file says where
+the work stands, what is left, and how a step is worked in this tree.
 
-Read this file first, then step 9 of `linear-form-plan.md` (its twenty-five commit
-paragraphs are the record of what is described below), then the last six sections of
-`for-walk.md` ("The span binding on the form: the classifier, traced", "The span binding is
-made on the form", "A task's span across a suspension is a field of its state", "A place
-goes through the span", "The tree's pass is deleted: the binding is the form's alone" and
-"A loop that takes nothing is not bound"), then `ai/contributing.md` for the rules.
+Read this file first, then "The order of work" of `linear-form-plan.md`, then the last section of
+`for-walk.md` ("The flip: the walk is on by default"), then `ai/contributing.md` for the rules.
 
 ## Where the work stands
 
-- The last commit that changes the compiler is `f02c204`; `main` and `origin/main` are those
-  with this file's own commit on top. The published bootstrap is `218f20c` (128,678 lines),
-  byte for byte the new compiler's own emission (main's `simse_out.cpp` after the loop is the
-  compiler before's emission of the same sources: the refresh is a second transpile, by the
-  new compiler). The full loop is green there, run before this file was written:
-  `bun tools/iterate.js --full` - 218/218 with the goldens, 218/218 with
-  `--for-walk --verify-il`, the fixed point holding.
-- Steps 0 to 8 and 10 to 14 of the plan are in. Step 9 - `SpanOf`, and the proofs on the
-  form - is twenty-five commits in:
+The plan's order of work is in. The last commit before this file's own is `aebc972`; this file's
+own changes two spellings in the compiler's own text - the driver's usage line says
+`--prelude <dir>`, as the guide does, and a comment in the prelude is made true - and the
+bootstrap with them. The published bootstrap (130,568 lines) is byte for byte the new compiler's
+own emission. The full loop is green there: `bun tools/iterate.js --full` - 229/229 with the
+goldens under `--verify-il`, 229/229 with `--no-for-walk --verify-il`, the fixed point holding.
 
-  | | Commit | |
-  | --- | --- | --- |
-  | 1 | `64ff8e0` | `SpanOf`: the span conversions are one operation |
-  | 2 | `060a8aa`, `eec1c56` | the for-walk finds and proves each loop on the form; it rewrites each loop it proves |
-  | 3 | `57f1fe0` | `--for-walk` is the walk on the form; the tree-level walk goes |
-  | 4 | `654bc86` | a template part is a fact on the node, not a spelling |
-  | 5 | `6c0aad0` | a walked loop's machine is not emitted |
-  | 6 | `8f9eb98` | a machine's wrap is reached per machine, not by its name's family |
-  | 7 | `8616dcc` | the walked loop's element reaches the loop variable before the body reads it |
-  | 8 | `5b6100a` | the suspension's two synthesized callees are placed |
-  | 9 | `3031bec` | a reached prelude body is planned, and its loops counted once |
-  | 10 | `e32b54e` | the verifier reads a state object's fields, on a resume's path |
-  | 11 | `d65613b` | the second collection's seed is a name the first collection had |
-  | 12 | `2b7a2ed` | a generator's and a task's bodies are planned |
-  | 13 | `5ef4cea` | the value form's counter is a field in a flattened body |
-  | 14 | `9792bf9` | the u64 arithmetic natives are marked `borrow`, and `shr` places |
-  | 15 | `e8d33f8` | the span binding's loops and roots are found and classified on the form, under `--span-hoist` |
-  | 16 | `499d544` | a counted reference to a container is read through before its span is taken |
-  | 17 | `6bd9209` | an index that is a base stays on the container under the tree's span binding - a store through an element was lost, in the compiler's own `semInferLambdaParams` too; `stress/span-place` |
-  | 18 | `4371935` | an index read that is a call's argument stays on the container too - a callee took a copy's address |
-  | 19 | `a72cbd6` | an assignment's target stays on the container too - a `Str` element assigned a character literal did not compile |
-  | 20 | `4c8c5b9` | the span binding's shape corpus is a stress case, `stress/span-shapes`: fifty loops, the golden the tree's emission |
-  | 21 | `1460a4a` | the span binding is made on the form under `--span-hoist` - `ilSpanApply`; a `Str`'s span typed `Span<Char>`, the `Span` type not marked; `stress/span-join` pins a split header |
-  | 22 | `b578459` | a task's span across a suspension is a field of its state - the task's emitter reads the body before the class is written (`ilSpanReadTask`); a loop that does not suspend keeps a local; `stress/span-task` |
-  | 23 | `8921393` | a place goes through the span - `ilSpanReadTaken` takes an `IndexAddr`; a loop that holds only places binds; `stress/span-task`'s fourth shape, a place through the field |
-  | 24 | `9fe250a` | the tree's pass is deleted - `hoistSpanAt`, its proof and `--span-hoist` are gone; the binding on the form is the default path |
-  | 25 | `36b60ca` | a loop that takes nothing is not bound - the reads are found first; such a root is traced `nothing taken` and spends no number |
+**The walk is on by default** (`4c3a98f`): the driver takes `--no-for-walk`, and `--for-walk` is
+refused as an option it does not know. The loop's two corpus passes are the walk's and the
+walk-off's (`tools/iterate.js`, `tools/iterate/Iterate.cs`); the walk-off's compares no golden and
+writes `stress/.work/nowalk/`. The flip was made on the owner's word to assume Linux as it is; the
+readings it was decided on are in `for-walk.md`.
 
-- **The form binds, for every compile.** `src/linear/SpanHoistIl.kt` runs in `emitBodyAt`
-  before the for-walk, on the body as extracted: `ilSpanHoistBody` finds and weighs the loops,
-  `ilSpanApply` rewrites. Under `--verify-il` what it adds is its own against the
-  extraction's (the stage "the span binding"). `--diagnostics spanhoist` is the decision for
-  each loop, `spandump` each unit as the pass reads it and, where it changed, as it leaves
-  it; `--no-borrow` turns it off with the rest of the rewrites. A decided root of which the
-  loop holds no read the rewrite takes is traced `nothing taken` and numbered not at all.
-  For a loop the proof accepts, where it takes a read, it makes:
-  - a fresh local `_sm_span<n>` typed as the conversion answers - `Span<T>` for a `List<T>`
-    or an `Array<T>`, `Span<Char>` for a `Str` - declared in the hoisted storage the body
-    opens with, at the loop's line, never after a jump that may cross it;
-  - the conversion before the header's label, over the root's kind: the slot for a pointer
-    root, a value's address (`Addr`), a counted reference read through (`Deref`), in a
-    flattened body the field of `self`;
-  - each read and each place taken - an element read whole in an expression, an element's
-    address - with its base replaced by the slot and its operator record by the span's `get`;
-    the op's own base dropped where the extraction made a temporary of it for that op alone;
-  - the header split where a jump from before the loop enters it (`ilSpanEnter`): the
-    conversion after the label, a fresh label after it, the back edges retargeted;
-  - the per-access conversion into a `_sm_base<n>` temporary for the fallback;
-  - a loop of a task that suspends inside keeps the span in a field of the task's state,
-    `_sm_span_<root>_<line>`: written before the header, read through the field at each
-    access. A loop that does not suspend keeps a local, a generator's included.
-- **How the field comes to be there.** The task's class is the prototype pass's and its type
-  is registered on the body pass, each before the body is walked. The task's emitter
-  (`emitTask`, `src/codegen/CgTask.kt`) reads the body once, before either
-  (`ilSpanReadTask`): on the prototype pass with the walk off, in the for-walk's planning
-  stage with it on - the two that come before `ilForWalkPlanned`. The pass runs in a reading
-  mode (`ilSpanReading`): it records the field each suspending loop needs
-  (`ilSpanStateFields`, keyed by the class, the method, the loop's line and the root), spends
-  no number, leaves no trace and rewrites nothing; the body pass, over the same ops, decides
-  the same and makes the field's version. The emitter appends the fields to the lowering's
-  (`taskSpanFields`), so the struct carries them and the registered type names them. A body
-  pass keeps a span in a field only of a class that was read - a machine's method and a
-  lambda's take the local.
-- **The default path is the form's.** With the tree's pass deleted the emission is what the
-  flag's was at the twenty-third commit, byte for byte: the 218 corpus cases, plain and with
-  the walk and the verifier (`exp32.sh`, P and W: identical 218, different 0). No flag is
-  left: `--span-hoist` is refused by name, as any option the driver does not know is since
-  `f02c204` (the eleventh item below, closed). Thirteen goldens were rewritten for the
-  deletion and read (`goldiff32.py`, `goldiff32.txt`); five were renumbered at the
-  twenty-fifth commit, each line in a slot's number.
-- **What the form's binding does, against what the tree's did, on record** (`for-walk.md`,
-  "The reach, read to its rules", and the classifier's section's table of families). The
-  tree's pass is deleted; these are the differences that stood to its end, with the reason
-  for each:
-  - a `Str`'s span is typed `Span<Char>`, not the tree's `StrView`: the read goes through
-    the pointer, `(_sm_span.ptr[i])`, and no operator body is reached for it;
-  - the `Span` type is not marked in the first collection: a program that only binds reaches
-    no `Span` operator (`json`: nine functions fewer than its golden had, and its golden has
-    them fewer now); the two rules of a prelude body's reach read the type as named for a
-    machine on it (`spanMachineReached`, `cgSpanIndexed`), which keeps the span's iterator
-    apart from a range's;
-  - a place goes through the span where the tree's kept it on the container: by the spec an
-    index on a span is the getter's value, so the tree's spelling, the operator's call, had
-    no place to give; the emitter spells a span's index through its pointer, an lvalue, and
-    the form's place is `simse_addressOf((_sm_span.ptr[i]))`. The classifier's refusals
-    stand - a read dereferenced or stored through, a promoted field's address - and an
-    argument's read and every write stay on the container, as the tree's kept them. In the
-    compiler's own sources five decisions differ for it: three loops in `ilVerifyFindings`
-    and `ilSpanInsert` whose every op on the root is a place an inner loop holds - the inner
-    binding takes it, and the outer is left with the compiler's own name for the span,
-    refused as a template's, where the tree's trace answered bound and its emission made
-    nothing - `nothing taken` since the twenty-fifth commit (the ninth item below);
-  - a loop that does not suspend binds a local where the tree's kept a field of the state -
-    in every flattened body, a machine's method's and a lambda's too, by the lowering's
-    habit. A loop of a task that suspends inside keeps a field (`_sm_span_<root>_<line>`;
-    the tree's was `_sm_f<n>`), and its read goes through the field's own pointer, not the
-    operator's call. A machine's method never suspends inside a loop and a lambda's state has
-    no field to add: those keep a local, sound, because the method is entered at the loop
-    only through the back edges;
-  - the number is one counter in emission order (a machine's methods, the prelude's bodies,
-    the program's), not the tree's, which counted every declaration and numbered a root
-    that took nothing: such a root is traced `nothing taken` and numbered not at all since
-    the twenty-fifth commit;
-  - one read the form keeps on the container that the tree took: a read whose value feeds an
-    element write of its own root (`c[i] = c[i] * 2`, a compound assignment's old value) -
-    the same ops on the form as a write's target's own read;
-  - the classifier's families, unchanged: `(*p)[i]` is weighed, a `val` the place promotion
-    bound by reference is a pointer root, a read under a deref is bound or given the
-    conversion where the tree refused it - four loops of `span-shapes` (lines 114, 125, 292
-    and 337), the one case whose decisions differed while the two were compared.
-- **The numbers.** The corpus is 219 cases, 53 with an emission golden;
-  `diagnostic-unknown-option` is the new one, refused by design. The compiler's own C++ is
-  128,678 lines, 4.39 MB, by its own roots (`tools/roots.mjs`) - the driver's own `main` the
-  longer since `f02c204`; at the twenty-fifth commit 128,660 lines, 147 bytes under the
-  compiler before's emission of the same sources. In its own emission with every module a
-  root - the readings' basis, `--root src --root modules`, 136,987 lines at the twenty-fifth
-  commit - there are 166 conversions into a slot, 81 places through the span (56 through a
-  slot, 25 through the fallback's temporary), 154 reads through the pointer, no field of a
-  state; its trace answers bound 167 times and nothing taken 151, refused 434, the fallback
-  47 - at the twenty-fourth commit it answered bound 299 times for 165 slots. Over the
-  corpus's 145 cases that emit the trace answers bound 120 times and nothing taken 147
-  (refused 376, the fallback 15): 111 conversions into a slot, 41 places through a span,
-  nine fields of a state, 240,635 lines. The self-transpile is at parity at each of the
-  machine's three speeds: 11,541 ms at best and 11,564 at median against the published
-  compiler's 11,520 and 11,747 at its slow speed (the twenty-fifth commit), 5,982 against
-  6,059 at its middle (`f02c204`), 4,282 against 4,378 at its fast (the twenty-fourth). The
-  goldens are the form's: 13 were rewritten at the twenty-fourth commit and read, five
-  renumbered at the twenty-fifth, 152 lines, each in a `_sm_span`'s number (`goldiff32.txt`,
-  its lines of no kind).
-- The walk is still off by default: `--for-walk` turns it on. The flip waits for the Linux
-  twin of the loop. With the walk the corpus passes (219/219) and refuses no case that the
-  walk off emits: 145 both ways, 74 neither. The ledger and what follows were taken at the
-  twenty-fourth commit, with the compiler then (`ledger33.sh`, `ledger33.txt`): over the 145
-  cases that emit, 238,062 lines and 15,507 function definitions with the walk on, against
-  240,635 and 15,676 with it off - 36 cases move, all smaller but `yieldable-receiver`
-  (2,157 to 2,163 lines). The compiler's own emission by its own roots was 128,621 lines
-  with the walk off and 129,340 with it on. Its transpile was timed both ways only at the
-  machine's slow speed, an hour after the run above (12.2 to 14.1 s a run: `time33.mjs`),
-  where the walk's cost is within the noise: it is to be taken again at the fast speed.
-- No loop is refused for its counter and no wrap counts outside the plan. 11 of the 213 cases
-  before `span-reference` still hold a prelude machine with the walk on, for three reasons; by
-  the walk's trace, each loop of a file and line counted once, 346 read - 225 walked, 105
-  another machine's, 16 refused. None of the three is work left in this step - each is a
-  sound refusal or the contract - and what is left is below:
+The session's commits, in order:
 
-  | Reason | Loops | Cases |
-  | --- | --- | --- |
-  | A callee no table places: `call: unplaced <name>` - each a sound refusal, not work | 14 in 8 | `f`, a callable parameter: `escape-callable`, `generic-callable`, `trailing-lambda`, `linq`, `yieldable-receiver`; `layoutNode`, `moveNode`, `xmlMapElement`, recursive: `minui-dispatch`, `minui-layout`, `minui-xml` |
-  | Not of the walk's shape: a stepped range, a machine's own iteration | 105 | `ranges`, and beside the others in `linq`, `yieldable-receiver`, `yield-for`, `yield-span`, `task-machine`, `for-walk-form` |
-  | A callee writing the walked storage | 2 | `for-template` (`append`), `for-walk-suspend` (`setFirstTask`) |
+| | Commit | |
+| --- | --- | --- |
+| 1 | `4c3a98f` | the flip: the walk on by default, the flag gone; eleven goldens re-pinned and read |
+| 2 | `887dd3a` | a link past the fold's depth is a named slot - a member chain of any length compiles; `stress/deep-member-chain` |
+| 3 | `988d18d` | a prelude that is not there is refused by name (the fifth found item) |
+| 4 | `143974d` | a corpus failure says what the run itself did, and the twin reads while it writes |
+| 5 | `8de6c0b` | `stress/read-lines` writes its fixture beside the work folders |
+| 6 | `d50ae82` | a literal passed to a counted-reference parameter is boxed from a slot of its own (the fourth found item) |
+| 7 | `ae7e211` | an unused `val` initialised with `listOf` compiles (the first found item) |
+| 8 | `83eff49` | a spawned task's own reference is dropped once, by the thread that finishes it - the twelfth found item's cause, in the task runtime |
+| 9 | `d272156` | a `suspend fun`'s name no longer colors a prelude extension of it (the second found item) |
+| 10 | `72c4479` | a suspending callee's effect is derived from what its body calls (the third found item) |
+| 11 | `9bf40bc` | a member call no declaration of the receiver's type takes is refused (the sixth found item); thirty-three goldens by a `liststorage` section |
+| 12 | `6c9c21e` | an enum's member report names the way its value prints (the tenth found item's wording) |
+| 13 | `f618dde` | a store or an address an index read would lose is refused (the eighth found item) |
+| 14 | `aebc972` | the emitter's span rule reads a span through its alias (the seventh found item) |
 
-## The next piece
+**The numbers.** The corpus is 229 cases, 54 with an emission golden. Ten cases were added:
+`deep-member-chain`, `diagnostic-missing-prelude`, `literal-reference-arg`, `dead-val-list`,
+`suspend-name-collision`, `for-walk-suspend-callee`, `diagnostic-member-undeclared`,
+`diagnostic-enum-tostring`, `diagnostic-span-place` and `span-alias-write`, the one with a new
+golden. The compiler's own C++ is 130,568 lines, 4.43 MB, by its own roots (`tools/roots.mjs`):
+128,678 lines, 4.39 MB at the record this replaces. Every golden that moved was read by
+classification before it was pinned: eleven at the flip, five by the runtime's text at `83eff49`,
+thirty-three by the `liststorage` section, five by one spelling at `aebc972`.
 
-The plan's step 9 is worked through but for the flip: the binding is the form's alone, no
-flag is left, and the tree's pass is deleted with its last habit. Nothing is owed to the
-binding itself. What is left, in the order to take it:
+## What is left
 
-**The flip: the walk on by default**, when the corpus has run with the walk on, by the twin
-on Linux (`ai/building.md`), measured on the new form and not assumed. That run has not been
-made: with the walk on the corpus passes under cl.exe alone, this machine's one compiler
-(on Linux GCC 12+ and Clang 15+ build the bootstrap, `docs/building-on-linux.md`), and no
-WSL is installed here (`wsl.exe -l` says so; installing it is the owner's call, not a
-session's). Measured on Windows: with the walk on the corpus passes (218/218, the verifier
-on), refuses no case the walk off emits, and makes the corpus's emission 1.1 per cent
-shorter (the ledger above); not known is the walk's cost in transpile time at the machine's
-fast speed, and everything on Linux.
+Nothing is owed to the plan's order of work. What stands open, none of it this tree owed:
 
-On the machine that has it: clone both repositories, build by `docs/building-on-linux.md`
-(the twin there skips the build step and tests the compiler as built), and take the three
-readings with no change to the sources. The corpus with the walk forced on:
-`bun tools/stress.js --compiler-arg --for-walk --compiler-arg --verify-il
---no-emission-golden --work-sub walk` (`ai/building.md`; the twin's front door takes its own
-options - `--jobs`, `--serial`, `--keep-going`, `--list`, `--update` - not the compiler's).
-The transpile timed both ways as `tools/bootstrap.js` times it (a script after
-`build/probe13/time33.mjs`, which imports `tools/roots.mjs`). The fixed point with the walk
-on: a compiler built from the walk's own emission (`bun build.js --cpp <emission> --exe
-<exe> --release`) transpiling, with `--for-walk`, to the same bytes. If all hold, the flip is
-a commit of its own: the default and an option to turn the walk off in the driver
-(`src/compiler/Driver.kt`, its usage line), `ai/building.md` where it says `--for-walk`
-(five places), every golden whose case moves under the walk (36 cases emit differently
-today; each copied from the harness's output after its case passes and read, `goldiff.py` to
-classify), the records, the bootstrap refresh.
-
-Nothing is left of the step but the flip. The ninth item below was closed at the
-twenty-fifth commit, and the eleventh at `f02c204`: the driver refuses an option it does not
-know by name, `stress/diagnostic-unknown-option` pins it, and the corpus is 219 cases since.
-
-**After the flip:** 105 loops are not of the walk's shape (a stepped range, a machine's own
-iteration), and the contract keeps a real iterator's machine (`for-walk.md`) - each a plan
-of its own if one is wanted. With it the plan's last step is in
-(`linear-form-plan.md`, "The order of work").
+- **The Linux run.** The flip was made without it, on the owner's word to assume Linux as it is. On
+  the machine that has it: clone both repositories, build by `docs/building-on-linux.md` (the twin
+  there skips the build step and tests the compiler as built), and take the readings with no
+  change to the sources - the corpus with the walk forced off (`bun tools/stress.js --compiler-arg
+  --no-for-walk --compiler-arg --verify-il --no-emission-golden --work-sub nowalk`), the transpile
+  timed as `tools/bootstrap.js` times it, and the fixed point, which `iterate --full` checks. No
+  WSL is installed here (`wsl.exe -l` says so; installing it is the owner's call, not a
+  session's).
+- **105 loops are not of the walk's shape** (a stepped range, a machine's own iteration), and the
+  contract keeps a real iterator's machine (`for-walk.md`) - each a plan of its own if one is
+  wanted.
+- **Open, small:** the machine's two speeds (below), the cause not found; a plain name that resolves
+  to nothing is silent; the compiler's time is square in a body's nesting depth; and a resource
+  section is reached by name (the last section).
+- **The helper scripts are untracked**: `build/flip/` in the worktree (`prep.sh`, `integrate.sh`,
+  `emitcmp.py`, `goldmoved.py`, `records.py`, and the `docs_*.py` and `edit_*.py` of each commit;
+  `build/flip/flake/` in main's tree is the twelfth item's experiments) and, of the session
+  before, `build/probe13/`. Nothing there is recovered once cleaned.
 
 ## How a step is worked here
 
@@ -240,7 +97,9 @@ What this tree adds to it:
   `Bootstrap refresh: <subject> (with the source commit <hash>)` and push - only when the
   compiler moved; a stress case or a document leaves the file as it is - then push main.
   `iterate.js` prints one line a step and keeps no log: capture it
-  (`... | grep -v "^PASS" > <file>`) when its lines are to be quoted.
+  (`... | grep -v "^PASS" > <file>`) when its lines are to be quoted. The worktree's
+  `build/flip/integrate.sh` does all of it and stops at the first red step: the merge, the
+  loop (its log in main's `build/flip/loop_<hash>.txt`), the bootstrap's commit, both pushes.
 - **A compiler under test** is built from main's: in the worktree,
   `cp ../simse/simse.exe ./simse.exe && ./build.bat --release`, then kept as
   `build/probe13/simse_<xy>.exe`. Run a compiler from the worktree's root - elsewhere it
@@ -375,7 +234,13 @@ What this tree adds to it:
   `@VERIFIED@` are filled whole ("The self-transpile is at ...", "Verified: ..."), and the
   dry run doubled both where the text had the lead-in too.
 - **Two agents beside a validation**: the machine is held by it, so what can run then is
-  reading.
+  reading. Five worked in this session's close, each in a worktree of its own
+  (`general-purpose` agents, told never to run the loop, the bootstrap or a push, and never
+  to touch the records), and their commits were brought in one at a time (`git cherry-pick
+  -n`), read whole, rebuilt and validated in the worktree, with their records written here.
+  The machine validates one thing at a time: the loop writes `stress/.work/` and the
+  bootstrap file, so nothing is built in the worktree while it runs, and its timing is read
+  with nothing heavy beside it.
 - **The machine has two speeds, and the cause was not found** (three by this day's
   readings). A self-transpile took 4.0 s, 8.3 s and 6.2 s in one day, and 4.3 s, 6.0 s and
   14.8 s in another, from the twenty-fourth commit's run to the driver's fix's. Three timed
@@ -480,13 +345,13 @@ What this tree adds to it:
 - Every list-typed local in a function that suspends must be used (the first found item
   below), and a container is passed to a suspend function's `*List<T>` parameter through a
   named local: `f(*xs)`.
-- A user's `suspend fun` cannot share a name with a prelude extension function (`at`
-  is one): the second found item.
+- A user's `suspend fun` may share a name with a prelude extension (`at` is one) since
+  `d272156`: the second found item, closed.
 - In a backtick string `@name` cannot directly follow `=`, and a `\n` in any string literal
   becomes a real newline in the emitted C++, which C++ rejects. Interpolation is the
   backtick string's alone: `"n: @n"` prints `@n`.
 - `Dictionary.getPtr` is a pointer: `*(d.getPtr(k))`. An `Int` needs `.toString()` where a
-  `Str` is the target - and an enum has none (the tenth item).
+  `Str` is the target - and an enum's is `toInt().toString()` (the tenth item, closed).
 - Python is `/c/Users/cipri/AppData/Local/Python/bin/python`, not `/Users/...`. A long
   here-document is cut off at about 10 KB: write the text to a file and splice it in.
 - A here-document halves a doubled backslash before Python reads it, and a script's text
@@ -516,11 +381,33 @@ What this tree adds to it:
   again without `KEEPWALK`. `hoistcmp.py` takes bare names, relative to `build/probe13/`.
 - A probe compiled without the prelude - from any directory but a tree's root - fails every
   `for` loop as an internal error, and every prelude type as `unknown type` (the fifth item
-  below). It looks like a compiler bug and is the directory.
+  below, closed: the compiler says `prelude not found: src/rtl` by name since `988d18d`).
+  It looks like a compiler bug and is the directory.
 - The editor's edit wants a fresh read of a file a script has patched since, and its write
   of a file it did not read is refused: read a line first.
-- `List.insert` is not a method of the language's (the sixth item below): a probe that calls
-  it compiles and aborts.
+- `List.insert` is not a method of the language's, and since `9bf40bc` the compiler says so
+  (the sixth item below): before, a probe that called it compiled and aborted.
+- **A change to the prelude alone moves nothing in an emission comparison** (`emitcmp.py`): both
+  compilers run in one tree and read its `src/rtl`. The goldens are what show it, and the harness
+  stops at the first that differs - so run it with `--no-emission-golden`, compare by
+  `goldmoved.py <tree>`, read each golden by classification (every changed line of one shape) and
+  pin by `goldmoved.py <tree> --pin <case>...`.
+- **The walk-off pass takes `--no-emission-golden`**, as the loop's does: with the goldens on it
+  stops at the first case whose walk-off emission is not the walk's, and reads like a failure.
+- **A case under construction is held** in `build/flip/hold/` and moved into `stress/` when it
+  passes. It is written CRLF there (`core.autocrlf` is true and the editor writes a new file LF),
+  and its expectation is taken from a run: a `Char` prints its code (`'a'` is `97`).
+- **An agent's claim is measured before it is kept.** Two of this session's did not hold: a
+  section's comment said a program that calls neither of its natives spells none of it, where a
+  section is reached by name and `Str.reserve` shares it; and a new case carried `--for-walk`
+  after the flip, which the driver refuses. And one of mine went the other way: a bullet credited
+  the eighth found item with a nested-store loss it never stated.
+- **A lost output is the program's until the program is shown innocent** (the twelfth item's story).
+  Build the case's `out.cpp` under AddressSanitizer (`/fsanitize=address /Zi /O1 /Ob1`; the
+  runtime DLL is beside cl.exe, on the PATH only inside the developer's environment) and run it
+  sixteen at a time, each run's stdout and stderr in their own files. A worker cut its report off
+  at three lines until main was made to sleep before returning; and a pause anywhere between the
+  drain's return and the exit hid the fault, so a cure by delay is a reading, not a fix.
 
 ## Leave alone
 
@@ -531,14 +418,17 @@ What this tree adds to it:
 - Never weaken the fixed point, and never hand-edit the published bootstrap
   (`ai/contributing.md`).
 
-## Found on the way, not fixed
+## Found on the way, and closed
 
-The first three reproduce on `3031bec` with the walk off and the third under `--for-walk`,
-each from the program given; the fourth and the fifth on `499d544`, the sixth to the ninth on
-`4c8c5b9`, the tree's default path; the tenth on `1460a4a`; the eleventh on `9fe250a`,
-closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
+Each item keeps its number, its program and what it was when it was found - the found notes
+of `capability-matrix.md` and `ai/status.md` cite them by it - and says where it closed. All
+twelve are. The first three reproduced on `3031bec` with the walk off and the third under
+`--for-walk`, each from the program given; the fourth and the fifth on `499d544`, the sixth
+to the ninth on `4c8c5b9`, the tree's default path; the tenth on `1460a4a`; the eleventh on
+`9fe250a`, closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
 
-1. *A `val` nothing reads, initialised with `listOf`.* The transpile fails with `internal: the
+1. *A `val` nothing reads, initialised with `listOf`* - closed at `ae7e211`
+   (`stress/dead-val-list`). The transpile failed with `internal: the
    body of 'ns1_main_task::run' is not expressible in the IL (... unsupported type 'T')` -
    and not only in a function that suspends: an unused `val a: List<Int> = listOf(1, 2)` in
    a plain `main` fails the same way, where an unused `List<Int>()` compiles. The report
@@ -557,7 +447,8 @@ closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
    }
    ```
 
-2. *A `suspend fun` named like a prelude extension function.* The whole transpile fails
+2. *A `suspend fun` named like a prelude extension function* - closed at `d272156`
+   (`stress/suspend-name-collision`). The whole transpile failed
    inside the prelude - `src/rtl:23:5: suspend: an extension function is not supported yet`
    - because `collectAsync` colors by name, and `Span<T>.at` shares this one.
 
@@ -574,7 +465,8 @@ closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
    }
    ```
 
-3. *A suspending function whose body only calls a mutator is in none of the borrow tables.*
+3. *A suspending function whose body only calls a mutator is in none of the borrow tables* -
+   closed at `72c4479` (`stress/for-walk-suspend-callee`).
    A loop that calls it is refused as `call: unplaced growTask` - sound, and less than the
    proof could say.
 
@@ -592,7 +484,8 @@ closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
    }
    ```
 
-4. *A string literal passed to a reference parameter.* `internal: the body of 'main' is not
+4. *A string literal passed to a reference parameter* - closed at `d50ae82`
+   (`stress/literal-reference-arg`). `internal: the body of 'main' is not
    expressible in the IL (a slot operand out of the frame - line 7)`. A variable or a
    construction as the argument compiles. Found while the reference root was probed, whose
    own failure - `cannot infer type parameter 'T' of 'spanOf'` on any loop over a `&List<T>`
@@ -607,7 +500,8 @@ closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
    }
    ```
 
-5. *A compiler run from a directory with no `src/rtl`.* The prelude is not found and nothing
+5. *A compiler run from a directory with no `src/rtl`* - closed at `988d18d`
+   (`stress/diagnostic-missing-prelude`). The prelude is not found and nothing
    says so: a `for` loop fails as `internal: the body of 'ns1_f' is not expressible in the
    IL (the slot 'item' has neither a type nor an initializer - line 4)`, a prelude type as
    `unknown type 'Opt'`. `--prelude <file>` names one; the report should name the missing
@@ -623,7 +517,8 @@ closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
    }
    ```
 
-6. *A member call the language does not declare compiles to the C++ container's own.* The
+6. *A member call the language does not declare compiles to the C++ container's own* -
+   closed at `9bf40bc` (`stress/diagnostic-member-undeclared`). The
    prelude declares `Dictionary.insert`, not `List.insert` (`src/rtl/_res.md`); the member
    check stays silent because the name is one something declares (the overload zone,
    `tcCheckMemberCall`), and the call is written through to C++: `kids.insert(0, 3)` on the
@@ -654,9 +549,13 @@ closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
    before each read, which the emitter folds, so the read's receiver is the member and the
    spelling the pointer's. The places through the span (the twenty-third commit) meet it the
    same way: a place's base is a slot, or the field read into a temporary with no type
-   before the place, as a read's is. The emitter's rule is as it was.
+   before the place, as a read's is. The emitter's rule is as it was, and since `aebc972`
+   it resolves the alias first - closed (`stress/span-alias-write`, its golden).
 
-8. *By the spec, an index on a span is the getter's value in a place's clothing.*
+8. *By the spec, an index on a span is the getter's value in a place's clothing* - closed at
+   `f618dde` (`stress/diagnostic-span-place`): the two shapes are the compiler's report. A
+   nested index store (`outer[0][1] = 42`) was never one of them: it lands through the
+   copied view's pointer.
    `specs/functions.md`: `span[i].f = v` stores into a temporary and is lost, and
    `f(span[i])` with `p: *T` hands the callee a temporary's address - both compile. The place
    is `span.atPtr(i)`. Not a fault of the compiler; a trap in the rule, and the reason the
@@ -674,7 +573,8 @@ closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
    (`impl_specs/for-walk.md`, "A loop that takes nothing is not bound").
 
 10. *A `toString()` called on an enum value is not refused, and the generated C++ does not
-    compile:* `error C2228: left of '.toString' must have class/struct/union`, then
+    compile* - closed at `9bf40bc`, its wording at `6c9c21e`
+    (`stress/diagnostic-enum-tostring`). What it was: `error C2228: left of '.toString' must have class/struct/union`, then
     `C3536` for the temporary; the transpile exits 0. Enums print their integer value
     (`ai/language.md`), and `c.toInt().toString()` builds. Found when an instrumentation
     probe called `role.toString()` on an `AstNodeKind`. The program is `build/probe13/e10`.
@@ -695,20 +595,28 @@ closed at `f02c204`; the twelfth in the twin, on `12d8adf`'s tree.
     `simse: unknown option '<it>' (try --help)`, exit 2, before a source is read - and
     `stress/diagnostic-unknown-option` pins it.
 
-12. *The twin's run of a case once lost its program's output.* `bun tools/iterate.js --full`
-    on `12d8adf`'s tree - the compiler of `36b60ca`, which had passed the corpus four times
-    that evening - stopped at `FAIL objects (stdout differs; line 1 expected "10", actual
-    "")`: the exit code was right and the stdout empty. The twin's own `out.cpp` equalled
-    the golden, and its own `prog.exe`, run directly, printed the expected 458 bytes 30
-    times of 30; the program has no thread, clock, file or input in it, and its emitted
-    `main` cannot swallow a fault (a crash would be a nonzero exit). The machine was at its
-    slow speed then (a self-transpile of 14.8 s), with 16 cases at a time. The next loop was
-    green, in both of its corpus runs; the cause was not found. The output was lost between
-    the program and the twin's capture (`RunProcess`: a redirected pipe read to its end),
-    not made wrong. Once in the nine corpus runs of the twin from the twenty-fourth commit's
-    landing on, and not since. Not fixed: a retry in the twin would hide a program that is
-    wrong once in a while.
+12. *A program's own output was lost once in a while, and the harness was blamed for it* - closed
+at `83eff49`, in the task runtime. `bun tools/iterate.js --full` on `12d8adf`'s tree stopped at
+`FAIL objects (stdout differs; line 1 expected "10", actual "")`: the exit code was right and the
+stdout empty, once; and again on `ae7e211`'s tree, at `task-lifetime` (`the run: exit 0, 327 ms,
+stdout 0 bytes, stderr 0 bytes` - the header `143974d` added for exactly this). The twin's capture
+was not in it: the program alone, sixteen at a time from bash, printed nothing with exit 0 in 5
+runs of 1600 and 6 of 2400, each file still empty a second later; any pause between the drain's
+return and the exit hid it, and so did joining the workers. AddressSanitizer said what it was - a
+heap-use-after-free in 97 runs of 1600, all on one line, the worker's guard release into a frame
+the line above had freed. The runtime dropped a spawned task's own reference by whichever runner
+saw `Done`, and two runners can (`impl_specs/async.md`, "The runtime"). `finish()` drops it now,
+under the guard of the thread that runs the body to the end, and completes once: with it, 0 of
+1600 under AddressSanitizer and 0 of 2400 in a plain build. The harness was right to fail and
+right not to retry.
 
-Earlier found items, unchanged: `List.getPtr` transpiles though C++ has no such member;
-the compiler's time is square in a body's nesting depth; a name that resolves to nothing is
-silent; `stress/read-lines` hard-codes a work path.
+Found beside them, and closed: a member chain longer than the fold's depth bound failed
+(`887dd3a`, `stress/deep-member-chain`); `List.getPtr` is refused with `insert` (`9bf40bc`);
+`stress/read-lines`'s hard-coded path is gone (`8de6c0b`).
+
+Still open, and small: the compiler's time is square in a body's nesting depth; a plain name
+that resolves to nothing is silent (a member call is refused since `9bf40bc`); and a resource
+section is reached by name - `reserve` is two natives in the prelude, `Str.reserve` and
+`List<T>.reserve`, so every program that builds a string spells the `liststorage` section's
+fifteen lines. Harmless, and the reason thirty-three goldens moved at `9bf40bc`; whoever
+splits a section again should know it.

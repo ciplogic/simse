@@ -94,7 +94,7 @@ under `--verify-il`, the second with the walk off).
   compiler could not compile it). The promotion trace is truthful (each loop walked once, in
   scope; every hoist refusal names the gate that failed) - `--diagnostics sema` is the
   measurement to trust.
-- **The linear form's next steps are decided and in progress**:
+- **The linear form's plan is carried through** (2026-12-22):
   `impl_specs/linear-form-plan.md` is the measured list of what is still wrong with the
   compiler's middle end now that it is typed - 94 decisions keyed on a name, the type rule
   written in two to six places, 1,859 operands a callee writes that the IL records as
@@ -153,7 +153,10 @@ under `--verify-il`, the second with the walk off).
   operand (the operator function's record, or -1 for the built-in), asked once at
   extraction and read by the emitter, which no longer resolves `a + b`, `a == b` or
   `x[i]` at every spelling. The last call spelled from syntax was a static initializer's;
-  an initializer is a body now (step 14, below).
+  an initializer is a body now (step 14, below). The order of work is all in as of `aebc972`:
+  step 9's twenty-five commits, then the flip (`4c3a98f`), then every found item closed, one
+  commit each; `impl_specs/linear-form-next-session.md` says where the work stands and what
+  is left.
 - A local is visible only from its declaration onward (2026-12-19). The renamer named a
   whole statement list before walking it, so a use that stood before a shadowing local
   was renamed with it and read the local - which the emitted C++ declares at the top of
@@ -878,9 +881,8 @@ under `--verify-il`, the second with the walk off).
   what keeps the yield machinery's own derefs clean. The shapes that read as values and work stay
   as they were, run-pinned by the corpus: the element write (`span[i] = v`), the compound on an
   element, a nested index store (`outer[0][1] = 42` lands through the copied view's pointer), and
-  `s[i] = x` on a `Str`. The record's eighth item said that nested store was lost too; it is not.
-  No corpus case is refused by the new check. The corpus is 228 cases, 53 with an emission golden;
-  no golden moved.
+  `s[i] = x` on a `Str`. No corpus case is refused by the new check. The corpus is 228 cases, 53
+  with an emission golden; no golden moved.
 - **The emitter's span rule reads a span through its alias** (2026-12-22; `CgCall.kt`'s `ExprIndex`
   and `IlEmit.kt`'s `spanDirect`, both through `resolveAlias`; the seventh found item of
   `impl_specs/linear-form-next-session.md`, closed; `stress/span-alias-write`). The rule asked the

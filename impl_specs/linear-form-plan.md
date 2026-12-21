@@ -1,12 +1,13 @@
 # The linear form: what to fix next
 
-Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are in
+Status: done (2026-12-22) - the decisions are taken (2026-11-27), and steps 0 to 7 are in
 (6b was measured and not kept); step 8 is seven parts in (the record and its stamp; the
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
 level; the static initializer, as step 14). What is left is ordered under "The order of work" (2026-12-06) - step 13, 14 and 9.
 The first two are in (2026-12-09), and 9 is in (2026-12-21): twenty-five commits, then
-the flip, the walk on by default; what is left now is in `linear-form-next-session.md`.
+the flip, the walk on by default, and the found items closed (2026-12-22); what is left
+now, none of it this plan's, is in `linear-form-next-session.md`.
 It began with the two miscompiles that were on record and not rejected, both closed by
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
 beside it; a task's returned view is refused at the `return`), with the right program that

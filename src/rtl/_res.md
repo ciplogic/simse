@@ -334,10 +334,11 @@ inline Int simse_lenOf(const SmallVector<T, N>& self) {
 ====
 forward:
 ```cpp
-// The list's two storage operations (`src/rtl/rtl.kt`), a section of their own so a
-// program that calls neither spells this file no line of it. `clear` empties the list and
-// keeps its capacity - a list a walk rebuilds between rounds does not drop the buffer it
-// grew; `reserve` is the hint `Str.reserve` is, a count the storage grows once towards.
+// The list's two storage operations (`src/rtl/rtl.kt`). `clear` empties the list and keeps
+// its capacity - a list a walk rebuilds between rounds does not drop the buffer it grew;
+// `reserve` is the hint `Str.reserve` is, a count the storage grows once towards. A section
+// is reached by *name*, and `reserve` is also `Str.reserve`'s (`listops`), so a program that
+// formats a string spells this section's fifteen lines without calling either of these.
 template <class T>
 void simse_list_clear(List<T>& self);
 template <class T>

@@ -8384,11 +8384,10 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   what keeps the yield machinery's own derefs clean. The shapes that read as values and work stay
   as they were, run-pinned by the corpus: the element write (`span[i] = v`), the compound on an
   element, a nested index store (`outer[0][1] = 42` lands through the copied view's pointer), and
-  `s[i] = x` on a `Str`. The record's eighth item said that nested store was lost too; it is not.
-  No corpus case is refused by the new check. The corpus is 228 cases, 53 with an emission golden;
-  no golden moved. Verified: `bun tools/stress.js` - **228/228** with the emission goldens under
-  `--verify-il`, and with the walk off; the self-compile under the verifier, no finding; the
-  bootstrap fixed point holds.
+  `s[i] = x` on a `Str`. No corpus case is refused by the new check. The corpus is 228 cases, 53
+  with an emission golden; no golden moved. Verified: `bun tools/stress.js` - **228/228** with
+  the emission goldens under `--verify-il`, and with the walk off; the self-compile under the
+  verifier, no finding; the bootstrap fixed point holds.
 - **The emitter's span rule reads a span through its alias** (2026-12-22; `CgCall.kt`'s `ExprIndex`
   and `IlEmit.kt`'s `spanDirect`, both through `resolveAlias`; the seventh found item of
   `impl_specs/linear-form-next-session.md`, closed; `stress/span-alias-write`). The rule asked the

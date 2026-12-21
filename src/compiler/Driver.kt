@@ -4,7 +4,7 @@
 // sources): loads the RTL prelude, scans the module roots, analyzes the whole compilation
 // and amalgamates it into one C++ translation unit. Modules and packages: specs/modules.md.
 //
-// Usage: <program> <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]...
+// Usage: <program> <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]...
 //     [--module <dir>]...
 
 package compiler
@@ -452,7 +452,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--no-for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--no-for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 
