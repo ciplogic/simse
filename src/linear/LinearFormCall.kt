@@ -231,17 +231,28 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
 
     // `listOf<T>(a, b, c)` is the language's list literal: the same `Pack` a packed call builds,
     // so its elements convert the same way. It is not a call - the native it names exists only
-    // so the checker has a signature to read.
-    if (hasDst && packFrom >= 0 && !xmlIsEmpty(target) && this.ilIsListOf(target)) {
-        val listType: AstXmlNode = this.ilListOfType(callee, argNodes, packFrom)
+    // so the checker has a signature to read - so a literal whose value nothing takes (a dead
+    // store's kept initializer) is the literal too, built into a slot of its own, never the
+    // call the generic path below would spell.
+    if (packFrom >= 0 && !xmlIsEmpty(target) && this.ilIsListOf(target)) {
+        var listType: AstXmlNode = this.ilListOfType(callee, argNodes, packFrom)
+        if (xmlIsEmpty(listType) && hasDst) {
+            // The elements and the written type argument name no element type (`listOf()`):
+            // the declaration the value binds to is the position's answer.
+            listType = ilVarType(this.out, dst)
+        }
         if (!xmlIsEmpty(listType)) {
-            this.setSlotType(dst, listType)
+            var packDst: Int = dst
+            if (!hasDst) {
+                packDst = this.freshSlot(this.slotTypeText(listType), listType)
+            }
+            this.setSlotType(packDst, listType)
             var element: AstXmlNode = xmlEmptyNode()
             if (xmlCount(listType, AstNodeKind.TypeArg) > 0) {
                 element = xmlChildPtr(listType, AstNodeKind.TypeArg)
             }
             var packing: List<Int> = List<Int>()
-            packing.append(dst)
+            packing.append(packDst)
             var p: Int = packFrom
             while (p < argNodes.size()) {
                 packing.append(this.convertArgument(target, element, argNodes[p], false))
@@ -562,7 +573,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         i++
     }
     if (packFrom >= 0 && !xmlIsEmpty(target)) {
-        val slot: Int = this.packArguments(target, argNodes, packFrom)
+        val slot: Int = this.packArguments(target, argNodes, packFrom, *genericBindings, *genericParams)
         args.append(slot)
         argTypes.append(this.out.vars[slot].typeIndex)
     }

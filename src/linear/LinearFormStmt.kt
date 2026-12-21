@@ -301,7 +301,30 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
             // The receiver is extracted first - a slot's number is its creation order, and
             // the numbering is emission (`expected.cpp.out` compares it byte for byte).
             val recvSlot: Int = this.receiverOf(lhs)
-            val fieldSlot: Int = this.operandOf(value)
+            // The value read into the position's own type, when the rules cannot name the
+            // value and the position can: `e = listOf()` on a `List<Int>` field - no
+            // argument and no written type argument names the element, so the call's
+            // rules-type is empty, and the field is the element type's only source. Left to
+            // the generic path the call would spell the literal as the native the
+            // declaration names, typed by the declaration's own `List<T>`, which no frame
+            // can spell. Gated to the literal - asked of the declaration the call resolves
+            // to (`ilCallIsListLiteral`), never of its spelling - because a value the rules
+            // cannot name otherwise (a machine's own `?`-typed result among them) stays as
+            // it is.
+            var fieldSlot: Int = -1
+            if (xmlKind(value) == AstNodeCategory.ExprCall
+                && xmlIsEmpty(this.exprType(value))
+                && this.ilCallIsListLiteral(value)
+            ) {
+                val fieldType: AstXmlNode = this.exprType(target)
+                if (!xmlIsEmpty(fieldType) && this.ilCallIsListLiteral(value)) {
+                    fieldSlot = this.freshSlot(ilTypeText(fieldType), fieldType)
+                    this.into(fieldSlot, value)
+                }
+            }
+            if (fieldSlot < 0) {
+                fieldSlot = this.operandOf(value)
+            }
             // `ui.sheet = null`: the field's type is the place's, and the null takes it.
             this.ilTypeNullOperand(value, target, fieldSlot)
             this.emit(

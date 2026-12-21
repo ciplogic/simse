@@ -23,6 +23,19 @@ fun linDeadStoreIsConstruction(value: *AstXmlNode): Bool {
             && xmlKind(xmlChildPtr(value, AstNodeKind.Callee)) == AstNodeCategory.ExprGenericName
 }
 
+// Whether a call is the language's list literal (`specs/containers.md`: one instruction, the
+// `Pack`, which also always writes a destination). The callee is a plain name - the literal
+// is usually written without its type argument - so this is a check on the spelling, where
+// the extraction resolves the declaration. A user's own `listOf` kept whole only keeps its
+// dead store: the call still runs, so nothing is lost, which is why this is not the
+// construction predicate above - that one feeds `linDeadStoreHasCall`, and a literal the
+// extraction spells as the `Pack` must not read as a call with no effect to run.
+fun linDeadStoreIsListLiteral(value: *AstXmlNode): Bool {
+    return xmlKind(value) == AstNodeCategory.ExprCall
+            && xmlKind(xmlChildPtr(value, AstNodeKind.Callee)) == AstNodeCategory.ExprName
+            && xmlAttr(xmlChildPtr(value, AstNodeKind.Callee), AstNodeAttributeKind.Name) == "listOf"
+}
+
 // Whether a value holds a call that has to happen: a function or a method call, or the argument
 // of a construction. Building a closure calls nothing - its body runs when the closure is called.
 fun linDeadStoreHasCall(node: *AstXmlNode): Bool {
@@ -46,6 +59,9 @@ fun linDeadStoreKeep(value: *AstXmlNode): Int {
         return 0
     }
     if (linDeadStoreIsConstruction(value)) {
+        return 2
+    }
+    if (linDeadStoreIsListLiteral(value)) {
         return 2
     }
     if (xmlKind(value) == AstNodeCategory.ExprCall) {

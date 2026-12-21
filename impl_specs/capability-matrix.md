@@ -8277,3 +8277,11 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   typed slot first now. The corpus is 222 cases, 53 with an emission golden; no golden moved.
   Verified: `bun tools/stress.js` - **222/222** with the emission goldens under `--verify-il`; the
   self-compile under the verifier, no finding; the bootstrap fixed point holds.
+- **An unused val initialised with listOf compiles** (2026-12-21; found at the linear-form plan's
+  step 9, its first found item; `stress/dead-val-list`). A dead `val xs: List<Int> = listOf(1, 2)`
+  failed as `internal: ... (unsupported type 'T')`: the pack's slot was typed from the
+  declaration, a literal with no destination had none, and `listOf()` named no element. The call's
+  bindings are substituted into the pack, a literal nothing takes has a slot of its own, and a
+  dead store of one is kept whole. The corpus is 223 cases, 53 with an emission golden; no golden
+  moved. Verified: `bun tools/stress.js` - **223/223** with the emission goldens under
+  `--verify-il`; the self-compile under the verifier, no finding; the bootstrap fixed point holds.

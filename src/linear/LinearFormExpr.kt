@@ -190,6 +190,29 @@ fun IlExtractor.ilIsListOf(target: *AstXmlNode): Bool {
             && ilIsListLiteralSymbol(this.ilNativeSymbolOf(target))
 }
 
+// Whether a call *node* resolves to the prelude's list literal: `ilIsListOf` answers for a
+// resolved declaration, and this one resolves the call the way `call` does before asking
+// the same of what it finds. A caller needs it when it holds the position the call's value
+// is bound to and the rules cannot type the call itself - the bare `listOf()`, whose
+// element no argument and no written type argument names.
+fun IlExtractor.ilCallIsListLiteral(e: *AstXmlNode): Bool {
+    if (this.fn.facts == null) {
+        return false
+    }
+    val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
+    val member: Bool = xmlKind(callee) == AstNodeCategory.ExprMember
+    var receiverNode: AstXmlNode = xmlEmptyNode()
+    if (member) {
+        receiverNode = xmlChildPtr(callee, AstNodeKind.Receiver)
+    }
+    val targetAt: Int = this.callTarget(callee, receiverNode, xmlChildren(e, AstNodeKind.Arg), member)
+    if (targetAt < 0) {
+        return false
+    }
+    val fact: *SemFnFact = *this.fn.facts.functions[targetAt]
+    return this.ilIsListOf(fact.decl)
+}
+
 // The `List<T>` a `listOf<T>(...)` names: its written type argument, or - when it was
 // written without one, which the language infers - the type of its first element.
 fun IlExtractor.ilListOfType(callee: AstXmlNode, args: List<AstXmlNode>, from: Int): AstXmlNode {
@@ -762,11 +785,24 @@ fun IlExtractor.packStart(target: *AstXmlNode, args: *List<AstXmlNode>): Int {
 // The trailing arguments as one list, built by one `Pack` instruction: the list's type is
 // the parameter's, the elements are the arguments as values. A `*List<T>` parameter gets the
 // address of the fresh list, which outlives the call because it is a slot of this body.
-fun IlExtractor.packArguments(target: AstXmlNode, args: List<AstXmlNode>, from: Int): Int {
+// `bindings`/`typeParams` are the call's own: a generic callee's pack slot must be typed
+// `List<Int>`, not the declaration's `List<T>` - there is no `T` at the call, and the
+// emitter spells the slot's declaration from this node. The plain arguments' parameters
+// take the same substitution in `call`.
+fun IlExtractor.packArguments(
+    target: AstXmlNode, args: List<AstXmlNode>, from: Int,
+    bindings: *Dictionary<Str, AstXmlNode>, typeParams: *List<Str>
+): Int {
     val params: List<AstXmlNode> = xmlChildren(target, AstNodeKind.Param)
     var wanted: AstXmlNode = xmlEmptyNode()
     if (params.size() > 0) {
         wanted = xmlChildPtr(params[params.size() - 1], AstNodeKind.Type)
+    }
+    if (!xmlIsEmpty(wanted) && bindings.size() > 0) {
+        val mapped: AstXmlNode = semSubstitute(wanted, *bindings, *typeParams)
+        if (!xmlIsEmpty(mapped)) {
+            wanted = mapped
+        }
     }
     val list: AstXmlNode = semListTypeOf(wanted)
     var element: AstXmlNode = xmlEmptyNode()

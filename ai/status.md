@@ -778,8 +778,22 @@ under `--verify-il`, the second with the walk off).
   call. No other program's emission moves. The compiler's own C++ is 129,527 lines. Verified:
   `bun tools/stress.js` - **222/222** with the emission goldens under `--verify-il`; the
   self-compile under the verifier, no finding; the bootstrap fixed point holds.
-- The single amalgamated translation unit is 4.39 MB of C++ (129,527 lines, measured
-  December 2026 after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **An unused `val` initialised with `listOf` compiles** (2026-12-21; the first found item of
+  `impl_specs/linear-form-next-session.md`; `stress/dead-val-list`). It failed as
+  `internal: the body of 'ns1_main_task::run' is not expressible in the IL (unsupported type 'T')`,
+  the position the prelude's own, in a plain function too; read once it compiled. Three faults
+  stood under the report: a pack's slots were typed from the callee's declaration (`List<T>`) and
+  not from the call's own bindings - which broke a live generic packed call as well; a dead val
+  kept its initializer, and the extraction reached a literal with no destination; and the bare
+  `listOf()` named no element type, so in a machine's or a task's body not even a destination
+  typed it. All three are mended: the pack parameter is substituted, a literal nothing takes
+  builds into a slot of its own and falls back to the position's type, and a dead store of a list
+  literal is kept whole as a construction is. No other program's emission moves. The compiler's
+  own C++ is 129,673 lines. Verified: `bun tools/stress.js` - **223/223** with the emission
+  goldens under `--verify-il`; the self-compile under the verifier, no finding; the bootstrap
+  fixed point holds.
+- The single amalgamated translation unit is 4.40 MB of C++ (129,673 lines, measured
+  December 2026 after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;
