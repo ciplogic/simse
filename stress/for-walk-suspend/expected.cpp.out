@@ -446,15 +446,22 @@ struct Task {
 
     void suspendOn(RawPtr child, Int at);
 
-    void finish() {
+    bool finish() {
+        if (this->status == TaskStatus::Done) {
+            return false;
+        }
         this->branch = -1;
         this->status = TaskStatus::Done;
+        if (this->orphan) {
+            this->release();
+        }
         Task* up = this->parent;
         this->parent = nullptr;
         if (up != nullptr) {
             up->release();
             up->resume();
         }
+        return true;
     }
 
     void releaseHandle(RawPtr handle) {
@@ -495,9 +502,6 @@ struct Loop {
             taskCurrent() = task;
             task->run();
             taskCurrent() = nullptr;
-            if (task->orphan && task->status == TaskStatus::Done) {
-                task->release();
-            }
             task->release();
         }
     }
@@ -2435,9 +2439,6 @@ void taskWorker(Pool* shared, Queue* queue) {
         taskCurrent() = task;
         task->run();
         taskCurrent() = nullptr;
-        if (task->orphan && task->status == TaskStatus::Done) {
-            task->release();
-        }
         task->release();
     }
 }
@@ -2692,8 +2693,9 @@ Int simse_tasksBranch() {
 
 void simse_tasksFinish() {
     simse_tasks::Task* task = simse_tasks::taskCurrent();
-    task->finish();
-    task->loop->completed();
+    if (task->finish()) {
+        task->loop->completed();
+    }
 }
 
 void simse_tasksSuspendAt(RawPtr child, Int at) {

@@ -289,6 +289,17 @@ threads, and either may be the one that drops the last reference. The worker hol
 across `run()`, so a task cannot be freed under its own completion step; no per-task mutex is
 needed, because the count is the only shared field and it is one atomic word.
 
+A **spawned** task's own reference, the one its creation left in nobody's hands, is dropped by the
+thread that runs its body to the end, in `finish()`, under that guard. It used to be dropped by
+whichever runner saw `Done` after `run()`, and there can be two of those: the thread that ran the
+task's *last suspension* can be delayed just past `run()`'s return while another resumes the task
+and runs it to the end, and then both see `Done`, both drop, and the frame is freed under the
+second one's guard. `stress/task-lifetime` shows it under AddressSanitizer in 97 runs of 1600,
+sixteen at a time; in a plain build the second drop lands in a freed block, and about one run in
+300 ended with the program's own output lost on the way out, exit 0. A runner now drops its guard
+and nothing else, and **completion is once**, as the resume is: `finish` answers false for a body
+already Done, and `completed` is not called for it.
+
 Three structures, and only two of them are shared:
 
 | structure | who touches it | protection |

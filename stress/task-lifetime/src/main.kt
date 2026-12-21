@@ -13,6 +13,15 @@ package fixtures
 // on `leaf` many times, so a leaf completes on one worker while its parent resumes on another.
 // Each worker's total lands in its own slot, so the output is deterministic; the crash is the
 // best-effort part, the way `task-array` is (the deterministic evidence is ASan).
+//
+// A second hole, in the same place. A spawned task's own reference used to be dropped by
+// whichever runner saw `Done` after `run()`, and two can: the worker that ran the task's last
+// suspension, delayed just past `run()`'s return while another worker resumes the task and
+// runs it to the end, and that one. Both dropped, the count went one short, and the second
+// freed the frame under its own guard. AddressSanitizer reports it in 97 runs of 1600, sixteen
+// at a time; in a plain build the stray release lands in a freed block, and about one run in
+// 300 printed nothing with exit 0. `finish()` drops that reference now, under the guard of the
+// thread that ran the body to the end.
 
 var results: Array<Int> = arrayEmpty<Int>()
 

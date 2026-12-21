@@ -792,6 +792,19 @@ under `--verify-il`, the second with the walk off).
   own C++ is 129,673 lines. Verified: `bun tools/stress.js` - **223/223** with the emission
   goldens under `--verify-il`; the self-compile under the verifier, no finding; the bootstrap
   fixed point holds.
+- **A spawned task's own reference is dropped once** (2026-12-21; the task runtime,
+  `src/rtl/_res.md`; `impl_specs/async.md`, "The runtime"; found while closing the linear form's
+  records, whose twelfth item blamed the harness for a program that printed nothing). Whichever
+  runner saw `Done` after `run()` used to drop it, and two runners can: the worker that ran the
+  task's last suspension, delayed just past `run()`'s return while another resumes the task and
+  runs it to the end, and that one. Both dropped, the count went one short, and the second freed
+  the frame under its own guard and wrote its release into it - a heap-use-after-free in 97 of
+  1600 runs of `stress/task-lifetime` under AddressSanitizer, sixteen at a time, all on the
+  worker's guard release; in a plain build about one run in 300 ended with the program's own
+  output lost, exit 0. `finish()` drops that reference now, under the guard of the thread that
+  runs the body to its end; a runner drops its guard and nothing else; and `finish()` completes
+  once, so the step-aside path of a generated body counts a task once. The compiler does not use
+  the task runtime, so its own C++ did not move.
 - The single amalgamated translation unit is 4.40 MB of C++ (129,673 lines, measured
   December 2026 after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;

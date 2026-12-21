@@ -769,16 +769,32 @@ struct Task {
     // The completion epilogue a generated `run()` ends with: mark the body done, then hand the
     // caller back. The parent reference is dropped *before* the resume - a finished child must
     // not keep its caller alive - and the caller reads this task's `result` at its own resume
-    // label, which is why the value, not the handle, is what travels.
-    void finish() {
+    // label, which is why the value, not the handle, is what travels. It says whether it
+    // completed the body: false for one already Done.
+    bool finish() {
+        // The completion guard, like `resume`'s: a body handed to a runner again once it is
+        // Done (the generated bodies step aside for one) completes once, and `completed` counts
+        // once.
+        if (this->status == TaskStatus::Done) {
+            return false;
+        }
         this->branch = -1;
         this->status = TaskStatus::Done;
+        // A spawned task's creation reference is nobody's, so the thread that runs its body to
+        // the end drops it, here, under its guard. A runner that only saw `Done` after `run()`
+        // used to, and there can be two: the one that ran the last suspension, back late, and
+        // the one that ran the resumption to the end. Two drops freed the frame under the
+        // second one's guard (impl_specs/async.md, "A late runner").
+        if (this->orphan) {
+            this->release();
+        }
         Task* up = this->parent;
         this->parent = nullptr;
         if (up != nullptr) {
             up->release();
             up->resume();
         }
+        return true;
     }
 
     // Drop a child handle the generated body held while it waited. The value it carried was
@@ -830,17 +846,14 @@ struct Loop {
                 continue;
             }
             // The same guard the pool's worker takes: the run may hand control to another
-            // thread, and this one still has to read the task afterwards.
+            // thread, whose handle release must not free the frame while this one is in `run()`.
             task->retain();
             task->status = TaskStatus::Running;
             taskCurrent() = task;
             task->run();
             taskCurrent() = nullptr;
-            // A spawned task resumes nobody, so the thread that finished it drops the last
-            // reference (the pool's worker does the same).
-            if (task->orphan && task->status == TaskStatus::Done) {
-                task->release();
-            }
+            // The guard, and nothing else: `finish()` let a spawned task's own reference go,
+            // and whoever dropped a handle last frees an awaited one.
             task->release();
         }
     }
@@ -1007,18 +1020,14 @@ void taskWorker(Pool* shared, Queue* queue) {
         }
         // The worker holds a reference across the run: a task may resume its parent on another
         // worker of this queue, and that parent's handle release must not free the frame while
-        // this thread is still in `run()` or reading the status below.
+        // this thread is still in `run()`.
         task->retain();
         task->status = TaskStatus::Running;
         taskCurrent() = task;
         task->run();
         taskCurrent() = nullptr;
-        // A spawned task's creation reference is nobody's, so a worker that finished one drops
-        // it together with the guard; otherwise the guard is the release, and whoever dropped
-        // the handle last frees the frame.
-        if (task->orphan && task->status == TaskStatus::Done) {
-            task->release();
-        }
+        // The guard, and nothing else: `finish()` let a spawned task's own reference go, and
+        // whoever dropped the handle last frees an awaited one.
         task->release();
     }
 }
@@ -1319,8 +1328,10 @@ Int simse_tasksBranch() {
 
 void simse_tasksFinish() {
     simse_tasks::Task* task = simse_tasks::taskCurrent();
-    task->finish();
-    task->loop->completed();
+    // A body run again after it is Done steps aside, and so does the count.
+    if (task->finish()) {
+        task->loop->completed();
+    }
 }
 
 void simse_tasksSuspendAt(RawPtr child, Int at) {
