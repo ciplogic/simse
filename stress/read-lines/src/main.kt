@@ -125,7 +125,11 @@ fun longLines(): Int {
     var content: Str = "short\n"
     content.appendStr(big)
     content.appendStr("\ntail\n")
-    val longPath: Str = "stress/.work/read-lines/long-line.txt"
+    // The harness runs the program from the repository root, and `stress/.work` is its own
+    // (git-ignored, there once a case has run): the fixture goes beside the work folders,
+    // named for itself, so no run's `--work-sub` moves its folder away from the write.
+    val longPath: Str = "stress/.work/long-line.txt"
+    createDirectories("stress/.work")
     if (!writeFile(longPath, content)) {
         eprintln("read-lines: cannot write " + longPath + " (run this under tools/stress.js)")
         return 2
