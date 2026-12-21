@@ -300,6 +300,12 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
             }
             // The receiver is extracted first - a slot's number is its creation order, and
             // the numbering is emission (`expected.cpp.out` compares it byte for byte).
+            // A store through an index read (`span[i].f = v`) lands in the getter's
+            // temporary - the read is a value (specs/functions.md) - so the write is lost,
+            // and the check speaks before the lowering builds it.
+            if (xmlKind(lhs) == AstNodeCategory.ExprIndex && this.isOperatorIndex(lhs)) {
+                this.tcReportIndexTemp(lhs, target, `this store writes a temporary`)
+            }
             val recvSlot: Int = this.receiverOf(lhs)
             // The value read into the position's own type, when the rules cannot name the
             // value and the position can: `e = listOf()` on a `List<Int>` field - no
@@ -490,6 +496,12 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
                 return
             }
             // The base is located once; the read and the write both name the field on it.
+            // A compound store through an index read (`span[i].x += 1`) loses the fold the
+            // same way a plain one loses the write: the read and the write land on the
+            // getter's temporary, and the check speaks.
+            if (xmlKind(lhs) == AstNodeCategory.ExprIndex && this.isOperatorIndex(lhs)) {
+                this.tcReportIndexTemp(lhs, target, `this store writes a temporary`)
+            }
             val base: Int = this.receiverOf(lhs)
             val field: Int = this.poolIndex(fieldName)
             val current: Int = this.readField(target, base, field)
@@ -1013,6 +1025,49 @@ fun IlExtractor.isOperatorIndex(e: *AstXmlNode): Bool {
         }
     }
     return false
+}
+
+// The report for a place rooted at an index read (`span[i].f = v`, or `f(span[i])` at a
+// `*T` parameter): the read is the getter's *value* (specs/functions.md), so the store or
+// the address lands on a temporary and is lost. `clause` says which; the way out is the
+// span's own `atPtr(i)`, named when the receiver is a span through its aliases. The check
+// speaks and the lowering goes on - the transpile fails on the report, the way the type
+// checks do.
+fun IlExtractor.tcReportIndexTemp(index: *AstXmlNode, at: *AstXmlNode, clause: *Str): Unit {
+    if (!semCheckTypes()) {
+        return
+    }
+    val recv: *AstXmlNode = xmlChildPtr(index, AstNodeKind.Receiver)
+    val atNode: *AstXmlNode = xmlChildPtr(index, AstNodeKind.Index)
+    var indexText: Str = "i"
+    if (xmlKind(atNode) == AstNodeCategory.ExprIntLit) {
+        indexText = xmlAttr(atNode, AstNodeAttributeKind.Text)
+    } else if (xmlKind(atNode) == AstNodeCategory.ExprName) {
+        indexText = xmlAttr(atNode, AstNodeAttributeKind.Name)
+    }
+    var way: Str = ""
+    var root: Str = ""
+    val resolved: AstXmlNode = ilAliasTarget(this.fn.facts, this.exprType(recv))
+    if (xmlKind(resolved) == AstNodeCategory.TypeGeneric
+        && xmlAttr(resolved, AstNodeAttributeKind.Name) == "Span"
+    ) {
+        way = `; index the place with 'atPtr(@indexText)'`
+        if (xmlKind(recv) == AstNodeCategory.ExprName) {
+            root = xmlAttr(recv, AstNodeAttributeKind.Name)
+            way = `; index the place with '@root.atPtr(@indexText)'`
+        }
+    }
+    if (root != "") {
+        tcReport(
+            this.out.file, xmlLine(at), xmlColumn(at),
+            `'@root[@indexText]' is the getter's value, not a place: @clause@way`
+        )
+        return
+    }
+    tcReport(
+        this.out.file, xmlLine(at), xmlColumn(at),
+        `this index reads the getter's value, not a place: @clause@way`
+    )
 }
 
 // The address of an inline value's storage, as one instruction: the slot holds the pointer,

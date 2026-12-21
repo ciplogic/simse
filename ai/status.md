@@ -863,8 +863,26 @@ under `--verify-il`, the second with the walk off).
   machine-member report names the machine's own members. `c.toInt().toString()` builds, and
   `println(c)` prints the value. The corpus is 227 cases, 53 with an emission golden; no golden
   moved.
-- The single amalgamated translation unit is 4.42 MB of C++ (130,396 lines, measured
-  December 2026 after an enum's member report names the way its value prints; 4.42 MB, 130,396 lines after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **A store or an address an index read would lose is refused** (2026-12-22; the type check,
+  `tcReportIndexTemp` at the member-store arms of the assignment extraction and at the
+  pointer-parameter conversion, `src/linear/LinearFormStmt.kt` and `LinearFormExpr.kt`; the eighth
+  found item of `impl_specs/linear-form-next-session.md`, closed; `stress/diagnostic-span-place`).
+  By the spec (`specs/functions.md`) an index read is the getter's value, so a field store through
+  one (`span[0].x = 9`) wrote the getter's temporary and was lost, and a `*T` parameter was handed
+  a temporary's address (`bump(span[0])` spelled `_t = span.ptr[0]; bump(&_t)`) - both silently.
+  The two shapes are the compiler's report now, at the store or the argument, naming the place
+  form:
+  `'span[0]' is the getter's value, not a place: this store writes a temporary; index the place with 'span.atPtr(0)'`,
+  and `the call takes a temporary's address`. An `Out` position keeps its silence - there the
+  callee fills the temporary, which is the write landing where the call sends it - and that is
+  what keeps the yield machinery's own derefs clean. The shapes that read as values and work stay
+  as they were, run-pinned by the corpus: the element write (`span[i] = v`), the compound on an
+  element, a nested index store (`outer[0][1] = 42` lands through the copied view's pointer), and
+  `s[i] = x` on a `Str`. The record's eighth item said that nested store was lost too; it is not.
+  No corpus case is refused by the new check. The corpus is 228 cases, 53 with an emission golden;
+  no golden moved.
+- The single amalgamated translation unit is 4.43 MB of C++ (130,564 lines, measured
+  December 2026 after a store or an address an index read would lose is refused; 4.42 MB, 130,396 lines after an enum's member report names the way its value prints; 4.42 MB, 130,396 lines after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;

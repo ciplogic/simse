@@ -1,0 +1,6 @@
+stress/diagnostic-span-place/src/main.kt:13:5: error: 'span[0]' is the getter's value, not a place: this store writes a temporary; index the place with 'span.atPtr(0)'
+13 |     span[0].x = 9
+   |     ^
+stress/diagnostic-span-place/src/main.kt:14:10: error: 'span[0]' is the getter's value, not a place: the call takes a temporary's address; index the place with 'span.atPtr(0)'
+14 |     bump(span[0])
+   |     bump(^

@@ -8369,3 +8369,23 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   moved. Verified: `bun tools/stress.js` - **227/227** with the emission goldens under
   `--verify-il`, and with the walk off; the self-compile under the verifier, no finding; the
   bootstrap fixed point holds.
+- **A store or an address an index read would lose is refused** (2026-12-22; the type check,
+  `tcReportIndexTemp` at the member-store arms of the assignment extraction and at the
+  pointer-parameter conversion, `src/linear/LinearFormStmt.kt` and `LinearFormExpr.kt`; the eighth
+  found item of `impl_specs/linear-form-next-session.md`, closed; `stress/diagnostic-span-place`).
+  By the spec (`specs/functions.md`) an index read is the getter's value, so a field store through
+  one (`span[0].x = 9`) wrote the getter's temporary and was lost, and a `*T` parameter was handed
+  a temporary's address (`bump(span[0])` spelled `_t = span.ptr[0]; bump(&_t)`) - both silently.
+  The two shapes are the compiler's report now, at the store or the argument, naming the place
+  form:
+  `'span[0]' is the getter's value, not a place: this store writes a temporary; index the place with 'span.atPtr(0)'`,
+  and `the call takes a temporary's address`. An `Out` position keeps its silence - there the
+  callee fills the temporary, which is the write landing where the call sends it - and that is
+  what keeps the yield machinery's own derefs clean. The shapes that read as values and work stay
+  as they were, run-pinned by the corpus: the element write (`span[i] = v`), the compound on an
+  element, a nested index store (`outer[0][1] = 42` lands through the copied view's pointer), and
+  `s[i] = x` on a `Str`. The record's eighth item said that nested store was lost too; it is not.
+  No corpus case is refused by the new check. The corpus is 228 cases, 53 with an emission golden;
+  no golden moved. Verified: `bun tools/stress.js` - **228/228** with the emission goldens under
+  `--verify-il`, and with the walk off; the self-compile under the verifier, no finding; the
+  bootstrap fixed point holds.

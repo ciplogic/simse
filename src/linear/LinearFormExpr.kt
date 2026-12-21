@@ -1030,7 +1030,14 @@ fun IlExtractor.convertArgument(
         // (`impl_specs/linear-form-plan.md`, step 3b), where a `Deref` over the value
         // spelled it and the rebuild was the same node; a member/index chain *is* its own
         // address (`&a.f`, never the address of a copy), and a static name its
-        // `GetStaticAddr`, both through `into`'s arms as before.
+        // `GetStaticAddr`, both through `into`'s arms as before. An *index read* is no
+        // chain: the getter's value is what gets addressed - a temporary the callee's
+        // writes die in - so the check speaks, at the argument, naming the span's place
+        // form. An `Out` position keeps its mouth shut: the callee filling the temporary
+        // is the write landing where the call sends it.
+        if (!outPos && xmlKind(arg) == AstNodeCategory.ExprIndex && this.isOperatorIndex(arg)) {
+            this.tcReportIndexTemp(arg, arg, `the call takes a temporary's address`)
+        }
         val handle: AstXmlNode = param
         val bound: Int = this.freshSlot(ilTypeText(handle), handle)
         if (xmlKind(arg) == AstNodeCategory.ExprName
