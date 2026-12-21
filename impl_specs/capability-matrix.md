@@ -8357,3 +8357,15 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the stricter check. The corpus is 226 cases, 53 with an emission golden. Verified:
   `bun tools/stress.js` - **226/226** with the emission goldens under `--verify-il`, and with the
   walk off; the self-compile under the verifier, no finding; the bootstrap fixed point holds.
+- **An enum's member report names the way its value prints** (2026-12-22; the type check's enum
+  branch, `tcCheckMemberCall`; the tenth found item of `impl_specs/linear-form-next-session.md`,
+  closed; `stress/diagnostic-enum-tostring`). A member call on an enum value the language has
+  nothing for (`c.toString()`) was refused since the receiver's check by the plain `has no method`
+  report every other receiver gets; before that the generated C++ read `c.toString()` on a plain
+  enum and cl.exe refused it (`C2228`). The report now names the way out:
+  `Color has no method 'toString' (an enum's value prints through 'toInt()')`, as the
+  machine-member report names the machine's own members. `c.toInt().toString()` builds, and
+  `println(c)` prints the value. The corpus is 227 cases, 53 with an emission golden; no golden
+  moved. Verified: `bun tools/stress.js` - **227/227** with the emission goldens under
+  `--verify-il`, and with the walk off; the self-compile under the verifier, no finding; the
+  bootstrap fixed point holds.

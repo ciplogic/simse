@@ -1164,12 +1164,12 @@ fun IlExtractor.tcCheckMemberCall(lhs: *AstXmlNode, calleeName: *Str, at: *AstXm
     }
     // The enum's one member is `toInt` (the cast the call site spells, no declaration
     // behind it) and `fromInt` is the type's own static; anything else names nothing the
-    // enum has.
+    // enum has, and the value's integer is what prints (`println(c)`, interpolation too).
     if (this.fn.facts.enumNames.has(typeName)) {
         if (calleeName != "toInt") {
             tcReport(
                 this.out.file, xmlLine(at), xmlColumn(at),
-                `@recvText has no method '@calleeName'`
+                `@recvText has no method '@calleeName' (an enum's value prints through 'toInt()')`
             )
         }
         return

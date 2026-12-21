@@ -853,8 +853,18 @@ under `--verify-il`, the second with the walk off).
   their own. Thirty-three goldens move: each by that section's fifteen lines, `collections` and
   `minui-layout` also by a `reserve` call re-spelled to the native. No corpus case is refused by
   the stricter check. The corpus is 226 cases, 53 with an emission golden.
+- **An enum's member report names the way its value prints** (2026-12-22; the type check's enum
+  branch, `tcCheckMemberCall`; the tenth found item of `impl_specs/linear-form-next-session.md`,
+  closed; `stress/diagnostic-enum-tostring`). A member call on an enum value the language has
+  nothing for (`c.toString()`) was refused since the receiver's check by the plain `has no method`
+  report every other receiver gets; before that the generated C++ read `c.toString()` on a plain
+  enum and cl.exe refused it (`C2228`). The report now names the way out:
+  `Color has no method 'toString' (an enum's value prints through 'toInt()')`, as the
+  machine-member report names the machine's own members. `c.toInt().toString()` builds, and
+  `println(c)` prints the value. The corpus is 227 cases, 53 with an emission golden; no golden
+  moved.
 - The single amalgamated translation unit is 4.42 MB of C++ (130,396 lines, measured
-  December 2026 after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+  December 2026 after an enum's member report names the way its value prints; 4.42 MB, 130,396 lines after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;

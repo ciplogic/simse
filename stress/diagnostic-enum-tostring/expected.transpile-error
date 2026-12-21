@@ -1,0 +1,3 @@
+stress/diagnostic-enum-tostring/src/main.kt:7:13: error: Color has no method 'toString' (an enum's value prints through 'toInt()')
+7 |     println(c.toString())
+  |     println(^
