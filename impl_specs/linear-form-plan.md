@@ -5,9 +5,9 @@ Status: in progress - the decisions are taken (2026-11-27), and steps 0 to 7 are
 declaration a member call spells, declared or native; the operator an operation spells;
 a protocol's dispatch no longer resolves to a concrete declaration; a list literal at file
 level; the static initializer, as step 14). What is left is ordered under "The order of work" (2026-12-06) - step 13, 14 and 9.
-The first two are in (2026-12-09), and 9 is twenty-five commits in (2026-12-20), worked
-through but for the flip; what is left
-of it, and the order to take it in, is in `linear-form-next-session.md`. It began with the two miscompiles that were on record and not rejected, both closed by
+The first two are in (2026-12-09), and 9 is in (2026-12-21): twenty-five commits, then
+the flip, the walk on by default; what is left now is in `linear-form-next-session.md`.
+It began with the two miscompiles that were on record and not rejected, both closed by
 step 10's two commits (a view yielded from a literal is repaired, with a third miscompile fixed
 beside it; a task's returned view is refused at the `return`), with the right program that
 did not build, closed by step 11 (a container argument to a `suspend fun`), and with step 12,
@@ -30,7 +30,7 @@ against the code; both are settled below ("What reading the code corrected", the
 | --- | --- |
 | corpus | 219 cases, emission goldens on 53; the bootstrap fixed point holds |
 | the compiler's own IL | 1,988 bodies, 130,998 ops, 31 op kinds - 1,800 of them `SpanOf` (the `--showLinearRepresentation` dump, December 2026, after step 9's first commit; 1,984 bodies, 130,780 ops and 30 kinds after step 14; 1,945 bodies before it on the same sources, the 39 init bodies being the difference; 1,905 bodies, 127,372 ops and 29 kinds when the plan was written); **0** `?` slots, **0** `-> ?`, **0** `*?` receivers |
-| the compiler's own C++ | **0** `auto`; 4.39 MB, 128,678 lines (December 2026, after the driver refuses an unknown option; 4.38 MB, 128,660 lines after a loop that takes nothing is not bound; 4.38 MB, 128,621 lines after the tree's pass is deleted; 4.42 MB, 129,784 lines after a place goes through the span; 4.42 MB, 129,776 lines after a task's span across a suspension is a field of its state; 4.40 MB, 129,119 lines after the span binding is made on the form; 4.35 MB, 127,632 lines after an assignment's target stays on the container too; 4.36 MB, 127,748 lines after an index read that is a call's argument stays on the container too; 4.37 MB, 127,973 lines after an index that is a base stays on the container when a loop's span is bound; 4.37 MB, 127,960 lines after a counted reference to a container is read through; 4.36 MB, 127,906 lines after the span binding's classifier on the form; 4.07 MB, 124,560 lines after `shr` places, the u64 arithmetic natives marked `borrow`; 4.07 MB, 124,557 lines after the value form's counter is a field in a flattened body; 4.06 MB, 124,402 lines after a generator's and a task's bodies are planned; 4.06 MB, 124,278 lines after the second collection's seed is a name the first collection had; 4.06 MB, 124,286 lines after the verifier reads a state object's fields; 4.03 MB, 123,428 lines after a reached prelude body is planned; 4.03 MB, 123,407 lines after the suspension's two synthesized callees are placed; 123,309 lines after the walked loop's element reaches the loop variable before the body reads it; 4.03 MB, 123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines after the emitter's reach over the walked form - 993 of them the reach's: the plan, the capture and the second collection, run under `--for-walk` only; 3.99 MB, 122,111 lines after the checker reports a local used before its declaration; 121,783 lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724 lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
+| the compiler's own C++ | **0** `auto`; 4.39 MB, 129,397 lines (December 2026, after the walk is on by default; 4.39 MB, 128,678 lines after the driver refuses an unknown option; 4.38 MB, 128,660 lines after a loop that takes nothing is not bound; 4.38 MB, 128,621 lines after the tree's pass is deleted; 4.42 MB, 129,784 lines after a place goes through the span; 4.42 MB, 129,776 lines after a task's span across a suspension is a field of its state; 4.40 MB, 129,119 lines after the span binding is made on the form; 4.35 MB, 127,632 lines after an assignment's target stays on the container too; 4.36 MB, 127,748 lines after an index read that is a call's argument stays on the container too; 4.37 MB, 127,973 lines after an index that is a base stays on the container when a loop's span is bound; 4.37 MB, 127,960 lines after a counted reference to a container is read through; 4.36 MB, 127,906 lines after the span binding's classifier on the form; 4.07 MB, 124,560 lines after `shr` places, the u64 arithmetic natives marked `borrow`; 4.07 MB, 124,557 lines after the value form's counter is a field in a flattened body; 4.06 MB, 124,402 lines after a generator's and a task's bodies are planned; 4.06 MB, 124,278 lines after the second collection's seed is a name the first collection had; 4.06 MB, 124,286 lines after the verifier reads a state object's fields; 4.03 MB, 123,428 lines after a reached prelude body is planned; 4.03 MB, 123,407 lines after the suspension's two synthesized callees are placed; 123,309 lines after the walked loop's element reaches the loop variable before the body reads it; 4.03 MB, 123,240 lines after a machine's wrap is reached per machine; 4.02 MB, 123,104 lines after the emitter's reach over the walked form - 993 of them the reach's: the plan, the capture and the second collection, run under `--for-walk` only; 3.99 MB, 122,111 lines after the checker reports a local used before its declaration; 121,783 lines, 3.98 MB, after a local became visible only from its declaration onward; 121,724 lines, 3.97 MB, after the `for` template's parts became facts on its nodes; 121,747 lines after the oracle infers a binary expression's operands once; 121,754 lines after step 9's third commit - the tree-level for-walk's 1,098 lines gone; 4.21 MB and 122,852 lines after its second, second half; 121,257 lines after the verifier's blocks; 121,211 and 4.15 MB after its second, first half; 3.88 MB and 118,380 lines after step 9's first commit; 3.87 MB and 118,193
 lines after step 14; 118,069 after the fold walk's commit; 118,108 after the constant-global fix; 118,145 after step 13's fourth commit; 117,925 after its third; 117,701 after its second; 117,631 after its first; 117,421 after step 12's seventh commit; 117,265 after its sixth; 117,149 after its fifth; 117,099 after its fourth; 3.82 MB and 116,736 lines after its second, 116,720 after its first; 116,417 after step 11; 3.80 MB and 116,019 lines after step 10's second commit, 3.77 MB and 114,947 lines after its first, 3.75 MB and 114,233 lines before either, after the enum conversion's two fixes, the lowering's settling guard, the two slot-to-field rules and the yielded view's; 3.70 MB and 112,705 lines before those, 4.07 MB and 118,039 lines when the plan was written) |
 | the finishing | the largest of a body's stages, and its cost is read by the `time` topic now (step 13's first commit). Three byte-identical commits since take it down by about a third: the outer loop runs a stage again only when what it reads moved or its guard stopped it (second; -17%), `linOptimizeBody` runs each pass again only when a pass that wrote what it reads moved (third; -15%), and the expression folds read a statement before they rebuild it (fourth; the optimizer -22%, the finishing -10%). Its fifth candidate ended by the stop rule (the flattening's whole jump-name collection is 1.2% of the finishing). Step 14 adds the static initializers' bodies to the count (one per file, 39 on the tree) at parity. The machine has fast and slow cores and the readings differ by 1.7x between them, so each commit's record keeps its own pairs |
 | typing refusals | **0** - no span hoist is refused for an unknown type |
@@ -230,8 +230,8 @@ refreshed in the sibling checkout whenever the emitted C++ moves. Where a step f
 default is one rule: non-breaking before breaking, measured before kept, report-only before
 enforced. Every default a step took is written under it.
 
-*What is left, in order (2026-12-06; each is its section below).* Steps 13, 14, then 9 -
-steps 10 to 12 are in:
+*What was left, in order (2026-12-06; each is its section below).* Steps 13, 14, then 9 -
+all in by 2026-12-21; steps 10 to 12 were in already:
 
 1. **13. The finishing's loop.** Compile time only, emission byte-identical. It is in: its
    first four commits (the `time` topic reads the loop; the outer schedule, 17% off; the
@@ -277,8 +277,8 @@ steps 10 to 12 are in:
    cheapest to read beside one that does not.
 2. **14. The static initializer goes through the IL.** Step 8's last part. *In
    (2026-12-09); the record is under the step.*
-3. **9. `SpanOf`, and the proofs on the form.** *One commit in (2026-12-09); the record is
-   under the step.*
+3. **9. `SpanOf`, and the proofs on the form.** *In (2026-12-21): twenty-five commits to
+   the twenty-fifth, then the flip, the walk on by default; the record is under the step.*
 
 *Step 12 is in, seven commits (2026-12-05 and 06), in the order's rule:* a machine in a task
 (and a generator over a later one) - a struct goes after the structs its fields name by
@@ -964,13 +964,14 @@ of tree edits before types exist. The last of the 94 names and 34 prefixes go wi
 template part is an operand, not a spelling.
 
 *Accept:* `--for-walk` measured on the new form before it is considered for a default.
+*Met (2026-12-21): the flip, this step's last paragraph.*
 
 *Default, three commits:* `SpanOf dst, src` first, spelled as today's `spanOf` call, with a
 span-typed base for index load and store; then the for-walk as an op-level pass that finds
 the loop by its ops, with no `_sm_for` prefix; then the span binding as `ilSpanHoist`, its
 stability proof a dataflow. Each tree-level twin is deleted when its decision traces match
-as sets. `--for-walk` stays off by default: its flip is measured on the new form, not
-assumed.
+as sets. `--for-walk` stayed off by default until its flip was measured on the new form,
+not assumed (2026-12-21, this step's last paragraph).
 
 Known, and waiting for this step: `yield spanOfStr("wxyz")`. The base the IL frame makes for
 a literal handed to a borrowed parameter is a local of the step, and the consumer of the
@@ -1675,6 +1676,19 @@ was 4,282 against 4,378 the commit before. Verified: `bun tools/stress.js` - **2
 with the emission goldens, **218/218** with `--for-walk --verify-il`; the self-compile under
 the verifier, the walk off and on, no finding; the bootstrap fixed point holds, the walk off
 and on.
+*The flip (2026-12-21) - the walk is on by default* (`impl_specs/for-walk.md`, "The flip: the walk
+is on by default"). `--for-walk` is gone, refused by name, and `--no-for-walk` turns the walk off.
+The Linux run the flip waited for has not been made and is not waited for, by the owner's word; the
+walk's cost in transpile time was read on the published compiler, nine alternating pairs at each of
+the machine's two speeds: 14,887 ms at the median with the walk off against 15,325 with it on at its
+slow speed, 5,266 against 5,375 at its fast one. The default emission is what the flag's was, byte
+for byte; the compiler's own C++ is 129,397 lines, 4.39 MB; eleven goldens are rewritten and read,
+30,728 to 30,072 lines. The loop's first corpus pass verifies under `--verify-il` and its second is
+the corpus with the walk off. The self-transpile is a little behind (3,881 ms at best and 4,129 at
+median against the published compiler's 3,949 and 4,017, five alternating pairs). Verified:
+`bun tools/stress.js` - **219/219** with the walk on and the verifier, **219/219** with the walk
+off; the self-compile under the verifier, each way, no finding; the bootstrap fixed point holds with
+the walk on. *The step is in, and with it the plan's order of work.*
 ### 10. The two views that outlive their storage (S; two commits)
 
 Two programs compile and read a frame that is gone. Both are on record as known and not

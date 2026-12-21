@@ -17,11 +17,12 @@
 //   3. bootstrap  one transpile: is the published file still what the tree emits? When the
 //                 emission moved, the file is refreshed and the line says so
 //
-// `--full` is the commit loop: the release build, the corpus, the corpus once more with
-// `--for-walk` and `--verify-il` (what each program does - the walk changes the emission by
-// design, so that pass compares no golden - and that no op-level pass broke a body's IL),
-// the bootstrap refresh and the two-way fixed point (including the published file's own
-// compile). Run it before committing; iterate with the fast loop.
+// `--full` is the commit loop: the release build, the corpus with `--verify-il` (the goldens
+// compared, and no op-level pass having broken a body's IL), the corpus once more with the
+// for-walk off (`--no-for-walk`, impl_specs/for-walk.md: what each program does without it -
+// the walk changes the emission by design, so that pass compares no golden), the bootstrap
+// refresh and the two-way fixed point (including the published file's own compile). Run it
+// before committing; iterate with the fast loop.
 //
 // Every step's output is captured: a passing run prints one line per step and the total, and
 // a failing step's whole output. `--quiet` prints only the total. All of this is JS on bun -
@@ -56,8 +57,8 @@ function findDotnet() {
 function usage() {
   console.log(`usage: bun tools/iterate.js [options]
 
-  --full            the commit loop: release build + corpus + corpus with --for-walk
-                    --verify-il + bootstrap refresh + fixed point
+  --full            the commit loop: release build + corpus (--verify-il) + corpus with
+                    --no-for-walk + bootstrap refresh + fixed point
                     (default: the fast loop - debug build + corpus + bootstrap in-sync check)
   --filter <text>   only stress cases whose path contains <text> (repeatable)
   --quiet           only the final line
@@ -140,18 +141,20 @@ async function jsLoop(raw) {
   }
 
   const filterArgs = opts.filters.flatMap((filter) => ["--filter", filter]);
-  // The walk step is the corpus with `--for-walk` (impl_specs/for-walk.md) and
-  // `--verify-il` (impl_specs/linear-form-plan.md, step 4): what each program does, once
-  // more, and that no op-level pass broke a body's IL. The walk changes the emission by
-  // design, so the pass compares no golden - the one before it did - and it writes
-  // `stress/.work/walk/` to keep that pass's files.
-  const walkArgs = ["tools/stress.js", "--quiet", "--compiler-arg", "--for-walk", "--compiler-arg", "--verify-il",
-    "--work-sub", "walk", "--no-emission-golden", ...filterArgs];
+  // The stress step runs under `--verify-il` (impl_specs/linear-form-plan.md, step 4): the
+  // goldens are compared, and an op-level pass that broke a body's IL fails the case.
+  // The walk-off step is the corpus once more with the for-walk off (`--no-for-walk`;
+  // impl_specs/for-walk.md - on by default): what each program does without it, verified
+  // too. The walk changes the emission by design, so that pass compares no golden - the one
+  // before it did - and it writes `stress/.work/nowalk/` to keep that pass's files.
+  const stressArgs = ["tools/stress.js", "--quiet", "--compiler-arg", "--verify-il", ...filterArgs];
+  const walkOffArgs = ["tools/stress.js", "--quiet", "--compiler-arg", "--no-for-walk", "--compiler-arg", "--verify-il",
+    "--work-sub", "nowalk", "--no-emission-golden", ...filterArgs];
   const steps = opts.full
       ? [
         ["build", ["build.js", "--release", "--no-lto", "--quiet"]],
-        ["stress", ["tools/stress.js", "--quiet", ...filterArgs]],
-        ["walk", walkArgs],
+        ["stress", stressArgs],
+        ["nowalk", walkOffArgs],
         ["refresh", ["build.js", "--release", "--no-compile", "--bootstrap", "--quiet"]],
         ["bootstrap", ["tools/bootstrap.js", "--fast"]],
       ]

@@ -14,19 +14,19 @@ per step, and a failing one prints the failing step's whole output and stops the
 
 ```sh
 bun tools/iterate.js                # the loop: build + corpus + bootstrap check (~20 s)
-bun tools/iterate.js --full         # the commit loop: release build + corpus + the corpus
-                                    # with --for-walk --verify-il + refresh + the fixed point
+bun tools/iterate.js --full         # the commit loop: release build + corpus (--verify-il) +
+                                    # the corpus with --no-for-walk + refresh + the fixed point
 bun tools/iterate.js --filter linq  # ... on a slice of the corpus
 ```
 
 It builds the compiler, runs the whole corpus, and checks the published bootstrap. The **fast**
 loop builds `--fast` (`/MD /O1`, no `/GL`; the emitted C++ does not depend on the optimizer) and
 checks the published file with a single transpile, refreshing it when the emission moved.
-`--full` is the commit loop: the release build, the corpus, the corpus once more with
-`--for-walk` and `--verify-il` (what each program does - the walk changes the emission by
-design, so that pass compares no golden - and that no op-level pass broke a body's IL, which
-fails the case), the refresh, and the two-step fixed point. The commands below are what it
-runs.
+`--full` is the commit loop: the release build, the corpus under `--verify-il` (the goldens
+compared, and an op-level pass that broke a body's IL failing the case), the corpus once more
+with the for-walk off (`--no-for-walk`: what each program does without it - the walk changes
+the emission by design, so that pass compares no golden), the refresh, and the two-step fixed
+point. The commands below are what it runs.
 
 The same loop exists as a C# tool (`tools/iterate/`, .NET 8+) whose corpus runs through a pool
 of Tasks, 16 cases at a time by default — the whole corpus in ~9 s where the sequential JS run
@@ -66,9 +66,9 @@ bun tools/stress.js                      # or ./stress.bat; the format is stress
 bun tools/stress.js --list               # what the corpus contains
 bun tools/stress.js --filter modules --jobs 4
 bun tools/stress.js --simse ./other.exe  # test another compiler build
-bun tools/stress.js --compiler-arg --for-walk --compiler-arg --verify-il --work-sub walk --no-emission-golden
-                                    # the corpus with the walk and the IL verifier on: the
-                                    # commit loop's second pass (its own work directory)
+bun tools/stress.js --compiler-arg --no-for-walk --compiler-arg --verify-il --work-sub nowalk --no-emission-golden
+                                    # the corpus with the for-walk off and the IL verifier on:
+                                    # the commit loop's second pass (its own work directory)
 
 # the published bootstrap: the same amalgamation, kept in the sibling `simse_bootstrap`
 # checkout so the compiler can be built with a C++ compiler alone (docs/getting-started.md).
@@ -122,8 +122,8 @@ what `--showBorrow`/`--showEscape` report; `lowering` prints each body's stateme
 after every linear stage, and how many rounds the stages took over that body; `il`
 counts and dumps the extracted IL; `walk` prints, for every `for` a body holds, the
 walk's decision read off the IL's ops - walked, another machine, or refused and by which
-op (`impl_specs/for-walk.md`, "The walk on the form"); under `--for-walk` each walked
-loop is then rewritten, and one the rewrite keeps says why (`forWalk kept ...`);
+op (`impl_specs/for-walk.md`, "The walk on the form"); with the walk on - the default -
+each walked loop is then rewritten, and one the rewrite keeps says why (`forWalk kept ...`);
 `spanhoist` prints the span binding's decision for each loop of a body - the binding is
 made on the form, read off the ops - in four shapes: `refuse <root>: <reason>`, `<root> ->
 <conversion> bound <slot>`, the fallback's `<root> -> <conversion>` (a conversion before
@@ -152,8 +152,9 @@ nothing.
 ./simse.exe --root my/src -o a.cpp --verify-il                        # after every op-level pass, the
                                                                       # body's unwritten reads against the
                                                                       # form's own: one a pass added fails
-./simse.exe --root my/src -o a.cpp --for-walk --diagnostics walk          # the for-walk: each loop it proves rewritten,
-                                                                      # each decision a line
+./simse.exe --root my/src -o a.cpp --diagnostics walk                   # the for-walk: each loop it proves rewritten,
+                                                                    # each decision a line (on by default;
+                                                                    # --no-for-walk turns it off)
 ./simse.exe --root my/src -o a.cpp --diagnostics spanhoist          # the span binding's decisions: each
                                                                       # loop it accepts reads one span bound
                                                                       # before it

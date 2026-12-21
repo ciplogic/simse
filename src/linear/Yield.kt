@@ -504,7 +504,7 @@ fun yldSuccessors(
 // on some path, so the step that returns at the suspension is not the step that reads them
 // (`yldHeldSlots` is the other reason a slot is a field). The rewrite re-enters at the
 // statement after the suspending one, so a slot read before it is written on some path from
-// there has to be in the instance. The for-walk of the syntax (`--for-walk`, before its
+// there has to be in the instance. The for-walk of the syntax (the tree-level walk, before its
 // rewrite moved to the form, `ForWalkRewrite.kt`) left exactly that in a body:
 //
 //     L1:;  _sm_expr1 = self->to;  ...  _sm_expr1 = i;  i++;  add = one();   <- suspends

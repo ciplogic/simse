@@ -784,7 +784,7 @@ fun Emitter.run(): Res<Str> {
     }
     this.sections.begin("resources")
     this.emitResourceTable()
-    // The planning stage (`planProgramBodies`, CgReach.kt), under `--for-walk` only: the
+    // The planning stage (`planProgramBodies`, CgReach.kt), with the walk on only: the
     // program's definitions are written now, into captures the bodies pass performs
     // (`replayPlanned`), and the reach is asked again of their forms. So it stands before
     // anything depends on the reach: the types, the statics, the prototypes. The literals

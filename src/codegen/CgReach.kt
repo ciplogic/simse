@@ -2,7 +2,7 @@
 //
 // The emitter's reach over the walked form (impl_specs/for-walk.md; the linear-form plan's
 // step 9). Extension methods on `Emitter` (Codegen.kt); the state is one compilation's, and
-// under `--for-walk` only: with the walk off nothing here runs.
+// with the walk on only: under `--no-for-walk` nothing here runs.
 //
 // The reach is a fixpoint over the program's *syntax* (`collectProgramNames`,
 // CgEmitType.kt), and it runs before the body pass - where the for-walk is. A `for` the walk
@@ -169,7 +169,7 @@ fun cgReachUnion(out: *Dictionary<Str, Bool>, from: *Dictionary<Str, Bool>): Uni
 
 
 // Right after the first `collectProgramNames`: the reach it computed, before the scans that
-// join it. Only under `--for-walk`, the one case a second collection can follow.
+// join it. Only with the walk on, the one case a second collection can follow.
 fun Emitter.reachAfterNames(): Unit {
     if (!ilForWalk()) {
         return

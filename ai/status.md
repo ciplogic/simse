@@ -31,10 +31,10 @@ string library, modules/packages and `simse.md` manifests, `main(args)`, resourc
 `@SmGen("native", ...)` on Windows), diagnostics with positions.
 
 Toolchain: `--showLinearRepresentation`, `--showAsync`, `--showBorrow`, `--showEscape`,
-`--no-concat`, `--no-borrow`, `--no-escape`, `--no-check-types`, `--verify-il`, `--profile`,
-`--version`, the stress corpus, the bootstrap fixed point, and the iterate loop that runs
-them (`bun tools/iterate.js`, `--full` before committing - its second corpus pass runs with
-`--for-walk` and `--verify-il`).
+`--no-concat`, `--no-borrow`, `--no-escape`, `--no-check-types`, `--no-for-walk`, `--verify-il`,
+`--profile`, `--version`, the stress corpus, the bootstrap fixed point, and the iterate loop
+that runs them (`bun tools/iterate.js`, `--full` before committing - its corpus passes run
+under `--verify-il`, the second with the walk off).
 
 ## Deferred (specified or planned, not implemented)
 
@@ -342,8 +342,8 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   first two commits, with the linq call on it) and a container handed to a spawned task
   (closed, its fourth), the two wrong programs are the compiler's reports (the fifth and
   the sixth), and the pack behind them builds (the seventh); then the finishing's loop
-  (step 13) and the static initializer (step 14), both in; `SpanOf` (step 9) is what is
-  left.
+  (step 13) and the static initializer (step 14), both in; `SpanOf` (step 9) is in as well
+  (2026-12-21), the walk on by default - the next bullet.
 - The finishing is the largest of a body's stages, and the `time` topic reads its loop (step
   13's first commit). Three byte-identical commits since take it down by about a third, each
   measured as alternating release pairs on the compiler's own roots: the outer loop
@@ -728,8 +728,24 @@ them (`bun tools/iterate.js`, `--full` before committing - its second corpus pas
   (5,982 ms at best and 6,039 at median against the published compiler's 6,059 and 6,108,
   three runs each). Verified: `bun tools/stress.js` - **219/219** with the emission goldens,
   **219/219** with `--for-walk --verify-il`; the bootstrap fixed point holds.
-- The single amalgamated translation unit is 4.39 MB of C++ (128,678 lines, measured
-  December 2026 after the driver refuses an unknown option;
+- **The walk is on by default** (step 9's flip, 2026-12-21; `impl_specs/for-walk.md`, "The flip: the
+  walk is on by default"). The for-walk runs for every compile: `--for-walk` is refused by name
+  and `--no-for-walk` turns it off, the escape hatch if a walk is ever wrong. The flip had waited
+  for the corpus with the walk on by the twin on Linux, a run this machine cannot make (no WSL);
+  by the owner's word it does not wait. The walk's cost in transpile time was read first, on the
+  published compiler, nine alternating pairs at each of the machine's speeds: two to three per
+  cent of the median, within a pair's spread. The default emission is what the flag's was, byte
+  for byte; eleven emission goldens are rewritten and read (30,728 to 30,072 lines, all smaller
+  but `yieldable-receiver`); the compiler's own C++ is 129,397 lines. The loop's first corpus pass
+  runs under `--verify-il` now - before, no pass verified the default path's IL - and its second
+  is the corpus with the walk off. The self-transpile is a little behind (3,881 ms at best and
+  4,129 at median against the published compiler's 3,949 and 4,017, five alternating pairs).
+  Verified: `bun tools/stress.js` - **219/219** with the walk on and the verifier, **219/219**
+  with the walk off; the self-compile under the verifier, each way, no finding; the bootstrap
+  fixed point holds with the walk on.
+- The single amalgamated translation unit is 4.39 MB of C++ (129,397 lines, measured
+  December 2026 after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+  refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;
   4.42 MB, 129,784 lines after a place goes through the span;

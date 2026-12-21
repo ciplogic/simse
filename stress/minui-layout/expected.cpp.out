@@ -1038,51 +1038,6 @@ Bool tryAdvance(Span_iterValues_yieldable<T>* self, T* out) {
 template <class T>
 Span_iterValues_yieldable<T> iterValues(Span<T>* self);
 template <class T>
-struct Span_iter_yieldable {
-    Int branch{};
-    T* current{};
-    Span<T>* _sm_self{};
-    Int i{};
-    Int len{};
-};
-
-template <class T>
-Bool advance(Span_iter_yieldable<T>* self) {
-    Int _sm_base5;
-    Bool _sm_expr1;
-    T* _sm_expr2;
-    if (self->branch == -1) goto L2;
-    if (self->branch == 1) goto LY1;
-    self->i = 0;
-    _sm_base5 = size(self->_sm_self);
-    self->len = _sm_base5;
-    L1:;
-    _sm_expr1 = self->i < self->len;
-    if (!(_sm_expr1)) goto L2;
-    _sm_expr2 = atPtr(self->_sm_self, self->i);
-    self->current = _sm_expr2;
-    self->branch = 1;
-    return true;
-    LY1:;
-    self->i = self->i + 1;
-    goto L1;
-    L2:;
-    self->branch = -1;
-    return false;
-}
-
-template <class T>
-Bool tryAdvance(Span_iter_yieldable<T>* self, T** out) {
-    if (!advance(self)) {
-        return false;
-    }
-    *out = self->current;
-    return true;
-}
-
-template <class T>
-Span_iter_yieldable<T> iter(Span<T>* self);
-template <class T>
 Array<T> arrayEmpty();
 template <class T>
 Array<T> toArray(List<T>* self);
@@ -1712,13 +1667,6 @@ void resourcesInstall(Span<Char>* table, Int tableCount, Int* index, Int count) 
 template <class T>
 Span_iterValues_yieldable<T> iterValues(Span<T>* self) {
     Span_iterValues_yieldable<T> machine{};
-    machine._sm_self = self;
-    machine.branch = 0;
-    return machine;
-}
-template <class T>
-Span_iter_yieldable<T> iter(Span<T>* self) {
-    Span_iter_yieldable<T> machine{};
     machine._sm_self = self;
     machine.branch = 0;
     return machine;
@@ -4843,18 +4791,20 @@ void ns2_uiDelay(Int milliseconds) {
 }
 // modules/minui/xml.kt
 void ns2_xmlAttrOf(Str* _sm_out, ns3_XmlNode* node, Str* name) {
+    Int _sm_iw;
     Str _sm_base2, _sm_expr3;
     List<ns3_Attribute>* list;
     Span<ns3_Attribute> _sm_expr1;
-    Span_iter_yieldable<ns3_Attribute> _sm_for1;
     Bool _sm_expr2;
     list = simse_addressOf(node->attributes);
     _sm_expr1 = simse_spanOf(list);
-    _sm_for1 = iter(simse_addressOf(_sm_expr1));
+    _sm_iw = -1;
     ns3_Attribute* attribute;
     L1:;
-    _sm_expr2 = tryAdvance(&_sm_for1, &attribute);
+    _sm_iw = _sm_iw + 1;
+    _sm_expr2 = _sm_iw < _sm_expr1.len;
     if (!(_sm_expr2)) goto L2;
+    attribute = atPtr(simse_addressOf(_sm_expr1), _sm_iw);
     _sm_expr3 = attribute->name;
     _sm_base2 = *(name);
     _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr3))), simse_spanOfStr(simse_addressOf(_sm_base2)));
@@ -4897,13 +4847,12 @@ void ns2_xmlElementName(Str* _sm_out, ns3_XmlNode* node) {
 // modules/minui/xml.kt
 void ns2_xmlCheckAttrs(Res<Int>* _sm_out, ns3_XmlNode* node, Str* allowed) {
     Char* __sm_catP;
+    Int _sm_iw, _sm_expr9, _sm_expr11;
     Str _sm_base2, _sm_expr1, pattern, _sm_expr7, _sm_expr8, _sm_expr14, _sm_expr15, _sm_expr16;
     List<ns3_Attribute>* list;
     Span<ns3_Attribute> _sm_expr2;
-    Span_iter_yieldable<ns3_Attribute> _sm_for2;
     Bool _sm_expr3;
     Span<Char> _sm_expr4;
-    Int _sm_expr9, _sm_expr11;
     Res<Int> _sm_expr17;
     list = simse_addressOf(node->attributes);
     _sm_base2 = *(allowed);
@@ -4918,11 +4867,13 @@ void ns2_xmlCheckAttrs(Res<Int>* _sm_out, ns3_XmlNode* node, Str* allowed) {
     __sm_catP = __sm_catP + _sm_expr1.size();
     *__sm_catP = (char) (' ');
     _sm_expr2 = simse_spanOf(list);
-    _sm_for2 = iter(simse_addressOf(_sm_expr2));
+    _sm_iw = -1;
     ns3_Attribute* attribute;
     L1:;
-    _sm_expr3 = tryAdvance(&_sm_for2, &attribute);
+    _sm_iw = _sm_iw + 1;
+    _sm_expr3 = _sm_iw < _sm_expr2.len;
     if (!(_sm_expr3)) goto L2;
+    attribute = atPtr(simse_addressOf(_sm_expr2), _sm_iw);
     _sm_expr4 = simse_spanOfStr(simse_addressOf(attribute->name));
     _sm_expr3 = (!equals(simse_addressOf(_sm_expr4), __sm_stringTable[192]));
     if (_sm_expr3) goto L5;
@@ -6734,11 +6685,11 @@ void ns2_xmlOpenTag(Res<Str>* _sm_out, ns2_XmlCursor* c) {
 // modules/minui/xmlread.kt
 void ns2_xmlElement(Res<ns3_XmlNode>* _sm_out, ns2_XmlCursor* c) {
     Char* __sm_catP;
+    Int _sm_iw_1, _sm_iw, open, attrLine, _sm_expr62, _sm_expr63, _sm_expr64, closeLine;
     Str* _sm_base10, * _sm_base18, * _sm_base29;
     Str _sm_base14, _sm_expr3, tag, _sm_expr5, _sm_expr8, _sm_expr9, _sm_expr17, _sm_expr24, key,
         _sm_expr29, _sm_expr33, _sm_expr38, value, _sm_expr40, _sm_expr43, _sm_expr53, content, _sm_expr58,
         _sm_expr72, _sm_expr80, _sm_expr86, trimmed, _sm_expr95, _sm_expr103, _sm_expr108;
-    Int open, attrLine, _sm_expr62, _sm_expr63, _sm_expr64, closeLine;
     Res<Str> name, attrName, closeName;
     Bool _sm_expr1, _sm_expr2, hasText;
     Res<ns3_XmlNode> _sm_expr4, child;
@@ -6750,7 +6701,6 @@ void ns2_xmlElement(Res<ns3_XmlNode>* _sm_out, ns2_XmlCursor* c) {
     Res<Int> read, _sm_read_2;
     Span<Char> _sm_expr45;
     Span<ns3_Attribute> _sm_expr48, _sm_expr90;
-    Span_iter_yieldable<ns3_Attribute> _sm_for1, _sm_for2;
     ns3_Attribute* attr, * seenAttr2;
     List<ns3_XmlNode> children;
     open = c->line;
@@ -6935,10 +6885,12 @@ void ns2_xmlElement(Res<ns3_XmlNode>* _sm_out, ns2_XmlCursor* c) {
     return;
     L27:;
     _sm_expr48 = simse_spanOf(&attributes);
-    _sm_for1 = iter(simse_addressOf(_sm_expr48));
+    _sm_iw = -1;
     L28:;
-    _sm_expr1 = tryAdvance(&_sm_for1, &attr);
+    _sm_iw = _sm_iw + 1;
+    _sm_expr1 = _sm_iw < _sm_expr48.len;
     if (!(_sm_expr1)) goto L29;
+    attr = atPtr(simse_addressOf(_sm_expr48), _sm_iw);
     _sm_expr8 = attr->name;
     _sm_expr1 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr8))), simse_spanOfStr(simse_addressOf(key)));
     if (_sm_expr1) goto L30;
@@ -7069,10 +7021,12 @@ void ns2_xmlElement(Res<ns3_XmlNode>* _sm_out, ns2_XmlCursor* c) {
     L48:;
     hasText = false;
     _sm_expr90 = simse_spanOf(&attributes);
-    _sm_for2 = iter(simse_addressOf(_sm_expr90));
+    _sm_iw_1 = -1;
     L50:;
-    _sm_expr1 = tryAdvance(&_sm_for2, &seenAttr2);
+    _sm_iw_1 = _sm_iw_1 + 1;
+    _sm_expr1 = _sm_iw_1 < _sm_expr90.len;
     if (!(_sm_expr1)) goto L51;
+    seenAttr2 = atPtr(simse_addressOf(_sm_expr90), _sm_iw_1);
     _sm_expr45 = simse_spanOfStr(simse_addressOf(seenAttr2->name));
     _sm_expr1 = equals(simse_addressOf(_sm_expr45), __sm_stringTable[199]);
     if (_sm_expr1) goto L52;

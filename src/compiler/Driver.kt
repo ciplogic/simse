@@ -353,13 +353,13 @@ fun main(args: List<Str>): Int {
                 bpSetNoBorrow(true)
             }
 
-            // The for-walk on (src/linear/ForWalkIl.kt, ForWalkRewrite.kt,
+            // The for-walk off (src/linear/ForWalkIl.kt, ForWalkRewrite.kt,
             // impl_specs/for-walk.md): a `for` whose machine is the span's own becomes the
             // flat counter walk the auto-vectorizers flatten - each loop found and proved off
-            // its ops after the extraction, then rewritten. Off by default: the measured
-            // verdict keeps it opt-in (impl_specs/for-walk.md, "Measurement and acceptance").
-            "--for-walk" -> {
-                ilSetForWalk(true)
+            // its ops after the extraction, then rewritten - by default. This is the escape
+            // hatch if a walk is ever wrong, as `--no-borrow` is for a borrow.
+            "--no-for-walk" -> {
+                ilSetForWalk(false)
             }
 
             // The assignability check off (src/sema/TypeCheck.kt, impl_specs/linear-form-plan.md
@@ -452,7 +452,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <file>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--no-for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 

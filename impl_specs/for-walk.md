@@ -157,7 +157,8 @@ this proposal inherits.
 
 ## The flag, and how both paths validate
 
-`--for-walk`, default off:
+`--for-walk`, default off while the flag existed - it is on by default since 2026-12-21,
+the last section; this is the record of the flag's time:
 
 - **off (the default)**: the desugar is exactly today's, byte for byte - the checked-in
   emission goldens, the published bootstrap chain and the fixed point are untouched;
@@ -211,12 +212,13 @@ this proposal inherits.
 
    The contract stands as stated: span-aware iterates the span, everything else the
    machine, and the ledger above is what the rule costs and buys per shape. The flag
-   stays default off (the Linux twin has not confirmed a flip), a program opts in per
-   build.
+   stayed default off while its flip waited for the Linux twin (2026-12-21: the walk is
+   on by default, the last section).
 4. The honest failure clause is answered: the machine was not free (sum, the
    self-transpile), and the walk is not free either (particles) - the table is the answer
    to both.
-5. The default flip (Linux first), then the flag's deletion - pending the twin.
+5. The default flip (Linux first), then the flag's deletion - done 2026-12-21, by the
+   owner's word on Linux ("The flip: the walk is on by default", the last section).
 
 ## Order of work
 
@@ -231,7 +233,7 @@ this proposal inherits.
 3. The three stress cases and both-path validation.
 4. ~~Variant A, only if the A/B asks for it~~ - closed by the measurement: parity with the
    counter, and `*T != *T` compares values, not addresses.
-5. The default flip (Linux first), then the flag's deletion.
+5. The default flip (Linux first), then the flag's deletion - done 2026-12-21.
 
 ## Risks
 
@@ -649,9 +651,10 @@ through the same twin. The simse column, ms:
   smaller.)
 
 **The verdict.** The ledger is the tree-level walk's or better on every row read. The
-flag stays off by default, for two reasons that are not speed: the flip was always
-pending the Linux twin, and while the machine is still emitted a default-on walk would
-make every program bigger, not smaller. Both are owed - the reach first, then the twin.
+flag stayed off by default, for two reasons that were not speed: the flip was pending
+the Linux twin, and while the machine was still emitted a default-on walk would make
+every program bigger, not smaller. Both are owed - the reach first (the next section),
+then the twin (the flip, the last section).
 
 **What is owed next:** the span binding on the form (`ilSpanHoist`); the suspension's two
 synthesized callees placed. The `_sm_for` prefix is paid (2026-12-19): the template's parts
@@ -2031,7 +2034,7 @@ the reports of the 73 that do not, plain and with the walk and the verifier: the
 moved nothing that the flag had not moved already. The self-compile under `--verify-il`
 passes with the walk off and on, no finding; its roots there are every module, `minui`'s
 bodies included, as the readings' are, and the walk moves that emission by 692 lines
-(136,948 to 137,640) - the walk is still off by default.
+(136,948 to 137,640) - the walk was still off by default then (the last section).
 
 **The goldens.** Thirteen of the 53 change in content - not the eight that hold a `_sm_span`
 alone. Eight change within their functions and five in the number of them: 21 functions gone
@@ -2126,3 +2129,64 @@ the same reading was 4,282 against 4,378 the commit before. The corpus is 218 ca
 an emission golden. Verified: `bun tools/stress.js` - **218/218** with the emission goldens,
 **218/218** with `--for-walk --verify-il`; the self-compile under the verifier, the walk off
 and on, no finding; the bootstrap fixed point holds, the walk off and on.
+
+## The flip: the walk is on by default (2026-12-21)
+
+**Status: the for-walk runs for every compile.** `--for-walk` is gone - refused by name, as any
+option the driver does not know is - and `--no-for-walk` turns the walk off: the escape hatch if a
+walk is ever wrong, as `--no-borrow` is for a borrow. The plan's step 9 is in; the flip was its
+last piece ("Order of work", the fifth; "Measurement and acceptance", the fifth).
+
+**Why now, and what was read first.** The flip waited for two readings: the corpus with the walk
+on by the twin on Linux, and the walk's cost in transpile time at the machine's fast speed. The
+Linux run has not been made - this machine has no WSL - and by the owner's decision the flip does
+not wait for it: Linux is taken to work as it does with the walk off, and the twin's run with the
+walk on is the reading this record does not carry. The time was read on the published compiler
+(`f02c204`'s), by the compiler's own roots, nine alternating pairs, twice: at the machine's slow
+speed (12 to 15 s a run) the self-transpile is 14,887 ms at the median with the walk off and
+15,325 with it on, best 3,646 against 12,432; at its fast speed, 5,266 against 5,375, best 4,092
+against 4,236. The walk costs two to three per cent of the median, within a pair's spread.
+
+**What moved.** `ilForWalkFlag` is `true` and the driver's arm is `--no-for-walk`; the usage line
+says so, and the comments that named the flag say what they mean. The eleven cases that carried
+`--for-walk` in their `compiler-args` do not: `for-walk`, `for-walk-pointer`, `for-walk-yield` and
+`for-template` carry none now, the other seven `--verify-il` alone (`for-walk-callee` its
+`--module` too). **The loop** (`tools/iterate.js`, the twin's `tools/iterate/Iterate.cs`): its
+first corpus pass runs under `--verify-il`, the goldens compared, and its second is the corpus
+with the walk off (`--no-for-walk --verify-il`, writing `stress/.work/nowalk/`), comparing what
+each program does and no golden. Before the flip the second pass was the walked corpus, so no pass
+verified the default path's IL; now each pass verifies its own form. `ai/building.md`,
+`ai/status.md` and `stress/README.md` say the loop as it is.
+
+**The default path is what the flag's was.** The new compiler's emission equals the published
+compiler's under `--for-walk`, byte for byte - `for-walk-form`, `for-walk-suspend`, `task-chain`,
+`linq` and `strings`, each with its own arguments - and under `--no-for-walk` it equals that
+compiler's default (`collections`, `strings`, `task-chain`, `linq`). Over the corpus's 145 cases
+that emit, with the walk on: 238,062 lines and 15,505 definition heads (a column-0 signature
+ending in `) {`) - the ledger of the twenty-fourth commit, to the line. The compiler's own C++ is
+129,397 lines and 4.39 MB (4,386,717 bytes) by its own roots, against 128,678 with the walk off: a
+refused loop keeps its machine, and a walked one gains the counter.
+
+**The goldens.** Eleven of the 53 move, 30,728 to 30,072 lines, all smaller but
+`yieldable-receiver` (2,157 to 2,163): `minui-layout` (10,580 to 10,534), `span-shapes` (3,798 to
+3,747), `collections` (3,011 to 2,935), `strings` (2,767 to 2,667), `span-place` (2,363 to 2,311),
+`machines` (1,691 to 1,639), `yield-lambda` (1,264 to 1,198), `for-promote` (1,144 to 1,042),
+`yield-block` (1,009 to 943), `span-reference` (944 to 893). Each was rewritten from the harness's
+output after the corpus passed with the goldens off, and read hunk by hunk; every line that moved
+is of the walk's kinds: a machine's class, its `advance` and `tryAdvance`, its wrap and its
+prototypes gone - the largest hunks, 90 lines each in `collections`, `for-promote` and `strings`,
+hold both span machines whole; a loop's machine local gone and its header the counter walk's, the
+counter set to -1, the bump at the top of the header, the test against the span's `len`, the read
+through its pointer (`collections`: 28 of its 30 loops); a declaration line regrouped as a counter
+joins it or a temporary leaves it; the span's `get` and `set` operators gone where nothing reaches
+them; and in `span-shapes` two `_sm_span` numbers, 22 and 23 down to 21 and 22, a loop before them
+no longer numbering one. The other 42 goldens are the same.
+
+**Verified.** With the new compiler: `bun tools/stress.js` with the verifier on and the goldens
+off, **219/219**; the 53 goldens then compared with the harness's output, 53 the same; the corpus
+with the walk off and the verifier on, **219/219**. The self-compile under the verifier, the walk
+on and off, no finding, and the verifier does not move the emission. The bootstrap fixed point
+holds with the walk on: a compiler built from the walk's own emission transpiles to the same
+bytes. The self-transpile is a little behind (3,881 ms at best and 4,129 at median against the
+published compiler's 3,949 and 4,017, five alternating pairs) - the walk's cost, as the reading
+above has it.

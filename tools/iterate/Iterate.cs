@@ -25,10 +25,11 @@
 //   3. bootstrap  one transpile (native): is the published file still what the tree emits?
 //                 when the emission moved, the file is refreshed and the line says so
 //
-// `--full` is the commit loop: the release build, the corpus, the corpus once more with
-// `--for-walk` and `--verify-il` (what each program does; the walk changes the emission by
-// design, and the verifier fails a case whose IL a pass broke), the bootstrap refresh
-// (bun build.js --bootstrap) and the two-way fixed point (bun tools/bootstrap.js).
+// `--full` is the commit loop: the release build, the corpus under `--verify-il` (the
+// verifier fails a case whose IL a pass broke), the corpus once more with the for-walk off
+// (`--no-for-walk`: what each program does without it - the walk changes the emission by
+// design), the bootstrap refresh (bun build.js --bootstrap) and the two-way fixed point
+// (bun tools/bootstrap.js).
 //
 // Every spawned step's output is captured: a passing run prints one line per step and the
 // total, and a failing step's whole output. Corpus options are stress.js's: --simse,
@@ -145,8 +146,8 @@ public static class Program
         Console.WriteLine("""
             usage: dotnet run --project tools/iterate -- [options]
 
-              --full            the commit loop: release build + corpus + corpus with --for-walk
-                                --verify-il + bootstrap refresh + fixed point
+              --full            the commit loop: release build + corpus (--verify-il) + corpus with
+                                --no-for-walk + bootstrap refresh + fixed point
                                 (default: the fast loop - debug build + corpus + bootstrap in-sync check)
               --filter <text>   only stress cases whose path contains <text> (repeatable)
               --jobs <n>        stress cases to run at once (default: 16)
@@ -386,10 +387,11 @@ public static class Program
         public required Options Opts;
         public required string Work;
         // What every case is transpiled with, after its own `compiler-args` - the commit
-        // loop's second pass spells `--for-walk` and `--verify-il` here.
+        // loop spells `--verify-il` on its first pass and `--no-for-walk --verify-il` on
+        // its second.
         public List<string> ExtraCompilerArgs { get; init; } = new();
-        // That pass changes the emission by design, so it compares what a program does and
-        // leaves `expected.cpp.out` to the first.
+        // The second pass changes the emission by design, so it compares what a program
+        // does and leaves `expected.cpp.out` to the first.
         public bool SkipEmissionGolden { get; init; }
     }
 
@@ -864,6 +866,7 @@ public static class Program
             Flags = flags,
             Opts = opts,
             Work = Path.Combine(Stress, ".work"),
+            ExtraCompilerArgs = new List<string> { "--verify-il" },
         };
 
         var totalWatch = Stopwatch.StartNew();
@@ -889,28 +892,28 @@ public static class Program
             return 1;
         }
 
-        // The walk step, the commit loop only: the whole corpus once more with `--for-walk`
-        // (impl_specs/for-walk.md) and `--verify-il` (impl_specs/linear-form-plan.md, step
-        // 4), checking what each program does - and that no op-level pass broke a body's
-        // IL, which fails the transpile. The walk changes the emission by design, so no
-        // golden is compared here - the first pass did - and the pass writes its own work
-        // directory, so the two keep each other's files.
+        // The walk-off step, the commit loop only: the whole corpus once more with the
+        // for-walk off (`--no-for-walk`; impl_specs/for-walk.md - on by default) and
+        // `--verify-il` (impl_specs/linear-form-plan.md, step 4), checking what each program
+        // does without the walk. The walk changes the emission by design, so no golden is
+        // compared here - the first pass did - and the pass writes its own work directory,
+        // so the two keep each other's files.
         if (opts.Full)
         {
-            var walk = new CorpusBuild
+            var walkOff = new CorpusBuild
             {
                 Simse = simse,
                 Env = build.Env,
                 Cl = cl,
                 Flags = flags,
                 Opts = opts,
-                Work = Path.Combine(Stress, ".work", "walk"),
-                ExtraCompilerArgs = new List<string> { "--for-walk", "--verify-il" },
+                Work = Path.Combine(Stress, ".work", "nowalk"),
+                ExtraCompilerArgs = new List<string> { "--no-for-walk", "--verify-il" },
                 SkipEmissionGolden = true,
             };
-            if (await RunCorpus(walk, cases) != 0)
+            if (await RunCorpus(walkOff, cases) != 0)
             {
-                Console.WriteLine("iterate: stopped at 'walk'; nothing after it ran");
+                Console.WriteLine("iterate: stopped at 'nowalk'; nothing after it ran");
                 return 1;
             }
         }
@@ -938,8 +941,8 @@ public static class Program
         }
 
         var stepCount = OnWindows
-            ? (opts.Full ? 5 : 3)   // build, stress, walk, refresh, bootstrap
-            : (opts.Full ? 3 : 2);  // stress, walk, bootstrap
+            ? (opts.Full ? 5 : 3)   // build, stress, nowalk, refresh, bootstrap
+            : (opts.Full ? 3 : 2);  // stress, nowalk, bootstrap
         Console.WriteLine(
             $"iterate: {(opts.Full ? "full" : "fast")} loop ok " +
             $"({stepCount} steps, {Seconds(totalWatch.Elapsed.TotalSeconds)})");

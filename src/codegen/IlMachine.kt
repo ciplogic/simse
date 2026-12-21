@@ -615,7 +615,7 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     if (ilVerify()) {
         ilVerifyStage(*unit, *baseline, "the span binding")
     }
-    // `--for-walk`: each loop the proof accepts becomes the counter walk
+    // The for-walk: each loop the proof accepts becomes the counter walk
     // (src/linear/ForWalkRewrite.kt). A pass like the three after it, and checked like one:
     // what it adds is its own against the extraction's.
     if (ilForWalk()) {

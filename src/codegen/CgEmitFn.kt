@@ -33,7 +33,7 @@ fun Emitter.emitFunctions(prototypeOnly: Bool, facts: *SemFacts): Unit {
         this.curFile = fn.file
         this.curPrelude = fn.prelude
         this.structAt = i
-        // The planning stage's replay (`replayPlanned`, CgReach.kt): under `--for-walk` a
+        // The planning stage's replay (`replayPlanned`, CgReach.kt): with the walk on a
         // definition was written into a capture before the types were decided. Its writes
         // are performed here, where the definition pass stands, in place of emitting it again.
         var planned: Bool = false

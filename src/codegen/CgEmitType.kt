@@ -1132,7 +1132,7 @@ fun Emitter.reachNameIsStr(name: *Str): Bool {
 }
 
 fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit {
-    // The for-walk's reach counters (`CgReach.kt`), under the flag only: the calls that are
+    // The for-walk's reach counters (`CgReach.kt`), with the walk on only: the calls that are
     // a `for` template's own - the machine's wrap and the step - by name in
     // `forTemplateCalls`, every other call in `forOtherCalls`. The wrap is known at its
     // declaration, where the initializer is, and the next call node is the one that makes

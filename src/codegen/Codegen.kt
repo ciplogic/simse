@@ -426,7 +426,7 @@ data class Emitter(
     var planNamed: List<List<CapturedWrite>>,
 
 // The for-walk's reach counters (`collectNames`, CgEmitType.kt; read by `CgReach.kt`), by
-// callee name and filled under `--for-walk` only: the calls that are a `for` template's own
+// callee name and filled with the walk on only: the calls that are a `for` template's own
 // - the machine's wrap and the step - and every other call the reach walk sees (a bare name
 // in an argument position counts there too). Both start empty with `collectProgramNames`
 // and fill over its module walks and its prelude-body closure.

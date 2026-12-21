@@ -1,8 +1,8 @@
 // ForWalkRewrite.kt
 //
 // The for-walk's rewrite (impl_specs/for-walk.md; impl_specs/linear-form-plan.md, step 9) -
-// `--for-walk`: a loop the proof accepts (`ForWalkIl.kt`) loses its machine and becomes the
-// counter walk.
+// on by default (`--no-for-walk` turns it off): a loop the proof accepts (`ForWalkIl.kt`)
+// loses its machine and becomes the counter walk.
 //
 //     Label H
 //     c = c + 1                    the counter, bumped first
@@ -48,8 +48,8 @@ import parser
 
 import sema
 
-// `--for-walk`: the for-walk. Off unless the driver asks.
-var ilForWalkFlag: Bool = false
+// The for-walk, on by default; `--no-for-walk` turns it off.
+var ilForWalkFlag: Bool = true
 
 fun ilForWalk(): Bool {
     return ilForWalkFlag
@@ -904,7 +904,7 @@ fun ilForRewrite(
 // flattened body a loop's machine went into a field, and a loop walked puts nothing there.
 // The prototype pass leaves each out of the class it writes (`Emitter.cgWalkedFieldDead`),
 // so that a machine no form builds any more is not named by a struct that stays. Filled
-// under `--for-walk`, from the planning stage on (`planProgramBodies`, which starts it
+// with the walk on, from the planning stage on (`planProgramBodies`, which starts it
 // empty); a body written again appends what it appended.
 var ilForWalkDeadFields: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 

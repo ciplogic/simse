@@ -1831,6 +1831,7 @@ int main(int argc, char** argv) {
         simse_argIndex = simse_argIndex + 1;
     }
     Char* __sm_catP;
+    Int _sm_iw_2, _sm_iw_1, _sm_iw;
     main_closure1 _sm_base1;
     main_closure2 _sm_base2;
     List<Int> _sm_base5, xs, evens, tail;
@@ -1842,7 +1843,6 @@ int main(int argc, char** argv) {
     ns2_take_yieldable<Int, ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>> _sm_expr4;
     Str text, _sm_expr7, _sm_expr8, text2, text3;
     Span<Int> _sm_expr5, _sm_expr13, _sm_expr19;
-    Span_iterValues_yieldable<Int> _sm_for1, _sm_for2, _sm_for3;
     Bool _sm_expr6;
     ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>> _sm_expr10;
     toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>> _sm_expr11;
@@ -1858,11 +1858,13 @@ int main(int argc, char** argv) {
     evens = ns2_toList<Int, ns2_take_yieldable<Int, ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>>>(simse_addressOf(_sm_expr4));
     text = __sm_stringTable[3];
     _sm_expr5 = simse_spanOf(&evens);
-    _sm_for1 = iterValues(simse_addressOf(_sm_expr5));
+    _sm_iw = -1;
     Int v;
     L1:;
-    _sm_expr6 = tryAdvance(&_sm_for1, &v);
+    _sm_iw = _sm_iw + 1;
+    _sm_expr6 = _sm_iw < _sm_expr5.len;
     if (!(_sm_expr6)) goto L2;
+    v = (_sm_expr5.ptr[_sm_iw]);
     _sm_expr7 = toString(simse_addressOf(v));
     _sm_expr8.resize(text.size() + _sm_expr7.size());
     __sm_catP = simse_str_data(&_sm_expr8);
@@ -1884,11 +1886,13 @@ int main(int argc, char** argv) {
     tail = ns2_toList<Int, toValues_yieldable<Int*, toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>>>(simse_addressOf(_sm_expr12));
     text2 = __sm_stringTable[3];
     _sm_expr13 = simse_spanOf(&tail);
-    _sm_for2 = iterValues(simse_addressOf(_sm_expr13));
+    _sm_iw_1 = -1;
     Int p;
     L3:;
-    _sm_expr6 = tryAdvance(&_sm_for2, &p);
+    _sm_iw_1 = _sm_iw_1 + 1;
+    _sm_expr6 = _sm_iw_1 < _sm_expr13.len;
     if (!(_sm_expr6)) goto L4;
+    p = (_sm_expr13.ptr[_sm_iw_1]);
     _sm_expr7 = toString(simse_addressOf(p));
     _sm_expr8.resize(text2.size() + _sm_expr7.size());
     __sm_catP = simse_str_data(&_sm_expr8);
@@ -1912,11 +1916,13 @@ int main(int argc, char** argv) {
     ns2_forEach<Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>(simse_addressOf(_sm_expr18), _sm_base7);
     text3 = __sm_stringTable[3];
     _sm_expr19 = simse_spanOf((sink).get());
-    _sm_for3 = iterValues(simse_addressOf(_sm_expr19));
+    _sm_iw_2 = -1;
     Int s;
     L5:;
-    _sm_expr6 = tryAdvance(&_sm_for3, &s);
+    _sm_iw_2 = _sm_iw_2 + 1;
+    _sm_expr6 = _sm_iw_2 < _sm_expr19.len;
     if (!(_sm_expr6)) goto L6;
+    s = (_sm_expr19.ptr[_sm_iw_2]);
     _sm_expr7 = toString(simse_addressOf(s));
     _sm_expr8.resize(text3.size() + _sm_expr7.size());
     __sm_catP = simse_str_data(&_sm_expr8);

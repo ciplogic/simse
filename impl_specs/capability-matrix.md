@@ -8239,3 +8239,15 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   now, exit 2, before a source is read. The corpus is 219 cases, 53 with an emission golden.
   Verified: `bun tools/stress.js` - **219/219** with the emission goldens, **219/219** with
   `--for-walk --verify-il`; the bootstrap fixed point holds.
+- **The walk is on by default, and the flag is gone** (2026-12-21; the linear-form plan's step 9,
+  its flip; `impl_specs/for-walk.md`, "The flip: the walk is on by default"). The for-walk runs
+  for every compile: `--for-walk` is refused by name and `--no-for-walk` turns the walk off. The
+  flip waited for the corpus with the walk on by the twin on Linux, a run not made here; by the
+  owner's word it does not wait. The walk's cost in self-transpile time was read first - two to
+  three per cent of the median at each of the machine's speeds, nine alternating pairs. The
+  default emission is what the flag's was, byte for byte; eleven emission goldens are rewritten
+  and read, 30,728 to 30,072 lines; the compiler's own C++ is 129,397 lines. The loop's first
+  corpus pass runs under `--verify-il` and its second with the walk off. Verified:
+  `bun tools/stress.js` - **219/219** with the walk on and the verifier, **219/219** with the walk
+  off; the self-compile under the verifier, each way, no finding; the bootstrap fixed point holds
+  with the walk on.
