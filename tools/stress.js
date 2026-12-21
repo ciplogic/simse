@@ -296,6 +296,11 @@ async function runCase(build, study) {
   }
 
   const problems = [];
+  // What the run itself did, ahead of what differed (the twin prints the same line): an
+  // empty capture at the right exit code is told from a wrong output at a glance.
+  problems.push(`the run: exit ${program.exit}, ${program.ms.toFixed(0)} ms, ` +
+    `stdout ${Buffer.byteLength(program.stdout, "utf8")} bytes, ` +
+    `stderr ${Buffer.byteLength(program.stderr, "utf8")} bytes`);
   if (actualOut !== normalize(expectedOut)) {
     problems.push(`stdout differs\n${firstDifference(actualOut, expectedOut)}`);
   }

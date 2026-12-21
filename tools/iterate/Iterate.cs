@@ -218,14 +218,17 @@ public static class Program
         var watch = Stopwatch.StartNew();
         using var proc = Process.Start(psi)
             ?? throw new InvalidOperationException($"could not spawn '{command[0]}'");
+        // The output is read from the start, and the input is written while it is: a
+        // program that fills its stdout pipe before it consumes its stdin would else hold
+        // this write, and be held by it.
+        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
+        var stderrTask = proc.StandardError.ReadToEndAsync();
         if (stdin is not null)
         {
             await proc.StandardInput.WriteAsync(stdin);
             await proc.StandardInput.FlushAsync();
             proc.StandardInput.Close();
         }
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
-        var stderrTask = proc.StandardError.ReadToEndAsync();
         await Task.WhenAll(stdoutTask, stderrTask);
         await proc.WaitForExitAsync();
         return new ProcResult(proc.ExitCode, stdoutTask.Result, stderrTask.Result,
@@ -538,6 +541,12 @@ public static class Program
         }
 
         var problems = new List<string>();
+        // What the run itself did, ahead of what differed: an empty capture at the right
+        // exit code - the output lost between the program and this read, which the twin
+        // once reported - must be told from a wrong output at a glance.
+        problems.Add($"the run: exit {program.Exit}, {program.Ms:F0} ms, " +
+            $"stdout {Encoding.UTF8.GetByteCount(program.Stdout)} bytes, " +
+            $"stderr {Encoding.UTF8.GetByteCount(program.Stderr)} bytes");
         if (actualOut != Normalize(expectedOut))
         {
             problems.Add($"stdout differs\n{FirstDifference(actualOut, expectedOut)}");
