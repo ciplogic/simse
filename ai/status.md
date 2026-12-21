@@ -819,8 +819,24 @@ under `--verify-il`, the second with the walk off).
   owning declaration's. The case pins four suspending functions named `at`, `size`, `get` and
   `toList` over prelude extensions of the same names. The corpus is 224 cases, 53 with an emission
   golden; no golden moved.
-- The single amalgamated translation unit is 4.40 MB of C++ (129,896 lines, measured
-  December 2026 after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **A suspending callee's effect is derived from what its body calls** (2026-12-22; the borrow
+  proof, `bpBodyWritesOf` in `src/parser/BorrowParams.kt`, read by `tskPlaceFactory`; the third
+  found item of `impl_specs/linear-form-next-session.md`, closed;
+  `stress/for-walk-suspend-callee`). The task lowering places a suspension's synthesized `<f>Task`
+  factory by what the callee writes, read off the three tables a call's record reads, and a callee
+  in none of them - one whose body only calls a mutator - left the factory unplaced, refusing
+  every loop a call to it stood in (`call: unplaced growTask`): sound, and less than the proof
+  could say, since the factory runs the callee's body with the arguments as the borrow rewrite
+  left them. The derivation is one level deep over the facts the fixpoint itself weighed - every
+  call of the body placed by the proof's own tables, the written positions mapped through the
+  slots its classification recorded - and refuses wherever the proof would: a write through what
+  the body cannot attribute, an opaque call, a call no table places. The fixpoint could not answer
+  it itself, its signatures growing only from `bpWritesNames`. The case pins a recursive `sort`
+  beside a callee `shrink` that no table carries: the loop handing it another list is walked, the
+  loop handing it the walked list is refused for what the factory writes, and the answers are the
+  compiler before's. The corpus is 225 cases, 53 with an emission golden; no golden moved.
+- The single amalgamated translation unit is 4.41 MB of C++ (130,143 lines, measured
+  December 2026 after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;

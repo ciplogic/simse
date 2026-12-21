@@ -55,7 +55,13 @@ fun tskPlaceSuspension(calleeName: Str): Unit {
 // `LinearFormSig.kt`) and in their order: the mask the fixpoint proved, nothing for a callee
 // proved to write nothing, the receiver for one marked `mutates` (`ilWritesOf`). A callee no
 // table places leaves the factory unplaced, as they leave its own call: the proof refuses
-// the loop as before.
+// the loop as before - unless the callee's own body says what it writes (`bpBodyWritesOf`,
+// BorrowParams.kt): one level deep, every call the body makes placed by the same three
+// tables, and the positions they write mapped through the slots the fixpoint's own
+// classification recorded. That is the body the factory runs, with the arguments as the
+// borrow rewrite left them, so the events' union is the factory's effect; where a call of
+// the body is unplaced, or the body writes through what it cannot attribute, the derivation
+// refuses and the proof's refusal stands.
 fun tskPlaceFactory(calleeName: *Str, argCount: Int): Unit {
     val name: Str = *calleeName + "Task"
     val proved: *Str = bpWritesNames.getPtr(calleeName)
@@ -73,6 +79,11 @@ fun tskPlaceFactory(calleeName: *Str, argCount: Int): Unit {
         } else {
             tskCalleeWrites.insert(name, "")
         }
+        return
+    }
+    val fromBody: Opt<Str> = bpBodyWritesOf(calleeName)
+    if (fromBody.hasValue()) {
+        tskCalleeWrites.insert(name, fromBody.value())
     }
 }
 

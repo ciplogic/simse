@@ -907,6 +907,26 @@ in flattened bodies - `yield-for:118` and `:127` - refused before by the unplace
 now by the counter's rule, so their files are as they were. Over the 136 cases the walk
 stands at 225,593 lines against 227,872 with it off.
 
+**A callee in no table, placed by its body (2026-12-22).** The last refusal above - a callee the
+fixpoint could not place, one whose body only calls a mutator - said less than the proof could,
+since the factory runs `f`'s body with the arguments as the rewrite left them: what the body's
+calls write is what it writes. `bpBodyWritesOf` (`src/parser/BorrowParams.kt`) derives that one
+level deep from the facts the fixpoint last weighed: every call of the body placed by the same
+three tables, each written position mapped through the slot the fixpoint's classification recorded
+for the call, nothing for a trusted callee, the receiver for a `mutates` mark. It refuses unless
+every declaration of the name has a fact (a native has none), nothing writes through what the body
+cannot attribute (`hasWrite` - a file-level `var` is one), and no call is opaque or unplaced:
+there the proof's refusal stands. The fixpoint could not answer it itself: its signatures grow
+only from `bpWritesNames`, where a mark lands through the author's seeds, so a name one of whose
+declarations it refused drops out of the table whole. `tskPlaceFactory` asks here before it leaves
+a factory unplaced. `stress/for-walk-suspend-callee` pins it: its own recursive `sort` shares the
+prelude's mutates-marked name, so `shrink` is the shape the record names - no table carries it and
+every call in its body is placed. The loop handing the callee another list is walked (before:
+`call: unplaced shrinkTask`), the loop handing it the walked list is refused for exactly what the
+factory writes (`call: shrinkTask writes a position holding it`), a callee writing a file-level
+`var` stays unplaced, and so does one a level above a refused callee. Both compilers print the
+same answers: the proof's precision moved, the behavior did not.
+
 **What keeps a prelude machine in the file with the walk on** - 24 of the 209 cases, by
 three reasons, each read off the walk's trace (`--diagnostics walk`), the reach's
 (`--diagnostics codegen`) and the emitted file:

@@ -426,6 +426,14 @@ data class BpCallEvent(
 val bpSlotFresh: Int = -2
 val bpSlotOther: Int = -1
 
+// The facts the write fixpoint last weighed, by name: what each callee's body calls, and how
+// every call's slots classify. `bpBorrowParams` fills both when its fixpoints settle, and
+// `bpBodyWritesOf` reads them to derive what a callee writes from what its body calls - the
+// placement of the task lowering's synthesized factory asks for that (`tskPlaceFactory`,
+// linear/TaskCallees.kt) after the tables themselves have said nothing about the callee.
+var bpFacts: List<BpPure> = List<BpPure>()
+var bpFactsByName: Dictionary<Str, List<Int>> = Dictionary<Str, List<Int>>()
+
 // The declaration's parameters by position: the receiver (an extension's `Receiver` child,
 // or a class method's implicit `this`) is index 0 and the declared parameters follow it;
 // a free function's parameters start at 0. The signature table and every event share this
@@ -999,6 +1007,101 @@ fun bpInferWrites(
 // the result's storage can reach. Absent means refused - the classifier treats the
 // result as unattributable, exactly the behavior before the fixpoint existed.
 var bpResultNames: Dictionary<Str, Str> = Dictionary<Str, Str>()
+
+// What a callee's *body* says it writes, derived one level deep from what the body calls -
+// the question the task lowering's factory placement asks (`tskPlaceFactory`,
+// linear/TaskCallees.kt) after the three tables a call's record reads have said nothing
+// about the callee. The read is the proof's own (`ilWritesOf`, linear/LinearFormSig.kt), in
+// its order: a proved signature (`bpWritesNames`) mapped through the slots the fixpoint's
+// classification recorded for the call (`BpCallEvent.slots` - the receiver first on a member
+// call, the arguments after it; `bpSlotFresh` for storage the body built, `bpSlotOther` for
+// a place the classification cannot name, or the parameter position it reaches); nothing for
+// a callee the fixpoint proved to write nothing; the receiver for one marked `mutates`. The
+// answer is `none` when the derivation refuses, and refuses it does unless every declaration
+// of the name has a fact the fixpoint weighed (a native has none) and, in each fact, nothing
+// writes through what the body cannot attribute (`BpPure.hasWrite` - a file-level `var` is
+// one), no call has no name at all (`opaqueCall`), and every call is placed by the tables
+// above with every written position's slot named. A `suspend` body calling a suspending
+// callee has an event to a name no table places, and refuses as the proof does.
+//
+// The fixpoint itself cannot answer here: its signatures grow only from `bpWritesNames`,
+// where a `mutates` mark lands through the author's seeds - so a name one of whose
+// declarations the fixpoint refused (a recursive twin, say) drops out of the table whole,
+// mark and all, and a body calling it was refused with it. What the factory runs is the
+// callee's body with the arguments as the borrow rewrite left them, so what the body's
+// calls write is what the factory writes; the refusal, where the derivation cannot say, is
+// the proof's own and is the sound side. Nothing of the analysis changes: the tables, the
+// rewrite and every other reader are as they were.
+fun bpBodyWritesOf(name: *Str): Opt<Str> {
+    val at: *List<Int> = bpFactsByName.getPtr(name)
+    if (at == null) {
+        return Opt<Str>.none()
+    }
+    var positions: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
+    var fi: Int = 0
+    while (fi < at.size()) {
+        val factAt: Int = (*at)[fi]
+        val fact: *BpPure = *bpFacts[factAt]
+        if (fact.hasWrite || fact.opaqueCall) {
+            return Opt<Str>.none()
+        }
+        for (p in fact.writes.keys()) {
+            positions.insert(p, true)
+        }
+        for (*event in fact.events) {
+            val proved: *Str = bpWritesNames.getPtr(event.callee)
+            if (proved != null) {
+                var indexes: List<Str> = proved.split(",")
+                for (posText in indexes) {
+                    val parsed: Opt<Int> = posText.trim().toInt()
+                    if (!parsed.hasValue()) {
+                        return Opt<Str>.none()
+                    }
+                    val p: Int = parsed.value()
+                    if (p < 0 || p >= event.slots.size()) {
+                        return Opt<Str>.none()
+                    }
+                    val slot: Int = event.slots[p]
+                    if (slot == bpSlotOther) {
+                        return Opt<Str>.none()
+                    }
+                    if (slot >= 0) {
+                        positions.insert(slot, true)
+                    }
+                }
+                continue
+            }
+            if (bpCallTrusted(event.callee, *bpTrustedNames)) {
+                continue
+            }
+            if (bpMutatesNames.has(event.callee)) {
+                // The receiver, `ilWritesOf`'s answer for a marked mutator - slot 0 of the
+                // event, the receiver's on a member call and the first argument's on a plain
+                // one; a marked callee with no slots writes nothing.
+                if (event.slots.size() > 0) {
+                    val slot: Int = event.slots[0]
+                    if (slot == bpSlotOther) {
+                        return Opt<Str>.none()
+                    }
+                    if (slot >= 0) {
+                        positions.insert(slot, true)
+                    }
+                }
+                continue
+            }
+            return Opt<Str>.none()
+        }
+        fi++
+    }
+    var text: Str = ""
+    for (p in positions.keys()) {
+        if (text != "") {
+            text = text + ","
+        }
+        text = text + p.toString()
+    }
+    return Opt<Str>.some(text)
+}
 
 // The join of two return classifications: anything with `bpSlotOther` refuses; a
 // position joins `fresh` to itself; two different positions refuse (the place could
@@ -2240,6 +2343,22 @@ fun bpBorrowParams(
     bpInferGrows(*factList, *grows)
     bpGrowsNames = grows
     bpWritesNames = writesOf
+    // The final facts, kept where `bpBodyWritesOf` can read them: the events are what the last
+    // round weighed, classified against the tables as they stood with it.
+    bpFacts = factList
+    bpFactsByName = Dictionary<Str, List<Int>>()
+    var factsAt: Int = 0
+    while (factsAt < factList.size()) {
+        val fact: *BpPure = *factList[factsAt]
+        val factName: Str = fact.name
+        var known: *List<Int> = bpFactsByName.getPtr(factName)
+        if (known == null) {
+            bpFactsByName.insert(factName, List<Int>())
+            known = bpFactsByName.getPtr(factName)
+        }
+        known.append(factsAt)
+        factsAt++
+    }
 
     // Both sides are rewritten: a Simse-bodied prelude declaration borrows exactly like a module
     // one, and only a name C++ may call keeps its authored signature (inside `bpBorrowDecl`).

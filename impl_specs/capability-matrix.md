@@ -8318,3 +8318,22 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   golden; no golden moved. Verified: `bun tools/stress.js` - **224/224** with the emission goldens
   under `--verify-il`; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **A suspending callee's effect is derived from what its body calls** (2026-12-22; the borrow
+  proof, `bpBodyWritesOf` in `src/parser/BorrowParams.kt`, read by `tskPlaceFactory`; the third
+  found item of `impl_specs/linear-form-next-session.md`, closed;
+  `stress/for-walk-suspend-callee`). The task lowering places a suspension's synthesized `<f>Task`
+  factory by what the callee writes, read off the three tables a call's record reads, and a callee
+  in none of them - one whose body only calls a mutator - left the factory unplaced, refusing
+  every loop a call to it stood in (`call: unplaced growTask`): sound, and less than the proof
+  could say, since the factory runs the callee's body with the arguments as the borrow rewrite
+  left them. The derivation is one level deep over the facts the fixpoint itself weighed - every
+  call of the body placed by the proof's own tables, the written positions mapped through the
+  slots its classification recorded - and refuses wherever the proof would: a write through what
+  the body cannot attribute, an opaque call, a call no table places. The fixpoint could not answer
+  it itself, its signatures growing only from `bpWritesNames`. The case pins a recursive `sort`
+  beside a callee `shrink` that no table carries: the loop handing it another list is walked, the
+  loop handing it the walked list is refused for what the factory writes, and the answers are the
+  compiler before's. The corpus is 225 cases, 53 with an emission golden; no golden moved.
+  Verified: `bun tools/stress.js` - **225/225** with the emission goldens under `--verify-il`, and
+  with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.
