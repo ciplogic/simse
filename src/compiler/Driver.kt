@@ -512,7 +512,11 @@ fun main(args: List<Str>): Int {
     moduleRoots = dedupedRoots
     moduleTrees = dedupedTrees
 
-    // Prelude set: a directory contributes every `*.kt` in it, a file itself.
+    // Prelude set: a directory contributes every `*.kt` in it, a file itself. A prelude that
+    // is not there is refused before any source is read: without one every prelude type is
+    // unknown and every `for` loop fails as an internal error of a body that never had its
+    // machine - a report about the compile, where the fault is the directory the compiler ran
+    // from (the default `src/rtl` is relative to it).
     var resolvedPrelude: Str = "src/rtl"
     if (preludeExplicit) {
         resolvedPrelude = preludePath
@@ -522,10 +526,17 @@ fun main(args: List<Str>): Int {
     if (resolvedPrelude != "") {
         if (pathIsDirectory(resolvedPrelude)) {
             preludeFiles = listFiles(resolvedPrelude, ".kt")
+            if (preludeFiles.size() == 0) {
+                eprintln(`simse: prelude not found: @resolvedPrelude (the directory holds no .kt source)`)
+                return 2
+            }
         } else if (pathExists(resolvedPrelude)) {
             preludeFiles.append(resolvedPrelude)
         } else if (preludeExplicit) {
             eprintln("simse: prelude not found: " + resolvedPrelude)
+            return 2
+        } else {
+            eprintln(`simse: prelude not found: @resolvedPrelude (run from the project's root, or name it with --prelude <dir>)`)
             return 2
         }
     }

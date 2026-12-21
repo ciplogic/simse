@@ -756,8 +756,20 @@ under `--verify-il`, the second with the walk off).
   the flip compiler's 4,179 and 4,333, five alternating pairs). Verified: `bun tools/stress.js` -
   **220/220** with the emission goldens under `--verify-il`, **220/220** with the walk off; the
   self-compile under the verifier, no finding; the bootstrap fixed point holds.
-- The single amalgamated translation unit is 4.39 MB of C++ (129,480 lines, measured
-  December 2026 after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **A prelude that is not there is refused by name** (2026-12-21; the fifth found item of
+  `impl_specs/linear-form-next-session.md`; `stress/diagnostic-missing-prelude`). A compiler run
+  from any directory but a project's root found no `src/rtl` and said nothing: every prelude type
+  read as unknown, and every `for` loop failed as an internal IL error of a body that never had
+  its machine - a report about the compile, where the fault was the directory. The driver refuses
+  before any source is read now, exit 2:
+  `simse: prelude not found: src/rtl (run from the project's root, or name it with --prelude <dir>)`,
+  and a directory that holds no `.kt` is named too. The refusal an explicit `--prelude` names has
+  stood since before; it is pinned, which the harness reaches only through a named path - its cwd
+  is always the repository root. No program's emission moves. The compiler's own C++ is 129,504
+  lines. Verified: `bun tools/stress.js` - **221/221** with the emission goldens under
+  `--verify-il`; the self-compile under the verifier, no finding; the bootstrap fixed point holds.
+- The single amalgamated translation unit is 4.39 MB of C++ (129,504 lines, measured
+  December 2026 after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;

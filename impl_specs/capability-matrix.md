@@ -8262,3 +8262,11 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   cases. Verified: `bun tools/stress.js` - **220/220** with the emission goldens under
   `--verify-il`, **220/220** with the walk off; the self-compile under the verifier, no finding;
   the bootstrap fixed point holds.
+- **A prelude that is not there is refused by name** (2026-12-21; found at the linear-form plan's
+  step 9, its fifth found item; `stress/diagnostic-missing-prelude`). Run from a directory with no
+  `src/rtl`, the compiler found no prelude and said nothing: every `for` loop failed as
+  `internal: the body of 'ns1_f' is not expressible in the IL`. It refuses by name now, exit 2,
+  before a source is read - the default path and a directory with no `.kt` alike. The corpus is
+  221 cases, 53 with an emission golden; no golden moved. Verified: `bun tools/stress.js` -
+  **221/221** with the emission goldens under `--verify-il`; the self-compile under the verifier,
+  no finding; the bootstrap fixed point holds.
