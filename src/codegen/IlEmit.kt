@@ -851,7 +851,8 @@ fun ilUnsupportedHint(what: *Str): Str {
 // of the caller's: a body the IL cannot spell is a *report*, not an error.
 fun Emitter.ilEmitOpsChecked(il: *IlBody, level: Int): IlText {
     var frame: IlFrame = IlFrame(
-        Dictionary<Int, Int>(), Dictionary<Int, Int>(), Dictionary<Int, Int>(), Dictionary<Int, Bool>()
+        Dictionary<Int, Int>(), Dictionary<Int, Int>(), Dictionary<Int, Int>(), Dictionary<Int, Bool>(),
+        Dictionary<Int, Bool>()
     )
     this.ilAnalyze(il, frame)
     val savedFailed: Bool = this.failed

@@ -8251,3 +8251,14 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `bun tools/stress.js` - **219/219** with the walk on and the verifier, **219/219** with the walk
   off; the self-compile under the verifier, each way, no finding; the bootstrap fixed point holds
   with the walk on.
+- **A link past the fold's depth is a named slot** (2026-12-21; found while probing a note of
+  `ai/status.md`; `stress/deep-member-chain`; `impl_specs/linear-form-plan.md`, step 5, "The
+  bound". The emitter rebuilds a run of inlined temporaries by recursion, to twenty-four levels,
+  and answered an empty node for a link asked deeper: a member chain of twenty-five links was
+  refused as
+  `internal: the body of 'ns1_f' is not expressible in the IL ('GetField' cannot be expressed yet)`.
+  The depth of every inlined link is decided once per body now, and a link that would stand at the
+  bound stays a named slot. The 145 corpus cases that emit are byte-identical; the corpus is 220
+  cases. Verified: `bun tools/stress.js` - **220/220** with the emission goldens under
+  `--verify-il`, **220/220** with the walk off; the self-compile under the verifier, no finding;
+  the bootstrap fixed point holds.

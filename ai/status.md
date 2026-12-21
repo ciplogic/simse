@@ -743,8 +743,21 @@ under `--verify-il`, the second with the walk off).
   Verified: `bun tools/stress.js` - **219/219** with the walk on and the verifier, **219/219**
   with the walk off; the self-compile under the verifier, each way, no finding; the bootstrap
   fixed point holds with the walk on.
-- The single amalgamated translation unit is 4.39 MB of C++ (129,397 lines, measured
-  December 2026 after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **A member chain of any length compiles** (2026-12-21; found while probing the note that the
+  compiler's time is square in a body's nesting depth; `stress/deep-member-chain`). The emitter
+  folds a run of single-use temporaries into one expression and rebuilds it by recursion, to
+  twenty-four levels; a link asked deeper was spelled as nothing, and the transpile failed -
+  `internal: ... ('GetField' cannot be expressed yet)` - at twenty-six links read whole,
+  twenty-five in a comparison, twenty-four in a call's argument. A link that would stand at the
+  bound is a named slot now, and the links that read it start again from its name (`ilFoldDepth`,
+  `IlFrame.deepNamed`; `impl_specs/linear-form-plan.md`, step 5, "The bound"): two hundred links
+  are eight lines of twenty-five reads. No other program's emission moves. The compiler's own C++
+  is 129,480 lines. The self-transpile is at parity (4,218 ms at best and 4,428 at median against
+  the flip compiler's 4,179 and 4,333, five alternating pairs). Verified: `bun tools/stress.js` -
+  **220/220** with the emission goldens under `--verify-il`, **220/220** with the walk off; the
+  self-compile under the verifier, no finding; the bootstrap fixed point holds.
+- The single amalgamated translation unit is 4.39 MB of C++ (129,480 lines, measured
+  December 2026 after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;

@@ -127,7 +127,10 @@ that survive to emission) and tightens as ops gain types; when it is strict, the
   `inferType` reads before its own arms where they would answer nothing - a closure's
   captured field - or something else. A record's copy stays a named object: folding it
   moved bench `graph` by 15% on this machine's fast cores and by nothing on its slow ones
-  (`impl_specs/capability-matrix.md`).
+  (`impl_specs/capability-matrix.md`). A run of inlined links nests one level each, and the
+  spelling rebuilds it to `ilFoldDepth` (twenty-four): a link that would stand at the bound
+  stays a named slot, and the links that read it start again from its name (2026-12-21;
+  `impl_specs/linear-form-plan.md`, step 5, "The bound").
 - **The buffer hoist is in (v3, landed)**: the stability walker (`bpSpanStableNode`) and
   the declaration-free rewrite (`hoistSpanAt`: every `c[i]` in a storage-stable loop
   becomes `spanOf(c)[i]`, the emitter spelling the span index through its pointer; no

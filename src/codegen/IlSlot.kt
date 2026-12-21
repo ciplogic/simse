@@ -159,6 +159,13 @@ fun ilListHasInt(list: *List<Int>, wanted: Int): Bool {
 var ilTypedSingleUse: Int = 0
 var ilTypedFolded: Int = 0
 
+// How deep a run of inlined temporaries may nest in one expression. The spelling rebuilds an
+// inlined slot's value by recursion (`ilSlotNode`, `ilOpValueNode`), one level per link, and
+// a link asked deeper than this is spelled as nothing - so a link that would stand there is
+// kept a named slot (`ilDecideTypedFolds`): the links that read it start again from its
+// name, and a member chain of any length is spelled.
+val ilFoldDepth: Int = 24
+
 // Whether the typed temporary `slot`, defined once by the op `def`, is inlined at its
 // single read (impl_specs/linear-form-plan.md, step 5). An untyped temporary has no
 // storage and must fold; a typed one has a slot, so inlining it *moves an evaluation*
@@ -255,7 +262,7 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     return true
 }
 
-// After the counts, two questions. First, with the ops alone: is the temporary a pure
+// After the counts, three questions. First, with the ops alone: is the temporary a pure
 // definition nothing comes between (`ilTypedTempFolds`)? Every slot a writing op defines
 // is asked once.
 fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
@@ -270,7 +277,39 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
         }
         i++
     }
-    // Second, with the expression built: does it have the slot's type (`ilFoldTypeAgrees`)?
+    // Second, how deep: a run of inlined temporaries is spelled as one nested expression,
+    // rebuilt by recursion one level per link, to `ilFoldDepth`. A link's depth is one more
+    // than the deepest link it reads inlined, so read in definition order - a link reads
+    // only links defined before it - a link that would stand at the bound stays a named
+    // slot, typed or not (`deepNamed`), and the links that read it start again from depth
+    // one. It stands before the third question, which builds a link's expression over the
+    // links it reads: that is asked of what will be spelled.
+    var depthOf: Dictionary<Int, Int> = Dictionary<Int, Int>()
+    i = 0
+    while (i < il.ops.size()) {
+        val op: *IlOp = *il.ops[i]
+        if (ilWritesDestination(op.kind)) {
+            val slot: Int = ilOperandAt(op.operands, 0)
+            if (slot >= 0 && slot < il.vars.size() && this.ilFolded(il, frame, slot)) {
+                var reads: List<Int> = List<Int>()
+                ilVerifyReads(il, op, *reads)
+                var deepest: Int = 0
+                for (read in reads) {
+                    val at: *Int = depthOf.getPtr(read)
+                    if (at != null && *at > deepest) {
+                        deepest = *at
+                    }
+                }
+                if (deepest >= ilFoldDepth) {
+                    frame.deepNamed.insert(slot, true)
+                } else {
+                    depthOf.insert(slot, deepest + 1)
+                }
+            }
+        }
+        i++
+    }
+    // Third, with the expression built: does it have the slot's type (`ilFoldTypeAgrees`)?
     // Asked after the first pass, because a built expression embeds the other temporaries
     // the first pass decided.
     for (key in frame.typedFold.keys()) {
@@ -349,6 +388,9 @@ fun Emitter.ilFolded(il: *IlBody, frame: *IlFrame, slot: Int): Bool {
     }
     if (il.vars[slot].kind != IlVarKind.Temp) {
         return false
+    }
+    if (frame.deepNamed.has(slot)) {
+        return false // a link kept a named slot for the depth (`ilDecideTypedFolds`)
     }
     val slotType: AstXmlNode = ilVarType(il, slot)
     if (!xmlIsEmpty(slotType)) {
@@ -624,7 +666,7 @@ fun ilStampTypeNode(il: *IlBody, node: *AstXmlNode, typeNode: AstXmlNode): Unit 
 }
 
 fun Emitter.ilSlotNode(il: *IlBody, frame: *IlFrame, slot: Int, depth: Int): AstXmlNode {
-    if (slot < 0 || slot >= il.vars.size() || depth > 24) {
+    if (slot < 0 || slot >= il.vars.size() || depth > ilFoldDepth) {
         return xmlEmptyNode()
     }
     val name: Str = il.vars[slot].name
@@ -684,7 +726,7 @@ fun Emitter.ilMemberNode(base: *AstXmlNode, name: *Str): AstXmlNode {
 // `simse_addressOf(...)` otherwise (`impl_specs/linear-il.md`). A place is the one value
 // an instruction may not copy.
 fun Emitter.ilBorrowNode(place: *AstXmlNode, depth: Int): AstXmlNode {
-    if (xmlIsEmpty(place) || depth > 24) {
+    if (xmlIsEmpty(place) || depth > ilFoldDepth) {
         return xmlEmptyNode()
     }
     var node: AstXmlNode =
@@ -962,7 +1004,7 @@ fun Emitter.attachMachineCallArgs(
 // The expression a value-producing instruction computes, as a node. Both the
 // instruction's right-hand side and what a *folded* slot stands for wherever it is read.
 fun Emitter.ilOpValueNode(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int): AstXmlNode {
-    if (opIndex < 0 || opIndex >= il.ops.size() || depth > 24) {
+    if (opIndex < 0 || opIndex >= il.ops.size() || depth > ilFoldDepth) {
         return xmlEmptyNode()
     }
     val op: *IlOp = *il.ops[opIndex]

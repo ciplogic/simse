@@ -24,7 +24,10 @@ data class IlFrame(
 // Keyed by slot: whether a *typed* single-use temporary is inlined at its use. Decided
 // once per body when the counts are complete (`ilDecideTypedFolds`), because the answer
 // looks at the ops between the definition and the use.
-    var typedFold: Dictionary<Int, Bool>
+    var typedFold: Dictionary<Int, Bool>,
+// Keyed by slot: a single-use temporary that stays a named slot because, inlined, it would
+// stand deeper in one expression than the spelling rebuilds (`ilDecideTypedFolds`).
+    var deepNamed: Dictionary<Int, Bool>
 )
 
 // A jump crossing a declaration needs a scope: a `goto` may not skip an initialization
