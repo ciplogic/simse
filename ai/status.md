@@ -768,8 +768,18 @@ under `--verify-il`, the second with the walk off).
   is always the repository root. No program's emission moves. The compiler's own C++ is 129,504
   lines. Verified: `bun tools/stress.js` - **221/221** with the emission goldens under
   `--verify-il`; the self-compile under the verifier, no finding; the bootstrap fixed point holds.
-- The single amalgamated translation unit is 4.39 MB of C++ (129,504 lines, measured
-  December 2026 after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **A literal passed to a counted-reference parameter is boxed from a slot of its own** (2026-12-21;
+  the fourth found item of `impl_specs/linear-form-next-session.md`;
+  `stress/literal-reference-arg`). `sizeOf("ab")` with `s: &Str` failed the transpile as
+  `internal: the body of 'main' is not expressible in the IL (a slot operand out of the frame)`:
+  `Box` reads a slot, and the extraction handed it the literal's pool operand. A literal is
+  written into a fresh slot of its own type first now, at both places a box is made - an argument
+  a `&T` parameter takes, and `&expr` - the frame's own register keeping the copy alive for the
+  call. No other program's emission moves. The compiler's own C++ is 129,527 lines. Verified:
+  `bun tools/stress.js` - **222/222** with the emission goldens under `--verify-il`; the
+  self-compile under the verifier, no finding; the bootstrap fixed point holds.
+- The single amalgamated translation unit is 4.39 MB of C++ (129,527 lines, measured
+  December 2026 after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;

@@ -800,6 +800,22 @@ fun IlExtractor.readThrough(pointeeType: *AstXmlNode, from: Int): Int {
     return slot
 }
 
+// The value a `Box` boxes, as a slot: `Box` reads a slot (`Box dst=Var, src=Var`), and a
+// literal is no storage - `"ab"` passed where a `&Str` is wanted boxes a *copy* of the
+// string, so the literal is written into a slot of its own type first. The slot is the
+// body's own storage, the shape the machine rewrites bind ahead of the statement by
+// signature (`yldBindAddressedLiterals`) because the box there has to survive a
+// resumption; here the frame's register is what keeps the copy alive for the call.
+fun IlExtractor.boxSource(arg: *AstXmlNode): Int {
+    if (yldLiteralType(arg) != "") {
+        val typeNode: AstXmlNode = this.valueType(arg)
+        val copy: Int = this.freshSlot(this.slotTypeText(typeNode), typeNode)
+        this.into(copy, arg)
+        return copy
+    }
+    return this.operandOf(arg)
+}
+
 // The argument a call passes for one parameter, converted as the two types require
 // (`specs/functions.md`):
 //
@@ -994,7 +1010,7 @@ fun IlExtractor.convertArgument(
         if (!haveValue && !derived) {
             return this.operandOf(arg) // `&T` from a pointer: the checker reports it
         }
-        var source: Int = this.operandOf(arg)
+        var source: Int = this.boxSource(arg)
         if (!haveValue) {
             // A `*Derived`/`&Derived` source is read into a value first: the box holds a
             // copy of the prefix, never the source's storage.

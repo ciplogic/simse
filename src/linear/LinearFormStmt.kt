@@ -832,7 +832,7 @@ fun IlExtractor.into(slot: Int, e: *AstXmlNode): Unit {
                 this.call(slot, this.asConstruction(operand))
                 return
             }
-            this.emit(IlOpKind.Box, ilOps2(slot, this.operandOf(operand)))
+            this.emit(IlOpKind.Box, ilOps2(slot, this.boxSource(operand)))
             return
         }
 

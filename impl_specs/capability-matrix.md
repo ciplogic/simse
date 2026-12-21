@@ -8270,3 +8270,10 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   221 cases, 53 with an emission golden; no golden moved. Verified: `bun tools/stress.js` -
   **221/221** with the emission goldens under `--verify-il`; the self-compile under the verifier,
   no finding; the bootstrap fixed point holds.
+- **A literal to a counted-reference parameter is boxed from a slot** (2026-12-21; found at the
+  linear-form plan's step 9, its fourth found item; `stress/literal-reference-arg`). The
+  extraction gave `Box` a literal's pool operand where a slot is required, and the transpile
+  failed as `internal: ... (a slot operand out of the frame)`; the literal is materialized into a
+  typed slot first now. The corpus is 222 cases, 53 with an emission golden; no golden moved.
+  Verified: `bun tools/stress.js` - **222/222** with the emission goldens under `--verify-il`; the
+  self-compile under the verifier, no finding; the bootstrap fixed point holds.
