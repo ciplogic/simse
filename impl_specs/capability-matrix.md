@@ -8389,3 +8389,21 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   no golden moved. Verified: `bun tools/stress.js` - **228/228** with the emission goldens under
   `--verify-il`, and with the walk off; the self-compile under the verifier, no finding; the
   bootstrap fixed point holds.
+- **The emitter's span rule reads a span through its alias** (2026-12-22; `CgCall.kt`'s `ExprIndex`
+  and `IlEmit.kt`'s `spanDirect`, both through `resolveAlias`; the seventh found item of
+  `impl_specs/linear-form-next-session.md`, closed; `stress/span-alias-write`). The rule asked the
+  type node for `Span` and did not look through a `typealias`, so a `StrView` - which *is*
+  `Span<Char>`, `src/rtl/StrView.kt` - was not a span to it: a read through one was the operator's
+  call, and a write through one went out as `set` against the alias, which cl.exe refused
+  (`C2664`: a right program that did not build, where the spec says `span[i] = v` works on a
+  `Span<T>` and on a `StrView` alike). Both sites resolve the alias first, and a view spells its
+  element through the pointer as a `Span<T>` does. Thirteen corpus cases move by that one
+  spelling, `get(simse_addressOf(v), i)` to `(v.ptr[i])`, and by nothing else: `collections`,
+  `escape-viral`, `expr-body`, `flow`, `for-string-literal`, `for-walk-counter`, `for-walk`,
+  `interp-dollar`, `interp-minimal`, `json-read`, `objects`, `strings` and `zip`, five of them
+  goldens (`collections`, `expr-body`, `for-walk-counter`, `objects`, `strings`), each read line
+  by shape. The case pins `view.ptr[1] = 'X'` and three reads through a view, with its golden; on
+  the compiler before it fails in cl.exe. The corpus is 229 cases, 54 with an emission golden.
+  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`, and
+  with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

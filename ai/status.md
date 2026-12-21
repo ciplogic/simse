@@ -881,8 +881,23 @@ under `--verify-il`, the second with the walk off).
   `s[i] = x` on a `Str`. The record's eighth item said that nested store was lost too; it is not.
   No corpus case is refused by the new check. The corpus is 228 cases, 53 with an emission golden;
   no golden moved.
-- The single amalgamated translation unit is 4.43 MB of C++ (130,564 lines, measured
-  December 2026 after a store or an address an index read would lose is refused; 4.42 MB, 130,396 lines after an enum's member report names the way its value prints; 4.42 MB, 130,396 lines after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **The emitter's span rule reads a span through its alias** (2026-12-22; `CgCall.kt`'s `ExprIndex`
+  and `IlEmit.kt`'s `spanDirect`, both through `resolveAlias`; the seventh found item of
+  `impl_specs/linear-form-next-session.md`, closed; `stress/span-alias-write`). The rule asked the
+  type node for `Span` and did not look through a `typealias`, so a `StrView` - which *is*
+  `Span<Char>`, `src/rtl/StrView.kt` - was not a span to it: a read through one was the operator's
+  call, and a write through one went out as `set` against the alias, which cl.exe refused
+  (`C2664`: a right program that did not build, where the spec says `span[i] = v` works on a
+  `Span<T>` and on a `StrView` alike). Both sites resolve the alias first, and a view spells its
+  element through the pointer as a `Span<T>` does. Thirteen corpus cases move by that one
+  spelling, `get(simse_addressOf(v), i)` to `(v.ptr[i])`, and by nothing else: `collections`,
+  `escape-viral`, `expr-body`, `flow`, `for-string-literal`, `for-walk-counter`, `for-walk`,
+  `interp-dollar`, `interp-minimal`, `json-read`, `objects`, `strings` and `zip`, five of them
+  goldens (`collections`, `expr-body`, `for-walk-counter`, `objects`, `strings`), each read line
+  by shape. The case pins `view.ptr[1] = 'X'` and three reads through a view, with its golden; on
+  the compiler before it fails in cl.exe. The corpus is 229 cases, 54 with an emission golden.
+- The single amalgamated translation unit is 4.43 MB of C++ (130,568 lines, measured
+  December 2026 after the emitter's span rule reads a span through its alias; 4.43 MB, 130,564 lines after a store or an address an index read would lose is refused; 4.42 MB, 130,396 lines after an enum's member report names the way its value prints; 4.42 MB, 130,396 lines after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;

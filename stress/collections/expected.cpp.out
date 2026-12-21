@@ -2592,7 +2592,7 @@ Int ns1_partForStr() {
     _sm_iw = _sm_iw + 1;
     _sm_expr2 = _sm_iw < _sm_expr1.len;
     if (!(_sm_expr2)) goto L2;
-    ch = get(simse_addressOf(_sm_expr1), _sm_iw);
+    ch = (_sm_expr1.ptr[_sm_iw]);
     count = count + 1;
     goto L1;
     L2:;
@@ -2633,7 +2633,7 @@ Int ns1_partForStr() {
     _sm_iw_2 = _sm_iw_2 + 1;
     _sm_expr2 = _sm_iw_2 < view.len;
     if (!(_sm_expr2)) goto L9;
-    _sm_ch_3 = get(simse_addressOf(view), _sm_iw_2);
+    _sm_ch_3 = (view.ptr[_sm_iw_2]);
     same = same + 1;
     goto L8;
     L9:;
@@ -2659,7 +2659,7 @@ Int ns1_partForStr() {
     _sm_iw_4 = _sm_iw_4 + 1;
     _sm_expr2 = _sm_iw_4 < _sm_expr13.len;
     if (!(_sm_expr2)) goto L10;
-    _sm_ch_4 = get(simse_addressOf(_sm_expr13), _sm_iw_4);
+    _sm_ch_4 = (_sm_expr13.ptr[_sm_iw_4]);
     _sm_expr2 = _sm_ch_4 == 'c';
     if (_sm_expr2) goto L14;
     goto L12;

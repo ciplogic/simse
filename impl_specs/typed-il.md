@@ -148,6 +148,15 @@ that survive to emission) and tightens as ops gain types; when it is strict, the
   extractor drops them; `LinLowerer` descends into `StmtBlock` (blocks are transparent);
   and operator get/set are templates whose declarations can trail uses, so span reads
   and writes spell `.ptr[i]` directly (the `spanDirect` guards).
+- A span named through its `typealias` is a span to both guards (2026-12-22). They asked
+  the type node for `Span` and so missed a `StrView`, which *is* `Span<Char>`
+  (`src/rtl/StrView.kt`): a read through one was the operator's call, and a write went out
+  as `set` against the alias, which cl.exe refused (`C2664`) - a right program that did
+  not build. Both resolve the alias first (`CgCall.kt`'s `ExprIndex`, `IlEmit.kt`'s
+  `spanDirect`). `stress/span-alias-write` pins an element write and three reads through
+  a view, with its golden; thirteen corpus cases move by the one spelling,
+  `get(simse_addressOf(v), i)` to `(v.ptr[i])`, five of them goldens, and the compiler's
+  own emission moves by it too.
 
 ## Order of work
 

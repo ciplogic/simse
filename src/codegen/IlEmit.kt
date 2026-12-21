@@ -557,7 +557,11 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 // A span write goes through its pointer directly: the operator set is a
                 // generic template whose declaration can trail the use in the amalgamation,
                 // and the direct spelling is the faster one anyway (the span hoist writes).
-                val baseType: AstXmlNode = ilVarType(il, this.ilOpOperand(op.operands, 0))
+                // The base's type is read through a `typealias` first (`StrView` is
+                // `Span<Char>`): spelled as the alias, a write went out as `set` on the alias
+                // and cl.exe refused it (C2664), a right program that did not build.
+                val rawType: AstXmlNode = ilVarType(il, this.ilOpOperand(op.operands, 0))
+                val baseType: AstXmlNode = this.resolveAlias(*rawType)
                 if (xmlKind(baseType) == AstNodeCategory.TypeGeneric
                     && xmlAttr(baseType, AstNodeAttributeKind.Name) == "Span"
                     && !xmlIsEmpty(base) && !xmlIsEmpty(index)

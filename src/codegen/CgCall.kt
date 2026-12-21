@@ -113,7 +113,11 @@ fun Emitter.exprInner(e: *AstXmlNode, expected: *AstXmlNode): Str {
             // get is a generic template whose declaration can trail the use in the
             // amalgamation, and a `get(...)` result types as the template T - which the
             // member resolution downstream of the read cannot see through (the span hoist).
-            val spanType: AstXmlNode = this.inferType(lhs)
+            // The receiver's type is read through a `typealias` first (`StrView` is
+            // `Span<Char>`, src/rtl/StrView.kt), so a view named by its alias is a span here
+            // too - as it is at the store (IlEmit.kt).
+            val lhsType: AstXmlNode = this.inferType(lhs)
+            val spanType: AstXmlNode = this.resolveAlias(*lhsType)
             if (xmlKind(spanType) == AstNodeCategory.TypeGeneric
                 && xmlAttr(spanType, AstNodeAttributeKind.Name) == "Span"
             ) {

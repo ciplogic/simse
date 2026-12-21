@@ -690,7 +690,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     _sm_expr2 = size(simse_addressOf(templateText));
     _sm_expr1 = i < _sm_expr2;
     if (!(_sm_expr1)) goto L4;
-    _sm_expr4 = get(simse_addressOf(templateText), i);
+    _sm_expr4 = (templateText.ptr[i]);
     _sm_expr1 = _sm_expr4 == separator;
     if (_sm_expr1) goto L5;
     goto L6;
@@ -716,7 +716,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     _sm_expr2 = size(simse_addressOf(templateText));
     _sm_expr1 = i < _sm_expr2;
     if (!(_sm_expr1)) goto L10;
-    ch = get(simse_addressOf(templateText), i);
+    ch = (templateText.ptr[i]);
     _sm_expr1 = ch == separator;
     if (_sm_expr1) goto L11;
     goto L12;

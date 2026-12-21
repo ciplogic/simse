@@ -870,7 +870,7 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     _sm_expr2 = size(simse_addressOf(fmt));
     _sm_expr1 = i < _sm_expr2;
     if (!(_sm_expr1)) goto L4;
-    _sm_expr4 = get(simse_addressOf(fmt), i);
+    _sm_expr4 = (fmt.ptr[i]);
     _sm_expr1 = _sm_expr4 == '|';
     if (_sm_expr1) goto L5;
     goto L6;
@@ -896,7 +896,7 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     _sm_expr2 = size(simse_addressOf(fmt));
     _sm_expr1 = i < _sm_expr2;
     if (!(_sm_expr1)) goto L10;
-    ch = get(simse_addressOf(fmt), i);
+    ch = (fmt.ptr[i]);
     _sm_expr1 = ch == '|';
     if (_sm_expr1) goto L11;
     goto L12;
@@ -930,7 +930,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     _sm_expr2 = size(simse_addressOf(templateText));
     _sm_expr1 = i < _sm_expr2;
     if (!(_sm_expr1)) goto L4;
-    _sm_expr4 = get(simse_addressOf(templateText), i);
+    _sm_expr4 = (templateText.ptr[i]);
     _sm_expr1 = _sm_expr4 == separator;
     if (_sm_expr1) goto L5;
     goto L6;
@@ -956,7 +956,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     _sm_expr2 = size(simse_addressOf(templateText));
     _sm_expr1 = i < _sm_expr2;
     if (!(_sm_expr1)) goto L10;
-    ch = get(simse_addressOf(templateText), i);
+    ch = (templateText.ptr[i]);
     _sm_expr1 = ch == separator;
     if (_sm_expr1) goto L11;
     goto L12;
@@ -1499,7 +1499,7 @@ Str toLower(Str* self) {
     _sm_iw = _sm_iw + 1;
     _sm_expr3 = _sm_iw < _sm_expr2.len;
     if (!(_sm_expr3)) goto L2;
-    ch = get(simse_addressOf(_sm_expr2), _sm_iw);
+    ch = (_sm_expr2.ptr[_sm_iw]);
     _sm_expr3 = ch >= 'A';
     if (_sm_expr3) goto L5;
     goto L4;
@@ -2152,7 +2152,7 @@ void ns1_classify(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L8;
     goto L7;
     L8:;
-    _sm_expr3 = get(simse_addressOf(_sm_when2_v), 0);
+    _sm_expr3 = (_sm_when2_v.ptr[0]);
     _sm_expr1 = _sm_expr3 == '|';
     if (_sm_expr1) goto L4;
     L7:;
@@ -2160,7 +2160,7 @@ void ns1_classify(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L9;
     goto L6;
     L9:;
-    _sm_expr3 = get(simse_addressOf(_sm_when2_v), 0);
+    _sm_expr3 = (_sm_when2_v.ptr[0]);
     _sm_expr1 = _sm_expr3 == '^';
     if (_sm_expr1) goto L4;
     L6:;
@@ -2168,7 +2168,7 @@ void ns1_classify(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L10;
     goto L5;
     L10:;
-    _sm_expr3 = get(simse_addressOf(_sm_when2_v), 0);
+    _sm_expr3 = (_sm_when2_v.ptr[0]);
     _sm_expr1 = _sm_expr3 == '&';
     if (_sm_expr1) goto L4;
     goto L5;
@@ -2198,7 +2198,7 @@ void ns1_classify(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L23;
     goto L22;
     L23:;
-    _sm_expr3 = get(simse_addressOf(_sm_when2_v), 0);
+    _sm_expr3 = (_sm_when2_v.ptr[0]);
     _sm_expr1 = _sm_expr3 == '<';
     if (_sm_expr1) goto L18;
     L22:;
@@ -2206,7 +2206,7 @@ void ns1_classify(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L24;
     goto L21;
     L24:;
-    _sm_expr3 = get(simse_addressOf(_sm_when2_v), 0);
+    _sm_expr3 = (_sm_when2_v.ptr[0]);
     _sm_expr1 = _sm_expr3 == '>';
     if (_sm_expr1) goto L18;
     L21:;
@@ -2256,7 +2256,7 @@ void ns1_classifyPtr(Str* _sm_out, Str* op) {
     if (_sm_expr1) goto L4;
     goto L2;
     L4:;
-    _sm_expr3 = get(simse_addressOf(_sm_when3_v), 0);
+    _sm_expr3 = (_sm_when3_v.ptr[0]);
     _sm_expr1 = _sm_expr3 == '|';
     if (_sm_expr1) goto L1;
     goto L2;
@@ -2297,7 +2297,7 @@ void ns1_viewKind(Str* _sm_out, Span<Char> v) {
     if (_sm_expr1) goto L4;
     goto L3;
     L4:;
-    _sm_expr2 = get(simse_addressOf(_sm_when4_v), 0);
+    _sm_expr2 = (_sm_when4_v.ptr[0]);
     _sm_expr1 = _sm_expr2 == 'a';
     if (_sm_expr1) goto L1;
     L3:;
@@ -2305,7 +2305,7 @@ void ns1_viewKind(Str* _sm_out, Span<Char> v) {
     if (_sm_expr1) goto L5;
     goto L2;
     L5:;
-    _sm_expr2 = get(simse_addressOf(_sm_when4_v), 0);
+    _sm_expr2 = (_sm_when4_v.ptr[0]);
     _sm_expr1 = _sm_expr2 == 'b';
     if (_sm_expr1) goto L1;
     goto L2;
