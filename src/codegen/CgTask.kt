@@ -20,23 +20,48 @@ import resources
 // the driver's `--showAsync` pass, run here because the lowering is the emitter's.
 fun Emitter.collectAsync(): Unit {
     var decls: List<AstXmlNode> = List<AstXmlNode>()
+    var members: List<Bool> = List<Bool>()
     for (*input in this.inputs) {
-        asyncCollect(input.module, decls)
+        asyncCollect(input.module, decls, *members)
     }
     var reasons: List<Str> = List<Str>()
-    val names: List<Str> = asyncColor(decls, reasons)
-    for (*name in names) {
-        // Only a name some *emitted* function carries (`asyncEmitted`): a prelude declaration the
-        // program never reaches is not part of it, so it must not color anything.
-        if (!this.asyncEmitted(name)) {
+    val nodes: List<Str> = asyncColor(decls, reasons, *members)
+    // The member colors first, so `asyncOwnsDecl` (which reads both tables) answers the same
+    // whatever order the fixed point discovered the nodes in.
+    for (*node in nodes) {
+        // A member node colors for the ownership test alone (`asyncMemberColored`): no task
+        // lowers for it - the parser refuses `suspend` on an extension, and a method that
+        // reaches a suspension is refused where it is emitted (`emitTask`).
+        if (node.startsWith(".")) {
+            this.asyncMemberColored.insert(node.substr(1, node.size() - 1), true)
+        }
+    }
+    for (*node in nodes) {
+        if (node.startsWith(".")) {
             continue
         }
-        var ret: AstXmlNode = xmlEmptyNode()
-        for (*decl in decls) {
-        if (xmlAttr(decl, AstNodeAttributeKind.Name) == name) {
-            ret = xmlChild(decl, AstNodeKind.ReturnType)
-            break
+        // Only a name some *emitted* function carries (`asyncEmitted`): a prelude declaration the
+        // program never reaches is not part of it, so it must not color anything.
+        if (!this.asyncEmitted(node)) {
+            continue
         }
+        // The table's type is the *owning* declaration's (`asyncOwnsDecl`): the one that declares
+        // `suspend` or whose body reaches a suspension - not the first declaration the name has,
+        // which a collision puts in the prelude (`Span<T>.at` under a user's `suspend fun at`,
+        // whose `T` would be the accessor's answer).
+        var ret: AstXmlNode = xmlEmptyNode()
+        var at: Int = 0
+        for (*decl in decls) {
+        if (asyncNodeOf(decl, members[at]) != node) {
+            at++
+            continue
+        }
+        at++
+        if (!this.asyncOwnsDecl(decl)) {
+            continue
+        }
+        ret = xmlChild(decl, AstNodeKind.ReturnType)
+        break
     }
         // `Unit` is the absence of a value: the lowering gives such a task no `result` field
         // (`lowerTask`), so the table has to agree here or the accessor reads a field that was
@@ -47,9 +72,9 @@ fun Emitter.collectAsync(): Unit {
         ) {
             ret = xmlEmptyNode()
         }
-        this.asyncFns.insert(name, ret)
+        this.asyncFns.insert(node, ret)
     }
-    if (this.asyncFns.size() == 0) {
+    if (this.asyncFns.size() == 0 && this.asyncMemberColored.size() == 0) {
         return
     }
     // A `suspend fun` has no value: it lowers to a task, and no function of its name is left
@@ -74,10 +99,57 @@ fun Emitter.collectAsync(): Unit {
     while (i < count) {
         val fn: *CgFn = *this.functions[i]
         i++
-        if (this.asyncFns.has(fn.name)) {
+        if (this.asyncLowersAsTask(fn)) {
             this.addTaskHelpers(fn)
         }
     }
+}
+
+// Whether `decl` is a declaration the coloring lowered as *its* task: it declares `suspend`, or
+// its own body reaches a colored node - the same walk `asyncColor` colors a node by. The
+// coloring's fixed point is name-level within each of its two spaces (a plain call's free
+// functions, a member call's methods and extensions), so a declaration that merely *shares* a
+// colored name with one that suspends is colored too; lowering that one as a task refused the
+// whole transpile inside the prelude (`Span<T>.at` under a user's `suspend fun at`:
+// `suspend: an extension function is not supported yet`, src/rtl:23). Such a declaration is the
+// plain function it was: it declares no suspension and none of its calls spells one under its
+// own name, so no task exists for it and none is built. A call *site* still suspends by the
+// name it spells (`tskIsSuspension`), which is the approximation the coloring documents - what
+// this decides is only which declarations become tasks.
+fun Emitter.asyncOwnsDecl(decl: *AstXmlNode): Bool {
+    if (asyncDeclared(decl)) {
+        return true
+    }
+    var callees: List<Str> = List<Str>()
+    var own: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    for (*param in xmlChildren(decl, AstNodeKind.Param)) {
+        own.insert(xmlAttr(param, AstNodeAttributeKind.Name), true)
+    }
+    asyncCallees(xmlChildPtr(decl, AstNodeKind.Body), callees, *own)
+    for (*callee in callees) {
+        if (this.asyncFns.has(callee) || this.asyncMemberColored.has(callee)) {
+            return true
+        }
+    }
+    return false
+}
+
+// Whether a function colors a node of its own and owns the color - the test `emitFunction`
+// lowers it by: a free function against the plain table (the one a call site suspends by), a
+// method or an extension against the member one, where the answer is the report that a
+// suspending body's method has no task to lower into.
+fun Emitter.asyncLowersAsTask(fn: *CgFn): Bool {
+    val member: Bool = !xmlIsEmpty(fn.receiver) || fn.isMethod
+    if (member) {
+        if (!this.asyncMemberColored.has(fn.name)) {
+            return false
+        }
+    } else {
+        if (!this.asyncFns.has(fn.name)) {
+            return false
+        }
+    }
+    return this.asyncOwnsDecl(*fn.decl)
 }
 
 // Whether `node` names a suspending function where a value is expected: an `ExprName` that is

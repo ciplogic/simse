@@ -659,15 +659,16 @@ fun main(args: List<Str>): Int {
     // and the dump is how the inference is checked in the meantime.
     if (showAsync) {
         var asyncFunctions: List<AstXmlNode> = List<AstXmlNode>()
+        var asyncMembers: List<Bool> = List<Bool>()
         for (*preludeModule in preludeModules) {
-            asyncCollect(preludeModule, asyncFunctions)
+            asyncCollect(preludeModule, asyncFunctions, *asyncMembers)
         }
         for (*mod in modules) {
-            asyncCollect(mod, asyncFunctions)
+            asyncCollect(mod, asyncFunctions, *asyncMembers)
         }
         var asyncReasons: List<Str> = List<Str>()
-        val asyncNames: List<Str> = asyncColor(asyncFunctions, asyncReasons)
-        asyncDump(asyncFunctions, asyncNames, asyncReasons)
+        val asyncNodes: List<Str> = asyncColor(asyncFunctions, asyncReasons, *asyncMembers)
+        asyncDump(asyncFunctions, asyncNodes, asyncReasons, *asyncMembers)
         return 0
     }
 

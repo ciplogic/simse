@@ -403,8 +403,11 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
     }
     // A suspending function is emitted as the task it lowers to (impl_specs/async.md), not as
     // a function: the coloring pass's set is what says so, and a `@SmGen` leaf's C++ is its
-    // own (the file and socket steps).
-    if (this.asyncFns.has(fn.name)) {
+    // own (the file and socket steps). The set is keyed by *name*, and the coloring is
+    // name-level within its two spaces: `asyncLowersAsTask` tells a declaration that suspends
+    // from one that only shares the colored name with one that does (a prelude extension under
+    // a user's `suspend fun at`), which stays the ordinary function it was.
+    if (this.asyncLowersAsTask(fn)) {
         if (diagOn("async")) {
             // The name is taken here: `fnNameDiag` is declared further down, after this
             // path has returned, so this line read the empty slot and printed no name.

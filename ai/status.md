@@ -805,8 +805,22 @@ under `--verify-il`, the second with the walk off).
   runs the body to its end; a runner drops its guard and nothing else; and `finish()` completes
   once, so the step-aside path of a generated body counts a task once. The compiler does not use
   the task runtime, so its own C++ did not move.
-- The single amalgamated translation unit is 4.40 MB of C++ (129,673 lines, measured
-  December 2026 after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **A `suspend fun`'s name no longer colors a prelude extension of it** (2026-12-21; the coloring
+  pass, `src/sema/Async.kt`; the second found item of `impl_specs/linear-form-next-session.md`,
+  closed; `stress/suspend-name-collision`). The coloring colored by the name a call spells, one
+  node for every declaration of it, so a program's `suspend fun at` put the prelude's `Span<T>.at`
+  in the async set beside it and `emitTask` refused the extension -
+  `src/rtl:23:5: suspend: an extension function is not supported yet` - failing the whole
+  transpile from a program the prelude's bodies never enter; every prelude extension name did it.
+  Two cuts through the fixed point and a decision per declaration: a member call colors the node
+  `.f` and a plain call the node `f`; a call a body makes through its own names is not an edge;
+  and a declaration lowers as a task only when the color is its own - it declares `suspend`, or
+  its own body reaches a colored node (`asyncOwnsDecl`) - the type `asyncFns` carries being the
+  owning declaration's. The case pins four suspending functions named `at`, `size`, `get` and
+  `toList` over prelude extensions of the same names. The corpus is 224 cases, 53 with an emission
+  golden; no golden moved.
+- The single amalgamated translation unit is 4.40 MB of C++ (129,896 lines, measured
+  December 2026 after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;

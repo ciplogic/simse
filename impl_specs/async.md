@@ -64,7 +64,21 @@ The graph is **name-level**, the approximation the prelude reachability already 
 Consequences to keep in mind:
 
 - a name two declarations share is one node, so a collision colors conservatively (an
-  over-approximation: safe, just slower);
+  over-approximation: safe, just slower). Two cuts keep that over-approximation from being
+  a refusal (2026-12-21, `stress/suspend-name-collision`): a member call colors the node
+  `.f` and a plain call the node `f`, since a call binds across the two never - a program's
+  `suspend fun at` no longer colors the prelude's `Span<T>.at`, which no task lowers and
+  which the lowering used to refuse, failing the whole transpile from a program the
+  prelude's bodies never enter (`src/rtl:23:5: suspend: an extension function is not
+  supported yet`; every prelude extension name did it - `size`, `append`, `get`, `toList`,
+  `contains`). And the calls a body makes through its own names - a callable parameter, a
+  local the walk has passed - reach nothing: `forEach(f)` must not color from a user's
+  `suspend fun f` because its own parameter is spelled `f`. A node's color then says which
+  declarations *own* it: one that declares `suspend`, or whose own body reaches a colored
+  node (`asyncOwnsDecl`), lowers as a task; one that merely shares a colored name stays the
+  ordinary function it was, and the type the table carries is the owning declaration's. A
+  call site still suspends by the name it spells. `--showAsync` prints the member spelling,
+  and its legend says so;
 - a call *through a function-typed local or a lambda parameter* has no name to reach, so the
   pass cannot see it. Closed world is what makes the rest knowable — every module is scanned
   and nothing links separately. What such a call could reach is closed at the source of the

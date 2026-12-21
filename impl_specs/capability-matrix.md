@@ -8302,3 +8302,19 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   The corpus is 223 cases, 53 with an emission golden. Verified: `bun tools/stress.js` -
   **223/223** with the emission goldens under `--verify-il`; the self-compile under the verifier,
   no finding; the bootstrap fixed point holds.
+- **A `suspend fun`'s name no longer colors a prelude extension of it** (2026-12-21; the coloring
+  pass, `src/sema/Async.kt`; the second found item of `impl_specs/linear-form-next-session.md`,
+  closed; `stress/suspend-name-collision`). The coloring colored by the name a call spells, one
+  node for every declaration of it, so a program's `suspend fun at` put the prelude's `Span<T>.at`
+  in the async set beside it and `emitTask` refused the extension -
+  `src/rtl:23:5: suspend: an extension function is not supported yet` - failing the whole
+  transpile from a program the prelude's bodies never enter; every prelude extension name did it.
+  Two cuts through the fixed point and a decision per declaration: a member call colors the node
+  `.f` and a plain call the node `f`; a call a body makes through its own names is not an edge;
+  and a declaration lowers as a task only when the color is its own - it declares `suspend`, or
+  its own body reaches a colored node (`asyncOwnsDecl`) - the type `asyncFns` carries being the
+  owning declaration's. The case pins four suspending functions named `at`, `size`, `get` and
+  `toList` over prelude extensions of the same names. The corpus is 224 cases, 53 with an emission
+  golden; no golden moved. Verified: `bun tools/stress.js` - **224/224** with the emission goldens
+  under `--verify-il`; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

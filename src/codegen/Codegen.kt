@@ -355,8 +355,16 @@ data class Emitter(
 
 // The coloring pass's result (impl_specs/async.md): the names that can suspend, each to the type
 // a call to it answers (an empty node for `Unit`). A call whose callee is here is a suspension,
-// and the `suspend` lowering turns the body holding it into a task.
+// and the `suspend` lowering turns the body holding it into a task. Keyed by the *plain* name a
+// call spells: a member call colors apart (`asyncMemberColored`), the cut that keeps a program's
+// `suspend fun at` off the prelude's `Span<T>.at`.
     var asyncFns: Dictionary<Str, AstXmlNode>,
+
+// The member spelling's colors (sema/Async.kt): a method or an extension whose body reaches a
+// suspension, by its bare name. No task lowers for one - a `suspend` extension is refused by the
+// parser and a method by `emitTask` - so this table is the ownership test's and the refusal's
+// alone.
+    var asyncMemberColored: Dictionary<Str, Bool>,
 
 // Inside a function whose receiver is a machine *pattern* (`fun ..*T.select<T, U>(...)`):
 // the machine's C++ class is a template parameter (`_SmIter`), because the class is the
@@ -491,6 +499,7 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         Dictionary<Str, Int>(),
         Dictionary<Str, Bool>(),
         Dictionary<Str, AstXmlNode>(),
+        Dictionary<Str, Bool>(),
         false,
         xmlEmptyNode(),
         Dictionary<Str, AstXmlNode>(),
