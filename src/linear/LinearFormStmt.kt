@@ -1116,14 +1116,14 @@ fun IlExtractor.tcCheckMemberRead(lhs: *AstXmlNode, member: *Str, at: *AstXmlNod
 }
 
 // The check for a member call that resolved to no declaration (impl_specs/linear-form-plan.md,
-// step 1). A name any declaration in the program shares is the overload zone - the call
-// resolved to no single fact here and C++ overload resolution answers it, so a report would
-// guess; the check speaks only about a name nothing declares at all, on a receiver whose
-// type the rules can name and whose class does not declare it.
+// step 1). The overload zone is the name *this receiver's type* declares: several
+// declarations of the name on one receiver answer one C++ overload set, and resolution
+// among them is C++'s, so a report would guess. A name the receiver carries nowhere - not
+// on its class, not as an extension, not as a native's - is the compiler's to refuse:
+// `List.insert` was the shape that slipped (`Dictionary.insert` kept the check silent, and
+// the call spelled the C++ container's own member, an iterator position), and so was
+// `toString` on an enum (`Int.toString` kept it silent, and the C++ did not compile).
 fun IlExtractor.tcCheckMemberCall(lhs: *AstXmlNode, calleeName: *Str, at: *AstXmlNode): Unit {
-    if (this.fn.facts.functionsByName.has(calleeName)) {
-        return
-    }
     val receiverType: AstXmlNode = this.exprType(lhs)
     if (xmlIsEmpty(receiverType) || xmlKind(receiverType) == AstNodeCategory.TypeYield) {
         return
@@ -1146,6 +1146,15 @@ fun IlExtractor.tcCheckMemberCall(lhs: *AstXmlNode, calleeName: *Str, at: *AstXm
     if (typeName.isEmpty()) {
         return
     }
+    // The overload zone, narrowed to the receiver: a declaration of the name that takes
+    // this receiver's type keeps the call with C++ (`callTarget` declines an ambiguity;
+    // the spelling reaches a same-named overload). No declaration of the name takes it -
+    // `Dictionary.insert` beside a `List` receiver - and the call is refused here. A
+    // scalar's every operation is an extension (`Int.toString`), so the question runs
+    // before the scalar branch: a name no declaration takes on a scalar is the mistake.
+    if (tcReceiverDeclaresName(this.fn.facts, calleeName, receiverType)) {
+        return
+    }
     if (tcIsScalarName(typeName)) {
         tcReport(
             this.out.file, xmlLine(at), xmlColumn(at),
@@ -1153,9 +1162,29 @@ fun IlExtractor.tcCheckMemberCall(lhs: *AstXmlNode, calleeName: *Str, at: *AstXm
         )
         return
     }
+    // The enum's one member is `toInt` (the cast the call site spells, no declaration
+    // behind it) and `fromInt` is the type's own static; anything else names nothing the
+    // enum has.
+    if (this.fn.facts.enumNames.has(typeName)) {
+        if (calleeName != "toInt") {
+            tcReport(
+                this.out.file, xmlLine(at), xmlColumn(at),
+                `@recvText has no method '@calleeName'`
+            )
+        }
+        return
+    }
     val decl: *AstXmlNode = this.fn.facts.types.getPtr(typeName)
     if (decl == null) {
-        return // a machine or a closure class the lowering built, or a builtin with a surface
+        // A builtin the program does not declare (`List`, `Str`): its surface is the
+        // prelude's declarations of it, and the question above answered for the name.
+        if (tcIsBuiltinName(typeName)) {
+            tcReport(
+                this.out.file, xmlLine(at), xmlColumn(at),
+                `@recvText has no method '@calleeName'`
+            )
+        }
+        return // a machine or a closure class the lowering built
     }
     if (tcDeclaresMember(this.fn.facts, *decl, typeName, calleeName)) {
         return

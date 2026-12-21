@@ -221,11 +221,12 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         }
     }
 
-    // The check (impl_specs/linear-form-plan.md, step 1): a member call the extraction
-    // resolved to nothing about, on a receiver whose type the rules can name.
-    if (semCheckTypes() && receiverCall && xmlIsEmpty(target) && packFrom < 0
-        && callName == calleeName
-    ) {
+    // The check (impl_specs/linear-form-plan.md, step 1): a member call on a receiver
+    // whose type the rules can name. Run whether a target resolved or not: `callTarget`
+    // binds a *single* same-named declaration by the arity alone - `kids.insert(0, 3)`
+    // resolved to `Dictionary.insert` - so a target is no answer to whether this
+    // receiver's type declares the name at all; `tcCheckMemberCall` asks the receiver.
+    if (semCheckTypes() && receiverCall && packFrom < 0 && callName == calleeName) {
         this.tcCheckMemberCall(lhs, calleeName, e)
     }
 

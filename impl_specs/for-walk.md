@@ -1684,14 +1684,15 @@ a generator's `self->_sm_span20`, a task's `this->_sm_f4` - bound before the loo
 in `advance`/`run` and living across a suspension (42). A binding's number counts every
 decision before it, the ones that bind nothing included.
 
-**What running it found.** One shape at a time, on the compiler at `627ff6f`: shape 2
-answered 3 for 1 and shape 4 the like (a store through an element lost - the seventeenth
-commit); shape 8 handed a callee a copy's address (the eighteenth); shape 39 did not
-compile (the nineteenth). Found on the way and not fixed: `List.insert` is not declared,
-and a call to it compiles to the C++ container's own `insert` - shape 17 first used it and
-aborted (0xC0000409), and uses `removeAt` now; a `val` nothing reads, initialised with
-`listOf`, does not lower (`internal: the body of 'main' is not expressible in the IL`,
-the prelude's line 120 printed under the caller's file name).
+**What running it found.** One shape at a time, on the compiler at `627ff6f`: shape 2 answered 3
+for 1 and shape 4 the like (a store through an element lost - the seventeenth commit); shape 8
+handed a callee a copy's address (the eighteenth); shape 39 did not compile (the nineteenth).
+Found on the way, not fixed then - both closed since, the `val` at `ae7e211` and the member call
+on 2026-12-22 (`stress/diagnostic-member-undeclared`): `List.insert` is not declared, and a call
+to it compiles to the C++ container's own `insert` - shape 17 first used it and aborted
+(0xC0000409), and uses `removeAt` now; a `val` nothing reads, initialised with `listOf`, does not
+lower (`internal: the body of 'main' is not expressible in the IL`, the prelude's line 120 printed
+under the caller's file name).
 
 **No compiler change.** The corpus is 216 cases, 53 with an emission golden.
 ## The span binding is made on the form (2026-12-20)

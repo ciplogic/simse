@@ -125,6 +125,16 @@ fun removeAt<T>(this: List<T>, index: Int): Unit
 @SmGen("res", "listops", "simse_list_removeRange", "mutates")
 fun removeRange<T>(this: List<T>, start: Int, end: Int): Unit
 
+// Empties the list, keeping its capacity (the storage's own `clear`): a walk rebuilt
+// between rounds starts from an empty list without dropping the buffer it grew.
+@SmGen("res", "liststorage", "simse_list_clear", "mutates")
+fun clear<T>(this: List<T>): Unit
+
+// Pre-allocates the storage for a run of `append` (the hint `Str.reserve` is): the count
+// is not a length, and the list keeps its size.
+@SmGen("res", "liststorage", "simse_list_reserve", "mutates", "grows")
+fun reserve<T>(this: List<T>, count: Int): Unit
+
 @SmGen("res", "dictops", "simse_list_contains")
 borrow fun contains<T>(this: List<T>, value: T): Bool
 

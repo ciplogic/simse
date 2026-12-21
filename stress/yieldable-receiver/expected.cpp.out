@@ -348,6 +348,11 @@ void simse_list_plusAssign(List<T>& self, const std::type_identity_t<T>& value);
 void simse_str_appendStrPtr(Str& self, const Str* value);
 void simse_str_reserve(Str& self, Int count);
 
+template <class T>
+void simse_list_clear(List<T>& self);
+template <class T>
+void simse_list_reserve(List<T>& self, Int count);
+
 Int simse_lenOf(const Str& self);
 template <class T, int N>
 Int simse_lenOf(const SmallVector<T, N>& self);
@@ -1490,7 +1495,7 @@ List<T> toList(Array<T>* self) {
     Bool _sm_expr1;
     out = List<T>(0);
     count = simse_array_count((*self));
-    out.reserve(count);
+    simse_list_reserve(out, count);
     i = 0;
     L1:;
     _sm_expr1 = i < count;
@@ -2011,6 +2016,16 @@ inline void simse_str_appendStrPtr(Str& self, const Str* value) {
 
 inline void simse_str_reserve(Str& self, Int count) {
     self.reserve((Str::size_type) count);
+}
+
+template <class T>
+inline void simse_list_clear(List<T>& self) {
+    self.clear();
+}
+
+template <class T>
+inline void simse_list_reserve(List<T>& self, Int count) {
+    self.reserve(count);
 }
 
 inline Int simse_lenOf(const Str& self) {

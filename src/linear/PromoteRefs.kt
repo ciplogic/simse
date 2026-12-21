@@ -403,9 +403,27 @@ fun ilPromoteApply(il: *IlBody, c: Int, at: Int): Unit {
         i++
     }
     if (!declared && !box) {
-        ops.insert(0, IlOp(IlOpKind.Declare, ilOps1(stack)))
-        lines.insert(0, 0)
-        cols.insert(0, 0)
+        // The declaration first, then the walk's ops: a fresh list per walk, since the
+        // language's `List` has no prepend and the C++ member this used to spell
+        // (`ops.insert(0, ...)`) takes an *iterator*, so `0` reached it a null pointer.
+        var freshOps: List<IlOp> = List<IlOp>()
+        var freshLines: List<Int> = List<Int>()
+        var freshCols: List<Int> = List<Int>()
+        freshOps.append(IlOp(IlOpKind.Declare, ilOps1(stack)))
+        freshLines.append(0)
+        freshCols.append(0)
+        for (op in ops) {
+            freshOps.append(op)
+        }
+        for (line in lines) {
+            freshLines.append(line)
+        }
+        for (col in cols) {
+            freshCols.append(col)
+        }
+        ops = freshOps
+        lines = freshLines
+        cols = freshCols
     }
     il.ops = ops
     il.lines = lines

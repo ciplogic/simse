@@ -1,0 +1,6 @@
+stress/diagnostic-member-undeclared/src/main.kt:5:5: error: List<Int> has no method 'insert'
+5 |     kids.insert(0, 3)
+  |     ^
+stress/diagnostic-member-undeclared/src/main.kt:6:19: error: List<Int> has no method 'getPtr'
+6 |     val p: *Int = kids.getPtr(0)
+  |     val p: *Int = ^

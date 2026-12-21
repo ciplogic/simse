@@ -246,6 +246,85 @@ fun tcIsUnionGenerated(member: *Str): Bool {
             || member.startsWith("get") || member.startsWith("set")
 }
 
+// Whether any declaration of `name` - a class-body method, an extension (`fun T.m` or a
+// `this:` parameter), or a `native fun` extension - takes `receiverType` as its receiver,
+// both sides through their `typealias` chains. This is the overload zone narrowed to the
+// receiver (`tcCheckMemberCall`): the name one type declares is not another type's member,
+// and a call on a receiver no declaration of the name takes is the compiler's to refuse,
+// not C++ overload resolution's to answer.
+fun tcReceiverDeclaresName(facts: *SemFacts, name: *Str, receiverType: *AstXmlNode): Bool {
+    // The receiver in its two views, both through their `typealias` chains: the pointee's
+    // (a `*StrView` is the `Span<Char>` its value-side extensions declare) and the handle
+    // as it stands (a declaration may spell the pointer itself,
+    // `fun fileSize(this: *FileStream)`). `semUnifyType` strips the actual's handle where
+    // the pattern is a value, so the handle view answers the value spellings too.
+    val valueRecv: AstXmlNode = semResolveTypeAlias(semPointee(receiverType), *facts.types)
+    val fullRecv: AstXmlNode = semResolveTypeAlias(receiverType, *facts.types)
+    if (xmlIsEmpty(valueRecv) && xmlIsEmpty(fullRecv)) {
+        return false
+    }
+    val named: *List<Int> = facts.functionsByName.getPtr(name)
+    if (named != null) {
+        for (index in named) {
+            val fact: *SemFnFact = *facts.functions[index]
+            if (xmlIsEmpty(fact.decl)) {
+                continue
+            }
+            // The receiver a declaration takes: its own, or - a `this:`-parameter
+            // extension's receiver is that first parameter (`SemFnFact.isExtension`,
+            // `SemFnFact.receiver` empty for exactly these) - the parameter's type. A plain
+            // function of the name is no member at all.
+            var pattern: AstXmlNode = fact.receiver
+            if (xmlIsEmpty(pattern)) {
+                if (!fact.isExtension) {
+                    continue
+                }
+                pattern = semExtensionReceiver(fact.decl)
+            }
+            pattern = semResolveTypeAlias(pattern, *facts.types)
+            if (xmlIsEmpty(pattern)) {
+                continue
+            }
+            if (semUnifyType(pattern, valueRecv, fact.templateParams)
+                || semUnifyType(pattern, fullRecv, fact.templateParams)
+            ) {
+                return true
+            }
+            // A method declared on a base resolves on a derived receiver
+            // (specs/declarations.md, "Inheritance").
+            val patternName: Str = semClassTypeName(*facts.types, pattern)
+            val valueName: Str = semClassTypeName(*facts.types, valueRecv)
+            val fullName: Str = semClassTypeName(*facts.types, fullRecv)
+            if (patternName != ""
+                && ((valueName != "" && semDerivesFromName(*facts.types, valueName, patternName))
+                    || (fullName != "" && semDerivesFromName(*facts.types, fullName, patternName)))
+            ) {
+                return true
+            }
+        }
+    }
+    // A `native fun` extension is also a native-extension fact, the form a member call is
+    // resolved against after the declared functions (`Emitter.fillFacts` does the same).
+    val natives: *List<SemExtFact> = facts.nativeExtensions.getPtr(name)
+    if (natives != null) {
+        var i: Int = 0
+        while (i < natives.size()) {
+            val ext: SemExtFact = (*natives)[i]
+            if (!xmlIsEmpty(ext.receiver)) {
+                val pattern: AstXmlNode = semResolveTypeAlias(ext.receiver, *facts.types)
+                if (!xmlIsEmpty(pattern)
+                    && (semUnifyType(pattern, valueRecv, ext.typeParams)
+                        || semUnifyType(pattern, fullRecv, ext.typeParams))
+                ) {
+                    return true
+                }
+            }
+            i++
+        }
+    }
+    return false
+}
+
 // Whether `decl` - a class or a union - declares `member` as a field, a method of its own
 // or of its base chain, or (a union) on the generated surface. `Opt`/`Res` spell their
 // payload and error members in both cases (specs/core-types.md).

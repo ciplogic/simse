@@ -330,6 +330,32 @@ inline Int simse_lenOf(const SmallVector<T, N>& self) {
 }
 ```
 ```
+!liststorage
+====
+forward:
+```cpp
+// The list's two storage operations (`src/rtl/rtl.kt`), a section of their own so a
+// program that calls neither spells this file no line of it. `clear` empties the list and
+// keeps its capacity - a list a walk rebuilds between rounds does not drop the buffer it
+// grew; `reserve` is the hint `Str.reserve` is, a count the storage grows once towards.
+template <class T>
+void simse_list_clear(List<T>& self);
+template <class T>
+void simse_list_reserve(List<T>& self, Int count);
+```
+bodies:
+```cpp
+template <class T>
+inline void simse_list_clear(List<T>& self) {
+    self.clear();
+}
+
+template <class T>
+inline void simse_list_reserve(List<T>& self, Int count) {
+    self.reserve(count);
+}
+```
+```
 !dictops
 ====
 forward:

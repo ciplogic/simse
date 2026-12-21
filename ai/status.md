@@ -835,8 +835,26 @@ under `--verify-il`, the second with the walk off).
   beside a callee `shrink` that no table carries: the loop handing it another list is walked, the
   loop handing it the walked list is refused for what the factory writes, and the answers are the
   compiler before's. The corpus is 225 cases, 53 with an emission golden; no golden moved.
-- The single amalgamated translation unit is 4.41 MB of C++ (130,143 lines, measured
-  December 2026 after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
+- **A member call no declaration of the receiver's type takes is refused** (2026-12-22; the type
+  check, `tcReceiverDeclaresName` in `src/sema/TypeCheck.kt` and `tcCheckMemberCall`; the sixth
+  found item of `impl_specs/linear-form-next-session.md`, closed;
+  `stress/diagnostic-member-undeclared`). A member call the checker resolved to nothing about kept
+  silent whenever the name was one anything declared: the check read the whole program's name
+  index and walked away in the overload zone, so `kids.insert(0, 3)` spelled the C++ container's
+  own member - the iterator-taking insert, which read 0 as a null position - and `List.getPtr`
+  reached cl.exe; worse, `callTarget` bound a single same-named declaration by the arity alone, so
+  the insert resolved to `Dictionary.insert` and the check's own guard never opened. The overload
+  zone is narrowed to the receiver now: a call stays with C++ only when some declaration of the
+  name - a class-body method, an extension, a native's - takes the receiver's type, both sides
+  through their alias chains, a base through the derivation. The compiler's own tree carried the
+  fault: `PromoteRefs` prepended through `ops.insert(0, ...)` (three sites, built through fresh
+  lists now - the language's `List` has no positional insert), and the prelude and the tree called
+  `List.clear` and `List.reserve` undeclared; both are declared now, in a `liststorage` section of
+  their own. Thirty-three goldens move: each by that section's fifteen lines, `collections` and
+  `minui-layout` also by a `reserve` call re-spelled to the native. No corpus case is refused by
+  the stricter check. The corpus is 226 cases, 53 with an emission golden.
+- The single amalgamated translation unit is 4.42 MB of C++ (130,396 lines, measured
+  December 2026 after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;
   4.38 MB, 128,621 lines after the tree's pass is deleted;
