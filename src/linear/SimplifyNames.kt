@@ -29,15 +29,7 @@ fun simBoundNames(body: *AstXmlNode, bound: List<Str>): List<Str> {
 data class SimRenamer(
     var scopes: List<SimRenameScope>,
 
-    var used: Dictionary<Str, Bool>,
-
-// Whether a name no scope in the walk binds - a use that stands before any declaration of
-// it - counts as used from that use on. `linRenameShadowed` wants it (at the lowering's front
-// and in the finishing): a later declaration of that name would else take the use with it,
-// and the use means what the enclosing scopes bind (specs/declarations.md, "Hoisting"). The
-// use-def cache's rename (`LinUseDefs.rename`) runs on a body whose names are unique already
-// and wants none of it.
-    var seesFree: Bool
+    var used: Dictionary<Str, Bool>
 ) {
     // The innermost scope that renames this name, if any: "" when none does.
     fun renamedTo(name: *Str): Str {
@@ -187,7 +179,10 @@ data class SimRenamer(
             val mapped: Str = this.renamedTo(original)
             if (mapped != "") {
                 out.attributes = simNameAttrs(node, mapped)
-            } else if (this.seesFree) {
+            } else {
+                // A name no scope in the walk binds - a use that stands before any declaration
+                // of it - counts as used from that use on: a later declaration of that name
+                // would else take the use with it (specs/declarations.md, "Hoisting").
                 this.used.insert(original, true)
             }
         }
@@ -210,7 +205,7 @@ fun linRenameShadowed(body: *List<AstXmlNode>, reserved: *List<Str>): List<AstXm
     for (word in reserved) {
         used.insert(word, true)
     }
-    var renamer: SimRenamer = SimRenamer(List<SimRenameScope>(), used, true)
+    var renamer: SimRenamer = SimRenamer(List<SimRenameScope>(), used)
     return renamer.inList(*body)
 }
 
@@ -476,11 +471,10 @@ fun linFoldElementBinding(block: *AstXmlNode, itemName: Str): Str {
 // hoisted to the top (which lets the folding fold the blocks they forced), then the peephole
 // again. The loop is `linLowerForEmission`'s shape with hoisting in place of the rewriting
 // stages. `reserved` is what the emitter has already declared in the body's scope (its
-// parameters, `self`); `signature` is the body's emitted identity, the key its use-def cache
-// box lives under (`UseDefs.kt`).
-fun linFinishForEmission(body: *List<AstXmlNode>, reserved: *List<Str>, signature: *Str): List<AstXmlNode> {
+// parameters, `self`).
+fun linFinishForEmission(body: *List<AstXmlNode>, reserved: *List<Str>): List<AstXmlNode> {
     diagStageStart()
-    val finished: List<AstXmlNode> = linFinishForEmissionInner(body, reserved, signature)
+    val finished: List<AstXmlNode> = linFinishForEmissionInner(body, reserved)
     diagStageEnd(CompileStage.Finish)
     return finished
 }
@@ -541,10 +535,9 @@ fun linFinishReport(): Str {
     return `the finishing's loop: @roundsText rounds over @bodiesText bodies, the most @mostText | runs, and the runs that changed something: hoisting @hoistRunsText/@hoistMovedText, peephole @peepholeRunsText/@peepholeMovedText, flattening @flattenRunsText/@flattenMovedText, optimizer @optimizeRunsText/@optimizeMovedText | the stages in ms: hoisting=@hoistMsText, peephole=@peepholeMsText, flattening=@flattenMsText, optimizer=@optimizeMsText`
 }
 
-fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>, signature: *Str): List<AstXmlNode> {
+fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>): List<AstXmlNode> {
     var current: List<AstXmlNode> = linRenameShadowed(body, reserved)
     linMergeForElements(*current)
-    val useDefs: &LinUseDefs = linUseDefsFor(signature)
     val timed: Bool = diagOn("time")
     // Hoisting runs once: it moves declarations to the top, and nothing after it makes one.
     // Its own change does not keep the loop alive (every stage below runs at least once).
@@ -599,7 +592,7 @@ fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>, sig
             // The linear form's own passes (src/optimizations) rewrite the body in place and
             // answer whether it stayed unchanged, settled, or hit its guard, plus which facts
             // moved: the peephole and the flattening re-run only when what they read moved.
-            val optimized: LinOptResult = linOptimizeBody(*current, useDefs)
+            val optimized: LinOptResult = linOptimizeBody(*current)
             val moved: Bool = optimized.progress != LinProgress.Unchanged
             linFinishStage(3, moved, timed, mark)
             optimizePending = optimized.progress == LinProgress.Bounded

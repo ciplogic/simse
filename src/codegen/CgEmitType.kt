@@ -178,7 +178,7 @@ fun Emitter.cgStaticInitBody(
     )
     var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
     lowered = semInferTypes(lowered, facts, semantics, inferred)
-    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved, `statics:@file`)
+    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved)
     this.dumpIl(*fn, *decl, *finalBody, facts, *inferred)
     this.line(1, "{")
     this.emitBodyAt(this.ilFunctionFor(*fn, *decl, facts, inferred), finalBody, file, 2, measure)

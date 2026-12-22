@@ -74,8 +74,9 @@ fun Emitter.dumpIlUnit(info: *IlFunction, body: *List<AstXmlNode>, file: *Str): 
         return
     }
     val unit: IlUnit = ilExtractUnit(info, body, file)
-    // The dump shows the IL the emitter is about to read, so the fusion, the reuse and the
-    // local merge run here too, in the emitter's order.
+    // The dump shows the IL the emitter is about to read, so the optimizer, the fusion, the
+    // reuse and the local merge run here too, in the emitter's order.
+    ilOptimizeUnit(unit)
     this.ilFuseConcatUnit(unit)
     ilPromoteRefsUnit(unit, info.facts, *this.freshHandles)
     ilReuseUnit(unit, *this.pureCallees)

@@ -527,6 +527,46 @@ fun ilOperandKind(op: *IlOp, index: Int): IlOperandKind {
     return ilOperandKindAt(tokens, index)
 }
 
+// The body's slots by name, for the one read no operand spells (`ilNamedCallee`).
+fun ilSlotsByName(il: *IlBody): Dictionary<Str, Int> {
+    var byName: Dictionary<Str, Int> = Dictionary<Str, Int>()
+    var slot: Int = 0
+    while (slot < il.vars.size()) {
+        byName.insert(il.vars[slot].name, slot)
+        slot++
+    }
+    return byName
+}
+
+// The slot a call names through its method record: a call through a slot of callable type - a
+// local, a parameter (`val scan = table[code];  scan(view)`) - is a `Function` the slot is
+// named by, which the emitted C++ resolves to the slot. No operand says so, so a pass that
+// reads a body by its operands asks this (`IlFacts`, the verifier). -1 for any other call.
+fun ilNamedCallee(il: *IlBody, op: *IlOp, byName: *Dictionary<Str, Int>): Int {
+    // The record is the `Call`'s second operand and the `CallVoid`'s first.
+    var at: Int = 1
+    if (op.kind == IlOpKind.CallVoid) {
+        at = 0
+    } else if (op.kind != IlOpKind.Call) {
+        return -1
+    }
+    if (op.operands.size() <= at) {
+        return -1
+    }
+    val record: Int = op.operands[at]
+    if (record < 0 || record >= il.methods.size()) {
+        return -1
+    }
+    if (il.methods[record].kind != IlMethodKind.Function) {
+        return -1
+    }
+    val found: *Int = byName.getPtr(il.methods[record].name)
+    if (found == null) {
+        return -1
+    }
+    return * found
+}
+
 // Whether `writes` - a method record's comma-separated positions - names `position`.
 fun ilWritesHas(writes: *Str, position: Int): Bool {
     if (position < 0 || writes.isEmpty()) {

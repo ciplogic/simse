@@ -930,8 +930,37 @@ under `--verify-il`, the second with the walk off).
   129,911 lines, 354 fewer. `src/optimizations/usedef/MergeLocals.kt` is gone, and the use-def
   table the statements keep (`UseDefs.kt`) is two lists again. The corpus is 229 cases, 54 with
   an emission golden.
-- The single amalgamated translation unit is 4.40 MB of C++ (129,911 lines, measured
-  December 2026 after the local merge is on the form; 4.42 MB, 130,265 lines after fourteen
+- **Dead stores and dead locals are on the form, and the statement passes are deleted**
+  (2026-12-22; `src/linear/DeadIl.kt`, the first of the passes after the extraction - before
+  the span binding and the for-walk; the second pass of `src/optimizations/` to move). A store
+  to a slot the body declares and nothing reads goes - a call keeps running without its
+  destination, anything else goes whole, a construction and a pack among them, since on the
+  form their arguments are instructions of their own - then what the dropped instructions
+  read, and last the declarations nothing names. `src/optimizations/usedef/` goes with them:
+  `DeadStores.kt`, `DeadLocals.kt` and the use-def table only they read, and what the table
+  hung on - the finishing's `signature` key (seven call sites' third argument) and the
+  renamer's flag for the table's rename. Five statement passes are left. With those two gone,
+  the corpus is 145 cases byte-identical of the 151 that emit, `dead-val-list` six lines
+  smaller and five machine cases 32 lines larger - 247,353 lines against 247,327 - and every
+  larger line is one shape, found and left open: a store to a field of a machine that the
+  program never reads (`self->i = self->_sm_index1`), which the statement pass dropped as a
+  dead local before the machine was built. On the form it is a `SetField`, and whether a field
+  is read asks for every method of the class at once
+  (`impl_specs/linear-form-next-session.md`). Three goldens moved - `machines`,
+  `for-walk-plan`, `for-walk-suspend` - every line one of those stores or a field renumbered
+  behind one. The compiler's own C++ is 129,532 lines, 379 fewer. **Found on the way, and
+  closed:** a call through a slot of callable type names the slot by its method record, not by
+  an operand, and neither the facts nor the verifier saw the read. The first dead-store pass
+  dropped `scan`'s store in the compiler's own `Scanner.kt`
+  (`val scan: ScanFunc = tokenStartTable[code];  return scan(view)`), which the loop's build
+  refused, and then a closure's `self.custom(...)` in three `minui` cases - a `CallVoid`, whose
+  record is its first operand. `ilNamedCallee` is the one place that reads it: the facts count
+  the read and hand the slot out (the local merge had the same blind spot, unreached in the
+  corpus and the compiler), and the verifier reads it, so a pass that drops such a store is
+  reported by name.
+- The single amalgamated translation unit is 4.38 MB of C++ (129,532 lines, measured
+  December 2026 after dead stores and dead locals are on the form; 4.40 MB, 129,911 lines
+  after the local merge is on the form; 4.42 MB, 130,265 lines after fourteen
   functions nothing calls are deleted; 4.43 MB, 130,568 lines, measured
   December 2026 after the emitter's span rule reads a span through its alias; 4.43 MB, 130,564 lines after a store or an address an index read would lose is refused; 4.42 MB, 130,396 lines after an enum's member report names the way its value prints; 4.42 MB, 130,396 lines after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;

@@ -443,11 +443,7 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
         val headInferDiag: Str = cgDiagStmts(lowered)
         diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
     }
-    // The task body's cache key: the declaration's own name and position (a task has no emitted
-    // symbol yet - the lowering below builds it).
-    val taskKey: Str = "task:" + fn.packageName + "." + fn.name + ":" + xmlLine(decl).toString() + ":"
-        + xmlColumn(decl).toString()
-    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, reserved, taskKey)
+    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, reserved)
     if (diagOn("lowering")) {
         val headFinalDiag: Str = cgDiagStmts(finalBody)
         diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)

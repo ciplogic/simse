@@ -38,7 +38,7 @@ fun foldAllFolds(e: *AstXmlNode): Bool {
     return false
 }
 
-fun linFoldAllBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
+fun linFoldAllBody(stmts: *List<AstXmlNode>): Bool {
     return foldExprsInList(stmts, *foldAllRuleList, foldAllFolds)
 }
 

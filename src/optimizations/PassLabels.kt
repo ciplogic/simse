@@ -88,7 +88,7 @@ fun linFoldLabelsIn(stmts: *List<AstXmlNode>, renames: *Dictionary<Str, Str>): B
 }
 
 // One body's contiguous labels, folded. Two walks: every sequence is read before a jump moves.
-fun linFoldLabels(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
+fun linFoldLabels(stmts: *List<AstXmlNode>): Bool {
     var renames: Dictionary<Str, Str> = Dictionary<Str, Str>()
     linCollectLabelMerges(stmts, *renames)
     if (renames.size() == 0) {

@@ -4,6 +4,11 @@
 // from its own file, and `linOptimizeBody`, the entry point the pipeline calls once per round of
 // its fixpoint loop. A pass rewrites one body's statement list in place and answers honestly
 // whether it changed it, and sees only a fully linear body (impl_specs/linear-il.md).
+//
+// The passes move onto the form one at a time (impl_specs/linear-il.md, "The optimizer on the
+// form"), and each is deleted here once its twin there holds. Gone: the local merge
+// (src/linear/MergeSlotsIl.kt, last of all the passes there) and the dead stores and dead
+// locals, with the use-def table only they read (src/linear/DeadIl.kt).
 
 package optimizations
 import compiler
@@ -28,12 +33,7 @@ import linear
 //   foldConst   reads EXPR | USE | DEF        writes EXPR | USE
 //   threadJumps reads JUMP | LABEL | STMT     writes JUMP
 //   foldLabels  reads STMT                    writes JUMP | LABEL
-//   deadLocals  reads USE | DEF               writes STMT
-//   deadStores  reads USE                     writes USE | DEF | STMT
 //
-// The local merge (`mergeLocals`, one declaration per type and block) is on the form now
-// (src/linear/MergeSlotsIl.kt), and last of all the passes: after the fusion and the reuse,
-// which take the single-use temporaries they need first.
 // External readers (one level up, in `linFinishForEmissionInner`):
 //   peephole    reads JUMP | LABEL | STMT
 //   flattening  reads JUMP | LABEL            (no optimizer pass drops a `VarDecl` inside a
@@ -55,12 +55,6 @@ fun linOptPassReads(name: *Str): Int {
     if (name == "foldLabels") {
         return 32
     }
-    if (name == "deadLocals") {
-        return 2 | 4
-    }
-    if (name == "deadStores") {
-        return 2
-    }
     return 127
 }
 
@@ -80,12 +74,6 @@ fun linOptPassWrites(name: *Str): Int {
     if (name == "foldLabels") {
         return 8 | 16
     }
-    if (name == "deadLocals") {
-        return 32
-    }
-    if (name == "deadStores") {
-        return 2 | 4 | 32
-    }
     return 127
 }
 
@@ -98,13 +86,12 @@ fun linOptFlattenReads(): Int {
 }
 
 // One pass: its name, the facts it reads and writes, and the rewrite, which answers whether the
-// body it was given changed. The use-def box is the body's own cache (`UseDefs.kt`); a pass that
-// does not read it ignores it.
+// body it was given changed.
 data class LinOptPass(
     var name: Str,
     var reads: Int,
     var writes: Int,
-    var run: (*List<AstXmlNode>, &LinUseDefs) -> Bool
+    var run: (*List<AstXmlNode>) -> Bool
 )
 
 // The optimizer's answer over one body: how the loop ended (`LinProgress`), and the union of
@@ -122,18 +109,16 @@ fun getLinOptPasses(): *List<LinOptPass> {
 
 // One pass's self-registration, so registering reads as one line at the end of its own file.
 // It answers `Bool` because a static's initializer is an expression - the value is never read.
-fun registerLinOptPass(name: Str, run: (*List<AstXmlNode>, &LinUseDefs) -> Bool): Bool {
+fun registerLinOptPass(name: Str, run: (*List<AstXmlNode>) -> Bool): Bool {
     getLinOptPasses().append(LinOptPass(name, linOptPassReads(*name), linOptPassWrites(*name), run))
     return true
 }
 
 // Every registered pass, over one body: all passes run in the first round, then a pass runs
 // again only when a pass that wrote what it reads moved since it last ran. The guard bounds a
-// bug, not the work. The body's use-def cache starts invalid (this call's body may have changed
-// since the last one) and is dropped whenever a pass reports a change, so a pass that found
-// nothing leaves the facts for the next one. Answers `Bounded` when the guard stopped it while
-// at least one pass is still pending.
-fun linOptimizeBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): LinOptResult {
+// bug, not the work. Answers `Bounded` when the guard stopped it while at least one pass is
+// still pending.
+fun linOptimizeBody(stmts: *List<AstXmlNode>): LinOptResult {
     var changed: Bool = false
     var totalWritten: Int = 0
     val passes: *List<LinOptPass> = getLinOptPasses()
@@ -141,7 +126,6 @@ fun linOptimizeBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): LinOptResul
     var pending: List<Bool> = List<Bool>(count, true)
     var anyPending: Bool = count > 0
     var guard: Int = 0
-    linUseDefsInvalidate(useDefs)
     while (anyPending && guard < 16) {
         guard++
         anyPending = false
@@ -150,9 +134,8 @@ fun linOptimizeBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): LinOptResul
             if (pending[i]) {
                 pending[i] = false
                 val optPass: *LinOptPass = *passes[i]
-                if (optPass.run(stmts, useDefs)) {
+                if (optPass.run(stmts)) {
                     changed = true
-                    linUseDefsInvalidate(useDefs)
                     val wrote: Int = optPass.writes
                     totalWritten = totalWritten | wrote
                     var j: Int = 0

@@ -65,9 +65,9 @@ Measured as each lands: the corpus's 151 cases that emit, against the compiler b
 | | On the form | The statement pass it replaces | Stands |
 | --- | --- | --- | --- |
 | 1 | the local merge, `src/linear/MergeSlotsIl.kt` - last of all the passes | `mergeLocals` | deleted; 247,327 lines against 248,371, twelve goldens read and re-pinned; 129,911 lines |
-| 2 | the jump cleanup: a jump through a label that only jumps, a run of labels, a jump to the next label, code after a `goto` or a `return`, a label nothing targets | `threadJumps`, `foldLabels` | next |
-| 3 | constants and branches: the expression folds, a local written once with a literal, a file-level constant, a branch on a literal | `foldAll`, `foldConst`, `foldBranch`, `FoldGlobals` | |
-| 4 | dead stores and dead locals | `deadStores`, `deadLocals` | |
+| 2 | dead stores and dead locals, `src/linear/DeadIl.kt` - first of all the passes | `deadStores`, `deadLocals`, and the use-def table only they read | deleted; 247,353 lines against 247,327 (a machine's dead fields stay - "What is left"), three goldens; 129,532 lines |
+| 3 | the jump cleanup: a jump through a label that only jumps, a run of labels, a jump to the next label, code after a `goto` or a `return`, a label nothing targets | `threadJumps`, `foldLabels` | next. Its twin is written (`JumpsIl.kt`, kept in `build/drop/` with its patch) and measured - 151 cases identical with the statement passes in place - and it waits for row 2: without the dead-store pass on the form, deleting the statement passes left ten lines of temporaries behind, in five machine cases |
+| 4 | constants and branches: the expression folds, a local written once with a literal, a file-level constant, a branch on a literal | `foldAll`, `foldConst`, `foldBranch`, `FoldGlobals` | |
 | 5 | the folder goes - `linOptimizeBody`, the machine's re-clean (`emitMachine`), the `Optimize` stage of the finishing's loop | the rest | |
 
 Escape analysis is not on the list: `epAnalyze` runs on the raw tree, before the lowering
@@ -80,9 +80,21 @@ which is a plan of its own.
 
 Nothing is owed to the plan's order of work. What stands open, none of it this tree owed:
 
-- **The statement optimizer's migration**, four steps after the first - the table under "Where
-  the work stands". Each is a commit of its own: the twin measured against the compiler before,
-  every golden it moves read by classification and pinned, the statement pass deleted with it.
+- **The statement optimizer's migration**, three steps after the first two - the table under
+  "Where the work stands". Each is a commit of its own: the twin measured against the compiler
+  before, every golden it moves read by classification and pinned, the statement pass deleted
+  with it. Measure with the verifier on for every corpus case (`prep.sh <tag> --verify-il`), not
+  by the self-compile alone: the first dead-store pass miscompiled seven corpus cases and the
+  compiler, through a read no operand spells (`ilNamedCallee`), and only the loop's build
+  refused it.
+- **A machine's dead field stores** - found at the dead stores' move, 32 lines over five cases
+  (`machines`, `for-walk-index`, `for-walk-plan`, `for-walk-suspend`,
+  `for-walk-suspend-callee`). A local the program never reads was a dead store when the
+  statement pass ran, before the machine was built; on the form it is `self->i = ...`, a
+  `SetField`, and whether a field is read asks for every method of the class at once, while the
+  pass sees one body. The way to it: prepare a machine's methods together before any is emitted
+  (`emitMachine` dry-extracts each already, for the closures they construct), drop the
+  `SetField`s no method reads, and skip those fields in the struct.
 - **The Linux run.** The flip was made without it, on the owner's word to assume Linux as it is. On
   the machine that has it: clone both repositories, build by `docs/building-on-linux.md` (the twin
   there skips the build step and tests the compiler as built), and take the readings with no

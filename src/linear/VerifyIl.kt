@@ -456,7 +456,9 @@ fun ilVerifyResumes(
 }
 
 // One op's reads: the slot operands that are neither the destination nor an `Out`
-// position - what the body itself reads. Negative operands are literals, not slots.
+// position - what the body itself reads. Negative operands are literals, not slots. A call
+// through a slot of callable type reads the slot by name (`ilNamedCallee`), and that read
+// counts here too: a pass that dropped the slot's store would be reported by it.
 fun ilVerifyReads(il: *IlBody, op: *IlOp, reads: *List<Int>): Unit {
     if (op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit) {
         return
@@ -473,6 +475,10 @@ fun ilVerifyReads(il: *IlBody, op: *IlOp, reads: *List<Int>): Unit {
             }
         }
         j++
+    }
+    val named: Int = ilNamedCallee(il, op, *ilSlotsByName(il))
+    if (named >= 0) {
+        reads.append(named)
     }
 }
 

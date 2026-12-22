@@ -8443,3 +8443,31 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **Dead stores and dead locals are on the form, and the statement passes are deleted**
+  (2026-12-22; `src/linear/DeadIl.kt`, the first of the passes after the extraction; the second
+  pass of `src/optimizations/` to move onto the instruction list). A store to a slot the body
+  declares and nothing in the body reads goes: a call keeps running without its destination,
+  anything else goes whole - a construction and a pack among them, since on the form their
+  arguments are instructions of their own, each keeping its own call - then what the dropped
+  instructions read, one walk over a list, and last the declarations nothing names. Not a
+  liveness analysis, as the statement pass was not. `src/optimizations/usedef/` is gone with
+  them - `DeadStores.kt`, `DeadLocals.kt` and the use-def table only they read - and what the
+  table hung on: the finishing's `signature` key and the renamer's flag for the table's rename.
+  With the statement passes gone, the corpus is 145 cases byte-identical of the 151 that emit,
+  `dead-val-list` six lines smaller and five machine cases 32 lines larger, 247,353 lines
+  against 247,327. Every larger line is one shape, found and left open: a store to a field of a
+  machine that the program never reads (`self->i = self->_sm_index1`), which the statement pass
+  dropped as a dead local before the machine was built - on the form a `SetField`, and whether
+  a field is read asks for every method of the class at once. Three goldens moved - `machines`,
+  `for-walk-plan`, `for-walk-suspend` - every line one of those stores or a field renumbered
+  behind one. The compiler's own C++ is 129,532 lines, 379 fewer. Found on the way, and closed:
+  a call through a slot of callable type names the slot by its method record, not by an
+  operand, and neither the facts nor the verifier saw the read - the first dead-store pass
+  dropped `scan`'s store in the compiler's own `Scanner.kt`, which the loop's build refused,
+  and then a closure's `self.custom(...)` in three `minui` cases, a `CallVoid` whose record is
+  its first operand. `ilNamedCallee` (`LinearFormSig.kt`) is the one place that reads it: the
+  facts count the read and hand the slot out, and the verifier reads it. The corpus is 229
+  cases, 54 with an emission golden.
+  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

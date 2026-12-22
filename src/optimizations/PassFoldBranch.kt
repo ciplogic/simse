@@ -36,7 +36,7 @@ fun linFoldBranchStmt(stmt: *AstXmlNode): Opt<AstXmlNode> {
     return (linStmt(AstNodeCategory.None, xmlLine(stmt), xmlColumn(stmt)))
 }
 
-fun linFoldBranchIn(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
+fun linFoldBranchIn(stmts: *List<AstXmlNode>): Bool {
     var changed: Bool = false
     var out: List<AstXmlNode> = List<AstXmlNode>()
     for (*stmt in stmts) {
@@ -51,7 +51,7 @@ fun linFoldBranchIn(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
         }
         if (linIsBlock(stmt)) {
             var inner: List<AstXmlNode> = linBlockStmts(stmt)
-            if (linFoldBranchIn(*inner, useDefs)) {
+            if (linFoldBranchIn(*inner)) {
                 val bodyNode: AstXmlNode = exprLike(xmlChildPtr(stmt, AstNodeKind.Body), inner)
                 out.append(exprReplaceRole(stmt, AstNodeKind.Body, linOne(bodyNode)))
                 changed = true

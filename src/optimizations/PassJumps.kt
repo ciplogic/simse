@@ -93,7 +93,7 @@ fun linThreadJumpsIn(stmts: *List<AstXmlNode>, threads: *Dictionary<Str, Str>): 
 }
 
 // One body's jump chains, threaded. Two walks: the whole body is read before any jump moves.
-fun linThreadJumps(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
+fun linThreadJumps(stmts: *List<AstXmlNode>): Bool {
     var next: Dictionary<Str, Str> = Dictionary<Str, Str>()
     linCollectJumpThreads(stmts, *next)
     if (next.size() == 0) {

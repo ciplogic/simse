@@ -122,15 +122,20 @@ fun ilAddressSpent(il: *IlBody, facts: *IlFacts, temp: Int, takenAt: Int, at: In
 //
 // An address into a slot (`FieldAddr`, `IndexAddr`) is that slot's storage as long as some
 // read of it lives: one in another block, or one that keeps it, hands the *root* out - the
-// slot the chain of addresses starts from. A read that spends it in place, in the block it
-// was taken in, hands nothing on: `xs[i].append(x)` takes `xs[i]`'s address and hands it to
-// the call, as the statements' path did.
+// slot the chain of addresses starts from. A read that spends it in place, in the block it was
+// taken in, hands nothing on: `xs[i].append(x)` takes `xs[i]`'s address and hands it to the
+// call, as the statements' path did.
+//
+// One read no operand spells is counted here: a call through a slot of callable type names
+// the slot by its method record (`ilNamedCallee`), so the slot is read, and handed out for a
+// pass's purposes - the read stays where the name says, whatever a pass does to operands.
 fun ilFactsOf(il: *IlBody): IlFacts {
     val slots: Int = il.vars.size()
     var facts: IlFacts = IlFacts(
         List<List<Int>>(), List<List<Int>>(), List<Int>(),
         List<Bool>(slots, false), List<Int>(slots, -1), List<List<Int>>(slots, List<Int>())
     )
+    val byName: Dictionary<Str, Int> = ilSlotsByName(il)
     var addresses: List<Int> = List<Int>()
     var block: Int = 0
     var i: Int = 0
@@ -178,6 +183,15 @@ fun ilFactsOf(il: *IlBody): IlFacts {
             }
             j++
         }
+        // A call through a slot of callable type reads it by name (`ilNamedCallee`): a read
+        // no operand carries, so a pass that rewrites operands - the local merge - cannot
+        // move it, and the slot counts as handed out.
+        val named: Int = ilNamedCallee(il, op, *byName)
+        if (named >= 0) {
+            reads.append(named)
+            facts.readers[named].append(i)
+            facts.escapes[named] = true
+        }
         if (ilIsAddress(op.kind)) {
             addresses.append(i)
         }
@@ -206,4 +220,12 @@ fun ilFactsOf(il: *IlBody): IlFacts {
         }
     }
     return facts
+}
+
+// The optimizer's passes over one unit, as the emitter runs them after the extraction: the
+// dead stores and the declarations they leave (`DeadIl.kt`) - what the extraction made of a
+// body nothing reads goes before the form's own passes read it. Answers whether any body
+// changed. (The local merge stands apart, last of all: `MergeSlotsIl.kt`.)
+fun ilOptimizeUnit(unit: *IlUnit): Bool {
+    return ilDropDeadUnit(unit)
 }

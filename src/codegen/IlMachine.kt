@@ -151,8 +151,7 @@ fun Emitter.emitYieldable(
             val headInferDiag: Str = cgDiagStmts(lowered)
             diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
         }
-        // The machine class's name is the factory body's cache key.
-        val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, machineReserved, `machine:@className`)
+        val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, machineReserved)
         if (diagOn("lowering")) {
             val headFinalDiag: Str = cgDiagStmts(finalBody)
             diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)
@@ -294,16 +293,14 @@ fun Emitter.emitMachine(
     // the simplifier then drops the label, and the unreachable `goto` it guarded, before the
     // body is emitted (a `C4102` otherwise).
     for (*method in machine.methods) {
-        // A method body has no signature of its own to key a cache under: a fresh box, which the
-        // entry invalidation leaves empty until the first pass needs it (`UseDefs.kt`). To a
-        // fixed point, the interplay `linFinishForEmission` runs over an authored body: the
+        // To a fixed point, the interplay `linFinishForEmission` runs over an authored body: the
         // optimizer's rounds expose jumps and stores the simplifier folds, and a folded jump
-        // frees a label whose stores the next round reads.
+        // frees a label the next round folds.
         var round: Int = 0
         var again: Bool = true
         while (again && round < 8) {
             round++
-            val optimized: LinOptResult = linOptimizeBody(*method.body, linEmptyUseDefs())
+            val optimized: LinOptResult = linOptimizeBody(*method.body)
             val simplified: LinSimplified = linSimplifyBody(*method.body)
             method.body = simplified.body
             again = optimized.progress != LinProgress.Unchanged || simplified.progress != LinProgress.Unchanged
@@ -604,6 +601,16 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     var baseline: List<List<Str>> = List<List<Str>>()
     if (ilVerify()) {
         baseline = ilVerifyBaseline(*unit)
+    }
+    // The optimizer on the form (src/linear/OptimizeIl.kt): the dead stores and the
+    // declarations they leave (src/linear/DeadIl.kt), so the passes after it read a body
+    // without what no instruction reads. Checked like them: what it adds is its own against
+    // the extraction's. Timed with the local merge, as the optimizer.
+    diagStageStart()
+    ilOptimizeUnit(*unit)
+    diagStageEnd(CompileStage.Optimize)
+    if (ilVerify()) {
+        ilVerifyStage(*unit, *baseline, "the optimizer")
     }
     // The span binding, made on the form (src/linear/SpanHoistIl.kt) - the only binding,
     // the tree-level pass (`SemaCall.kt`, `hoistSpanAt`) being deleted. Before the for-walk,

@@ -304,9 +304,17 @@ body whose dump has neither is fully covered by the IL.
   whose kind says so (the backend's receiver convention differs there, the rule T47
   already follows); a *method* puts the receiver in `args[0]`, whose slot type (`*T` or
   `&T`) decides `simse_addressOf(x)` vs `x.get()`.
-- **`CallIndirect` is the interface tier.** A callable slot (a lambda, a
-  function-typed `Local`, an `&lambda` handle) is called through the slot, which is
-  exactly Smali's `invoke-interface` next to `invoke-static`.
+- **A callable slot is called by name.** A call through a lambda, a function-typed local or a
+  parameter (`val scan = table[code];  scan(view)`) is a `Call` or a `CallVoid` whose record
+  is a `Function` *named as the slot*: the emitted C++ resolves the name to the slot, as the
+  source did. No operand says so, which is why a pass that reads a body by its operands asks
+  `ilNamedCallee` (`LinearFormSig.kt`) - the facts (`IlFacts`) and the verifier among them.
+  The first dead-store pass did not, and dropped the slot's store and its declaration: in the
+  compiler's own `Scanner.kt` (a `Call`, whose record is its second operand), then in three
+  `minui` cases, a closure's `self.custom(...)` (a `CallVoid`, whose record is its *first*).
+  The verifier could not see the read either; it reads it now, so a pass that drops such a
+  store is reported by name. `CallIndirect` and `CallIndirectVoid` name their callee by an
+  operand; nothing produces them today.
 - **`Cast` exists because the language has exactly one cast**: `Enum.toInt()` is
   `static_cast<Int>(x)`, and `Enum.fromInt(v)` is a *call* to a synthesized helper
   (`ns1_simse_NameKind_fromInt`), so the method table covers it. Every other conversion
@@ -427,6 +435,25 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   the 39 that moved 31 smaller, 7 as long and one a line longer (`ref-container`, where the
   fusion folds digits into a concatenation now). The merged slot stays in the frame, named by
   no instruction.
+- **Dead stores and dead locals: a slot nothing reads** (`src/linear/DeadIl.kt`) - the
+  statement optimizer's `deadStores` and `deadLocals`, and the first of the passes on the
+  form: right after the extraction, before the span binding and the for-walk, so the form's
+  own passes read a body without what no instruction reads. A store to a slot the body
+  declares - a local, the lowering's expression slot, a temporary the extractor made, never a
+  parameter - that nothing in the body reads goes: a call keeps running without its
+  destination, everything else goes whole, a construction and a pack among them (their
+  arguments are instructions of their own here, and each keeps its own call; the statement
+  pass kept a construction whose argument held a call, since it could not split the two). What
+  a dropped instruction read is unread in its turn - one walk keeps a list, and a slot whose
+  last reader went puts its own writers on it - and then a declaration nothing names goes. Not
+  a liveness analysis: a slot read anywhere in the body keeps every store to it, as the
+  statement pass kept them. With the statement passes deleted, the corpus is 145 cases
+  byte-identical of the 151 that emit, one smaller and five larger, 247,353 lines against
+  247,327. What is larger is one shape, found and left open (`impl_specs/
+  linear-form-next-session.md`): a machine's method writes its state through `self`, and a
+  field the program never read was a plain dead local when the statement pass ran - before the
+  machine was built. On the form it is a `SetField`, and whether a field is read is a question
+  for every method of the class at once; this pass sees one body.
 
 ## Printing it
 

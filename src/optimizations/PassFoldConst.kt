@@ -128,12 +128,51 @@ fun foldConstReadFolds(e: *AstXmlNode): Bool {
     return linFoldConstAvailable.getPtr(xmlAttr(e, AstNodeAttributeKind.Name)) != null
 }
 
-fun linFoldConstBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
+// The names under `node` that the body must not treat as a value whichever they hold: one
+// handed to a call (a `*T` parameter keeps its address), one under a `&`/`*` (the storage,
+// reachable without naming it), and a method call's receiver (`T* self`, `agents.md`) - which
+// is a plain name, the emitter handing it as `T* self` so that `text.appendStr(x)` writes
+// `text`. The dead passes that read the same set from a use-def table are on the form now
+// (`src/linear/DeadIl.kt`); this is what the constant walk still asks of the statements.
+fun foldConstMarkEscapes(node: *AstXmlNode, unsafe: *Dictionary<Str, Bool>): Unit {
+    if (node.name == AstNodeKind.Arg && xmlKind(node) == AstNodeCategory.ExprName) {
+        unsafe.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
+    }
+    val kind: AstNodeCategory = xmlKind(node)
+    if (kind == AstNodeCategory.ExprRef || kind == AstNodeCategory.ExprDeref) {
+        var place: List<Str> = List<Str>()
+        foldConstNamesUnder(node, *place)
+        for (placeName in place) {
+            unsafe.insert(placeName, true)
+        }
+    }
+    if (kind == AstNodeCategory.ExprCall && xmlKind(xmlChildPtr(node, AstNodeKind.Callee)) == AstNodeCategory.ExprMember) {
+        val recv: *AstXmlNode = xmlChildPtr(xmlChildPtr(node, AstNodeKind.Callee), AstNodeKind.Receiver)
+        if (!xmlIsEmpty(recv) && xmlKind(recv) == AstNodeCategory.ExprName) {
+            unsafe.insert(xmlAttr(recv, AstNodeAttributeKind.Name), true)
+        }
+    }
+    for (*child in node.Children) {
+        foldConstMarkEscapes(child, unsafe)
+    }
+}
+
+// Every name under `node`, a lambda body included.
+fun foldConstNamesUnder(node: *AstXmlNode, names: *List<Str>): Unit {
+    if (xmlKind(node) == AstNodeCategory.ExprName) {
+        names.append(xmlAttr(node, AstNodeAttributeKind.Name))
+    }
+    for (*child in node.Children) {
+        foldConstNamesUnder(child, names)
+    }
+}
+
+fun linFoldConstBody(stmts: *List<AstXmlNode>): Bool {
     var counts: Dictionary<Str, Int> = Dictionary<Str, Int>()
     var unsafe: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (bodyStmt in stmts) {
         foldConstCountWrites(*bodyStmt, *counts)
-        linUseDefMarkEscapes(*bodyStmt, *unsafe)
+        foldConstMarkEscapes(*bodyStmt, *unsafe)
     }
     // The names written exactly once, at the top level, with a literal, and not escaping.
     var singles: Dictionary<Str, FoldGlobalConst> = Dictionary<Str, FoldGlobalConst>()
@@ -180,6 +219,6 @@ fun linFoldConstBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): Bool {
     return changed
 }
 
-// Self-registration (`Optimize.kt`). The constant walk keeps its own counts, so the use-def box
-// passes through untouched.
+// Self-registration (`Optimize.kt`). The constant walk counts a body's writes and escapes
+// on its own, so it reads no fact table.
 val linFoldConstPass: Bool = registerLinOptPass("foldConst", linFoldConstBody)

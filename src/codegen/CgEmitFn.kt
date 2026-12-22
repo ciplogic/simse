@@ -617,7 +617,7 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
         val headInferDiag: Str = cgDiagStmts(lowered)
         diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
     }
-    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved, `fn:@signature`)
+    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved)
     if (diagOn("lowering")) {
         val headFinalDiag: Str = cgDiagStmts(finalBody)
         diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)
@@ -700,7 +700,7 @@ fun Emitter.emitFreshTwin(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, protot
     )
     var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
     lowered = semInferTypes(lowered, facts, semantics, inferred)
-    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved, `fn:@signature`)
+    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved)
     this.emitBodyAt(this.ilFunctionFor(fn, decl, facts, inferred), finalBody, fn.file, 1, true)
     this.curTwinOut = ""
     if (this.failed) {
@@ -936,7 +936,7 @@ fun Emitter.emitUninit(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototype
     lowered = semInferTypes(lowered, facts, semantics, inferred)
     // The destructor's emitted symbol is the body's cache key.
     val finalBody: List<AstXmlNode> =
-        linFinishForEmission(lowered, *reserved, `dtor:@dtorSignature`)
+        linFinishForEmission(lowered, *reserved)
     this.emitBodyAt(
         this.ilDestructorFor(fn, decl, classDecl, dtorSignature, emittedName, facts, inferred),
         finalBody, fn.file, 1, false

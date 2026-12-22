@@ -609,6 +609,7 @@ ns1_everyOther_yieldable ns1_everyOther();
 struct ns1_countdown_yieldable {
     Int branch{};
     Int current{};
+    Int from{};
     Int value{};
 };
 
@@ -616,6 +617,7 @@ Bool advance(ns1_countdown_yieldable* self) {
     Bool _sm_expr1;
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
+    self->from = 3;
     self->value = 3;
     L1:;
     _sm_expr1 = self->value > 0;
@@ -644,6 +646,7 @@ ns1_countdown_yieldable ns1_countdown();
 struct ns1_shadowing_yieldable {
     Int branch{};
     Int current{};
+    Int base{};
     Int _sm_current_2{};
     Int _sm_f_advance{};
     Int _sm_branch_2{};
@@ -655,6 +658,7 @@ Bool advance(ns1_shadowing_yieldable* self) {
     Int _sm_expr2, _sm_expr3, _sm_expr4;
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
+    self->base = 10;
     self->_sm_current_2 = 10;
     self->_sm_f_advance = 1;
     self->_sm_branch_2 = 2;
