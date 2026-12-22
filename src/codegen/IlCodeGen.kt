@@ -74,10 +74,12 @@ fun Emitter.dumpIlUnit(info: *IlFunction, body: *List<AstXmlNode>, file: *Str): 
         return
     }
     val unit: IlUnit = ilExtractUnit(info, body, file)
-    // The dump shows the IL the emitter is about to read, so the fusion and the reuse run here too.
+    // The dump shows the IL the emitter is about to read, so the fusion, the reuse and the
+    // local merge run here too, in the emitter's order.
     this.ilFuseConcatUnit(unit)
     ilPromoteRefsUnit(unit, info.facts, *this.freshHandles)
     ilReuseUnit(unit, *this.pureCallees)
+    ilMergeSlotsUnit(unit)
     val text: Str = printIlUnit(unit)
     // `eprintln` adds a newline the dump already ends with: drop that byte.
     if (text.size() > 0) {

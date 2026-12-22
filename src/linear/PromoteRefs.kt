@@ -526,7 +526,7 @@ fun ilPromoteRefs(il: *IlBody, facts: *SemFacts, fresh: *Dictionary<Str, Bool>):
                         defCount[operand]++
                         defOp[operand] = i
                         // The `?`-typed placeholder a null test reads: set by `SetVar_Null`, and
-                        // unset by any other writer (the local merge reuses slots).
+                        // unset by any other writer.
                         nullSlots[operand] = op.kind == IlOpKind.SetVar_Null
                     } else {
                         useCount[operand]++

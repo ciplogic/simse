@@ -18,12 +18,11 @@
 //   - the first call of a key must stand in the body's first block - under the hoisted
 //     declarations, before any label or branch. It is the call that stays, so it has to dominate
 //     every use, and the first block is the one position that does; and
-//   - the slot the first call writes must have no writer outside this key's own calls. The local
-//     merge re-uses a slot whose live ranges do not overlap, so a slot carrying this view may carry
-//     another value elsewhere in the body; dropping a call whose result that other value clobbered
-//     would read the wrong view. When the writers are one group of calls, the value the first one
-//     wrote is still in the slot at every use (`_sm_expr1` in `semIsBuiltinType` is exactly that:
-//     nineteen calls, one slot); and
+//   - the slot the first call writes must have no writer outside this key's own calls: a slot
+//     written elsewhere may carry another value at a later use, and dropping a call whose result
+//     that other value clobbered would read the wrong view. When the writers are one group of
+//     calls, the value the first one wrote is still in the slot at every use (`_sm_expr1` in
+//     `semIsBuiltinType` is exactly that: nineteen calls, one slot); and
 //   - nothing is reordered, so no evaluation moves and no side effect changes.
 //
 // A slot merged into a *different* slot keeps neither its call nor its `Declaration` (nothing

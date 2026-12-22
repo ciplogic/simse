@@ -274,8 +274,11 @@ all in by 2026-12-21; steps 10 to 12 were in already:
      round, over the two statements' temps while their values are still `6 | 8`; merged, the
      name is written twice. Deferring `mergeLocals` until the folds settle would fold more,
      and it is another commit's: it moves the emission too. After the holes, because a wrong
-   answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
-   cheapest to read beside one that does not.
+     answer outweighs it; before 14, because 14 moves goldens, and a byte-identical change is
+     cheapest to read beside one that does not. (*It is done, 2026-12-22, by the merge's move
+     onto the form*: `src/linear/MergeSlotsIl.kt` stands after the folds, last of all the
+     passes, and the statement pass is deleted - `impl_specs/linear-il.md`, "The optimizer on
+     the form".)
 2. **14. The static initializer goes through the IL.** Step 8's last part. *In
    (2026-12-09); the record is under the step.*
 3. **9. `SpanOf`, and the proofs on the form.** *In (2026-12-21): twenty-five commits to

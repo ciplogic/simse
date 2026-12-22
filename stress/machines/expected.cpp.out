@@ -1244,7 +1244,7 @@ Int ns1_partGenericYield() {
     Str _sm_expr3, _sm_expr8, _sm_expr11, _sm_expr13;
     List<Str> words;
     ns1_List_everyNth_yieldable<Str> _sm_expr4, _sm_for2;
-    Int _sm_index2, index, total, _sm_expr10;
+    Int _sm_index2, index, total;
     numbers = List<Int>();
     simse_list_append(numbers, 1);
     simse_list_append(numbers, 2);
@@ -1291,8 +1291,8 @@ Int ns1_partGenericYield() {
     L5:;
     _sm_expr2 = advance(&byOne);
     if (!(_sm_expr2)) goto L6;
-    _sm_expr10 = byOne.current;
-    total = total + _sm_expr10;
+    index = byOne.current;
+    total = total + index;
     goto L5;
     L6:;
     _sm_expr11 = toString(simse_addressOf(total));
@@ -1323,10 +1323,10 @@ ns1_shadowing_yieldable ns1_shadowing() {
 // stress/machines/src/main.kt
 Int ns1_partYield() {
     Char* __sm_catP;
+    Int __sm_catC0;
     ns1_everyOther_yieldable evens, _sm_expr10, _sm_for4, _sm_expr13, _sm_for5, _sm_expr19, _sm_for6;
     Bool _sm_expr1, _sm_expr5;
-    Str _sm_expr2, _sm_expr4, _sm_expr6, _sm_expr9, _sm_expr12, _sm_expr15, _sm_expr16, _sm_expr17,
-        _sm_expr18, _sm_expr26;
+    Str _sm_expr2, _sm_expr4, _sm_expr6, _sm_expr9, _sm_expr12, _sm_expr16, _sm_expr18, _sm_expr26;
     ns1_countdown_yieldable down;
     ns1_shadowing_yieldable _sm_expr7, _sm_for3;
     Int _sm_index5, index, _sm_index6, _sm_index_2;
@@ -1384,18 +1384,18 @@ Int ns1_partYield() {
     if (!(_sm_expr1)) goto L10;
     _sm_index5 = _sm_index5 + 1;
     index = _sm_index5;
-    _sm_expr15 = toString(simse_addressOf(index));
-    _sm_expr16.resize(1 + _sm_expr15.size());
+    __sm_catC0 = strCountDigits(index);
+    _sm_expr16.resize(1 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr16);
-    std::memcpy(__sm_catP, _sm_expr15.data(), _sm_expr15.size());
-    __sm_catP = __sm_catP + _sm_expr15.size();
+    strAddInt(__sm_catP, index, __sm_catC0);
+    __sm_catP = __sm_catP + __sm_catC0;
     *__sm_catP = (char) (':');
-    _sm_expr17 = toString(simse_addressOf(_sm_value_2));
-    _sm_expr18.resize(_sm_expr16.size() + _sm_expr17.size());
+    __sm_catC0 = strCountDigits(_sm_value_2);
+    _sm_expr18.resize(_sm_expr16.size() + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr18);
     std::memcpy(__sm_catP, _sm_expr16.data(), _sm_expr16.size());
     __sm_catP = __sm_catP + _sm_expr16.size();
-    std::memcpy(__sm_catP, _sm_expr17.data(), _sm_expr17.size());
+    strAddInt(__sm_catP, _sm_value_2, __sm_catC0);
     simse_println((_sm_expr18), stdout);
     goto L9;
     L10:;
@@ -1413,18 +1413,18 @@ Int ns1_partYield() {
     if (_sm_expr1) goto L11;
     _sm_expr1 = _sm_value_3 > 8;
     if (_sm_expr1) goto L12;
-    _sm_expr15 = toString(simse_addressOf(_sm_index_2));
-    _sm_expr16.resize(1 + _sm_expr15.size());
+    __sm_catC0 = strCountDigits(_sm_index_2);
+    _sm_expr16.resize(1 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr16);
-    std::memcpy(__sm_catP, _sm_expr15.data(), _sm_expr15.size());
-    __sm_catP = __sm_catP + _sm_expr15.size();
+    strAddInt(__sm_catP, _sm_index_2, __sm_catC0);
+    __sm_catP = __sm_catP + __sm_catC0;
     *__sm_catP = (char) ('=');
-    _sm_expr17 = toString(simse_addressOf(_sm_value_3));
-    _sm_expr26.resize(_sm_expr16.size() + _sm_expr17.size());
+    __sm_catC0 = strCountDigits(_sm_value_3);
+    _sm_expr26.resize(_sm_expr16.size() + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr26);
     std::memcpy(__sm_catP, _sm_expr16.data(), _sm_expr16.size());
     __sm_catP = __sm_catP + _sm_expr16.size();
-    std::memcpy(__sm_catP, _sm_expr17.data(), _sm_expr17.size());
+    strAddInt(__sm_catP, _sm_value_3, __sm_catC0);
     simse_println((_sm_expr26), stdout);
     goto L11;
     L12:;

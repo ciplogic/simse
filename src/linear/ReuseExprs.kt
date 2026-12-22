@@ -23,8 +23,8 @@
 // wrote.
 //
 // Operands are compared by *value*: a slot contributes its number and last writer, so a reassignment
-// changes the key. Both slots must be written exactly once in the body, since the local merge reuses
-// a slot whose live ranges do not overlap.
+// changes the key. Both slots must be written exactly once in the body: a slot written again
+// elsewhere may carry another value at one of the reads.
 //
 // **An element address dies at a call**: `&xs[i]` names the buffer's storage, and a callee may
 // move it (an append reallocs), so an element address never merges with an equal twin computed
@@ -191,8 +191,7 @@ fun ilReuseExprs(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
         val slots: Int = il.vars.size()
         var lastWrite: List<Int> = List<Int>(slots, -1)
         // How many instructions write each slot: only a singly-written slot may be merged (a
-        // writer elsewhere could carry another value, since the local merge reuses overlapping-free
-        // slots).
+        // writer elsewhere could carry another value at a read).
         var defCount: List<Int> = List<Int>(slots, 0)
         for (*op0 in il.ops) {
             val written0: Int = ilReuseDst(op0)

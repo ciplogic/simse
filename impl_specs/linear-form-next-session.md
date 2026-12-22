@@ -52,10 +52,37 @@ golden. The compiler's own C++ is 130,568 lines, 4.43 MB, by its own roots (`too
 classification before it was pinned: eleven at the flip, five by the runtime's text at `83eff49`,
 thirty-three by the `liststorage` section, five by one spelling at `aebc972`.
 
+**The statement optimizer moves onto the form** (2026-12-22, after the session's commits, on
+the owner's decision: one pass at a time, and each statement pass deleted once its twin over the
+instructions is measured to hold). Before it, fourteen functions nothing calls were deleted
+(`f159a0c`; 130,265 lines). The form is what every body is spelled from, but a body is still
+*projected*: `linLowerForEmission` lowers its statements, the finishing's loop optimizes them
+(`src/optimizations/`: a reads/writes fact table and the passes below), and the form is extracted
+from what they leave. The design is `impl_specs/linear-il.md`, "The optimizer on the form" - the
+facts a pass reads (`src/linear/OptimizeIl.kt`), and the passes in the order they run there.
+Measured as each lands: the corpus's 151 cases that emit, against the compiler before.
+
+| | On the form | The statement pass it replaces | Stands |
+| --- | --- | --- | --- |
+| 1 | the local merge, `src/linear/MergeSlotsIl.kt` - last of all the passes | `mergeLocals` | deleted; 247,327 lines against 248,371, twelve goldens read and re-pinned; 129,911 lines |
+| 2 | the jump cleanup: a jump through a label that only jumps, a run of labels, a jump to the next label, code after a `goto` or a `return`, a label nothing targets | `threadJumps`, `foldLabels` | next |
+| 3 | constants and branches: the expression folds, a local written once with a literal, a file-level constant, a branch on a literal | `foldAll`, `foldConst`, `foldBranch`, `FoldGlobals` | |
+| 4 | dead stores and dead locals | `deadStores`, `deadLocals` | |
+| 5 | the folder goes - `linOptimizeBody`, the machine's re-clean (`emitMachine`), the `Optimize` stage of the finishing's loop | the rest | |
+
+Escape analysis is not on the list: `epAnalyze` runs on the raw tree, before the lowering
+(`src/parser/EscapeParams.kt`), and its consumer, the reference promotion, has been on the form
+all along. The statement lowering itself (`linLowerBody`, `Simplify.kt`,
+`ExpressionLowering.kt`) is not either: it goes when the extractor lowers a body directly,
+which is a plan of its own.
+
 ## What is left
 
 Nothing is owed to the plan's order of work. What stands open, none of it this tree owed:
 
+- **The statement optimizer's migration**, four steps after the first - the table under "Where
+  the work stands". Each is a commit of its own: the twin measured against the compiler before,
+  every golden it moves read by classification and pinned, the statement pass deleted with it.
 - **The Linux run.** The flip was made without it, on the owner's word to assume Linux as it is. On
   the machine that has it: clone both repositories, build by `docs/building-on-linux.md` (the twin
   there skips the build step and tests the compiler as built), and take the readings with no

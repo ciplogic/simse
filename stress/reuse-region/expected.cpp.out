@@ -814,7 +814,7 @@ void ns1_scan(Str* _sm_out, ns1_Node* n) {
 void ns1_armOf(Str* _sm_out, ns1_Node* n) {
     Span<Char> _sm_when1_v;
     Int _sm_when1_n;
-    Bool _sm_expr1;
+    Bool _sm_expr1, _sm_expr2;
     Str _sm_expr3;
     _sm_when1_v = simse_spanOfStr(simse_addressOf(n->kind));
     _sm_when1_n = size(simse_addressOf(_sm_when1_v));
@@ -822,20 +822,19 @@ void ns1_armOf(Str* _sm_out, ns1_Node* n) {
     if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[3]);
-    if (_sm_expr1) goto L1;
+    _sm_expr2 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[3]);
+    if (_sm_expr2) goto L1;
     goto L2;
     L1:;
     _sm_expr3 = (simse_addressOf((*(simse_addressOf(n->attributes)))[0]))->value;
     *_sm_out = _sm_expr3;
     return;
     L2:;
-    _sm_expr1 = _sm_when1_n == 3;
     if (_sm_expr1) goto L7;
     goto L6;
     L7:;
-    _sm_expr1 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[4]);
-    if (_sm_expr1) goto L5;
+    _sm_expr2 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[4]);
+    if (_sm_expr2) goto L5;
     goto L6;
     L5:;
     _sm_expr3 = (simse_addressOf((*(simse_addressOf(n->attributes)))[1]))->value;

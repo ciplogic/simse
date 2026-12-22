@@ -369,8 +369,10 @@ the block folding and the optimizer (`linOptimizeBody`) — running every stage 
 round, and on later rounds only when what a stage reads moved since it last ran or its own
 bounded fixpoint guard stopped it (`LinProgress.Bounded`). Inside `linOptimizeBody`
 (`src/optimizations/Optimize.kt`), a reads/writes fact table applies the same rule across the
-eight optimization passes and reports the union of written facts back up so `peephole` and
-`flattening` do not re-run after pure local-renaming moves. From there the body is one
+optimization passes and reports the union of written facts back up, so the peephole and the
+flattening run again only for a pass that moved what they read. The passes move onto the form
+one at a time (`impl_specs/linear-il.md`, "The optimizer on the form"): the first, the local
+merge, is the form's own now, and last of all the passes there. From there the body is one
 flat sequence of labels, jumps and assignments, which is what the goldens record and
 what the emitter prints.
 

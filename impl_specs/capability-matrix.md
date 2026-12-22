@@ -8403,6 +8403,43 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   goldens (`collections`, `expr-body`, `for-walk-counter`, `objects`, `strings`), each read line
   by shape. The case pins `view.ptr[1] = 'X'` and three reads through a view, with its golden; on
   the compiler before it fails in cl.exe. The corpus is 229 cases, 54 with an emission golden.
-  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`, and
-  with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.
+- **Fourteen functions nothing calls are deleted** (2026-12-22; found by a scan of the compiler's
+  roots for a top-level name that appears once in all the sources - its own declaration - once
+  the linear form's plan was all in). Each was read before it went: `xmlHasImports`,
+  `sourceGenArg`, the scanner's two table accessors `reservedWords` and `multiCharOperators`,
+  `readFileAndSkipSpacesTokens` and the `readFileAsTokens` only it called, the IL's `ilDumpBody`
+  and `ilSignature` (the operand tokens' `ilOperandKind` is what the verifier and the printer
+  read, and `impl_specs/linear-il.md` names the row by it now), `yldOptionalCall`, `ilPointerOf`,
+  `semProtocolSubject` and `semaPacksCall`. 130 lines of source. No case's emission moves: 151
+  identical and 78 refused by both, against the compiler before. The compiler's own C++ is
+  130,265 lines, 303 fewer. The corpus is 229 cases, 54 with an emission golden; no golden moved.
+  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.
+- **The local merge is on the form, and the statement pass is deleted** (2026-12-22; the first
+  pass of `src/optimizations/` to move onto the instruction list: `src/linear/MergeSlotsIl.kt`
+  over the facts `src/linear/OptimizeIl.kt` takes of a body; `impl_specs/linear-il.md`, "The
+  optimizer on the form"). The form is what every body is spelled from, but a body is still
+  projected - its statements are lowered and optimized first, and the form is extracted from what
+  they leave - so each statement pass is given a twin over the instructions, measured against the
+  compiler before it, and deleted when the twin holds. The local merge stands last of all the
+  passes, after the fusion and the reuse: those take the single-use temporaries they need before
+  any slot is shared (after the extraction, where it went first, the fusion declined every
+  `toString` a merged slot fed, and `task-argument` grew by nine lines). Unlike the statement
+  merge it stands after the constant folds, so a `when` subject written once with a literal is
+  shared like any other. Over the corpus's 151 cases that emit: 247,327 lines against 248,371,
+  112 cases byte-identical, and of the 39 that moved 31 smaller, 7 as long and one a line longer
+  (`ref-container`, where the fusion folds digits into a concatenation now). Twelve goldens
+  moved - `collections`, `fold-const-params`, `fold-walk`, `for-template`, `machines`,
+  `minui-layout`, `objects`, `reuse-region`, `span-place`, `span-shapes`, `strings` and
+  `yieldable-receiver` - each read line by line: the concatenation's expansion restructured over
+  slots the merge renumbered, digits it folds now, declarations dropped or renumbered, and
+  temporaries renumbered. The compiler's own C++ is 129,911 lines, 354 fewer.
+  `src/optimizations/usedef/MergeLocals.kt` is gone, and the use-def table the statements keep
+  (`UseDefs.kt`) is two lists again. The corpus is 229 cases, 54 with an emission golden.
+  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.

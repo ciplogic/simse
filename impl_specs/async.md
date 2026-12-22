@@ -229,7 +229,7 @@ Where the parent's drop goes is exact, and it is what makes the free lock-free:
   above, because the parent drops its handle while that step's frame is still on the stack.
 - an **awaited child's handle is not user-visible**: it is the compiler's storage for the
   suspension, dropped at the resume label every time. The slot is dead afterwards, so the
-  existing local merging (`src/optimizations/usedef/MergeLocals.kt`) can reuse it - the
+  local merge (`src/linear/MergeSlotsIl.kt`, on the form) can reuse it - the
   handle costs a frame slot during the wait and nothing after it. A **`spawn`ed task's handle
   is** user-visible: an ordinary counted value whose lifetime its own scope decides, dropped
   on `join` or when the name goes out of scope. Two constructions, two lifetimes, one rule.

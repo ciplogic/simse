@@ -1374,7 +1374,7 @@ Bool endsWith(Str* self, Str* suffix) {
 }
 Str replace(Str* self, Str* from, Str* to) {
     Str _sm_base1, out, _sm_expr8, _sm_expr10;
-    Int _sm_expr1, _sm_expr4, _sm_expr5, pos, found, _sm_expr7, _sm_expr9;
+    Int _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, pos, found, _sm_expr7, _sm_expr9;
     Bool _sm_expr2;
     _sm_expr1 = simse_lenOf((*from));
     _sm_expr2 = _sm_expr1 == 0;
@@ -1384,9 +1384,9 @@ Str replace(Str* self, Str* from, Str* to) {
     return (*self);
     L2:;
     out = __sm_stringTable[40];
-    _sm_expr1 = simse_lenOf((*self));
+    _sm_expr3 = simse_lenOf((*self));
     _sm_expr4 = simse_lenOf((*to));
-    _sm_expr5 = _sm_expr1 + _sm_expr4;
+    _sm_expr5 = _sm_expr3 + _sm_expr4;
     simse_str_reserve(out, _sm_expr5);
     pos = 0;
     L3:;
@@ -1405,7 +1405,6 @@ Str replace(Str* self, Str* from, Str* to) {
     simse_str_appendStr(out, _sm_expr10);
     _sm_base1 = *(to);
     simse_str_appendStr(out, _sm_base1);
-    _sm_expr1 = simse_lenOf((*from));
     pos = found + _sm_expr1;
     goto L3;
     L4:;

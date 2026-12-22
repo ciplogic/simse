@@ -353,9 +353,10 @@ under `--verify-il`, the second with the walk off).
   (`src/linear/SimplifyNames.kt`) runs the peephole, the flattening and the optimizer again only
   when what they read moved or a guard stopped them (`LinProgress.Bounded`) - 17%;
   `linOptimizeBody` (`src/optimizations/Optimize.kt`) carries a reads/writes fact table over its
-  eight passes, runs a pass again only when a pass that wrote what it reads moved, and reports
-  what it wrote up to the outer loop (a `mergeLocals` that renames locals and drops leading
-  declarations wakes neither the peephole nor the flattening) - 15% more; and the expression
+  passes, runs a pass again only when a pass that wrote what it reads moved, and reports
+  what it wrote up to the outer loop (a pass that renames locals and drops leading
+  declarations wakes neither the peephole nor the flattening; the one that did, the local
+  merge, is on the form now) - 15% more; and the expression
   folds read a statement before they rebuild it (`foldHasWork`, `src/optimizations/FoldExprs.kt`:
   179,949 statements read on the compiler's own roots, 57 rebuilt) - the optimizer's stage 22%,
   the finishing 10%. This machine's fast and slow cores read 1.7x apart, so a reading is only
@@ -364,11 +365,11 @@ under `--verify-il`, the second with the walk off).
   need 27% of its items). The commit after it is in: the fold walk answers for one visit now
   (a shared "changed" latch used to fold one statement's expressions a run;
   `impl_specs/fold-math.md` records the lesson), which gives back the folds a merge had hidden
-  - `mergeLocals` could merge a temp before its constant was folded, and `return 0 - 1` stayed
-  a temp assigned `-1` and returned (`stress/fold-walk`; six goldens moved, all of them the
-  prelude's two shapes). A constant spelled over three statements can still stop at two:
-  `foldConst` leaves an operation between literals for `foldAll`'s next round, and
-  `mergeLocals` runs first.
+  - the statement `mergeLocals` could merge a temp before its constant was folded, and
+  `return 0 - 1` stayed a temp assigned `-1` and returned (`stress/fold-walk`; six goldens
+  moved, all of them the prelude's two shapes). A constant spelled over three statements can
+  still stop at two: `foldConst` leaves an operation between literals for `foldAll`'s next
+  round. The merge that ran first is on the form now, and last.
 - A file-level variable's initializer is a body. It was spelled from the syntax alone, so
   it got none of the lowering a body gets: a lambda in one was `unsupported: a lambda
   outside a closure construction`, and a union class's construction in one was refused; and
@@ -898,7 +899,40 @@ under `--verify-il`, the second with the walk off).
   goldens (`collections`, `expr-body`, `for-walk-counter`, `objects`, `strings`), each read line
   by shape. The case pins `view.ptr[1] = 'X'` and three reads through a view, with its golden; on
   the compiler before it fails in cl.exe. The corpus is 229 cases, 54 with an emission golden.
-- The single amalgamated translation unit is 4.43 MB of C++ (130,568 lines, measured
+- **Fourteen functions nothing calls are deleted** (2026-12-22; found by a scan of the compiler's
+  roots for a top-level name that appears once in all the sources - its own declaration - once
+  the linear form's plan was all in). Each was read before it went: `xmlHasImports`,
+  `sourceGenArg`, the scanner's two table accessors `reservedWords` and `multiCharOperators`,
+  `readFileAndSkipSpacesTokens` and the `readFileAsTokens` only it called, the IL's `ilDumpBody`
+  and `ilSignature` (`impl_specs/linear-il.md` names the row by `ilOperandKind` now),
+  `yldOptionalCall`, `ilPointerOf`, `semProtocolSubject` and `semaPacksCall`. 130 lines of
+  source; no case's emission moves. The compiler's own C++ is 130,265 lines, 303 fewer.
+- **The statement optimizer moves onto the form, one pass at a time** (2026-12-22; the first
+  of them, the local merge: `src/linear/MergeSlotsIl.kt` over the facts
+  `src/linear/OptimizeIl.kt` takes of a body; `impl_specs/linear-il.md`, "The optimizer on the
+  form"). The plan's order of work is all in and the form is what every body is spelled from,
+  but a body is still *projected*: its statements are lowered and optimized first
+  (`src/optimizations/`, seven passes after this one) and the form is extracted from what they
+  leave. Each pass is given a twin over the instructions, measured against the compiler before
+  it, and deleted from the statements when the twin holds. The local merge went first, and it
+  stands last of all the passes - after the fusion and the reuse, which take the single-use
+  temporaries they need before any slot is shared (after the extraction, where it went first,
+  the fusion declined every `toString` a merged slot fed: `task-argument` grew by nine lines).
+  Unlike the statement merge it stands after the constant folds, so a `when` subject written
+  once with a literal is shared like any other. Over the corpus's 151 cases that emit: 247,327
+  lines against 248,371, 112 cases byte-identical, and of the 39 that moved 31 smaller, 7 as
+  long and one a line longer (`ref-container`, where the fusion folds digits into a
+  concatenation now). Twelve goldens moved - `collections`, `fold-const-params`, `fold-walk`,
+  `for-template`, `machines`, `minui-layout`, `objects`, `reuse-region`, `span-place`,
+  `span-shapes`, `strings` and `yieldable-receiver` - each read line by line: the
+  concatenation's expansion restructured over slots the merge renumbered, digits it folds now,
+  declarations dropped or renumbered, and temporaries renumbered. The compiler's own C++ is
+  129,911 lines, 354 fewer. `src/optimizations/usedef/MergeLocals.kt` is gone, and the use-def
+  table the statements keep (`UseDefs.kt`) is two lists again. The corpus is 229 cases, 54 with
+  an emission golden.
+- The single amalgamated translation unit is 4.40 MB of C++ (129,911 lines, measured
+  December 2026 after the local merge is on the form; 4.42 MB, 130,265 lines after fourteen
+  functions nothing calls are deleted; 4.43 MB, 130,568 lines, measured
   December 2026 after the emitter's span rule reads a span through its alias; 4.43 MB, 130,564 lines after a store or an address an index read would lose is refused; 4.42 MB, 130,396 lines after an enum's member report names the way its value prints; 4.42 MB, 130,396 lines after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver
   refuses an unknown option;
   4.38 MB, 128,660 lines after a loop that takes nothing is not bound;

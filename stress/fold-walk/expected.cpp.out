@@ -1094,20 +1094,17 @@ Int ns1_find(Int sub, Int n) {
 // stress/fold-walk/src/main.kt
 Int ns1_mask(Int which) {
     Bool _sm_expr1;
-    Int _sm_expr3, _sm_expr14;
     _sm_expr1 = which == 0;
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr3 = 7;
-    return _sm_expr3;
+    return 7;
     L2:;
     _sm_expr1 = which == 1;
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    _sm_expr3 = 56;
-    return _sm_expr3;
+    return 56;
     L4:;
     _sm_expr1 = which == 2;
     if (_sm_expr1) goto L5;
@@ -1119,12 +1116,9 @@ Int ns1_mask(Int which) {
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    _sm_expr3 = 21;
-    return _sm_expr3;
+    return 21;
     L8:;
-    _sm_expr3 = 14;
-    _sm_expr14 = _sm_expr3 | 16;
-    return _sm_expr14;
+    return 30;
 }
 // stress/fold-walk/src/main.kt
 int main() {

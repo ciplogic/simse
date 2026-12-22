@@ -21,7 +21,6 @@ import linear
 //   LABEL (16): labels removed or conditional-branch block boundaries dropped
 //   STMT  (32): a non-label statement dropped between control points (may expose adjacent
 //               labels, `L: goto`, or `goto L; L:`)
-//   RENAME(64): locals renamed and their leading bare declarations dropped (`mergeLocals`)
 //
 // Pass reads / writes table:
 //   foldAll     reads EXPR                    writes EXPR
@@ -31,9 +30,10 @@ import linear
 //   foldLabels  reads STMT                    writes JUMP | LABEL
 //   deadLocals  reads USE | DEF               writes STMT
 //   deadStores  reads USE                     writes USE | DEF | STMT
-//   mergeLocals reads USE | DEF | LABEL       writes RENAME (+ STMT if a dropped decl sat past
-//                                             the leading declaration prefix)
 //
+// The local merge (`mergeLocals`, one declaration per type and block) is on the form now
+// (src/linear/MergeSlotsIl.kt), and last of all the passes: after the fusion and the reuse,
+// which take the single-use temporaries they need first.
 // External readers (one level up, in `linFinishForEmissionInner`):
 //   peephole    reads JUMP | LABEL | STMT
 //   flattening  reads JUMP | LABEL            (no optimizer pass drops a `VarDecl` inside a
@@ -61,9 +61,6 @@ fun linOptPassReads(name: *Str): Int {
     if (name == "deadStores") {
         return 2
     }
-    if (name == "mergeLocals") {
-        return 2 | 4 | 16
-    }
     return 127
 }
 
@@ -88,9 +85,6 @@ fun linOptPassWrites(name: *Str): Int {
     }
     if (name == "deadStores") {
         return 2 | 4 | 32
-    }
-    if (name == "mergeLocals") {
-        return 64
     }
     return 127
 }
@@ -159,10 +153,7 @@ fun linOptimizeBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): LinOptResul
                 if (optPass.run(stmts, useDefs)) {
                     changed = true
                     linUseDefsInvalidate(useDefs)
-                    var wrote: Int = optPass.writes
-                    if (optPass.name == "mergeLocals" && linMergeDroppedInBody) {
-                        wrote = wrote | 32
-                    }
+                    val wrote: Int = optPass.writes
                     totalWritten = totalWritten | wrote
                     var j: Int = 0
                     while (j < count) {
@@ -186,13 +177,4 @@ fun linOptimizeBody(stmts: *List<AstXmlNode>, useDefs: &LinUseDefs): LinOptResul
         return LinOptResult(LinProgress.Settled, totalWritten)
     }
     return LinOptResult(LinProgress.Unchanged, totalWritten)
-}
-
-// The name of the pass at `index`, or "".
-fun linOptPassName(index: Int): Str {
-    val passes: *List<LinOptPass> = getLinOptPasses()
-    if (index < 0 || index >= passes.size()) {
-        return ""
-    }
-    return passes[index].name
 }

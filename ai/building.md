@@ -110,7 +110,8 @@ comma-separated topic list - `driver`, `parse`, `gen`, `borrow`, `escape`, `sema
 parsing, generators, the rewrites before the analysis, analysis, emission), the
 emission's steps (collection, tables, types, statics, prototypes, initializers, bodies,
 generators), a body's stages (lowering, type inference, finishing, then the IL's
-extraction, concat fusion, reference promotion, pure-call reuse, spelling), what the
+extraction, its optimizer, concat fusion, reference promotion, pure-call reuse,
+spelling), what the
 body pass spends outside them, how many rounds the lowering's stages took over how
 many bodies, and the finishing's loop (its rounds over its bodies, the most one body
 took, each stage's runs and the runs that changed something, and the four stages' time).

@@ -359,7 +359,7 @@ not written in the body and no call could write through it. The pass keeps the *
 of a `(callee, argument)` pair - which must stand in the body's first block, so it dominates
 every use - and every later one becomes a read of its slot. A slot a callee receives as a raw
 pointer or counted reference counts as written (the callee may write through it), and a slot
-the local merge re-used for another value refuses the group (its writer set must be the
+a writer outside the group also writes refuses the group (its writer set must be the
 group's own calls). It declines rather than guess - a call whose argument is written, a
 first call outside the first block, an untyped slot, an indirect callee - and leaves the
 code as it was. Which callees it may reuse is the emitter's `pureCallees`: every function
@@ -396,6 +396,37 @@ function's two calls are left alone however alike they look.
   by the read and the write, so an index with an effect runs once. The `Deref` in the
   last row is a load (its operand is a `*T`), the same instruction the conversion table
   above spells `*x`.
+
+## The optimizer on the form
+
+The passes that optimized the lowered statements (`src/optimizations/`) move onto the
+instruction list one at a time, and each is deleted from the statements once its twin here
+holds - measured, as the plan's rule has it (`impl_specs/linear-form-plan.md`, "What this plan
+does not do"). What a pass asks of a body is its facts (`src/linear/OptimizeIl.kt`,
+`IlFacts`): per instruction the slots it reads and the slots it writes, and the block it falls
+in - the run between a boundary and the next, a boundary being a label or a jump, so no jump
+lands inside one; once per body, the slots whose storage is handed out (`ilFactsOf`): an
+argument of a call, a construction or a pack, the source of an address, of a box, of a load or
+a store through a pointer, and the root of an address into a slot (`FieldAddr`, `IndexAddr`)
+unless every read of that address spends it in place, in the block it was taken in. A pass is
+checked like the others under `--verify-il`, and the `time` topic times them together.
+
+- **The local merge: one slot per type and block** (`src/linear/MergeSlotsIl.kt`) - the
+  statement optimizer's `mergeLocals`, on the form, and last of all the passes: the fusion and
+  the reuse take the single-use temporaries they need first (a `toString` result the fusion
+  folds into a concatenation is one read exactly), and the slots they leave are shared. A local
+  - a program's own, or the lowering's expression slot - declared bare at the top of the body,
+  written once and read once inside one block, is live for that block only, so two in different
+  blocks share one declaration: one fewer object constructed and destroyed, for a `Str`, a
+  `List` or a class. A `Bool` is the one case the block test misses: its read is usually the
+  conditional that opens the *next* block, and the flag is dead once the branch decided. One
+  thing the statement pass did not do: it stands after the constant folds, where the statement
+  merge stood before them - a `when` subject written once with a literal was merged into a slot
+  written elsewhere, and its dispatch stayed. Measured against the compiler before: 247,327
+  lines over the corpus's 151 cases that emit against 248,371, 112 cases byte-identical, and of
+  the 39 that moved 31 smaller, 7 as long and one a line longer (`ref-container`, where the
+  fusion folds digits into a concatenation now). The merged slot stays in the frame, named by
+  no instruction.
 
 ## Printing it
 

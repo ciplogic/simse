@@ -642,6 +642,16 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     if (ilVerify()) {
         ilVerifyStage(*unit, *baseline, "the pure-call reuse")
     }
+    // The local merge (src/linear/MergeSlotsIl.kt), the optimizer's last pass and the last
+    // of all: the fusion and the reuse take the single-use temporaries they need first - a
+    // `toString` result they fold into a concatenation is one read exactly - and the slots
+    // they leave are shared. Checked like the passes before it.
+    diagStageStart()
+    ilMergeSlotsUnit(unit)
+    diagStageEnd(CompileStage.Optimize)
+    if (ilVerify()) {
+        ilVerifyStage(*unit, *baseline, "the local merge")
+    }
     // The reach's IL counter (`CgReach.kt`, ForWalkIl.kt), while the planning stage runs
     // only: every call this body - and every lambda it constructs - still makes after the
     // last IL pass, a walk rewrite included, by callee name. `ilCallsSeen` keeps the

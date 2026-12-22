@@ -1,11 +1,10 @@
 // UseDefs.kt
 //
-// The use-def facts of the linear form, per statement: the names it reads, the names it writes,
-// whether it ends a block (a label or a jump), and - once per body, not once per statement - the
-// names whose storage escapes and the names a lambda captures. One subtree walk per statement
-// fills the reads and both sets, where the escapes and the captures used to be three more walks;
-// the two sets live on the body because a caller only asks *whether* a name escapes or is
-// captured, and a per-statement list of each would be paid for at every statement whether or not
+// The use-def facts of the linear form, per statement: the names it reads and the names it
+// writes, and - once per body, not once per statement - the names a lambda captures. One
+// subtree walk per statement fills the reads and the captures, where the captures used to be
+// a walk of their own; the set lives on the body because a caller only asks *whether* a name
+// is captured, and a per-statement list would be paid for at every statement whether or not
 // it is empty.
 
 package optimizations
@@ -32,14 +31,14 @@ fun linUseDefCount(names: List<Str>, counts: *Dictionary<Str, Int>): Unit {
     }
 }
 
-// Every name `names` marks, as a presence (the count is incidental), for the body-level sets.
+// Every name `names` marks, as a presence (the count is incidental), for the body-level set.
 fun linUseDefMarkEach(names: List<Str>, marks: *Dictionary<Str, Int>): Unit {
     for (name in names) {
         marks.insert(name, 1)
     }
 }
 
-// ---- the names whose storage escapes naming ---------------------------------
+// ---- the names a lambda captures --------------------------------------------
 
 // Every name under `node`, a lambda body included.
 fun linUseDefNames(node: *AstXmlNode, names: *List<Str>): Unit {
@@ -61,6 +60,8 @@ fun linUseDefMarkNames(node: *AstXmlNode, marks: *Dictionary<Str, Int>): Unit {
     }
 }
 
+// ---- the names whose storage escapes naming ---------------------------------
+
 // The name a method call is made on, when plain: the emitter hands the receiver as `T* self`
 // (`agents.md`), so `text.appendStr(x)` writes `text`.
 fun linUseDefReceiver(callee: *AstXmlNode, unsafe: *Dictionary<Str, Bool>): Unit {
@@ -75,9 +76,8 @@ fun linUseDefReceiver(callee: *AstXmlNode, unsafe: *Dictionary<Str, Bool>): Unit
 
 // The names this body must not treat as a value whichever they hold: one handed to a call (a
 // `*T` parameter keeps its address), one under a `&`/`*` (the storage, reachable without naming
-// it), and a method call's receiver (`T* self`). `linUseDefWalk` records the same per statement;
-// this walks on its own for `PassFoldConst`, which counts its writes as it goes and so does not
-// read a body through `linUseDefsOf`.
+// it), and a method call's receiver (`T* self`). `PassFoldConst` reads it, which counts its
+// writes as it goes and so does not read a body through `linUseDefsOf`.
 fun linUseDefMarkEscapes(node: *AstXmlNode, unsafe: *Dictionary<Str, Bool>): Unit {
     if (node.name == AstNodeKind.Arg && xmlKind(node) == AstNodeCategory.ExprName) {
         unsafe.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
@@ -100,22 +100,16 @@ fun linUseDefMarkEscapes(node: *AstXmlNode, unsafe: *Dictionary<Str, Bool>): Uni
 
 // ---- the facts, per statement -----------------------------------------------
 
-// One statement: the names it reads, the names it writes, and whether it ends a block.
+// One statement: the names it reads and the names it writes.
 data class LinUseDef(
     var uses: List<Str>,
-    var defs: List<Str>,
-    var boundary: Bool
+    var defs: List<Str>
 )
 
-// A body's statements with their facts and the block each statement falls in. A block is the
-// run of statements between two boundaries, so it holds no jump and no label: a name written
-// and read inside one block is live for that block only. `escapes` and `captures` are the body's
-// own: which names it hands out, and which a lambda reads or binds.
+// A body's statements with their facts. `captures` is the body's own: which names a lambda
+// reads or binds.
 data class LinUseDefs(
-    var stmts: *List<AstXmlNode>,
     var facts: List<LinUseDef>,
-    var blocks: List<Int>,
-    var escapes: Dictionary<Str, Bool>,
     var captures: Dictionary<Str, Int>,
     // Whether the facts describe the body as it stands: a pass that changed nothing leaves them
     // true for the next, any rewrite flips them false (`linUseDefsInvalidate`).
@@ -136,57 +130,12 @@ data class LinUseDefs(
         val fact: *LinUseDef = *this.facts[i]
         return fact.defs
     }
-
-    fun blockAt(i: Int): Int {
-        if (i < 0 || i >= this.blocks.size()) {
-            return -1
-        }
-        return this.blocks[i]
-    }
-
-    // Whether a lambda anywhere in the body reads or binds `name`. The lambda runs later, so a
-    // store it reads is not dead, and its storage may not be shared with another local's.
-    fun captured(name: Str): Bool {
-        return this.captures.has(name)
-    }
-
-    // Whether the body hands `name`'s storage out - a call argument, a name under `&`/`*`, a
-    // method call's receiver - or a lambda captures it.
-    fun escaped(name: Str): Bool {
-        return this.escapes.has(name) || this.captures.has(name)
-    }
-
-    // `renamed` applied to the body in place: a use moves with the name it means, and a
-    // lambda's own declarations stay its own (`SimRenamer` masks them, so a capture moves and
-    // a local does not).
-    fun rename(renamed: *Dictionary<Str, Str>): Unit {
-        var renamer: SimRenamer = SimRenamer(
-            listOf<SimRenameScope>(SimRenameScope(*renamed, Dictionary<Str, Bool>())), Dictionary<Str, Bool>(), false
-        )
-        var i: Int = 0
-        while (i < this.stmts.size()) {
-            this.stmts[i] = renamer.rewrite(*this.stmts[i], true)
-            i++
-        }
-    }
 }
 
-// A statement that ends the run: anything that moves control, and a block a declaration kept.
-fun linUseDefIsBoundary(stmt: *AstXmlNode): Bool {
-    val kind: AstNodeCategory = xmlKind(stmt)
-    return kind == AstNodeCategory.StmtLabel || kind == AstNodeCategory.StmtGoto
-            || kind == AstNodeCategory.StmtIfTrue || kind == AstNodeCategory.StmtIfFalse
-            || kind == AstNodeCategory.StmtBlock
-}
-
-// One statement's reads, escapes and captures in a single subtree walk. A lambda is where the
-// three part ways: it runs when it is called, so its body is not a read here and not an escape
-// either - every name it touches is a capture, and the walk stops at the lambda because the
-// captures already are all of them.
-fun linUseDefWalk(
-    node: *AstXmlNode, uses: *List<Str>, escapes: *Dictionary<Str, Bool>,
-    captures: *Dictionary<Str, Int>
-): Unit {
+// One statement's reads and captures in a single subtree walk. A lambda is where the two part
+// ways: it runs when it is called, so its body is not a read here - every name it touches is a
+// capture, and the walk stops at the lambda because the captures already are all of them.
+fun linUseDefWalk(node: *AstXmlNode, uses: *List<Str>, captures: *Dictionary<Str, Int>): Unit {
     val kind: AstNodeCategory = xmlKind(node)
     if (kind == AstNodeCategory.ExprLambda) {
         linUseDefMarkNames(node, captures)
@@ -195,43 +144,27 @@ fun linUseDefWalk(
     if (kind == AstNodeCategory.ExprName) {
         uses.append(xmlAttr(node, AstNodeAttributeKind.Name))
     }
-    if (node.name == AstNodeKind.Arg && kind == AstNodeCategory.ExprName) {
-        escapes.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
-    }
-    if (kind == AstNodeCategory.ExprRef || kind == AstNodeCategory.ExprDeref) {
-        var place: List<Str> = List<Str>()
-        linUseDefNames(node, *place)
-        for (placeName in place) {
-            escapes.insert(placeName, true)
-        }
-    }
-    if (kind == AstNodeCategory.ExprCall) {
-        linUseDefReceiver(xmlChildPtr(node, AstNodeKind.Callee), escapes)
-    }
     for (*child in node.Children) {
-        linUseDefWalk(child, uses, escapes, captures)
+        linUseDefWalk(child, uses, captures)
     }
 }
 
 // The names a statement reads. The plain target of an assignment is written, not read; an
 // element or a field the target names is read.
-fun linUseDefReads(
-    stmt: *AstXmlNode, uses: *List<Str>, escapes: *Dictionary<Str, Bool>,
-    captures: *Dictionary<Str, Int>
-): Unit {
+fun linUseDefReads(stmt: *AstXmlNode, uses: *List<Str>, captures: *Dictionary<Str, Int>): Unit {
     if (xmlKind(stmt) == AstNodeCategory.StmtAssign
         && xmlAttr(stmt, AstNodeAttributeKind.Op) == "="
         && xmlKind(xmlChildPtr(stmt, AstNodeKind.Target)) == AstNodeCategory.ExprName
     ) {
         for (*child in stmt.Children) {
             if (child.name != AstNodeKind.Target) {
-                linUseDefWalk(child, uses, escapes, captures)
+                linUseDefWalk(child, uses, captures)
             }
         }
         return
     }
     for (*child in stmt.Children) {
-        linUseDefWalk(child, uses, escapes, captures)
+        linUseDefWalk(child, uses, captures)
     }
 }
 
@@ -254,7 +187,7 @@ fun linUseDefWrites(stmt: *AstXmlNode, names: *List<Str>): Unit {
     }
 }
 
-// One body's cache box, keyed by the body's signature. The three use-def passes each need the
+// One body's cache box, keyed by the body's signature. The two use-def passes each need the
 // same facts, and a pass that found no rewrite leaves the body byte-identical - so the next
 // pass reads the box instead of walking every statement again. The box is a counted reference:
 // a pass that holds it can never outlive the data. `linOptimizeBody` invalidates at entry (a
@@ -282,49 +215,31 @@ fun linUseDefsFor(signature: *Str): &LinUseDefs {
     return fresh
 }
 
-// The empty facts a cache box starts as. `stmts` points at a shared empty list so the raw
-// pointer is never dangling, even before the first fetch overwrites the box.
-var linEmptyStmts: List<AstXmlNode>
-
+// The empty facts a cache box starts as.
 fun linEmptyUseDefs(): &LinUseDefs {
-    return &LinUseDefs(
-        *linEmptyStmts, List<LinUseDef>(), List<Int>(),
-        Dictionary<Str, Bool>(), Dictionary<Str, Int>(), false
-    )
+    return &LinUseDefs(List<LinUseDef>(), Dictionary<Str, Int>(), false)
 }
 
 fun linUseDefsInvalidate(cache: &LinUseDefs): Unit {
     cache.valid = false
 }
 
-// One body read once, kept in `cache` while it stays valid: every statement's names - reads,
-// escapes and captures in one walk - and the block it falls in.
+// One body read once, kept in `cache` while it stays valid: every statement's names - reads and
+// captures in one walk.
 fun linUseDefsOf(stmts: *List<AstXmlNode>, cache: &LinUseDefs): &LinUseDefs {
     if (cache.valid) {
         return cache
     }
     var facts: List<LinUseDef> = List<LinUseDef>()
-    var blocks: List<Int> = List<Int>()
-    var escapes: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     var captures: Dictionary<Str, Int> = Dictionary<Str, Int>()
-    var block: Int = 0
     for (*stmt in stmts) {
-        val boundary: Bool = linUseDefIsBoundary(stmt)
-        if (boundary) {
-            block++
-        }
         var uses: List<Str> = List<Str>()
         var defs: List<Str> = List<Str>()
-        linUseDefReads(stmt, *uses, *escapes, *captures)
+        linUseDefReads(stmt, *uses, *captures)
         linUseDefWrites(stmt, *defs)
-        var fact: LinUseDef = LinUseDef(uses, defs, boundary)
-        facts.append(fact)
-        blocks.append(block)
+        facts.append(LinUseDef(uses, defs))
     }
-    cache.stmts = stmts
     cache.facts = facts
-    cache.blocks = blocks
-    cache.escapes = escapes
     cache.captures = captures
     cache.valid = true
     return cache
