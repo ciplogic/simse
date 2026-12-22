@@ -972,8 +972,30 @@ under `--verify-il`, the second with the walk off).
   lines over those five cases. Three statement passes are left, the constant folds. The
   compiler's own C++ is 129,667 lines, 135 more: the pass is forty lines of source more than
   the two files it replaces, and on the same sources both compilers answer 129,532 lines.
-- The single amalgamated translation unit is 4.38 MB of C++ (129,667 lines, measured
-  December 2026 after the jump cleanup is on the form; 4.38 MB, 129,532 lines
+- **Constants and branches are on the form, and the statement passes are deleted**
+  (2026-12-22; `src/linear/ConstIl.kt`, between the jump cleanup and the dead stores; the
+  fourth pass to move, and the last with a rule - `src/optimizations/` holds its empty table
+  and nothing else, and the scan that decides which file-level names are constant is
+  `src/linear/ConstGlobals.kt`). A slot written once with a literal is that literal at every
+  read after it, an operation over literals is its value, a branch on a literal is the `goto`
+  it takes, and a constant global is its literal. With the statement passes gone, the corpus
+  is 247,036 lines against 247,353: 111 cases byte-identical of the 151 that emit and 40
+  moved, 35 smaller and 5 as long, none larger. Eleven goldens moved, read and re-pinned: a
+  local that became its literal (`h(3)`, `stain(__sm_stringTable[2])`, a closure's
+  `makeAdder_closure1{10}`), a `toString` that became a string, and a separator a `Char`
+  local held, which the concat fusion takes as a literal now. The compiler's own C++ is
+  129,509 lines, 158 fewer. **Found on the way, and closed:** the first general rule read
+  four shapes as "by value" and wrote each where the C++ would not take it - a `Pack` element
+  of another type is the literal's *text* (`"n is $n"` was `List<Str>{5}`), a narrow `Int`
+  wraps a literal that does not fit, a receiver is a place (but for the `toString` the pass
+  takes whole), and a `0` in a divisor is a C++ error where the program divided at run time
+  (the statement pass wrote that one). And a string literal the pass writes was spelled raw,
+  a `const char*` that `println` reads as a `bool`: it is spelled a `Str` now. **Found, and
+  left** (`impl_specs/linear-form-next-session.md`): a `Pack` of `List<Str>` with a number,
+  a bool or a float item is right only when the concat fusion takes it.
+- The single amalgamated translation unit is 4.38 MB of C++ (129,509 lines, measured
+  December 2026 after constants and branches are on the form; 4.38 MB, 129,667 lines
+  after the jump cleanup is on the form; 4.38 MB, 129,532 lines
   after dead stores and dead locals are on the form; 4.40 MB, 129,911 lines
   after the local merge is on the form; 4.42 MB, 130,265 lines after fourteen
   functions nothing calls are deleted; 4.43 MB, 130,568 lines, measured

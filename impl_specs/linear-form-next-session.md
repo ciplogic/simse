@@ -67,8 +67,8 @@ Measured as each lands: the corpus's 151 cases that emit, against the compiler b
 | 1 | the local merge, `src/linear/MergeSlotsIl.kt` - last of all the passes | `mergeLocals` | deleted; 247,327 lines against 248,371, twelve goldens read and re-pinned; 129,911 lines |
 | 2 | dead stores and dead locals, `src/linear/DeadIl.kt` - first of all the passes | `deadStores`, `deadLocals`, and the use-def table only they read | deleted; 247,353 lines against 247,327 (a machine's dead fields stay - "What is left"), three goldens; 129,532 lines |
 | 3 | the jump cleanup: a jump through a label that only jumps, a run of labels, a jump to the next label, code after a `goto` or a `return`, a label nothing targets | `threadJumps`, `foldLabels` | deleted; 247,353 lines, as they were - 146 cases identical, 5 renumbered; one golden; 129,667 lines |
-| 4 | constants and branches: the expression folds, a local written once with a literal, a file-level constant, a branch on a literal | `foldAll`, `foldConst`, `foldBranch`, `FoldGlobals` | next |
-| 5 | the folder goes - `linOptimizeBody`, the machine's re-clean (`emitMachine`), the `Optimize` stage of the finishing's loop | the rest | |
+| 4 | constants and branches: the expression folds, a local written once with a literal, a file-level constant, a branch on a literal | `foldAll`, `foldConst`, `foldBranch`, `FoldGlobals` | deleted; 247,036 lines against 247,353 (111 cases identical, 40 moved: 35 smaller, 5 as long), eleven goldens read and re-pinned; 129,509 lines |
+| 5 | the folder goes - `linOptimizeBody`, the machine's re-clean (`emitMachine`), the `Optimize` stage of the finishing's loop | the rest | next |
 
 Escape analysis is not on the list: `epAnalyze` runs on the raw tree, before the lowering
 (`src/parser/EscapeParams.kt`), and its consumer, the reference promotion, has been on the form
@@ -80,7 +80,7 @@ which is a plan of its own.
 
 Nothing is owed to the plan's order of work. What stands open, none of it this tree owed:
 
-- **The statement optimizer's migration**, two steps after the first three - the table under
+- **The statement optimizer's migration**, one step after the first four - the table under
   "Where the work stands". Each is a commit of its own: the twin measured against the compiler
   before, every golden it moves read by classification and pinned, the statement pass deleted
   with it. Measure with the verifier on for every corpus case (`prep.sh <tag> --verify-il`), not
@@ -96,6 +96,15 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   pass sees one body. The way to it: prepare a machine's methods together before any is emitted
   (`emitMachine` dry-extracts each already, for the closures they construct), drop the
   `SetField`s no method reads, and skip those fields in the struct.
+- **An unfused `Pack` with an item that is not a `Str`** - met at the constants' move, and on
+  the compiler before it too: `fmtStr("x|y", 5)` prints `x|y`, `"$f"` with a `Float64` does not
+  compile, and `fmtStr("a|b\t|c", n)` prints its template. The extractor packs the
+  stringification builtins' items as they are typed, into a `List<Str>`; the concat fusion
+  takes the whole call when every item is a part it can append, and otherwise the emitter
+  writes `List<Str>{n, true, 'c'}`, which C++ reads as a count and a value, not a list of
+  strings. The constants pass makes a number whose literal it knows a string on the form
+  (`ilStringified`); the rest is the extractor's to do - an item of another type is its
+  `toString` there.
 - **The Linux run.** The flip was made without it, on the owner's word to assume Linux as it is. On
   the machine that has it: clone both repositories, build by `docs/building-on-linux.md` (the twin
   there skips the build step and tests the compiler as built), and take the readings with no
@@ -111,7 +120,11 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   to nothing is silent; the compiler's time is square in a body's nesting depth; and a resource
   section is reached by name (the last section).
 - **The helper scripts are untracked**: `build/flip/` in the worktree (`prep.sh`, `integrate.sh`,
-  `emitcmp.py`, `goldmoved.py`, `records.py`, and the `docs_*.py` and `edit_*.py` of each commit;
+  `emitcmp.py`, `goldmoved.py`, `records.py`, and the `docs_*.py` and `edit_*.py` of each commit),
+  and `build/drop/` there (`linesum.py`, the corpus's line count over an emitcmp directory;
+  `pinec.py` and `fielddiff.py`, below; `probe_q/run.mjs <probe.kt>...`, a probe against main's
+  compiler - it transpiles with both, compiles both and diffs the outputs, which is how the
+  constants pass's four wrong shapes were found; the `commit_*.txt` of each commit;
   `build/flip/flake/` in main's tree is the twelfth item's experiments) and, of the session
   before, `build/probe13/`. Nothing there is recovered once cleaned.
 
@@ -429,9 +442,12 @@ What this tree adds to it:
   (the sixth item below): before, a probe that called it compiled and aborted.
 - **A change to the prelude alone moves nothing in an emission comparison** (`emitcmp.py`): both
   compilers run in one tree and read its `src/rtl`. The goldens are what show it, and the harness
-  stops at the first that differs - so run it with `--no-emission-golden`, compare by
-  `goldmoved.py <tree>`, read each golden by classification (every changed line of one shape) and
-  pin by `goldmoved.py <tree> --pin <case>...`.
+  stops at the first that differs - so run it with `--no-emission-golden`, and compare the
+  goldens with the emitcmp directory (`build/drop/pinec.py <tree> <ec dir>`: it reads the
+  emission the new compiler wrote for that run, where `goldmoved.py` read a stale
+  `stress/.work/`), read each by classification (`build/drop/fielddiff.py <old> <new>`: how
+  many lines are the same modulo renumbering, and the rest listed) and pin by
+  `pinec.py <tree> <ec dir> --pin <case>...`.
 - **The walk-off pass takes `--no-emission-golden`**, as the loop's does: with the goldens on it
   stops at the first case whose walk-off emission is not the walk's, and reads like a failure.
 - **A case under construction is held** in `build/flip/hold/` and moved into `stress/` when it

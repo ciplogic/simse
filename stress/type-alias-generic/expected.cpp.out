@@ -779,9 +779,7 @@ Str toString(Char* self) {
 }
 // stress/type-alias-generic/src/main.kt
 void ns1_run(ns1_Handler<Int> h) {
-    Int n;
-    n = 3;
-    h(n);
+    h(3);
 }
 // stress/type-alias-generic/src/main.kt
 int main() {

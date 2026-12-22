@@ -819,17 +819,17 @@ fun Emitter.run(): Res<Str> {
         val asyncDiag: Str = this.asyncFns.size().toString()
         diagTrace("async", `@asyncDiag task function(s) colored`)
     }
-    // The program's constant globals (`optimizations/FoldGlobals.kt`), a property of the
-    // whole program: declarations first (the borrow rule asks which functions take a handle
-    // parameter), then bodies.
-    linConstGlobalsReset()
+    // The program's constant globals (`linear/ConstGlobals.kt`), a property of the whole
+    // program: declarations first (the borrow rule asks which functions take a handle
+    // parameter), then bodies. The form's constant fold reads the table (`ConstIl.kt`).
+    ilConstGlobalsReset()
     for (*input in this.inputs) {
-        foldGlobalScanDecls(*input.module)
+        ilConstScanDecls(*input.module)
     }
     for (*input in this.inputs) {
-        foldGlobalScanBodies(*input.module)
+        ilConstScanBodies(*input.module)
     }
-    linConstGlobalsBuild()
+    ilConstGlobalsBuild()
     cgStepNext(CgStep.Tables)
     // The assembly phases, in order (impl_specs/generators.md): includes, support,
     // profile, types, strings, resources, forward, statics, prototypes, closures, init,

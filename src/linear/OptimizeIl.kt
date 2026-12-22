@@ -116,9 +116,10 @@ fun ilAddressSpent(il: *IlBody, facts: *IlFacts, temp: Int, takenAt: Int, at: In
 //
 // A slot's storage is handed out by - an argument of a call, a construction or a pack (a `*T`
 // parameter keeps its address, and a callee may keep what it is given); the source of an
-// address (`Addr`), of a box, of a load or a store through a pointer (`Deref`, `Store`) - the
-// shapes that were a name under `&`/`*` or in an argument's place in the statements. A
-// load's source (`CopyValue`) is copied and is not.
+// address (`Addr`), of a box, of a load through a pointer (`Deref`), and the pointer a store
+// goes through (`Store`) - the shapes that were a name under `&`/`*` or in an argument's
+// place in the statements. The value such a store writes is only read. A copy's source
+// (`CopyValue`) is copied and is not.
 //
 // An address into a slot (`FieldAddr`, `IndexAddr`) is that slot's storage as long as some
 // read of it lives: one in another block, or one that keeps it, hands the *root* out - the
@@ -160,8 +161,12 @@ fun ilFactsOf(il: *IlBody): IlFacts {
             continue
         }
         val writesDst: Bool = ilWritesDestination(op.kind)
+        // The operand whose storage a load, a box, an address or a store through a pointer
+        // reaches: the pointer or the value of a `Deref`/`Box`/`Addr`, the pointer of a `Store`
+        // (its value is only read).
         val addressSource: Bool = op.kind == IlOpKind.Deref || op.kind == IlOpKind.Box
-                || op.kind == IlOpKind.Addr || op.kind == IlOpKind.Store
+                || op.kind == IlOpKind.Addr
+        val storedThrough: Bool = op.kind == IlOpKind.Store
         val passesOn: Bool = ilIsCall(op.kind) || op.kind == IlOpKind.CallCtor
                 || op.kind == IlOpKind.Pack
         var j: Int = 0
@@ -175,7 +180,9 @@ fun ilFactsOf(il: *IlBody): IlFacts {
                     } else {
                         reads.append(slot)
                         facts.readers[slot].append(i)
-                        if ((passesOn && j >= ilArgBase(op.kind)) || (addressSource && j == 1)) {
+                        if ((passesOn && j >= ilArgBase(op.kind)) || (addressSource && j == 1)
+                            || (storedThrough && j == 0)
+                        ) {
                             facts.escapes[slot] = true
                         }
                     }
@@ -223,15 +230,35 @@ fun ilFactsOf(il: *IlBody): IlFacts {
 }
 
 // The optimizer's passes over one unit, as the emitter runs them after the extraction: the
-// jump cleanup first (`JumpsIl.kt`), then the dead stores and the declarations they leave
-// (`DeadIl.kt`) - a jump the cleanup drops leaves the slots its condition read unread - so
-// the form's own passes after them read a body whose jumps land where they end and without
-// what no instruction reads. Answers whether any body changed. (The local merge stands
-// apart, last of all: `MergeSlotsIl.kt`.)
+// jump cleanup first (`JumpsIl.kt`), so the reads a constant may stand for are not cut by a
+// jump that goes; then the constants and the branches (`ConstIl.kt`); the cleanup again, for
+// a branch that became a `goto` or nothing; and last the dead stores and the declarations
+// they leave (`DeadIl.kt`) - a slot a constant stood for, a branch that went. The form's own
+// passes after them read a body whose jumps land where they end and without what no
+// instruction reads. Answers whether any body changed. (The local merge stands apart, last of
+// all: `MergeSlotsIl.kt`.)
 fun ilOptimizeUnit(unit: *IlUnit): Bool {
-    var changed: Bool = ilCleanJumpsUnit(unit)
-    if (ilDropDeadUnit(unit)) {
-        changed = true
+    // To a fixed point, as the statement optimizer's own loop was: what one round drops - a
+    // branch on a literal, the `goto` and the label that hid behind it - brings a write and a
+    // read next to each other for the next.
+    var changed: Bool = false
+    var again: Bool = true
+    var round: Int = 0
+    while (again && round < 4) {
+        round++
+        again = ilCleanJumpsUnit(unit)
+        if (ilFoldConstantsUnit(unit)) {
+            again = true
+        }
+        if (ilCleanJumpsUnit(unit)) {
+            again = true
+        }
+        if (ilDropDeadUnit(unit)) {
+            again = true
+        }
+        if (again) {
+            changed = true
+        }
     }
     return changed
 }

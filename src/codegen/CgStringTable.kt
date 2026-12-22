@@ -128,12 +128,15 @@ data class StringTable(
         }
     }
 
-    // The emitted spelling of `text`: its pool entry when the walk pooled it, and the
-    // literal itself when the *lowering* invented it (a literal that is not in the parsed
-    // program was never pooled).
+    // The emitted spelling of `text`: its pool entry when the walk pooled it, and - for a
+    // literal the *lowering* invented after the table was written (the optimizer's constants:
+    // `toString` on a number, a number's text in a `fmtStr` list, src/linear/ConstIl.kt) - a
+    // `Str` built from the literal. The literal alone is a `const char*`, which is no `Str`:
+    // `println` of one reads it as a `bool`. The concat fusion's split pieces never come
+    // here: the expansion writes their bytes itself.
     fun spelling(text: Str): Str {
         if (!this.indexAt.has(text)) {
-            return text
+            return `Str(@text)`
         }
         val indexOfText: Str = this.indexOf(text).toString()
         return `__sm_stringTable[@indexOfText]`

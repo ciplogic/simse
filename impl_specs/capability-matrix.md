@@ -8493,3 +8493,31 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **Constants and branches are on the form, and the statement passes are deleted** (2026-12-22;
+  `src/linear/ConstIl.kt`, between the jump cleanup and the dead stores, the three to a fixed
+  point; the fourth pass of `src/optimizations/` to move onto the instruction list, and the
+  last with a rule). A slot written once with a literal is that literal at every read after
+  it that takes its value, an operation over two `Int` or two `Bool` literals is its value,
+  `toString` on an `Int` or a `Bool` literal is the string, a constant global is its literal
+  (the program-wide scan is `src/linear/ConstGlobals.kt`), and a branch on a literal is the
+  `goto` it always takes. "Takes its value" is read by the call's record and the operand's
+  kind, not by "is an argument" as the statement pass and the facts read it: a by-value
+  argument stands for its literal where it did not (`out += text`, `makeRef<Cell>(10)`, a
+  closure's capture), and three reads are not one - a receiver (but for the `toString` the
+  pass takes whole), a `Pack` element of another type (a `List<Str>`'s item is the literal's
+  text), and a slot whose narrow `Int` cannot hold the literal. Deleted: `FoldExprs.kt`,
+  `FoldGlobals.kt`, `PassFoldAll.kt`, `PassFoldArith.kt`, `PassFoldCompare.kt`,
+  `PassFoldToString.kt`, `PassFoldConst.kt`, `PassFoldBranch.kt`. With them gone, the corpus
+  is 247,036 lines against 247,353: 111 cases byte-identical of the 151 that emit and 40
+  moved, 35 smaller and 5 as long, none larger. Eleven goldens moved and were re-pinned. The
+  compiler's own C++ is 129,509 lines, 158 fewer: eight files of folds are two, and the folds
+  find more. What the corpus taught on the way: a literal is not put into a divisor (the
+  statement pass wrote `10 / 0`, a C++ error, where the program divided at run time), and a
+  string literal the pass writes is spelled a `Str` (`StringTable.spelling`), the literal
+  alone being a `const char*` that `println` reads as a `bool`. Left open, and there before:
+  an unfused `Pack` of `List<Str>` with an item that is not a `Str`
+  (`impl_specs/linear-form-next-session.md`). The corpus is 229 cases, 54 with an emission
+  golden.
+  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

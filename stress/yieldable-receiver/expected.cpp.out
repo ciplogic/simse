@@ -948,7 +948,7 @@ Bool advance(ns2_Str_splitIter_yieldable_StrView* self) {
     Span<Char>* _sm_base15, * _sm_base23, * _sm_expr3;
     Int _sm_base22, _sm_expr1, _sm_expr9;
     Bool _sm_expr2;
-    if (self->branch == -1) goto LYend;
+    if (self->branch == -1) goto L4;
     if (self->branch == 1) goto LY1;
     if (self->branch == 2) goto LY2;
     if (self->branch == 3) goto L3;
@@ -1001,7 +1001,7 @@ Bool advance(ns2_Str_splitIter_yieldable_StrView* self) {
     self->current = _sm_expr3;
     self->branch = 3;
     return true;
-    LYend:;
+    L4:;
     self->branch = -1;
     return false;
 }
@@ -1035,7 +1035,7 @@ Bool advance(ns2_Str_splitIter_yieldable_Char* self) {
     Bool _sm_expr1;
     Char _sm_expr2;
     Span<Char>* _sm_expr6;
-    if (self->branch == -1) goto LYend;
+    if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     if (self->branch == 2) goto L1;
     _sm_base7 = simse_spanOfStr(self->_sm_self);
@@ -1078,7 +1078,7 @@ Bool advance(ns2_Str_splitIter_yieldable_Char* self) {
     self->current = _sm_expr6;
     self->branch = 2;
     return true;
-    LYend:;
+    L2:;
     self->branch = -1;
     return false;
 }

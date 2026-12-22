@@ -618,7 +618,7 @@ Bool advance(ns1_countdown_yieldable* self) {
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     self->from = 3;
-    self->value = 3;
+    self->value = self->from;
     L1:;
     _sm_expr1 = self->value > 0;
     if (!(_sm_expr1)) goto L2;
@@ -659,7 +659,7 @@ Bool advance(ns1_shadowing_yieldable* self) {
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     self->base = 10;
-    self->_sm_current_2 = 10;
+    self->_sm_current_2 = self->base;
     self->_sm_f_advance = 1;
     self->_sm_branch_2 = 2;
     self->value = 3;
@@ -1113,10 +1113,8 @@ Int ns1_compute() {
 }
 // stress/machines/src/main.kt
 Int ns1_partDeadCode() {
-    Int live;
     ns1_compute();
-    live = 5;
-    simse_println((live), stdout);
+    simse_println((5), stdout);
     return 0;
 }
 // stress/machines/src/main.kt

@@ -271,10 +271,8 @@ Int ns1_bump() {
 }
 // stress/ref-promote/src/main.kt
 Ref<ns1_Cell> ns1_make() {
-    Int v;
     Ref<ns1_Cell> c;
-    v = 10;
-    c = makeRef<ns1_Cell>(v);
+    c = makeRef<ns1_Cell>(10);
     return c;
 }
 // stress/ref-promote/src/main.kt

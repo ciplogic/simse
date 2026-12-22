@@ -1300,7 +1300,7 @@ Bool endsWith(Str* self, Str* suffix) {
 }
 Str replace(Str* self, Str* from, Str* to) {
     Str _sm_base1, out, _sm_expr8, _sm_expr10;
-    Int _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, pos, found, _sm_expr7, _sm_expr9;
+    Int _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, pos, found, _sm_expr9;
     Bool _sm_expr2;
     _sm_expr1 = simse_lenOf((*from));
     _sm_expr2 = _sm_expr1 == 0;
@@ -1321,8 +1321,7 @@ Str replace(Str* self, Str* from, Str* to) {
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    _sm_expr7 = -1;
-    _sm_expr8 = substr(self, pos, _sm_expr7);
+    _sm_expr8 = substr(self, pos, -1);
     simse_str_appendStr(out, _sm_expr8);
     goto L4;
     L6:;
@@ -1376,7 +1375,7 @@ Str trim(Str* self) {
 }
 List<Str> split(Str* self, Str* separator) {
     List<Str> parts;
-    Int _sm_expr1, pos, found, _sm_expr4, _sm_expr6;
+    Int _sm_expr1, pos, found, _sm_expr6;
     Bool _sm_expr2;
     Str _sm_expr5, _sm_expr7;
     parts = List<Str>(0);
@@ -1395,8 +1394,7 @@ List<Str> split(Str* self, Str* separator) {
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    _sm_expr4 = -1;
-    _sm_expr5 = substr(self, pos, _sm_expr4);
+    _sm_expr5 = substr(self, pos, -1);
     simse_list_append(parts, _sm_expr5);
     goto L4;
     L6:;
@@ -1411,7 +1409,7 @@ List<Str> split(Str* self, Str* separator) {
 List<Str> split(Str* self, Char separator) {
     List<Str> parts;
     Char* bytes;
-    Int len, count, i, _sm_expr4, pos, _sm_expr5, found, _sm_expr7, _sm_expr9;
+    Int len, count, i, _sm_expr4, pos, _sm_expr5, found, _sm_expr9;
     Bool _sm_expr1;
     Char _sm_expr2;
     Str _sm_expr8, _sm_expr10;
@@ -1443,8 +1441,7 @@ List<Str> split(Str* self, Char separator) {
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    _sm_expr7 = -1;
-    _sm_expr8 = substr(self, pos, _sm_expr7);
+    _sm_expr8 = substr(self, pos, -1);
     simse_list_append(parts, _sm_expr8);
     goto L6;
     L8:;
@@ -1822,10 +1819,9 @@ Int ns1_partConcat() {
         _sm_expr9, _sm_expr10, _sm_expr12, _sm_expr13, acc, _sm_expr17, _sm_expr18, _sm_expr19, _sm_expr20,
         _sm_expr21, _sm_expr23, _sm_expr24, bare, _sm_expr25, _sm_expr26, _sm_expr27, _sm_expr28, _sm_expr29,
         _sm_expr30, _sm_expr31, _sm_expr32, _sm_expr33, _sm_expr34;
-    List<Str> _sm_base16, _sm_base18, _sm_base31, _sm_base33, _sm_base35;
+    List<Str> _sm_base16, _sm_base18, _sm_base31, _sm_base35;
     ns1_Tag tag;
     Span<Char> format, withFormat;
-    Char withSep;
     a = __sm_stringTable[26];
     b = __sm_stringTable[40];
     _sm_expr2.resize(1 + a.size() + b.size());
@@ -1983,9 +1979,11 @@ Int ns1_partConcat() {
     _sm_base31 = List<Str>{a};
     _sm_expr32 = fmtStrWith('@', withFormat, &_sm_base31);
     simse_println((_sm_expr32), stdout);
-    withSep = '@';
-    _sm_base33 = List<Str>{a};
-    _sm_expr33 = fmtStrWith(withSep, __sm_stringTable[54], &_sm_base33);
+    _sm_expr33.resize(2 + a.size());
+    __sm_catP = simse_str_data(&_sm_expr33);
+    std::memcpy(__sm_catP, "s=", 2);
+    __sm_catP = __sm_catP + 2;
+    std::memcpy(__sm_catP, a.data(), a.size());
     simse_println((_sm_expr33), stdout);
     _sm_base35 = List<Str>{a};
     _sm_expr34 = fmtStrWith('@', __sm_stringTable[18], &_sm_base35);
@@ -1995,10 +1993,9 @@ Int ns1_partConcat() {
 // stress/strings/src/main.kt
 Int ns1_partRawStrings() {
     Char* __sm_catP;
-    Int __sm_catC0;
     Str _sm_base3, text, empty, quoted, who, _sm_expr10, _sm_expr11, _sm_expr12, _sm_expr13, _sm_expr14,
-        _sm_expr15, _sm_expr16, _sm_expr17, _sm_expr18, _sm_expr20, multi, piped, plain;
-    Int _sm_expr1, _sm_expr2, _sm_when1_n, _sm_expr9, n;
+        _sm_expr15, _sm_expr16, _sm_expr17, _sm_expr18, _sm_expr20, multi, piped;
+    Int _sm_expr1, _sm_expr2, _sm_when1_n, _sm_expr9;
     Bool _sm_expr3, _sm_expr5, _sm_expr6, _sm_expr7;
     Span<Char> _sm_expr4, _sm_when1_v;
     text = __sm_stringTable[3];
@@ -2036,7 +2033,6 @@ Int ns1_partRawStrings() {
     simse_println((_sm_expr9), stdout);
     simse_println((quoted), stdout);
     who = __sm_stringTable[35];
-    n = 42;
     _sm_expr10.resize(6 + who.size());
     __sm_catP = simse_str_data(&_sm_expr10);
     std::memcpy(__sm_catP, "hello ", 6);
@@ -2055,12 +2051,11 @@ Int ns1_partRawStrings() {
     __sm_catP = __sm_catP + who.size();
     std::memcpy(__sm_catP, who.data(), who.size());
     simse_println((_sm_expr12), stdout);
-    __sm_catC0 = strCountDigits(n);
-    _sm_expr13.resize(2 + __sm_catC0);
+    _sm_expr13.resize(4);
     __sm_catP = simse_str_data(&_sm_expr13);
     std::memcpy(__sm_catP, "n=", 2);
     __sm_catP = __sm_catP + 2;
-    strAddInt(__sm_catP, n, __sm_catC0);
+    std::memcpy(__sm_catP, "42", 2);
     simse_println((_sm_expr13), stdout);
     simse_println((__sm_stringTable[7]), stdout);
     simse_println((__sm_stringTable[86]), stdout);
@@ -2078,8 +2073,7 @@ Int ns1_partRawStrings() {
     __sm_catP = __sm_catP + who.size();
     *__sm_catP = (char) ('|');
     simse_println((_sm_expr15), stdout);
-    __sm_catC0 = strCountDigits(n);
-    _sm_expr16.resize(5 + who.size() + __sm_catC0);
+    _sm_expr16.resize(7 + who.size());
     __sm_catP = simse_str_data(&_sm_expr16);
     std::memcpy(__sm_catP, "_sm_", 4);
     __sm_catP = __sm_catP + 4;
@@ -2087,14 +2081,13 @@ Int ns1_partRawStrings() {
     __sm_catP = __sm_catP + who.size();
     *__sm_catP = (char) ('_');
     __sm_catP = __sm_catP + 1;
-    strAddInt(__sm_catP, n, __sm_catC0);
+    std::memcpy(__sm_catP, "42", 2);
     simse_println((_sm_expr16), stdout);
-    __sm_catC0 = strCountDigits(n);
-    _sm_expr17.resize(who.size() + __sm_catC0);
+    _sm_expr17.resize(2 + who.size());
     __sm_catP = simse_str_data(&_sm_expr17);
     std::memcpy(__sm_catP, who.data(), who.size());
     __sm_catP = __sm_catP + who.size();
-    strAddInt(__sm_catP, n, __sm_catC0);
+    std::memcpy(__sm_catP, "42", 2);
     simse_println((_sm_expr17), stdout);
     _sm_expr18.resize(2 + who.size());
     __sm_catP = simse_str_data(&_sm_expr18);
@@ -2128,8 +2121,7 @@ Int ns1_partRawStrings() {
     __sm_catP = __sm_catP + 4;
     std::memcpy(__sm_catP, who.data(), who.size());
     simse_println((piped), stdout);
-    plain = __sm_stringTable[37];
-    simse_println((plain), stdout);
+    simse_println((__sm_stringTable[37]), stdout);
     return 0;
 }
 // stress/strings/src/main.kt

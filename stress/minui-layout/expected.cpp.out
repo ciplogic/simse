@@ -1991,7 +1991,7 @@ Str trim(Str* self) {
 }
 List<Str> split(Str* self, Str* separator) {
     List<Str> parts;
-    Int _sm_expr1, pos, found, _sm_expr4, _sm_expr6;
+    Int _sm_expr1, pos, found, _sm_expr6;
     Bool _sm_expr2;
     Str _sm_expr5, _sm_expr7;
     parts = List<Str>(0);
@@ -2010,8 +2010,7 @@ List<Str> split(Str* self, Str* separator) {
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    _sm_expr4 = -1;
-    _sm_expr5 = substr(self, pos, _sm_expr4);
+    _sm_expr5 = substr(self, pos, -1);
     simse_list_append(parts, _sm_expr5);
     goto L4;
     L6:;
@@ -2026,7 +2025,7 @@ List<Str> split(Str* self, Str* separator) {
 List<Str> split(Str* self, Char separator) {
     List<Str> parts;
     Char* bytes;
-    Int len, count, i, _sm_expr4, pos, _sm_expr5, found, _sm_expr7, _sm_expr9;
+    Int len, count, i, _sm_expr4, pos, _sm_expr5, found, _sm_expr9;
     Bool _sm_expr1;
     Char _sm_expr2;
     Str _sm_expr8, _sm_expr10;
@@ -2058,8 +2057,7 @@ List<Str> split(Str* self, Char separator) {
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    _sm_expr7 = -1;
-    _sm_expr8 = substr(self, pos, _sm_expr7);
+    _sm_expr8 = substr(self, pos, -1);
     simse_list_append(parts, _sm_expr8);
     goto L6;
     L8:;
@@ -2256,10 +2254,8 @@ void ns2_smColor(ns2_Color* _sm_out, Int red, Int green, Int blue) {
 }
 // modules/minui/paint.kt
 void ns2_smRgba(ns2_Color* _sm_out, Int green, Int blue, Int alpha) {
-    Int red;
     ns2_Color _sm_expr1;
-    red = 24;
-    _sm_expr1 = ns2_Color{red, green, blue, alpha};
+    _sm_expr1 = ns2_Color{24, green, blue, alpha};
     *_sm_out = _sm_expr1;
     return;
 }
@@ -2920,19 +2916,15 @@ void ns2_mouseMove(ns2_UiEvent* _sm_out, Int x, Int y) {
 }
 // modules/minui/tree.kt
 void ns2_mouseDown(ns2_UiEvent* _sm_out, Int x, Int y, ns2_Button button) {
-    Int buttons;
     ns2_UiEvent _sm_expr1;
-    buttons = 1;
-    _sm_expr1 = ns2_UiEvent{ns2_UiEventKind::MouseDown, x, y, button, buttons, 0, 0};
+    _sm_expr1 = ns2_UiEvent{ns2_UiEventKind::MouseDown, x, y, button, 1, 0, 0};
     *_sm_out = _sm_expr1;
     return;
 }
 // modules/minui/tree.kt
 void ns2_mouseUp(ns2_UiEvent* _sm_out, Int x, Int y, ns2_Button button) {
-    Int buttons;
     ns2_UiEvent _sm_expr1;
-    buttons = 0;
-    _sm_expr1 = ns2_UiEvent{ns2_UiEventKind::MouseUp, x, y, button, buttons, 0, 0};
+    _sm_expr1 = ns2_UiEvent{ns2_UiEventKind::MouseUp, x, y, button, 0, 0, 0};
     *_sm_out = _sm_expr1;
     return;
 }
@@ -2946,7 +2938,6 @@ void ns2_keyDown(ns2_UiEvent* _sm_out, Int key) {
 // modules/minui/tree.kt
 void ns2_newFrame(ns2_Frame* _sm_out, ns2_Size* size) {
     ns2_Rect _sm_expr1;
-    Int _sm_expr2, _sm_expr4, _sm_expr7, _sm_expr8, _sm_expr9;
     List<Int> _sm_expr3;
     ns2_Node root;
     List<ns2_Node> nodes;
@@ -2955,20 +2946,15 @@ void ns2_newFrame(ns2_Frame* _sm_out, ns2_Size* size) {
     List<ns2_Listener> _sm_expr6;
     ns2_Frame _sm_expr10;
     _sm_expr1 = ns2_Rect{0, 0, size->width, size->height};
-    _sm_expr2 = -1;
     _sm_expr3 = List<Int>(0, 0);
-    _sm_expr4 = -1;
-    root = ns2_Node{ns2_NodeKind::Root, __sm_stringTable[198], _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, 0, __sm_stringTable[239], 0, 0, 0, true, true, 0, 0, 0, 0};
+    root = ns2_Node{ns2_NodeKind::Root, __sm_stringTable[198], _sm_expr1, -1, _sm_expr3, -1, 0, __sm_stringTable[239], 0, 0, 0, true, true, 0, 0, 0, 0};
     nodes = List<ns2_Node>(0, root);
     simse_list_append(nodes, root);
     names = simse_dictionaryOf<Str, Int>();
     simse_dict_insert(names, __sm_stringTable[198], 0);
     _sm_expr5 = ns2_Listener{0, 0, 0};
     _sm_expr6 = List<ns2_Listener>(0, _sm_expr5);
-    _sm_expr7 = -1;
-    _sm_expr8 = -1;
-    _sm_expr9 = -1;
-    _sm_expr10 = ns2_Frame{nodes, _sm_expr6, names, 0, _sm_expr7, _sm_expr8, _sm_expr9};
+    _sm_expr10 = ns2_Frame{nodes, _sm_expr6, names, 0, -1, -1, -1};
     *_sm_out = _sm_expr10;
     return;
 }
@@ -2977,12 +2963,11 @@ Int ns2_addNode(ns2_Frame* f, Int parent, ns2_NodeKind kind, Int x, Int y, Int w
     List<ns2_Node>* _sm_base1;
     ns2_Rect _sm_expr1;
     List<Int> _sm_expr2, kids;
-    Int _sm_expr3, index;
     ns2_Node node;
+    Int index;
     _sm_expr1 = ns2_Rect{x, y, width, height};
     _sm_expr2 = List<Int>(0, 0);
-    _sm_expr3 = -1;
-    node = ns2_Node{kind, __sm_stringTable[239], _sm_expr1, parent, _sm_expr2, _sm_expr3, 0, __sm_stringTable[239], 0, 0, 0, true, true, 0, 0, 0, 0};
+    node = ns2_Node{kind, __sm_stringTable[239], _sm_expr1, parent, _sm_expr2, -1, 0, __sm_stringTable[239], 0, 0, 0, true, true, 0, 0, 0, 0};
     _sm_base1 = simse_addressOf(f->nodes);
     index = simse_lenOf((*_sm_base1));
     simse_list_append((*_sm_base1), node);
@@ -3547,7 +3532,7 @@ void ns2_uiWalk(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Int from, Int re
     ns2_Node* _sm_base1;
     List<ns2_Node>* _sm_base2;
     ns2_Listener* _sm_base6;
-    Int node, listener, _sm_expr5, _sm_expr6;
+    Int node, listener;
     Bool _sm_expr1;
     ns2_Hit h, _sm_expr7;
     node = from;
@@ -3577,16 +3562,13 @@ void ns2_uiWalk(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Int from, Int re
     node = (simse_addressOf((*_sm_base2)[node]))->parent;
     goto L1;
     L2:;
-    _sm_expr5 = -1;
-    _sm_expr6 = -1;
-    _sm_expr7 = ns2_Hit{_sm_expr5, _sm_expr6, reported, 0};
+    _sm_expr7 = ns2_Hit{-1, -1, reported, 0};
     *_sm_out = _sm_expr7;
     return;
 }
 // modules/minui/tree.kt
 void ns2_uiEvent(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_Hit, ns2_UiEvent*)> answer) {
-    Int _sm_base3, _sm_base9, _sm_base10, _sm_base26, leaf, _sm_expr4, _sm_expr7, _sm_expr8, _sm_leaf_2,
-        _sm_leaf_3, captured, _sm_expr28, _sm_expr29, _sm_expr35, _sm_expr36, _sm_expr37;
+    Int _sm_base3, _sm_base9, _sm_base10, _sm_base26, leaf, _sm_expr4, _sm_leaf_2, _sm_leaf_3, captured;
     ns2_Node* _sm_base11;
     ns2_UiEventKind _sm_expr1, _sm_expr2;
     Bool _sm_expr3;
@@ -3612,9 +3594,7 @@ void ns2_uiEvent(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_H
     *_sm_out = _sm_expr6;
     return;
     L4:;
-    _sm_expr7 = -1;
-    _sm_expr8 = -1;
-    _sm_expr6 = ns2_Hit{_sm_expr7, _sm_expr8, leaf, 0};
+    _sm_expr6 = ns2_Hit{-1, -1, leaf, 0};
     *_sm_out = _sm_expr6;
     return;
     L2:;
@@ -3685,9 +3665,7 @@ void ns2_uiEvent(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_H
     *_sm_out = _sm_expr6;
     return;
     L19:;
-    _sm_expr28 = -1;
-    _sm_expr29 = -1;
-    _sm_expr6 = ns2_Hit{_sm_expr28, _sm_expr29, _sm_leaf_3, 0};
+    _sm_expr6 = ns2_Hit{-1, -1, _sm_leaf_3, 0};
     *_sm_out = _sm_expr6;
     return;
     L17:;
@@ -3701,10 +3679,7 @@ void ns2_uiEvent(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_H
     *_sm_out = _sm_expr6;
     return;
     L21:;
-    _sm_expr35 = -1;
-    _sm_expr36 = -1;
-    _sm_expr37 = -1;
-    _sm_expr6 = ns2_Hit{_sm_expr35, _sm_expr36, _sm_expr37, 0};
+    _sm_expr6 = ns2_Hit{-1, -1, -1, 0};
     *_sm_out = _sm_expr6;
     return;
 }
@@ -3776,12 +3751,10 @@ void ns2_sliderTrack(ns2_Frame* f, Int node, Int x) {
 }
 // modules/minui/tree.kt
 void ns2_uiKey(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_Hit, ns2_UiEvent*)> answer) {
-    ns2_Node* _sm_base1, * _sm_base5, * _sm_base10;
+    ns2_Node* _sm_base1, * _sm_base6, * _sm_base12;
     List<ns2_Node>* _sm_base2;
-    Str _sm_base9, _sm_base15, text, _sm_text_2;
-    Int focus, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr9, _sm_expr10, _sm_expr11, key, _sm_expr14,
-        _sm_expr17, _sm_expr18, _sm_expr19, limit, _sm_expr29, _sm_expr30, _sm_expr32, _sm_expr33,
-        _sm_expr34;
+    Str _sm_base10, text, _sm_text_2;
+    Int focus, key, _sm_expr14, _sm_expr17, limit;
     Bool _sm_expr1;
     ns2_Hit _sm_expr5;
     ns2_NodeKind kind, _sm_expr6;
@@ -3790,10 +3763,7 @@ void ns2_uiKey(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_Hit
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr2 = -1;
-    _sm_expr3 = -1;
-    _sm_expr4 = -1;
-    _sm_expr5 = ns2_Hit{_sm_expr2, _sm_expr3, _sm_expr4, 0};
+    _sm_expr5 = ns2_Hit{-1, -1, -1, 0};
     *_sm_out = _sm_expr5;
     return;
     L2:;
@@ -3806,10 +3776,7 @@ void ns2_uiKey(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_Hit
     _sm_expr1 = _sm_base1->enabled;
     if (_sm_expr1) goto L4;
     L3:;
-    _sm_expr9 = -1;
-    _sm_expr10 = -1;
-    _sm_expr11 = -1;
-    _sm_expr5 = ns2_Hit{_sm_expr9, _sm_expr10, _sm_expr11, 0};
+    _sm_expr5 = ns2_Hit{-1, -1, -1, 0};
     *_sm_out = _sm_expr5;
     return;
     L4:;
@@ -3818,8 +3785,8 @@ void ns2_uiKey(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_Hit
     if (_sm_expr1) goto L6;
     goto L7;
     L6:;
-    _sm_base5 = simse_addressOf((*_sm_base2)[focus]);
-    text = _sm_base5->text;
+    _sm_base6 = simse_addressOf((*_sm_base2)[focus]);
+    text = _sm_base6->text;
     _sm_expr14 = simse_lenOf(text);
     _sm_expr1 = _sm_expr14 > 0;
     if (_sm_expr1) goto L8;
@@ -3827,12 +3794,10 @@ void ns2_uiKey(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_Hit
     L8:;
     _sm_expr14 = simse_lenOf(text);
     _sm_expr17 = _sm_expr14 - 1;
-    _sm_base9 = substr(simse_addressOf(text), 0, _sm_expr17);
-    _sm_base5->text = _sm_base9;
+    _sm_base10 = substr(simse_addressOf(text), 0, _sm_expr17);
+    _sm_base6->text = _sm_base10;
     L9:;
-    _sm_expr18 = -1;
-    _sm_expr19 = -1;
-    _sm_expr5 = ns2_Hit{_sm_expr18, _sm_expr19, focus, 0};
+    _sm_expr5 = ns2_Hit{-1, -1, focus, 0};
     *_sm_out = _sm_expr5;
     return;
     L7:;
@@ -3852,35 +3817,29 @@ void ns2_uiKey(ns2_Hit* _sm_out, ns2_Frame* f, ns2_UiEvent* e, Func<Bool(ns2_Hit
     if (_sm_expr1) goto L12;
     goto L13;
     L12:;
-    _sm_base10 = simse_addressOf((*_sm_base2)[focus]);
-    limit = _sm_base10->payload;
+    _sm_base12 = simse_addressOf((*_sm_base2)[focus]);
+    limit = _sm_base12->payload;
     _sm_expr1 = limit <= 0;
     if (_sm_expr1) goto L15;
     goto L16;
     L15:;
     limit = 120;
     L16:;
-    _sm_text_2 = _sm_base10->text;
+    _sm_text_2 = _sm_base12->text;
     _sm_expr14 = simse_lenOf(_sm_text_2);
     _sm_expr1 = _sm_expr14 < limit;
     if (_sm_expr1) goto L17;
     goto L18;
     L17:;
     _sm_expr14 = key - 32;
-    _sm_base15 = __sm_stringTable[5];
-    simse_str_append(_sm_text_2, _sm_base15[_sm_expr14]);
+    simse_str_append(_sm_text_2, (*(&ns2_EditPrintable))[_sm_expr14]);
     (simse_addressOf((*_sm_base2)[focus]))->text = _sm_text_2;
     L18:;
-    _sm_expr29 = -1;
-    _sm_expr30 = -1;
-    _sm_expr5 = ns2_Hit{_sm_expr29, _sm_expr30, focus, 0};
+    _sm_expr5 = ns2_Hit{-1, -1, focus, 0};
     *_sm_out = _sm_expr5;
     return;
     L13:;
-    _sm_expr32 = -1;
-    _sm_expr33 = -1;
-    _sm_expr34 = -1;
-    _sm_expr5 = ns2_Hit{_sm_expr32, _sm_expr33, _sm_expr34, 0};
+    _sm_expr5 = ns2_Hit{-1, -1, -1, 0};
     *_sm_out = _sm_expr5;
     return;
 }
@@ -3901,13 +3860,13 @@ Bool ns2_uiIsOpen(ns2_Ui* ui) {
 }
 // modules/minui/ui.kt
 void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool vsync) {
-    Int _sm_base10, _sm_base11, _sm_expr3, windowFlags, rendererFlags, _sm_expr7, _sm_expr13;
-    RawPtr _sm_base15, _sm_base19, _sm_base20, _sm_base23, _sm_base24, _sm_base37, _sm_base45,
-        _sm_base46, _sm_base47, _sm_base50, _sm_base51, _sm_expr5;
-    ns2_Ui* _sm_base22, * _sm_base30, * _sm_base44, * _sm_base49, * _sm_base53;
-    Int8* _sm_base31, * _sm_base39;
-    ns2_SkImageInfo* _sm_base38;
-    ns2_Color _sm_base54, _sm_expr1;
+    Int _sm_base10, _sm_base11, _sm_expr3, windowFlags, rendererFlags, _sm_expr13;
+    RawPtr _sm_base17, _sm_base25, _sm_base26, _sm_base29, _sm_base30, _sm_base45, _sm_base53,
+        _sm_base54, _sm_base55, _sm_base58, _sm_base59, _sm_expr5;
+    ns2_Ui* _sm_base28, * _sm_base36, * _sm_base52, * _sm_base57, * _sm_base61;
+    Int8* _sm_base37, * _sm_base47;
+    ns2_SkImageInfo* _sm_base46;
+    ns2_Color _sm_base62, _sm_expr1;
     ns2_UiEvent _sm_expr2;
     ns2_Ui ui;
     Bool _sm_expr4;
@@ -3931,8 +3890,8 @@ void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool 
     L3:;
     windowFlags = 32;
     L4:;
-    _sm_base15 = __sm_native_SDL_CreateWindow(title, 805240832, 805240832, size.width, size.height, windowFlags);
-    ui.window = _sm_base15;
+    _sm_base17 = __sm_native_SDL_CreateWindow(title, 805240832, 805240832, size.width, size.height, windowFlags);
+    ui.window = _sm_base17;
     _sm_expr5 = ui.window;
     _sm_expr4 = _sm_expr5 == nullptr;
     if (_sm_expr4) goto L5;
@@ -3948,74 +3907,73 @@ void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool 
     L7:;
     rendererFlags = rendererFlags + 4;
     L8:;
-    _sm_expr7 = -1;
-    _sm_base20 = ui.window;
-    _sm_base19 = __sm_native_SDL_CreateRenderer(_sm_base20, _sm_expr7, rendererFlags);
-    ui.renderer = _sm_base19;
+    _sm_base26 = ui.window;
+    _sm_base25 = __sm_native_SDL_CreateRenderer(_sm_base26, -1, rendererFlags);
+    ui.renderer = _sm_base25;
     _sm_expr5 = ui.renderer;
     _sm_expr4 = _sm_expr5 == nullptr;
     if (_sm_expr4) goto L9;
     goto L10;
     L9:;
-    _sm_base22 = &ui;
-    ns2_uiClose(_sm_base22);
+    _sm_base28 = &ui;
+    ns2_uiClose(_sm_base28);
     *_sm_out = ui;
     return;
     L10:;
-    _sm_base24 = ui.renderer;
-    _sm_base23 = __sm_native_SDL_CreateTexture(_sm_base24, ns2_SDL_PIXELFORMAT_ARGB8888, ns2_SDL_TEXTUREACCESS_STREAMING, size.width, size.height);
-    ui.texture = _sm_base23;
+    _sm_base30 = ui.renderer;
+    _sm_base29 = __sm_native_SDL_CreateTexture(_sm_base30, ns2_SDL_PIXELFORMAT_ARGB8888, ns2_SDL_TEXTUREACCESS_STREAMING, size.width, size.height);
+    ui.texture = _sm_base29;
     _sm_expr5 = ui.texture;
     _sm_expr4 = _sm_expr5 == nullptr;
     if (_sm_expr4) goto L11;
     goto L12;
     L11:;
-    _sm_base30 = &ui;
-    ns2_uiClose(_sm_base30);
+    _sm_base36 = &ui;
+    ns2_uiClose(_sm_base36);
     *_sm_out = ui;
     return;
     L12:;
-    _sm_base31 = simse_ui_pixels(size.width, size.height);
-    ui.pixels = _sm_base31;
+    _sm_base37 = simse_ui_pixels(size.width, size.height);
+    ui.pixels = _sm_base37;
     info = ns2_SkImageInfo{nullptr, size.width, size.height, 6, 2};
     _sm_expr3 = size.width;
     _sm_expr13 = _sm_expr3 * 4;
-    _sm_base38 = &info;
-    _sm_base39 = ui.pixels;
-    _sm_base37 = __sm_native_sk_surface_new_raster_direct(_sm_base38, _sm_base39, _sm_expr13, nullptr, nullptr, nullptr);
-    ui.surface = _sm_base37;
+    _sm_base46 = &info;
+    _sm_base47 = ui.pixels;
+    _sm_base45 = __sm_native_sk_surface_new_raster_direct(_sm_base46, _sm_base47, _sm_expr13, nullptr, nullptr, nullptr);
+    ui.surface = _sm_base45;
     _sm_expr5 = ui.surface;
     _sm_expr4 = _sm_expr5 == nullptr;
     if (_sm_expr4) goto L13;
     goto L14;
     L13:;
-    _sm_base44 = &ui;
-    ns2_uiClose(_sm_base44);
+    _sm_base52 = &ui;
+    ns2_uiClose(_sm_base52);
     *_sm_out = ui;
     return;
     L14:;
-    _sm_base46 = ui.surface;
-    _sm_base45 = __sm_native_sk_surface_get_canvas(_sm_base46);
-    ui.canvas = _sm_base45;
-    _sm_base47 = __sm_native_sk_paint_new();
-    ui.paint = _sm_base47;
+    _sm_base54 = ui.surface;
+    _sm_base53 = __sm_native_sk_surface_get_canvas(_sm_base54);
+    ui.canvas = _sm_base53;
+    _sm_base55 = __sm_native_sk_paint_new();
+    ui.paint = _sm_base55;
     _sm_expr5 = ui.paint;
     _sm_expr4 = _sm_expr5 == nullptr;
     if (_sm_expr4) goto L15;
     goto L16;
     L15:;
-    _sm_base49 = &ui;
-    ns2_uiClose(_sm_base49);
+    _sm_base57 = &ui;
+    ns2_uiClose(_sm_base57);
     *_sm_out = ui;
     return;
     L16:;
-    _sm_base50 = ui.paint;
-    __sm_native_sk_paint_set_antialias(_sm_base50, true);
-    _sm_base51 = ui.paint;
-    __sm_native_sk_paint_set_style(_sm_base51, ns2_SK_STYLE_FILL);
-    _sm_base53 = &ui;
-    _sm_base54 = ui.background;
-    ns2_uiClear(_sm_base53, _sm_base54);
+    _sm_base58 = ui.paint;
+    __sm_native_sk_paint_set_antialias(_sm_base58, true);
+    _sm_base59 = ui.paint;
+    __sm_native_sk_paint_set_style(_sm_base59, ns2_SK_STYLE_FILL);
+    _sm_base61 = &ui;
+    _sm_base62 = ui.background;
+    ns2_uiClear(_sm_base61, _sm_base62);
     *_sm_out = ui;
     return;
 }
@@ -4126,10 +4084,10 @@ void ns2_uiPresent(ns2_Ui* ui) {
 }
 // modules/minui/ui.kt
 Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
-    RawPtr _sm_base1, _sm_base5, _sm_base6, _sm_base7, _sm_base18, _sm_base22, _sm_base29, _sm_base30,
+    RawPtr _sm_base1, _sm_base5, _sm_base6, _sm_base7, _sm_base18, _sm_base24, _sm_base31, _sm_base32,
         _sm_expr6;
-    Int8* _sm_base14, * _sm_base24;
-    ns2_SkImageInfo* _sm_base23;
+    Int8* _sm_base14, * _sm_base26;
+    ns2_SkImageInfo* _sm_base25;
     Bool _sm_expr1;
     Int _sm_expr2, _sm_expr11;
     ns2_SkImageInfo info;
@@ -4175,10 +4133,10 @@ Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
     info = ns2_SkImageInfo{nullptr, size.width, size.height, 6, 2};
     _sm_expr2 = size.width;
     _sm_expr11 = _sm_expr2 * 4;
-    _sm_base23 = &info;
-    _sm_base24 = ui->pixels;
-    _sm_base22 = __sm_native_sk_surface_new_raster_direct(_sm_base23, _sm_base24, _sm_expr11, nullptr, nullptr, nullptr);
-    ui->surface = _sm_base22;
+    _sm_base25 = &info;
+    _sm_base26 = ui->pixels;
+    _sm_base24 = __sm_native_sk_surface_new_raster_direct(_sm_base25, _sm_base26, _sm_expr11, nullptr, nullptr, nullptr);
+    ui->surface = _sm_base24;
     _sm_expr6 = ui->surface;
     _sm_expr1 = _sm_expr6 == nullptr;
     if (_sm_expr1) goto L9;
@@ -4186,9 +4144,9 @@ Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
     L9:;
     return false;
     L10:;
-    _sm_base30 = ui->surface;
-    _sm_base29 = __sm_native_sk_surface_get_canvas(_sm_base30);
-    ui->canvas = _sm_base29;
+    _sm_base32 = ui->surface;
+    _sm_base31 = __sm_native_sk_surface_get_canvas(_sm_base32);
+    ui->canvas = _sm_base31;
     _sm_expr6 = ui->texture;
     _sm_expr1 = _sm_expr6 != nullptr;
     return _sm_expr1;
@@ -4241,9 +4199,9 @@ Bool ns2_uiScreenshot(ns2_Ui* ui, Str path) {
 }
 // modules/minui/ui.kt
 Bool ns2_uiPollEvent(ns2_Ui* ui) {
-    Int _sm_base7, _sm_base8, _sm_base13, _sm_base14, _sm_base16, _sm_base20, _sm_base23, _sm_expr1,
+    Int _sm_base13, _sm_base14, _sm_base22, _sm_base23, _sm_base25, _sm_base30, _sm_base36, _sm_expr1,
         code, windowEvent, _sm_expr12;
-    ns2_Button _sm_base15;
+    ns2_Button _sm_base24;
     RawPtr buffer;
     Bool _sm_expr2, _sm_expr9, _sm_expr14;
     ns2_UiEvent e;
@@ -4290,10 +4248,10 @@ Bool ns2_uiPollEvent(ns2_Ui* ui) {
     goto L16;
     L15:;
     e.kind = ns2_UiEventKind::MouseMove;
-    _sm_base7 = simse_ui_eventX(buffer);
-    e.x = _sm_base7;
-    _sm_base8 = simse_ui_eventY(buffer);
-    e.y = _sm_base8;
+    _sm_base13 = simse_ui_eventX(buffer);
+    e.x = _sm_base13;
+    _sm_base14 = simse_ui_eventY(buffer);
+    e.y = _sm_base14;
     ui->mouseX = e.x;
     ui->mouseY = e.y;
     goto L29;
@@ -4312,15 +4270,15 @@ Bool ns2_uiPollEvent(ns2_Ui* ui) {
     L22:;
     e.kind = ns2_UiEventKind::MouseUp;
     L23:;
-    _sm_base13 = simse_ui_eventX(buffer);
-    e.x = _sm_base13;
-    _sm_base14 = simse_ui_eventY(buffer);
-    e.y = _sm_base14;
+    _sm_base22 = simse_ui_eventX(buffer);
+    e.x = _sm_base22;
+    _sm_base23 = simse_ui_eventY(buffer);
+    e.y = _sm_base23;
     _sm_expr12 = simse_ui_eventButton(buffer);
-    _sm_base15 = ns2_simse_Button_fromInt(_sm_expr12);
-    e.button = _sm_base15;
-    _sm_base16 = ns2_uiButtons(ui);
-    e.buttons = _sm_base16;
+    _sm_base24 = ns2_simse_Button_fromInt(_sm_expr12);
+    e.button = _sm_base24;
+    _sm_base25 = ns2_uiButtons(ui);
+    e.buttons = _sm_base25;
     ui->mouseX = e.x;
     ui->mouseY = e.y;
     goto L29;
@@ -4330,8 +4288,8 @@ Bool ns2_uiPollEvent(ns2_Ui* ui) {
     goto L26;
     L25:;
     e.kind = ns2_UiEventKind::Wheel;
-    _sm_base20 = simse_ui_eventWheel(buffer);
-    e.wheel = _sm_base20;
+    _sm_base30 = simse_ui_eventWheel(buffer);
+    e.wheel = _sm_base30;
     goto L29;
     L26:;
     _sm_expr14 = code == 768;
@@ -4348,8 +4306,8 @@ Bool ns2_uiPollEvent(ns2_Ui* ui) {
     L32:;
     e.kind = ns2_UiEventKind::KeyUp;
     L33:;
-    _sm_base23 = simse_ui_eventKey(buffer);
-    e.key = _sm_base23;
+    _sm_base36 = simse_ui_eventKey(buffer);
+    e.key = _sm_base36;
     L29:;
     ui->event = e;
     return true;
@@ -4533,8 +4491,7 @@ void ns2_uiLine(ns2_Ui* ui, Int x0, Int y0, Int x1, Int y1, ns2_Color color) {
 // modules/minui/ui.kt
 void ns2_uiCircle(ns2_Ui* ui, Int centerX, Int centerY, ns2_Color color) {
     RawPtr _sm_base1, _sm_base2, _sm_base4, _sm_base5;
-    Int radius, _sm_expr1;
-    radius = 7;
+    Int _sm_expr1;
     _sm_expr1 = ns2_colorArgb(color);
     _sm_base1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_base1, _sm_expr1);
@@ -4542,7 +4499,7 @@ void ns2_uiCircle(ns2_Ui* ui, Int centerX, Int centerY, ns2_Color color) {
     __sm_native_sk_paint_set_style(_sm_base2, ns2_SK_STYLE_FILL);
     _sm_base4 = ui->canvas;
     _sm_base5 = ui->paint;
-    __sm_native_sk_canvas_draw_circle(_sm_base4, centerX, centerY, radius, _sm_base5);
+    __sm_native_sk_canvas_draw_circle(_sm_base4, centerX, centerY, 7, _sm_base5);
 }
 // modules/minui/ui.kt
 void ns2_uiPie(ns2_Ui* ui, ns2_Rect rect, Int startDegrees, Int sweepDegrees, ns2_Color color) {
@@ -5471,8 +5428,8 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
         _sm_expr55, _sm_expr58, _sm_expr60, name, _sm_name_2, _sm_expr92, _sm_expr101, _sm_expr106,
         _sm_expr111, _sm_expr116, text, _sm_expr128, _sm_expr135, _sm_expr147, _sm_expr154, _sm_expr163,
         _sm_expr172, _sm_expr185, _sm_expr190, _sm_expr195;
-    Int line, _sm_expr1, _sm_expr2, _sm_expr3, x, y, width, height, index, _sm_expr42, cell, _sm_expr65,
-        _sm_expr66, _sm_expr132, _sm_expr140, _sm_expr149, _sm_expr174, _sm_expr192, _sm_expr197;
+    Int line, _sm_expr1, _sm_expr2, _sm_expr3, x, y, width, height, index, cell, _sm_expr65, _sm_expr66,
+        _sm_expr140, _sm_expr149, _sm_expr174, _sm_expr192, _sm_expr197;
     Bool boxed, _sm_expr4, _sm_expr23, _sm_expr113, _sm_expr118;
     Res<Int> _sm_expr7, checked, widthResult, heightResult, cellResult, sprite, payload, value, spacing,
         padding, mapped;
@@ -5628,9 +5585,8 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     if (_sm_expr4) goto L23;
     goto L24;
     L23:;
-    _sm_expr42 = -1;
     _sm_base34 = __sm_stringTable[185];
-    ns2_xmlIntAttr(&cellResult, &node, &_sm_base34, _sm_expr42);
+    ns2_xmlIntAttr(&cellResult, &node, &_sm_base34, -1);
     _sm_expr4 = simse_resHasValue(simse_addressOf(cellResult));
     _sm_expr23 = !_sm_expr4;
     if (_sm_expr23) goto L25;
@@ -5904,9 +5860,8 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     if (_sm_expr4) goto L76;
     goto L77;
     L76:;
-    _sm_expr132 = -1;
     _sm_base84 = __sm_stringTable[171];
-    ns2_xmlIntAttr(&sprite, &node, &_sm_base84, _sm_expr132);
+    ns2_xmlIntAttr(&sprite, &node, &_sm_base84, -1);
     _sm_expr4 = simse_resHasValue(simse_addressOf(sprite));
     _sm_expr23 = !_sm_expr4;
     if (_sm_expr23) goto L78;
@@ -6110,7 +6065,7 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     Res<ns3_XmlNode> parsed;
     Bool _sm_expr1, _sm_expr2;
     Res<ns2_Frame> _sm_expr4;
-    Int line, _sm_expr14, _sm_expr19, _sm_expr24, _sm_expr29, _sm_expr30, _sm_expr48, _sm_expr53, index;
+    Int line, _sm_expr24, _sm_expr29, _sm_expr30, _sm_expr48, _sm_expr53, index;
     Span<Char> _sm_expr5;
     Res<Int> checked, widthResult, heightResult, spacing, padding, mapped;
     ns2_Size _sm_expr31;
@@ -6160,9 +6115,8 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     *_sm_out = _sm_expr4;
     return;
     L6:;
-    _sm_expr14 = -1;
     _sm_base12 = __sm_stringTable[179];
-    ns2_xmlIntAttr(&widthResult, &doc, &_sm_base12, _sm_expr14);
+    ns2_xmlIntAttr(&widthResult, &doc, &_sm_base12, -1);
     _sm_expr1 = simse_resHasValue(simse_addressOf(widthResult));
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L7;
@@ -6173,9 +6127,8 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     *_sm_out = _sm_expr4;
     return;
     L8:;
-    _sm_expr19 = -1;
     _sm_base16 = __sm_stringTable[154];
-    ns2_xmlIntAttr(&heightResult, &doc, &_sm_base16, _sm_expr19);
+    ns2_xmlIntAttr(&heightResult, &doc, &_sm_base16, -1);
     _sm_expr1 = simse_resHasValue(simse_addressOf(heightResult));
     _sm_expr2 = !_sm_expr1;
     if (_sm_expr2) goto L9;
@@ -8652,9 +8605,8 @@ void ns3_xmlWrite(Str* _sm_out, ns3_XmlNode node) {
 }
 // modules/xml/write.kt
 void ns3_xmlWritePretty(Str* _sm_out, ns3_XmlNode node) {
-    Str indent, _sm_expr1;
-    indent = __sm_stringTable[239];
-    ns3_xmlWriteLevel(&_sm_expr1, node, indent, 0);
+    Str _sm_expr1;
+    ns3_xmlWriteLevel(&_sm_expr1, node, __sm_stringTable[239], 0);
     *_sm_out = _sm_expr1;
     return;
 }
@@ -8985,7 +8937,7 @@ void ns1_partRow() {
 // stress/minui-layout/src/main.kt
 void ns1_partXmlBoxes() {
     Char* __sm_catP;
-    Str _sm_base2, _sm_base4, _sm_base6, _sm_base8, _sm_base10, _sm_base12, _sm_base14, _sm_expr3,
+    Str _sm_base3, _sm_base5, _sm_base7, _sm_base9, _sm_base11, _sm_base14, _sm_base16, _sm_expr3,
         _sm_expr4, _sm_expr6, _sm_expr8, _sm_expr10, _sm_expr12, _sm_expr14, _sm_expr18, _sm_expr20,
         _sm_expr21, _sm_expr23;
     Res<ns2_Frame> loaded, loadedGrid;
@@ -9011,24 +8963,24 @@ void ns1_partXmlBoxes() {
     L2:;
     f = simse_resValue(simse_addressOf(loaded));
     fp = &f;
-    _sm_base2 = __sm_stringTable[215];
-    _sm_expr5 = ns2_nodeNamed(fp, &_sm_base2);
+    _sm_base3 = __sm_stringTable[215];
+    _sm_expr5 = ns2_nodeNamed(fp, &_sm_base3);
     ns1_rectText(&_sm_expr6, fp, _sm_expr5);
     simse_println((_sm_expr6), stdout);
-    _sm_base4 = __sm_stringTable[210];
-    _sm_expr7 = ns2_nodeNamed(fp, &_sm_base4);
+    _sm_base5 = __sm_stringTable[210];
+    _sm_expr7 = ns2_nodeNamed(fp, &_sm_base5);
     ns1_rectText(&_sm_expr8, fp, _sm_expr7);
     simse_println((_sm_expr8), stdout);
-    _sm_base6 = __sm_stringTable[236];
-    _sm_expr9 = ns2_nodeNamed(fp, &_sm_base6);
+    _sm_base7 = __sm_stringTable[236];
+    _sm_expr9 = ns2_nodeNamed(fp, &_sm_base7);
     ns1_rectText(&_sm_expr10, fp, _sm_expr9);
     simse_println((_sm_expr10), stdout);
-    _sm_base8 = __sm_stringTable[237];
-    _sm_expr11 = ns2_nodeNamed(fp, &_sm_base8);
+    _sm_base9 = __sm_stringTable[237];
+    _sm_expr11 = ns2_nodeNamed(fp, &_sm_base9);
     ns1_rectText(&_sm_expr12, fp, _sm_expr11);
     simse_println((_sm_expr12), stdout);
-    _sm_base10 = __sm_stringTable[207];
-    _sm_expr13 = ns2_nodeNamed(fp, &_sm_base10);
+    _sm_base11 = __sm_stringTable[207];
+    _sm_expr13 = ns2_nodeNamed(fp, &_sm_base11);
     ns1_rectText(&_sm_expr14, fp, _sm_expr13);
     simse_println((_sm_expr14), stdout);
     simse_println((__sm_stringTable[21]), stdout);
@@ -9049,10 +9001,10 @@ void ns1_partXmlBoxes() {
     L4:;
     g = simse_resValue(simse_addressOf(loadedGrid));
     gp = &g;
-    _sm_base12 = __sm_stringTable[167];
-    cells = ns2_nodeNamed(gp, &_sm_base12);
-    _sm_base14 = __sm_stringTable[208];
-    _sm_expr19 = ns2_nodeNamed(gp, &_sm_base14);
+    _sm_base14 = __sm_stringTable[167];
+    cells = ns2_nodeNamed(gp, &_sm_base14);
+    _sm_base16 = __sm_stringTable[208];
+    _sm_expr19 = ns2_nodeNamed(gp, &_sm_base16);
     ns1_rectText(&_sm_expr20, gp, _sm_expr19);
     simse_println((_sm_expr20), stdout);
     ns1_rectText(&_sm_expr21, gp, cells);
@@ -9093,12 +9045,12 @@ void ns1_partXmlErrors() {
 void ns1_partControls() {
     Char* __sm_catP;
     Int __sm_catC0;
-    ns2_UiEvent* _sm_base16, * _sm_base29, * _sm_base31, * _sm_base35, * _sm_base38, * _sm_base41,
-        * _sm_base45, * _sm_base47, * _sm_base51, * _sm_base53, * _sm_base55, * _sm_base57, * _sm_base58,
-        * _sm_base62, * _sm_base65, * _sm_base66, * _sm_base67, * _sm_base70, * _sm_base74, * _sm_base76,
-        * _sm_base78, * _sm_base83, * _sm_base85, * _sm_base86, * _sm_base90;
-    Str _sm_base19, _sm_base22, _sm_base25, _sm_base28, _sm_base34, _sm_base37, _sm_base40, _sm_base43,
-        _sm_base60, _sm_base64, _sm_base69, _sm_base72, _sm_base81, _sm_base89, _sm_base93, _sm_expr17,
+    ns2_UiEvent* _sm_base16, * _sm_base31, * _sm_base33, * _sm_base37, * _sm_base40, * _sm_base43,
+        * _sm_base47, * _sm_base49, * _sm_base53, * _sm_base55, * _sm_base57, * _sm_base59, * _sm_base60,
+        * _sm_base65, * _sm_base68, * _sm_base69, * _sm_base70, * _sm_base73, * _sm_base77, * _sm_base79,
+        * _sm_base81, * _sm_base86, * _sm_base88, * _sm_base91, * _sm_base96;
+    Str _sm_base19, _sm_base22, _sm_base25, _sm_base30, _sm_base36, _sm_base39, _sm_base42, _sm_base45,
+        _sm_base62, _sm_base67, _sm_base72, _sm_base75, _sm_base84, _sm_base94, _sm_base99, _sm_expr17,
         _sm_expr21, _sm_expr22, _sm_expr24, _sm_expr27, _sm_expr31, _sm_expr33, _sm_expr36, _sm_expr39,
         _sm_expr42, _sm_expr45, _sm_expr47, _sm_expr50, _sm_expr54, _sm_expr58, _sm_expr62, _sm_expr67,
         _sm_expr69, _sm_expr73, _sm_expr74, _sm_expr77, _sm_expr79, _sm_expr81, _sm_expr83, _sm_expr85,
@@ -9108,9 +9060,8 @@ void ns1_partControls() {
     ns2_Size _sm_expr1;
     ns2_Frame f;
     ns2_Frame* fp;
-    Int opt, off, vol, gain, field, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr8,
-        _sm_expr11, _sm_expr14, _sm_expr28, _sm_expr34, _sm_expr40, _sm_expr48, _sm_expr52, _sm_expr56,
-        _sm_expr60;
+    Int opt, off, vol, gain, field, _sm_expr2, _sm_expr6, _sm_expr8, _sm_expr11, _sm_expr14, _sm_expr28,
+        _sm_expr34, _sm_expr40, _sm_expr48, _sm_expr52, _sm_expr56, _sm_expr60;
     ns1_Taken taken;
     ns1_Taken* takenPtr;
     Func<Bool(ns2_Hit, ns2_UiEvent*)> answer;
@@ -9139,10 +9090,7 @@ void ns1_partControls() {
     ns2_setName(fp, field, __sm_stringTable[170]);
     ns2_setPayload(fp, field, 4);
     _sm_expr2 = -1;
-    _sm_expr3 = -1;
-    _sm_expr4 = -1;
-    _sm_expr5 = -1;
-    taken = ns1_Taken{_sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5};
+    taken = ns1_Taken{_sm_expr2, -1, -1, -1};
     takenPtr = &taken;
     answer = ns1_partControls_closure1{takenPtr, fp};
     _sm_expr6 = static_cast<Int>(ns1_Act::Opt);
@@ -9196,8 +9144,8 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr24), stdout);
     {
-        ns2_Hit _sm_sret263;
-        ns1_click(&_sm_sret263, fp, 20, answer);
+        ns2_Hit _sm_sret257;
+        ns1_click(&_sm_sret257, fp, 20, answer);
     }
     _sm_base20 = simse_addressOf(taken.action);
     __sm_catC0 = strCountDigits(((*_sm_base20)));
@@ -9227,8 +9175,8 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*_sm_base23)), __sm_catC0);
     simse_println((_sm_expr33), stdout);
     {
-        ns2_Hit _sm_sret273;
-        ns1_click(&_sm_sret273, fp, 20, answer);
+        ns2_Hit _sm_sret267;
+        ns1_click(&_sm_sret267, fp, 20, answer);
     }
     _sm_base25 = __sm_stringTable[213];
     _sm_expr34 = ns1_valueOf(fp, &_sm_base25);
@@ -9242,8 +9190,8 @@ void ns1_partControls() {
     takenPtr->action = -1;
     takenPtr->value = -1;
     {
-        ns2_Hit _sm_sret281;
-        ns1_click(&_sm_sret281, fp, 50, answer);
+        ns2_Hit _sm_sret275;
+        ns1_click(&_sm_sret275, fp, 50, answer);
     }
     __sm_catC0 = strCountDigits(((*_sm_base20)));
     _sm_expr39.resize(28 + __sm_catC0);
@@ -9253,8 +9201,8 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*_sm_base20)), __sm_catC0);
     __sm_catP = __sm_catP + __sm_catC0;
     std::memcpy(__sm_catP, " value=", 7);
-    _sm_base28 = __sm_stringTable[211];
-    _sm_expr40 = ns1_valueOf(fp, &_sm_base28);
+    _sm_base30 = __sm_stringTable[211];
+    _sm_expr40 = ns1_valueOf(fp, &_sm_base30);
     __sm_catC0 = strCountDigits(_sm_expr40);
     _sm_expr42.resize(_sm_expr39.size() + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr42);
@@ -9263,16 +9211,16 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_expr40, __sm_catC0);
     simse_println((_sm_expr42), stdout);
     ns2_mouseMove(&_sm_expr43, 120, 80);
-    _sm_base29 = &_sm_expr43;
+    _sm_base31 = &_sm_expr43;
     {
-        ns2_Hit _sm_sret290;
-        ns2_uiEvent(&_sm_sret290, fp, _sm_base29, answer);
+        ns2_Hit _sm_sret284;
+        ns2_uiEvent(&_sm_sret284, fp, _sm_base31, answer);
     }
     ns2_mouseDown(&_sm_expr44, 120, 80, ns2_Button::Left);
-    _sm_base31 = &_sm_expr44;
+    _sm_base33 = &_sm_expr44;
     {
-        ns2_Hit _sm_sret294;
-        ns2_uiEvent(&_sm_sret294, fp, _sm_base31, answer);
+        ns2_Hit _sm_sret288;
+        ns2_uiEvent(&_sm_sret288, fp, _sm_base33, answer);
     }
     ns1_nameOf(&_sm_expr45, fp, fp->pressed);
     _sm_expr47.resize(28 + _sm_expr45.size());
@@ -9282,8 +9230,8 @@ void ns1_partControls() {
     std::memcpy(__sm_catP, _sm_expr45.data(), _sm_expr45.size());
     __sm_catP = __sm_catP + _sm_expr45.size();
     std::memcpy(__sm_catP, " value=", 7);
-    _sm_base34 = __sm_stringTable[217];
-    _sm_expr48 = ns1_valueOf(fp, &_sm_base34);
+    _sm_base36 = __sm_stringTable[217];
+    _sm_expr48 = ns1_valueOf(fp, &_sm_base36);
     __sm_catC0 = strCountDigits(_sm_expr48);
     _sm_expr50.resize(_sm_expr47.size() + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr50);
@@ -9292,13 +9240,13 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_expr48, __sm_catC0);
     simse_println((_sm_expr50), stdout);
     ns2_mouseMove(&_sm_expr51, 70, 80);
-    _sm_base35 = &_sm_expr51;
+    _sm_base37 = &_sm_expr51;
     {
-        ns2_Hit _sm_sret305;
-        ns2_uiEvent(&_sm_sret305, fp, _sm_base35, answer);
+        ns2_Hit _sm_sret299;
+        ns2_uiEvent(&_sm_sret299, fp, _sm_base37, answer);
     }
-    _sm_base37 = __sm_stringTable[217];
-    _sm_expr52 = ns1_valueOf(fp, &_sm_base37);
+    _sm_base39 = __sm_stringTable[217];
+    _sm_expr52 = ns1_valueOf(fp, &_sm_base39);
     __sm_catC0 = strCountDigits(_sm_expr52);
     _sm_expr54.resize(18 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr54);
@@ -9307,13 +9255,13 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_expr52, __sm_catC0);
     simse_println((_sm_expr54), stdout);
     ns2_mouseMove(&_sm_expr55, 400, 80);
-    _sm_base38 = &_sm_expr55;
+    _sm_base40 = &_sm_expr55;
     {
-        ns2_Hit _sm_sret313;
-        ns2_uiEvent(&_sm_sret313, fp, _sm_base38, answer);
+        ns2_Hit _sm_sret307;
+        ns2_uiEvent(&_sm_sret307, fp, _sm_base40, answer);
     }
-    _sm_base40 = __sm_stringTable[217];
-    _sm_expr56 = ns1_valueOf(fp, &_sm_base40);
+    _sm_base42 = __sm_stringTable[217];
+    _sm_expr56 = ns1_valueOf(fp, &_sm_base42);
     __sm_catC0 = strCountDigits(_sm_expr56);
     _sm_expr58.resize(25 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr58);
@@ -9322,13 +9270,13 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_expr56, __sm_catC0);
     simse_println((_sm_expr58), stdout);
     ns2_mouseMove(&_sm_expr59, 5, 80);
-    _sm_base41 = &_sm_expr59;
+    _sm_base43 = &_sm_expr59;
     {
-        ns2_Hit _sm_sret321;
-        ns2_uiEvent(&_sm_sret321, fp, _sm_base41, answer);
+        ns2_Hit _sm_sret315;
+        ns2_uiEvent(&_sm_sret315, fp, _sm_base43, answer);
     }
-    _sm_base43 = __sm_stringTable[217];
-    _sm_expr60 = ns1_valueOf(fp, &_sm_base43);
+    _sm_base45 = __sm_stringTable[217];
+    _sm_expr60 = ns1_valueOf(fp, &_sm_base45);
     __sm_catC0 = strCountDigits(_sm_expr60);
     _sm_expr62.resize(29 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr62);
@@ -9337,16 +9285,16 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_expr60, __sm_catC0);
     simse_println((_sm_expr62), stdout);
     ns2_mouseUp(&_sm_expr63, 5, 80, ns2_Button::Left);
-    _sm_base45 = &_sm_expr63;
+    _sm_base47 = &_sm_expr63;
     {
-        ns2_Hit _sm_sret330;
-        ns2_uiEvent(&_sm_sret330, fp, _sm_base45, answer);
+        ns2_Hit _sm_sret324;
+        ns2_uiEvent(&_sm_sret324, fp, _sm_base47, answer);
     }
     ns2_mouseDown(&_sm_expr64, 60, 110, ns2_Button::Left);
-    _sm_base47 = &_sm_expr64;
+    _sm_base49 = &_sm_expr64;
     {
-        ns2_Hit _sm_sret334;
-        ns2_uiEvent(&_sm_sret334, fp, _sm_base47, answer);
+        ns2_Hit _sm_sret328;
+        ns2_uiEvent(&_sm_sret328, fp, _sm_base49, answer);
     }
     __sm_catC0 = strCountDigits(((*_sm_base20)));
     _sm_expr67.resize(30 + __sm_catC0);
@@ -9364,22 +9312,22 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*_sm_base23)), __sm_catC0);
     simse_println((_sm_expr69), stdout);
     ns2_mouseUp(&_sm_expr70, 60, 110, ns2_Button::Left);
-    _sm_base51 = &_sm_expr70;
+    _sm_base53 = &_sm_expr70;
     {
-        ns2_Hit _sm_sret341;
-        ns2_uiEvent(&_sm_sret341, fp, _sm_base51, answer);
+        ns2_Hit _sm_sret335;
+        ns2_uiEvent(&_sm_sret335, fp, _sm_base53, answer);
     }
     ns2_mouseDown(&_sm_expr71, 50, 143, ns2_Button::Left);
-    _sm_base53 = &_sm_expr71;
+    _sm_base55 = &_sm_expr71;
     {
-        ns2_Hit _sm_sret345;
-        ns2_uiEvent(&_sm_sret345, fp, _sm_base53, answer);
+        ns2_Hit _sm_sret339;
+        ns2_uiEvent(&_sm_sret339, fp, _sm_base55, answer);
     }
     ns2_mouseUp(&_sm_expr72, 50, 143, ns2_Button::Left);
-    _sm_base55 = &_sm_expr72;
+    _sm_base57 = &_sm_expr72;
     {
-        ns2_Hit _sm_sret349;
-        ns2_uiEvent(&_sm_sret349, fp, _sm_base55, answer);
+        ns2_Hit _sm_sret343;
+        ns2_uiEvent(&_sm_sret343, fp, _sm_base57, answer);
     }
     ns1_nameOf(&_sm_expr73, fp, fp->keyFocus);
     _sm_expr74.resize(22 + _sm_expr73.size());
@@ -9389,19 +9337,19 @@ void ns1_partControls() {
     std::memcpy(__sm_catP, _sm_expr73.data(), _sm_expr73.size());
     simse_println((_sm_expr74), stdout);
     ns2_keyDown(&_sm_expr75, 104);
-    _sm_base57 = &_sm_expr75;
+    _sm_base59 = &_sm_expr75;
     {
-        ns2_Hit _sm_sret356;
-        ns2_uiEvent(&_sm_sret356, fp, _sm_base57, answer);
+        ns2_Hit _sm_sret350;
+        ns2_uiEvent(&_sm_sret350, fp, _sm_base59, answer);
     }
     ns2_keyDown(&_sm_expr76, 105);
-    _sm_base58 = &_sm_expr76;
+    _sm_base60 = &_sm_expr76;
     {
-        ns2_Hit _sm_sret359;
-        ns2_uiEvent(&_sm_sret359, fp, _sm_base58, answer);
+        ns2_Hit _sm_sret353;
+        ns2_uiEvent(&_sm_sret353, fp, _sm_base60, answer);
     }
-    _sm_base60 = __sm_stringTable[170];
-    ns1_textOf(&_sm_expr77, fp, &_sm_base60);
+    _sm_base62 = __sm_stringTable[170];
+    ns1_textOf(&_sm_expr77, fp, &_sm_base62);
     _sm_expr79.resize(24 + _sm_expr77.size());
     __sm_catP = simse_str_data(&_sm_expr79);
     std::memcpy(__sm_catP, "typed \"hi\": text=\"", 18);
@@ -9417,13 +9365,13 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*simse_addressOf(taken.hit))), __sm_catC0);
     simse_println((_sm_expr81), stdout);
     ns2_keyDown(&_sm_expr82, 8);
-    _sm_base62 = &_sm_expr82;
+    _sm_base65 = &_sm_expr82;
     {
-        ns2_Hit _sm_sret369;
-        ns2_uiEvent(&_sm_sret369, fp, _sm_base62, answer);
+        ns2_Hit _sm_sret363;
+        ns2_uiEvent(&_sm_sret363, fp, _sm_base65, answer);
     }
-    _sm_base64 = __sm_stringTable[170];
-    ns1_textOf(&_sm_expr83, fp, &_sm_base64);
+    _sm_base67 = __sm_stringTable[170];
+    ns1_textOf(&_sm_expr83, fp, &_sm_base67);
     _sm_expr85.resize(18 + _sm_expr83.size());
     __sm_catP = simse_str_data(&_sm_expr85);
     std::memcpy(__sm_catP, "backspace: text=\"", 17);
@@ -9433,25 +9381,25 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr85), stdout);
     ns2_keyDown(&_sm_expr86, 97);
-    _sm_base65 = &_sm_expr86;
+    _sm_base68 = &_sm_expr86;
     {
-        ns2_Hit _sm_sret377;
-        ns2_uiEvent(&_sm_sret377, fp, _sm_base65, answer);
+        ns2_Hit _sm_sret371;
+        ns2_uiEvent(&_sm_sret371, fp, _sm_base68, answer);
     }
     ns2_keyDown(&_sm_expr87, 98);
-    _sm_base66 = &_sm_expr87;
+    _sm_base69 = &_sm_expr87;
     {
-        ns2_Hit _sm_sret380;
-        ns2_uiEvent(&_sm_sret380, fp, _sm_base66, answer);
+        ns2_Hit _sm_sret374;
+        ns2_uiEvent(&_sm_sret374, fp, _sm_base69, answer);
     }
     ns2_keyDown(&_sm_expr88, 99);
-    _sm_base67 = &_sm_expr88;
+    _sm_base70 = &_sm_expr88;
     {
-        ns2_Hit _sm_sret383;
-        ns2_uiEvent(&_sm_sret383, fp, _sm_base67, answer);
+        ns2_Hit _sm_sret377;
+        ns2_uiEvent(&_sm_sret377, fp, _sm_base70, answer);
     }
-    _sm_base69 = __sm_stringTable[170];
-    ns1_textOf(&_sm_expr89, fp, &_sm_base69);
+    _sm_base72 = __sm_stringTable[170];
+    ns1_textOf(&_sm_expr89, fp, &_sm_base72);
     _sm_expr91.resize(30 + _sm_expr89.size());
     __sm_catP = simse_str_data(&_sm_expr91);
     std::memcpy(__sm_catP, "typed \"abc\" (limit 4): text=\"", 29);
@@ -9461,13 +9409,13 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr91), stdout);
     ns2_keyDown(&_sm_expr92, 100);
-    _sm_base70 = &_sm_expr92;
+    _sm_base73 = &_sm_expr92;
     {
-        ns2_Hit _sm_sret391;
-        ns2_uiEvent(&_sm_sret391, fp, _sm_base70, answer);
+        ns2_Hit _sm_sret385;
+        ns2_uiEvent(&_sm_sret385, fp, _sm_base73, answer);
     }
-    _sm_base72 = __sm_stringTable[170];
-    ns1_textOf(&_sm_expr93, fp, &_sm_base72);
+    _sm_base75 = __sm_stringTable[170];
+    ns1_textOf(&_sm_expr93, fp, &_sm_base75);
     _sm_expr95.resize(21 + _sm_expr93.size());
     __sm_catP = simse_str_data(&_sm_expr95);
     std::memcpy(__sm_catP, "a fifth char: text=\"", 20);
@@ -9477,16 +9425,16 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr95), stdout);
     ns2_mouseDown(&_sm_expr96, 215, 175, ns2_Button::Left);
-    _sm_base74 = &_sm_expr96;
+    _sm_base77 = &_sm_expr96;
     {
-        ns2_Hit _sm_sret400;
-        ns2_uiEvent(&_sm_sret400, fp, _sm_base74, answer);
+        ns2_Hit _sm_sret394;
+        ns2_uiEvent(&_sm_sret394, fp, _sm_base77, answer);
     }
     ns2_mouseUp(&_sm_expr97, 215, 175, ns2_Button::Left);
-    _sm_base76 = &_sm_expr97;
+    _sm_base79 = &_sm_expr97;
     {
-        ns2_Hit _sm_sret404;
-        ns2_uiEvent(&_sm_sret404, fp, _sm_base76, answer);
+        ns2_Hit _sm_sret398;
+        ns2_uiEvent(&_sm_sret398, fp, _sm_base79, answer);
     }
     ns1_nameOf(&_sm_expr98, fp, fp->keyFocus);
     _sm_expr99.resize(31 + _sm_expr98.size());
@@ -9496,8 +9444,8 @@ void ns1_partControls() {
     std::memcpy(__sm_catP, _sm_expr98.data(), _sm_expr98.size());
     simse_println((_sm_expr99), stdout);
     ns2_keyDown(&_sm_expr100, 120);
-    _sm_base78 = &_sm_expr100;
-    ns2_uiEvent(&refused, fp, _sm_base78, answer);
+    _sm_base81 = &_sm_expr100;
+    ns2_uiEvent(&refused, fp, _sm_base81, answer);
     __sm_catC0 = strCountDigits(((*simse_addressOf(refused.hit))));
     _sm_expr103.resize(36 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr103);
@@ -9506,8 +9454,8 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*simse_addressOf(refused.hit))), __sm_catC0);
     __sm_catP = __sm_catP + __sm_catC0;
     std::memcpy(__sm_catP, " text=\"", 7);
-    _sm_base81 = __sm_stringTable[170];
-    ns1_textOf(&_sm_expr104, fp, &_sm_base81);
+    _sm_base84 = __sm_stringTable[170];
+    ns1_textOf(&_sm_expr104, fp, &_sm_base84);
     _sm_expr106.resize(1 + _sm_expr103.size() + _sm_expr104.size());
     __sm_catP = simse_str_data(&_sm_expr106);
     std::memcpy(__sm_catP, _sm_expr103.data(), _sm_expr103.size());
@@ -9517,23 +9465,23 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr106), stdout);
     ns2_mouseDown(&_sm_expr107, 50, 143, ns2_Button::Left);
-    _sm_base83 = &_sm_expr107;
+    _sm_base86 = &_sm_expr107;
     {
-        ns2_Hit _sm_sret422;
-        ns2_uiEvent(&_sm_sret422, fp, _sm_base83, answer);
+        ns2_Hit _sm_sret416;
+        ns2_uiEvent(&_sm_sret416, fp, _sm_base86, answer);
     }
     ns2_mouseUp(&_sm_expr108, 50, 143, ns2_Button::Left);
-    _sm_base85 = &_sm_expr108;
+    _sm_base88 = &_sm_expr108;
     {
-        ns2_Hit _sm_sret426;
-        ns2_uiEvent(&_sm_sret426, fp, _sm_base85, answer);
+        ns2_Hit _sm_sret420;
+        ns2_uiEvent(&_sm_sret420, fp, _sm_base88, answer);
     }
     takenPtr->action = -1;
     ns2_keyDown(&_sm_expr109, 13);
-    _sm_base86 = &_sm_expr109;
+    _sm_base91 = &_sm_expr109;
     {
-        ns2_Hit _sm_sret430;
-        ns2_uiEvent(&_sm_sret430, fp, _sm_base86, answer);
+        ns2_Hit _sm_sret424;
+        ns2_uiEvent(&_sm_sret424, fp, _sm_base91, answer);
     }
     __sm_catC0 = strCountDigits(((*_sm_base20)));
     _sm_expr112.resize(22 + __sm_catC0);
@@ -9543,8 +9491,8 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*_sm_base20)), __sm_catC0);
     __sm_catP = __sm_catP + __sm_catC0;
     std::memcpy(__sm_catP, " text=\"", 7);
-    _sm_base89 = __sm_stringTable[170];
-    ns1_textOf(&_sm_expr113, fp, &_sm_base89);
+    _sm_base94 = __sm_stringTable[170];
+    ns1_textOf(&_sm_expr113, fp, &_sm_base94);
     _sm_expr115.resize(1 + _sm_expr112.size() + _sm_expr113.size());
     __sm_catP = simse_str_data(&_sm_expr115);
     std::memcpy(__sm_catP, _sm_expr112.data(), _sm_expr112.size());
@@ -9554,8 +9502,8 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr115), stdout);
     ns2_keyDown(&_sm_expr116, 27);
-    _sm_base90 = &_sm_expr116;
-    ns2_uiEvent(&escape, fp, _sm_base90, answer);
+    _sm_base96 = &_sm_expr116;
+    ns2_uiEvent(&escape, fp, _sm_base96, answer);
     __sm_catC0 = strCountDigits(((*simse_addressOf(escape.hit))));
     _sm_expr119.resize(33 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr119);
@@ -9564,8 +9512,8 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*simse_addressOf(escape.hit))), __sm_catC0);
     __sm_catP = __sm_catP + __sm_catC0;
     std::memcpy(__sm_catP, " text=\"", 7);
-    _sm_base93 = __sm_stringTable[170];
-    ns1_textOf(&_sm_expr120, fp, &_sm_base93);
+    _sm_base99 = __sm_stringTable[170];
+    ns1_textOf(&_sm_expr120, fp, &_sm_base99);
     _sm_expr122.resize(1 + _sm_expr119.size() + _sm_expr120.size());
     __sm_catP = simse_str_data(&_sm_expr122);
     std::memcpy(__sm_catP, _sm_expr119.data(), _sm_expr119.size());

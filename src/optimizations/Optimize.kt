@@ -8,8 +8,10 @@
 // The passes move onto the form one at a time (impl_specs/linear-il.md, "The optimizer on the
 // form"), and each is deleted here once its twin there holds. Gone: the local merge
 // (src/linear/MergeSlotsIl.kt, last of all the passes there), the dead stores and dead locals
-// with the use-def table only they read, and the jump threading and the label fold with the
-// peephole's two passes (src/linear/DeadIl.kt, src/linear/JumpsIl.kt).
+// with the use-def table only they read, the jump threading and the label fold with the
+// peephole's two passes, and the constants and the branches (src/linear/DeadIl.kt,
+// src/linear/JumpsIl.kt, src/linear/ConstIl.kt). No pass is left: the registry and the driver
+// stay only until the two loops that call them stop doing so.
 
 package optimizations
 import compiler
@@ -28,39 +30,16 @@ import linear
 //   STMT  (32): a non-label statement dropped between control points (may expose adjacent
 //               labels, `L: goto`, or `goto L; L:`)
 //
-// Pass reads / writes table:
-//   foldAll     reads EXPR                    writes EXPR
-//   foldBranch  reads EXPR                    writes JUMP | LABEL | STMT
-//   foldConst   reads EXPR | USE | DEF        writes EXPR | USE
-//
 // External readers (one level up, in `linFinishForEmissionInner`):
 //   peephole    reads JUMP | LABEL | STMT
 //   flattening  reads JUMP | LABEL            (no optimizer pass drops a `VarDecl` inside a
 //                                             `StmtBlock`; top-level non-jump/non-label drops
 //                                             leave every jump/decl/label order invariant)
 fun linOptPassReads(name: *Str): Int {
-    if (name == "foldAll") {
-        return 1
-    }
-    if (name == "foldBranch") {
-        return 1
-    }
-    if (name == "foldConst") {
-        return 1 | 2 | 4
-    }
     return 127
 }
 
 fun linOptPassWrites(name: *Str): Int {
-    if (name == "foldAll") {
-        return 1
-    }
-    if (name == "foldBranch") {
-        return 8 | 16 | 32
-    }
-    if (name == "foldConst") {
-        return 1 | 2
-    }
     return 127
 }
 

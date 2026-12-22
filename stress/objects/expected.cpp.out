@@ -1374,7 +1374,7 @@ Bool endsWith(Str* self, Str* suffix) {
 }
 Str replace(Str* self, Str* from, Str* to) {
     Str _sm_base1, out, _sm_expr8, _sm_expr10;
-    Int _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, pos, found, _sm_expr7, _sm_expr9;
+    Int _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, pos, found, _sm_expr9;
     Bool _sm_expr2;
     _sm_expr1 = simse_lenOf((*from));
     _sm_expr2 = _sm_expr1 == 0;
@@ -1395,8 +1395,7 @@ Str replace(Str* self, Str* from, Str* to) {
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
-    _sm_expr7 = -1;
-    _sm_expr8 = substr(self, pos, _sm_expr7);
+    _sm_expr8 = substr(self, pos, -1);
     simse_str_appendStr(out, _sm_expr8);
     goto L4;
     L6:;
@@ -1773,9 +1772,7 @@ Int ns1_countIf(List<Int>* items, Func<Bool(Int)> predicate) {
 // stress/objects/src/main.kt
 void ns1_makeAdder(Func<Int(Int)>* _sm_out) {
     ns1_makeAdder_closure1 _sm_base1;
-    Int factor;
-    factor = 10;
-    _sm_base1 = ns1_makeAdder_closure1{factor};
+    _sm_base1 = ns1_makeAdder_closure1{10};
     *_sm_out = _sm_base1;
     return;
 }
@@ -1886,9 +1883,9 @@ ns1_Box* ns1_maybePointer(Ref<ns1_Box> box, Bool flag) {
 Int ns1_partLanguageTour() {
     Str _sm_base12, _sm_base14, _sm_base16, _sm_base18, _sm_base20, _sm_base22, _sm_base23, _sm_base24,
         _sm_base25, _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr7, text, _sm_expr16,
-        _sm_expr19, _sm_expr30, _sm_expr31, _sm_expr32;
+        _sm_expr19, _sm_expr32;
     Char _sm_base26, _sm_base27, letter;
-    Float64 _sm_base28, _sm_expr25;
+    Float64 _sm_base29, _sm_expr25;
     Int _sm_expr6, _sm_expr9, _sm_expr14, _sm_expr15, _sm_expr21, _sm_expr33, _sm_expr34;
     ns1_Color parsed, _sm_expr8;
     Ref<ns1_Box> present, absent, boxed;
@@ -1896,7 +1893,6 @@ Int ns1_partLanguageTour() {
     ns1_Box* rawPresent, * rawAbsent;
     Opt<Int> number, badNumber;
     Opt<Float64> fraction;
-    Int8 small;
     ns1_label(&_sm_expr1, ns1_Color::Red);
     simse_println((_sm_expr1), stdout);
     ns1_label(&_sm_expr2, ns1_Color::Green);
@@ -2001,13 +1997,10 @@ Int ns1_partLanguageTour() {
     _sm_base27 = ' ';
     _sm_expr29 = isSpace(simse_addressOf(_sm_base27));
     simse_println((_sm_expr29), stdout);
-    small = 5;
-    _sm_expr30 = simse_num_toString(small);
-    simse_println((_sm_expr30), stdout);
-    _sm_expr31 = __sm_stringTable[21];
-    simse_println((_sm_expr31), stdout);
-    _sm_base28 = 2.5;
-    _sm_expr32 = simse_num_toString(_sm_base28);
+    simse_println((Str("5")), stdout);
+    simse_println((__sm_stringTable[21]), stdout);
+    _sm_base29 = 2.5;
+    _sm_expr32 = simse_num_toString(_sm_base29);
     simse_println((_sm_expr32), stdout);
     _sm_expr33 = min(3, 9);
     simse_println((_sm_expr33), stdout);

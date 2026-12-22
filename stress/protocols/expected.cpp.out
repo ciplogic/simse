@@ -1020,8 +1020,6 @@ void ns1_sameAs(T* left, U* right) {
 int main() {
     ns1_Crate* _sm_base1, * _sm_base2, * _sm_base3;
     ns1_Crate full, small;
-    Int n;
-    Str _sm_expr1;
     full = ns1_Crate{5, 7};
     _sm_base1 = &full;
     ns1_display(_sm_base1);
@@ -1030,10 +1028,8 @@ int main() {
     _sm_base2 = &full;
     _sm_base3 = &small;
     ns1_sameAs(_sm_base2, _sm_base3);
-    n = 4;
     simse_print((__sm_stringTable[5]), stdout);
-    _sm_expr1 = toString(simse_addressOf(n));
-    simse_print((_sm_expr1), stdout);
+    simse_print((Str("4")), stdout);
     simse_print((__sm_stringTable[8]), stdout);
     return 0;
 }

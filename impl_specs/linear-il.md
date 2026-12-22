@@ -435,6 +435,42 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   `linq`, `span-join`, `span-task`, `task-machine` and `yieldable-receiver`. It could not go
   before the dead stores: without them on the form, deleting the statement passes left the
   temporaries of each dropped branch behind - ten lines over those five cases.
+- **Constants and branches: a slot written once with a literal is that literal at its reads**
+  (`src/linear/ConstIl.kt`) - the statement optimizer's `foldConst`, `foldAll` (the
+  arithmetic, the comparison and the `toString` folds) and `foldBranch` as one pass, between
+  the jump cleanup and the dead stores; the three run again to a fixed point (four rounds at
+  most), since a branch a literal decides leaves a `goto` and a label to the cleanup and a
+  write nobody reads to the dead stores. A slot the body writes exactly once, with a literal,
+  stands for it at every read after the write, in an operand that takes a value, until a label
+  or a `goto` clears it; then an operation over literals is its value, and a branch on a
+  literal is the `goto` it always takes or nothing. The arithmetic is `Int` only and only into
+  a slot of an `Int`'s width - the statement pass computed in `Int` whatever the destination
+  was, which an `Int64` destination read wrong - and a division or a remainder by 0 or -1, or
+  a shift past 31, is left alone. A constant global is its literal: the program-wide scan
+  came whole (`src/linear/ConstGlobals.kt`, `impl_specs/statics.md`), and what did not come
+  is the statement walk that applied it. "Never hands out" is read more exactly than the
+  statement pass could read it: a slot whose every read takes its value - an operand no callee
+  writes, not an address, not a receiver - is not handed out as a call's argument either
+  (`h(3)`, `makeRef<Cell>(10)`, a closure's capture), where the facts count every argument as
+  handed out. (On the way the facts were found marking a `Store`'s *value* as the pointer it
+  goes through; they mark the pointer.) Three reads are not that, and each was a
+  `List<Str>{5}` the C++ would not take: a method's receiver, which the emitter spells by its
+  address - but for the `toString` with no arguments the pass takes whole; an element of a
+  `Pack` that is not of the list's type, since a `List<Str>` packs a number or a bool as its
+  text (the stringification builtins' items, `"n is $n"`), so the literal stands there as a
+  string literal and any other conversion is left; and a slot the literal is not a value of,
+  since a narrow `Int` wraps what does not fit (`Int8` holds 300 as 44). A literal `0` or
+  `-1` is not put into a divisor: the C++ refuses `10 / 0` at compile time, where the
+  statement pass put it and the program divided at run time. A string literal the pass writes
+  is one the reach walk never pooled, so the emitter spells it a `Str` built from the literal
+  (`StringTable.spelling`): the literal alone is a `const char*`, which `println` reads as a
+  `bool`. Measured against the compiler before, with the statement passes deleted: the corpus
+  is 247,036 lines against 247,353 - 111 cases byte-identical of the 151 that emit and 40
+  moved, 35 smaller and 5 as long (renumbered), none larger; the largest are `minui-xml`
+  (54 lines), `minui-layout` (52) and `minui-dispatch` (44). Eleven goldens moved: a local
+  that became its literal, a `toString` that became a string, a separator a `Char` local
+  held (which the concat fusion takes as a literal now), and `yieldable-receiver`, its labels
+  renumbered. The compiler's own C++ is 129,509 lines, 158 fewer.
 - **Dead stores and dead locals: a slot nothing reads** (`src/linear/DeadIl.kt`) - the
   statement optimizer's `deadStores` and `deadLocals`, after the jump cleanup and before the
   span binding and the for-walk, so the form's own passes read a body without what no

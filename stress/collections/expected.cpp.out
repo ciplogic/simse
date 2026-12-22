@@ -2330,10 +2330,9 @@ void ns1_afterColon(Str* _sm_out, Str text) {
 }
 // stress/collections/src/main.kt
 void ns1_bumpSpan(Span<Int> span) {
-    Int index, _sm_expr1;
     Int* slot;
-    index = 1;
-    slot = atPtr(simse_addressOf(span), index);
+    Int _sm_expr1;
+    slot = atPtr(simse_addressOf(span), 1);
     _sm_expr1 = slot[0];
     slot[0] = _sm_expr1 + 100;
 }

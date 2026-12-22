@@ -192,9 +192,10 @@ callable static and the rest with an emission golden; the previous compiler refu
 ## When a file-level variable folds to its literal
 
 A file-level `val` or `var` of a simple type (`Str`, `Bool`, `Char`, the `Int*`
-widths, the `Float*` ones) whose initializer is a literal is a candidate for
-`foldGlobalRule` (`src/optimizations/FoldGlobals.kt`): every read of the name
-becomes the literal. It stays one only while nothing in the program writes it,
+widths, the `Float*` ones) whose initializer is a literal is a candidate for the
+form's constants pass (`src/linear/ConstIl.kt`, over the table
+`src/linear/ConstGlobals.kt` builds): every read of the name, a `GetStatic` on the
+form, becomes the literal. It stays one only while nothing in the program writes it,
 takes its address (a method call's receiver among them - it is handed over as
 `T* self`), binds the name (a parameter or a local of that name is what the name
 means there), or passes it to a function that takes a handle. The analysis is by

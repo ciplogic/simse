@@ -1838,7 +1838,7 @@ Int ns1_partUnionClass() {
     Str _sm_expr7, _sm_expr17, _sm_expr18, _sm_expr19, _sm_expr21, _sm_expr22, _sm_expr23, _sm_expr24,
         _sm_expr25, _sm_expr27;
     Float64* _sm_expr8, * d;
-    Int five, _sm_expr29, _sm_expr30;
+    Int _sm_expr29, _sm_expr30;
     ns1_DoubleOrFloat a;
     ns1_initByValue(simse_addressOf(a));
     _sm_expr1 = ns1_isOfType(simse_addressOf(a), ns1_SmDoubleOrFloatTypes::None);
@@ -1883,9 +1883,8 @@ Int ns1_partUnionClass() {
     simse_println((*d), stdout);
     ns1_label(&_sm_expr21, &b);
     simse_println((_sm_expr21), stdout);
-    five = 5;
     ns1_DoubleOrFloat c;
-    ns1_initByValue(simse_addressOf(c), five);
+    ns1_initByValue(simse_addressOf(c), 5);
     ns1_label(&_sm_expr22, &c);
     simse_println((_sm_expr22), stdout);
     simse_println((c.IntValue), stdout);

@@ -603,11 +603,11 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     if (ilVerify()) {
         baseline = ilVerifyBaseline(*unit)
     }
-    // The optimizer on the form (src/linear/OptimizeIl.kt): the jump cleanup first (src/linear/
-    // JumpsIl.kt), so the passes after it read a body whose jumps land where they end and
-    // whose labels are the ones a jump names; then the dead stores and the declarations they
-    // leave (src/linear/DeadIl.kt). Checked like them: what they add is their own against
-    // the extraction's. Timed with the local merge, as the optimizer.
+    // The optimizer on the form (src/linear/OptimizeIl.kt), a round of the jump cleanup
+    // (src/linear/JumpsIl.kt), the constants and the branches (src/linear/ConstIl.kt) and the
+    // dead stores and the declarations they leave (src/linear/DeadIl.kt), to a fixed point.
+    // Checked like the passes after it: what they add is their own against the extraction's.
+    // Timed with the local merge, as the optimizer.
     diagStageStart()
     ilOptimizeUnit(*unit)
     diagStageEnd(CompileStage.Optimize)
