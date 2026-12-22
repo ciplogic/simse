@@ -288,10 +288,11 @@ fun Emitter.emitMachine(
     this.registerMachineType(className, machine)
     // A machine's methods are the lowering's output (linear/Yield.kt), so they have not been
     // optimized: a machine method is a body like any other (`Optimize.kt`), and its own
-    // control flow is what the passes are careful never to disturb. `threadJumps` retargets a
-    // jump through a suspend point's trampoline (`LYk: goto Lx`), which orphans the label;
-    // the simplifier then drops the label, and the unreachable `goto` it guarded, before the
-    // body is emitted (a `C4102` otherwise).
+    // control flow is what the passes are careful never to disturb. What they leave - a jump
+    // through a suspend point's trampoline (`LYk: goto Lx`), the label it orphans and the
+    // unreachable `goto` it guarded (a `C4102` if it stayed) - the jump cleanup takes out on
+    // the form, before the body is emitted (src/linear/JumpsIl.kt), and the dead stores
+    // after it.
     for (*method in machine.methods) {
         // To a fixed point, the interplay `linFinishForEmission` runs over an authored body: the
         // optimizer's rounds expose jumps and stores the simplifier folds, and a folded jump
@@ -602,9 +603,10 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     if (ilVerify()) {
         baseline = ilVerifyBaseline(*unit)
     }
-    // The optimizer on the form (src/linear/OptimizeIl.kt): the dead stores and the
-    // declarations they leave (src/linear/DeadIl.kt), so the passes after it read a body
-    // without what no instruction reads. Checked like them: what it adds is its own against
+    // The optimizer on the form (src/linear/OptimizeIl.kt): the jump cleanup first (src/linear/
+    // JumpsIl.kt), so the passes after it read a body whose jumps land where they end and
+    // whose labels are the ones a jump names; then the dead stores and the declarations they
+    // leave (src/linear/DeadIl.kt). Checked like them: what they add is their own against
     // the extraction's. Timed with the local merge, as the optimizer.
     diagStageStart()
     ilOptimizeUnit(*unit)

@@ -8471,3 +8471,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **The jump cleanup is on the form, and the statement passes are deleted** (2026-12-22;
+  `src/linear/JumpsIl.kt`, the first of the passes after the extraction; the third pass of
+  `src/optimizations/` to move onto the instruction list). A jump to `L` lands on the first
+  label of the run `L` stands in, or, when a `goto T` follows the run, wherever `T` lands, and
+  every jump names that label; then what no path reaches goes - a jump to the label right
+  after it, the instructions after a `goto` or a `return` up to the next label, and a label no
+  jump names - to a fixed point under a guard. It is the statement `threadJumps` and
+  `foldLabels` and the peephole's two passes in one; nothing is reordered. With the statement
+  passes gone, the corpus is 247,353 lines, as it was: 146 cases byte-identical of the 151 that
+  emit and 5 renumbered, a temporary's or a label's number and nothing else (`linq`,
+  `span-join`, `span-task`, `task-machine`, `yieldable-receiver`). One golden moved,
+  `yieldable-receiver`, by renumbering only. It could not land before the dead stores: tried
+  first, with the statement passes deleted, it left the temporaries of each dropped
+  dispatcher branch behind - a machine's `if (branch == 1) goto LY1` retargeted onto the label
+  after it and dropped after the extractor had made its two slots - ten lines over those five
+  cases. The compiler's own C++ is 129,667 lines, 135 more: the pass is forty lines of source
+  more than the two files it replaces, and on the same sources both compilers answer 129,532
+  lines. Three statement passes are left, the constant folds. The corpus is 229 cases, 54 with
+  an emission golden.
+  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

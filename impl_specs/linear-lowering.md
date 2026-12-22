@@ -371,9 +371,10 @@ bounded fixpoint guard stopped it (`LinProgress.Bounded`). Inside `linOptimizeBo
 (`src/optimizations/Optimize.kt`), a reads/writes fact table applies the same rule across the
 optimization passes and reports the union of written facts back up, so the peephole and the
 flattening run again only for a pass that moved what they read. The passes move onto the form
-one at a time (`impl_specs/linear-il.md`, "The optimizer on the form"): the local merge (last
-of all the passes there) and the dead stores and dead locals (first) are the form's own now,
-and the use-def table the dead passes read is gone with them. From there the body is one
+one at a time (`impl_specs/linear-il.md`, "The optimizer on the form"): the jump cleanup (with
+the peephole's two passes), the dead stores and dead locals, and the local merge (last of all
+the passes there) are the form's own now, and the use-def table the dead passes read is gone
+with them. From there the body is one
 flat sequence of labels, jumps and assignments, which is what the goldens record and
 what the emitter prints.
 

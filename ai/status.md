@@ -958,8 +958,23 @@ under `--verify-il`, the second with the walk off).
   the read and hand the slot out (the local merge had the same blind spot, unreached in the
   corpus and the compiler), and the verifier reads it, so a pass that drops such a store is
   reported by name.
-- The single amalgamated translation unit is 4.38 MB of C++ (129,532 lines, measured
-  December 2026 after dead stores and dead locals are on the form; 4.40 MB, 129,911 lines
+- **The jump cleanup is on the form, and the statement passes are deleted** (2026-12-22;
+  `src/linear/JumpsIl.kt`, the first of the passes after the extraction; the third pass of
+  `src/optimizations/` to move). A jump to a label lands where that label's chain ends - the
+  first label of its run, or wherever the `goto` after the run lands - and every jump names
+  that label; then a jump to the label right after it, the instructions after a `goto` or a
+  `return`, and a label no jump names go, to a fixed point. It is the statement `threadJumps`
+  and `foldLabels` and the peephole's two passes in one. With them gone, the corpus is 247,353
+  lines, as it was: 146 cases byte-identical and 5 renumbered - a temporary's or a label's
+  number, nothing else (`linq`, `span-join`, `span-task`, `task-machine` and
+  `yieldable-receiver`, the last a golden, re-pinned). It could not land before the dead
+  stores: tried first, it left the temporaries of each dropped dispatcher branch behind, ten
+  lines over those five cases. Three statement passes are left, the constant folds. The
+  compiler's own C++ is 129,667 lines, 135 more: the pass is forty lines of source more than
+  the two files it replaces, and on the same sources both compilers answer 129,532 lines.
+- The single amalgamated translation unit is 4.38 MB of C++ (129,667 lines, measured
+  December 2026 after the jump cleanup is on the form; 4.38 MB, 129,532 lines
+  after dead stores and dead locals are on the form; 4.40 MB, 129,911 lines
   after the local merge is on the form; 4.42 MB, 130,265 lines after fourteen
   functions nothing calls are deleted; 4.43 MB, 130,568 lines, measured
   December 2026 after the emitter's span rule reads a span through its alias; 4.43 MB, 130,564 lines after a store or an address an index read would lose is refused; 4.42 MB, 130,396 lines after an enum's member report names the way its value prints; 4.42 MB, 130,396 lines after a member call no declaration of the receiver's type takes is refused; 4.41 MB, 130,143 lines after a suspending callee's effect is derived from what its body calls; 4.40 MB, 129,896 lines after a suspend fun's name no longer colors a prelude extension of it; 4.40 MB, 129,673 lines after an unused val initialised with listOf compiles; 4.39 MB, 129,527 lines after a literal to a counted-reference parameter is boxed from a slot; 4.39 MB, 129,504 lines after a prelude that is not there is refused by name; 4.39 MB, 129,480 lines after a link past the fold's depth is a named slot; 4.39 MB, 129,397 lines after the walk is on by default; 4.39 MB, 128,678 lines after the driver

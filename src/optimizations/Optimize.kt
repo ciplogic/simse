@@ -7,8 +7,9 @@
 //
 // The passes move onto the form one at a time (impl_specs/linear-il.md, "The optimizer on the
 // form"), and each is deleted here once its twin there holds. Gone: the local merge
-// (src/linear/MergeSlotsIl.kt, last of all the passes there) and the dead stores and dead
-// locals, with the use-def table only they read (src/linear/DeadIl.kt).
+// (src/linear/MergeSlotsIl.kt, last of all the passes there), the dead stores and dead locals
+// with the use-def table only they read, and the jump threading and the label fold with the
+// peephole's two passes (src/linear/DeadIl.kt, src/linear/JumpsIl.kt).
 
 package optimizations
 import compiler
@@ -31,8 +32,6 @@ import linear
 //   foldAll     reads EXPR                    writes EXPR
 //   foldBranch  reads EXPR                    writes JUMP | LABEL | STMT
 //   foldConst   reads EXPR | USE | DEF        writes EXPR | USE
-//   threadJumps reads JUMP | LABEL | STMT     writes JUMP
-//   foldLabels  reads STMT                    writes JUMP | LABEL
 //
 // External readers (one level up, in `linFinishForEmissionInner`):
 //   peephole    reads JUMP | LABEL | STMT
@@ -49,12 +48,6 @@ fun linOptPassReads(name: *Str): Int {
     if (name == "foldConst") {
         return 1 | 2 | 4
     }
-    if (name == "threadJumps") {
-        return 8 | 16 | 32
-    }
-    if (name == "foldLabels") {
-        return 32
-    }
     return 127
 }
 
@@ -67,12 +60,6 @@ fun linOptPassWrites(name: *Str): Int {
     }
     if (name == "foldConst") {
         return 1 | 2
-    }
-    if (name == "threadJumps") {
-        return 8
-    }
-    if (name == "foldLabels") {
-        return 8 | 16
     }
     return 127
 }

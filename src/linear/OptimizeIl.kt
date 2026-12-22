@@ -223,9 +223,15 @@ fun ilFactsOf(il: *IlBody): IlFacts {
 }
 
 // The optimizer's passes over one unit, as the emitter runs them after the extraction: the
-// dead stores and the declarations they leave (`DeadIl.kt`) - what the extraction made of a
-// body nothing reads goes before the form's own passes read it. Answers whether any body
-// changed. (The local merge stands apart, last of all: `MergeSlotsIl.kt`.)
+// jump cleanup first (`JumpsIl.kt`), then the dead stores and the declarations they leave
+// (`DeadIl.kt`) - a jump the cleanup drops leaves the slots its condition read unread - so
+// the form's own passes after them read a body whose jumps land where they end and without
+// what no instruction reads. Answers whether any body changed. (The local merge stands
+// apart, last of all: `MergeSlotsIl.kt`.)
 fun ilOptimizeUnit(unit: *IlUnit): Bool {
-    return ilDropDeadUnit(unit)
+    var changed: Bool = ilCleanJumpsUnit(unit)
+    if (ilDropDeadUnit(unit)) {
+        changed = true
+    }
+    return changed
 }

@@ -615,15 +615,15 @@ struct toValues_yieldable {
 
 template <class T, class _SmIter>
 Bool advance(toValues_yieldable<T, _SmIter>* self) {
-    T _sm_base5, _sm_base7;
+    T _sm_base7, _sm_base9;
     Bool _sm_expr1;
     if (self->branch == -1) goto L2;
     _sm_expr1 = tryAdvance(self->_sm_self, &self->item);
     if (!(_sm_expr1)) goto L2;
-    _sm_base5 = *self->item;
-    self->value = _sm_base5;
-    _sm_base7 = self->value;
-    self->current = _sm_base7;
+    _sm_base7 = *self->item;
+    self->value = _sm_base7;
+    _sm_base9 = self->value;
+    self->current = _sm_base9;
     self->branch = 1;
     return true;
     L2:;
@@ -659,12 +659,12 @@ struct toPtrs_yieldable {
 
 template <class T, class _SmIter>
 Bool advance(toPtrs_yieldable<T, _SmIter>* self) {
-    _SmIter* _sm_base3;
+    _SmIter* _sm_base5;
     Bool _sm_expr1;
     T* _sm_expr2;
     if (self->branch == -1) goto L2;
-    _sm_base3 = self->_sm_self;
-    _sm_expr1 = advance(_sm_base3);
+    _sm_base5 = self->_sm_self;
+    _sm_expr1 = advance(_sm_base5);
     if (!(_sm_expr1)) goto L2;
     _sm_expr2 = simse_addressOf(self->_sm_self->current);
     self->current = _sm_expr2;
@@ -757,14 +757,14 @@ struct ns2_select_yieldable {
 
 template <class T, class U, class _SmIter>
 Bool advance(ns2_select_yieldable<T, U, _SmIter>* self) {
-    T* _sm_base6;
+    T* _sm_base8;
     Bool _sm_expr1;
     U* _sm_expr2;
     if (self->branch == -1) goto L2;
     _sm_expr1 = tryAdvance(self->_sm_self, &self->item);
     if (!(_sm_expr1)) goto L2;
-    _sm_base6 = self->item;
-    self->mapped = self->f(_sm_base6);
+    _sm_base8 = self->item;
+    self->mapped = self->f(_sm_base8);
     _sm_expr2 = simse_addressOf(self->mapped);
     self->current = _sm_expr2;
     self->branch = 1;
@@ -799,14 +799,14 @@ struct ns2_where_yieldable {
 
 template <class T, class _SmIter>
 Bool advance(ns2_where_yieldable<T, _SmIter>* self) {
-    T* _sm_base5;
+    T* _sm_base7;
     Bool _sm_expr1;
     if (self->branch == -1) goto L2;
     L1:;
     _sm_expr1 = tryAdvance(self->_sm_self, &self->item);
     if (!(_sm_expr1)) goto L2;
-    _sm_base5 = self->item;
-    _sm_expr1 = self->keep(_sm_base5);
+    _sm_base7 = self->item;
+    _sm_expr1 = self->keep(_sm_base7);
     if (_sm_expr1) goto L3;
     goto L1;
     L3:;

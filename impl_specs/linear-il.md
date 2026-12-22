@@ -419,6 +419,41 @@ a store through a pointer, and the root of an address into a slot (`FieldAddr`, 
 unless every read of that address spends it in place, in the block it was taken in. A pass is
 checked like the others under `--verify-il`, and the `time` topic times them together.
 
+- **The jump cleanup: every jump lands where it ends** (`src/linear/JumpsIl.kt`) - the
+  statement optimizer's `threadJumps` and `foldLabels` and the peephole's two passes
+  (`Simplify.kt`), and the first of the passes on the form: right after the extraction, before
+  the dead stores, the span binding and the for-walk, so they read a body whose jumps land
+  where they end and whose labels are the ones a jump names. A jump to `L` lands on the first
+  label of the run `L` stands in, or, when a `goto T` follows the run, wherever `T` lands; every
+  jump names that label and the rest of the run goes. Then what no path reaches goes - a jump to
+  the label right after it, the instructions after a `goto` or a `return` up to the next label,
+  and a label no jump names. A round can expose the next (a conditional branch to its own
+  label, dropped, leaves a label a `goto` follows), so it runs to a fixed point, under a guard;
+  a loop of labels only jumping is left where the guard stops. Nothing is reordered. Measured
+  against the compiler before, with the statement passes deleted: the corpus is 247,353 lines,
+  as it was - 146 cases byte-identical and 5 renumbered (a temporary's or a label's number):
+  `linq`, `span-join`, `span-task`, `task-machine` and `yieldable-receiver`. It could not go
+  before the dead stores: without them on the form, deleting the statement passes left the
+  temporaries of each dropped branch behind - ten lines over those five cases.
+- **Dead stores and dead locals: a slot nothing reads** (`src/linear/DeadIl.kt`) - the
+  statement optimizer's `deadStores` and `deadLocals`, after the jump cleanup and before the
+  span binding and the for-walk, so the form's own passes read a body without what no
+  instruction reads. A store to a slot the body
+  declares - a local, the lowering's expression slot, a temporary the extractor made, never a
+  parameter - that nothing in the body reads goes: a call keeps running without its
+  destination, everything else goes whole, a construction and a pack among them (their
+  arguments are instructions of their own here, and each keeps its own call; the statement
+  pass kept a construction whose argument held a call, since it could not split the two). What
+  a dropped instruction read is unread in its turn - one walk keeps a list, and a slot whose
+  last reader went puts its own writers on it - and then a declaration nothing names goes. Not
+  a liveness analysis: a slot read anywhere in the body keeps every store to it, as the
+  statement pass kept them. With the statement passes deleted, the corpus is 145 cases
+  byte-identical of the 151 that emit, one smaller and five larger, 247,353 lines against
+  247,327. What is larger is one shape, found and left open (`impl_specs/
+  linear-form-next-session.md`): a machine's method writes its state through `self`, and a
+  field the program never read was a plain dead local when the statement pass ran - before the
+  machine was built. On the form it is a `SetField`, and whether a field is read is a question
+  for every method of the class at once; this pass sees one body.
 - **The local merge: one slot per type and block** (`src/linear/MergeSlotsIl.kt`) - the
   statement optimizer's `mergeLocals`, on the form, and last of all the passes: the fusion and
   the reuse take the single-use temporaries they need first (a `toString` result the fusion
@@ -435,25 +470,6 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   the 39 that moved 31 smaller, 7 as long and one a line longer (`ref-container`, where the
   fusion folds digits into a concatenation now). The merged slot stays in the frame, named by
   no instruction.
-- **Dead stores and dead locals: a slot nothing reads** (`src/linear/DeadIl.kt`) - the
-  statement optimizer's `deadStores` and `deadLocals`, and the first of the passes on the
-  form: right after the extraction, before the span binding and the for-walk, so the form's
-  own passes read a body without what no instruction reads. A store to a slot the body
-  declares - a local, the lowering's expression slot, a temporary the extractor made, never a
-  parameter - that nothing in the body reads goes: a call keeps running without its
-  destination, everything else goes whole, a construction and a pack among them (their
-  arguments are instructions of their own here, and each keeps its own call; the statement
-  pass kept a construction whose argument held a call, since it could not split the two). What
-  a dropped instruction read is unread in its turn - one walk keeps a list, and a slot whose
-  last reader went puts its own writers on it - and then a declaration nothing names goes. Not
-  a liveness analysis: a slot read anywhere in the body keeps every store to it, as the
-  statement pass kept them. With the statement passes deleted, the corpus is 145 cases
-  byte-identical of the 151 that emit, one smaller and five larger, 247,353 lines against
-  247,327. What is larger is one shape, found and left open (`impl_specs/
-  linear-form-next-session.md`): a machine's method writes its state through `self`, and a
-  field the program never read was a plain dead local when the statement pass ran - before the
-  machine was built. On the form it is a `SetField`, and whether a field is read is a question
-  for every method of the class at once; this pass sees one body.
 
 ## Printing it
 
