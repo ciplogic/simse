@@ -51,20 +51,6 @@ fun semProtocolMethodName(decl: *AstXmlNode): Str {
     return xmlAttr(decl, AstNodeAttributeKind.Name)
 }
 
-// The protocol's subject: the receiver's outer type parameter (`T`), the type a satisfying
-// declaration is written on. Empty when the receiver is not a type parameter (the parser
-// records it as written; `checkProtocols` reports a receiver that cannot be one).
-fun semProtocolSubject(decl: *AstXmlNode): Str {
-    val receiver: AstXmlNode = semaReceiverPattern(decl)
-    if (xmlIsEmpty(receiver)) {
-        return ""
-    }
-    if (xmlKind(receiver) != AstNodeCategory.TypeNamed) {
-        return ""
-    }
-    return xmlAttr(receiver, AstNodeAttributeKind.Name)
-}
-
 // One `Param` child that is a *value* parameter: the explicit `this` the receiver spelling
 // adds is skipped.
 fun semIsValueParam(child: *AstXmlNode, skipsReceiver: Bool): Bool {

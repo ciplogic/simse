@@ -490,11 +490,6 @@ fun ilVarType(body: *IlBody, slot: Int): AstXmlNode {
     return ilTypeNode(body, body.vars[slot].typeIndex)
 }
 
-// The whole dump of one body, ready to write: a blank line before it.
-fun ilDumpBody(body: *IlBody): Str {
-    return "\n" + printIlBody(body)
-}
-
 // One table of the dump: the label, then its entries separated by three spaces.
 fun ilAppendTable(out: *Str, label: Str, entries: *List<Str>): Unit {
     if (entries.size() == 0) {

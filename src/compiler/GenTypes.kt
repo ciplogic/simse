@@ -68,20 +68,6 @@ data class SourceGenerator(
     var registersReceiver: Bool
 )
 
-// The `index`-th argument of an `@SmGen` attribute, or "". The arguments are the parser's
-// join (`,` between, string literals unquoted); this is `cgGeneratorArg`'s rule, kept here so
-// a generator does not depend on the emitter.
-fun sourceGenArg(args: *Str, index: Int): Str {
-    if (args.size() == 0 || index < 0) {
-        return ""
-    }
-    val parts: List<Str> = args.split(",")
-    if (index >= parts.size()) {
-        return ""
-    }
-    return parts[index]
-}
-
 fun sourceGenArgs(args: *Str): List<Str> {
     var out: List<Str> = List<Str>()
     if (args.size() == 0) {

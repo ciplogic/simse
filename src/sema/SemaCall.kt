@@ -244,17 +244,6 @@ fun Analyzer.checkCallArity(call: *AstXmlNode): Unit {
     )
 }
 
-// Whether a call with `argCount` arguments is a trailing pack of `overload`'s: its last
-// parameter is list-valued and takes the arguments from its own position on - one
-// argument short of the parameters is an empty pack.
-fun semaPacksCall(overload: *AstXmlNode, argCount: Int): Bool {
-    val params: List<AstXmlNode> = xmlChildren(overload, AstNodeKind.Param)
-    if (params.size() == 0 || argCount < params.size() - 1) {
-        return false
-    }
-    return semIsPackTarget(xmlChildPtr(params[params.size() - 1], AstNodeKind.Type))
-}
-
 // A `union class` construction (`specs/declarations.md`): at most one value, chosen by its
 // type, because only one arm can be live. Zero arguments construct `None`; one argument
 // must match a field's type - the call is then routed through that field's generated

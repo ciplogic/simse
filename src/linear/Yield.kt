@@ -134,17 +134,6 @@ fun yldCall(callee: AstXmlNode, args: *List<AstXmlNode>): AstXmlNode {
     return node
 }
 
-// `Opt<T>.some(value)` / `Opt<T>.none()`: a static call on the RTL's optional, which the
-// emitter spells (`Opt<Int>::some(...)`).
-fun yldOptionalCall(elementType: AstXmlNode, method: Str, args: *List<AstXmlNode>): AstXmlNode {
-    var base: AstXmlNode = yldExpr(AstNodeCategory.ExprGenericName)
-    base.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, "Opt"))
-    var typeArg: AstXmlNode = elementType
-    typeArg.name = AstNodeKind.TypeArg
-    xmlAddChild(base, typeArg)
-    return yldCall(yldMember(base, method), args)
-}
-
 fun yldAssign(target: AstXmlNode, value: AstXmlNode): AstXmlNode {
     var node: AstXmlNode = yldStmt(AstNodeCategory.StmtAssign)
     node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Op, "="))
@@ -1495,11 +1484,6 @@ data class YldMachinery(
         }
         return rebuilt
     }
-}
-
-// A pointer type node around `inner` (`*T`), for `advance`'s value parameter.
-fun ilPointerOf(inner: AstXmlNode): AstXmlNode {
-    return ilPointerNode(inner)
 }
 
 // Whether a body yields anywhere: the one test the emitter needs to pick the machine path.

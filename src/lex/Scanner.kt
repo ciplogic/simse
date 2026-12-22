@@ -214,15 +214,6 @@ fun tableMatch(view: StrView, table: *List<Str>, exact: Bool): Int {
     return 0
 }
 
-// Pointers into the tables, so a caller can look without copying.
-fun reservedWords(): *List<Str> {
-    return * reservedWordTable
-}
-
-fun multiCharOperators(): *List<Str> {
-    return * multiCharOperatorTable
-}
-
 fun isReservedWord(view: StrView): Bool {
     return tableMatch(view, reservedWordTable, true) > 0
 }
@@ -531,44 +522,4 @@ data class Scanner(
         this.advance(matched.length)
         return Res<Token>.ok(token)
     }
-}
-
-// Every token up to (not including) Eof, or the scanning error.
-fun readFileAsTokens(scanner: *Scanner, fileName: *Str): Res<List<Token>> {
-    val content: Str = readFile(fileName)
-    scanner.setSource(content)
-
-    var tokens: List<Token> = List<Token>()
-    while (true) {
-        val result: Res<Token> = scanner.nextToken()
-        if (!result.isOk()) {
-            val errorText: Str = result.error
-            return Res<List<Token>>.err(`@fileName: @errorText`)
-        }
-        if (result.value.kind == TokenKind.Eof) {
-            return Res<List<Token>>.ok(tokens)
-        }
-        tokens.append(result.value)
-    }
-}
-
-fun isSpaceBasedToken(kind: TokenKind): Bool {
-    return kind == TokenKind.Space || kind == TokenKind.Comment
-}
-
-// Like readFileAsTokens, but drops Space and Comment tokens.
-fun readFileAndSkipSpacesTokens(scanner: *Scanner, fileName: *Str): Res<List<Token>> {
-    val allResult: Res<List<Token>> = readFileAsTokens(scanner, fileName)
-    if (!allResult.isOk()) {
-        return Res<List<Token>>.err(allResult.error)
-    }
-
-    var tokens: List<Token> = List<Token>()
-    val all: List<Token> = allResult.value
-    for (*token in all) {
-        if (!isSpaceBasedToken(token.kind)) {
-            tokens.append(token)
-        }
-    }
-    return Res<List<Token>>.ok(tokens)
 }

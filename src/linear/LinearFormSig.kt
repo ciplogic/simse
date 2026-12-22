@@ -164,15 +164,6 @@ fun ilIsSpanConversion(decl: *AstXmlNode): Bool {
     return ilIsSpanType(xmlChildPtr(decl, AstNodeKind.ReturnType))
 }
 
-// An opcode's signature: the table is in `IlOpKind` order, so the row *is* the opcode.
-fun ilSignature(kind: IlOpKind): Opt<IlSignature> {
-    val index: Int = kind.toInt()
-    if (index < 0 || index >= ilSignatureTable.size()) {
-        return ()
-    }
-    return (ilSignatureTable[index])
-}
-
 fun ilVarKindText(kind: IlVarKind): Str {
     when (kind) {
         IlVarKind.Argument -> {

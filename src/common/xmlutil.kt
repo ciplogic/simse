@@ -371,15 +371,6 @@ borrow fun xmlDecls(module: *AstXmlNode): List<AstXmlNode> {
     return out
 }
 
-fun xmlHasImports(module: *AstXmlNode): Bool {
-    for (*child in module.Children) {
-        if (child.name == AstNodeKind.Import) {
-            return true
-        }
-    }
-    return false
-}
-
 // The comma-joined `params` attribute of a lambda, split back into names. An empty
 // attribute means no parameters, not one empty name.
 borrow fun xmlLambdaParams(expr: *AstXmlNode): List<Str> {

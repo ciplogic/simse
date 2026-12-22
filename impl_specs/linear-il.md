@@ -83,8 +83,8 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
   arguments the construction bound - and it holds where nothing on the body does, a
   task's state class being synthesized and no declared type.
 - **An opcode is an enum, not a string** (`IlOpKind`), and the signature table is keyed
-  by it: a row *is* its `IlOpKind`, so `ilSignature(kind)` indexes the table and reading
-  a row's operand kinds is a lookup, not a search over spellings. The spelling
+  by it: a row *is* its `IlOpKind`, so `ilOperandKind(op, index)` reads an operand's kind
+  from the row's tokens at `op.kind.toInt()` - a lookup, not a search over spellings. The spelling
   (`"CallIndirectVoid"`) exists only for the dump (`ilOpKindText`) and for diagnostics;
   the backend switches on the enum and never compares text. An instruction the
   extractor cannot build is `IlOpKind::Unsupported` - a value in the enum, not a
@@ -124,7 +124,7 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
 
 An operand is an `int`; *what it indexes* is the opcode's signature, stated once here and read
 by the verifier and the printer alike. The table is keyed by the opcode itself
-(`ilSignature(op.kind)` is the row, one row per `IlOpKind`). **The first `Var` operand of an op
+(one row per `IlOpKind`, its tokens split once; `ilOperandKind(op, index)` is the read). **The first `Var` operand of an op
 that produces a value is its destination** (Smali's convention), and the table says which ops
 produce a value.
 
