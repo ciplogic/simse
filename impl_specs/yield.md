@@ -363,10 +363,12 @@ built it.
   them `self-><name>` (the emitter's `inClosureMethod = false`), and a call site spells
   `advance(&m)` (`CgCall.kt`).
 - **The machine's method is optimized like any other body**: the rewrite runs *after* the
-  body's own half of the pipeline, so its output (the dispatcher, the label runs) had never
-  been through `src/optimizations`. `emitMachine` runs `linOptimizeBody` over each method
-  body before emitting it, folding the contiguity (`L2:; LYend:;` is one label) and the jumps
-  around it.
+  body's own finishing, so its output (the dispatcher, the label runs) is never finished as
+  an authored body is. What there is to fold in it - the contiguity (`L2:; LYend:;` is one
+  label) and the jumps around it - the optimizer on the form folds, before the body is
+  emitted (`emitBodyAt`: the jump cleanup, then the dead stores; `impl_specs/linear-il.md`,
+  "The optimizer on the form"). `emitMachine` re-cleaned each method body first until the
+  statement optimizer was gone; with that gone the corpus's emission is byte-identical.
 - **A `yield` lowers through a named suspend point.** `linear::yldSuspendPoint` leaves a
   `sm_suspend_point(<branch>, <value>)` marker where the yield was, and `linear::yldExpandSuspend`
   is the one place it becomes `current`/`branch`/`return true`/`LYn:` - so the transformation is

@@ -8521,3 +8521,21 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **The statement optimizer's folder is deleted** (2026-12-22; `src/optimizations/` with
+  `linOptimizeBody`, its registry and the reads/writes table, and the fifteen
+  `import optimizations` lines that stayed for it). The finishing's loop
+  (`linFinishForEmission`) keeps three stages - the hoisting, the peephole and the
+  flattening - where its fourth ran the optimizer over the lowered statements; and
+  `emitMachine` no longer re-cleans a machine's methods, which was the peephole to a fixed
+  point over each method body after `linOptimizeBody` had become empty. What the re-clean took
+  out - a jump through a suspend point's trampoline (`LYk: goto Lx`), the label it orphans
+  and the unreachable `goto` it guarded - the jump cleanup takes on the form, and the dead
+  stores after it. With all of it gone the corpus's emission is byte-identical, 151 cases of
+  151, and no golden moves. The compiler's own C++ is 129,275 lines, 234 fewer. The migration
+  is done - the local merge, the dead stores and dead locals, the jump cleanup, and the
+  constants and the branches: the corpus is 247,036 lines against 248,371 where it began,
+  and the compiler's own C++ 129,275 lines against 130,265. The corpus is 229 cases, 54 with
+  an emission golden.
+  Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

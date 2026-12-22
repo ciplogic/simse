@@ -181,7 +181,7 @@ nothing.
 ## Repository layout
 
 - `src/` — the compiler, all Simse: `lex/`, `parser/`, `sema/`, `linear/`, `codegen/`,
-  `compiler/` (the source generators), `optimizations/`, `profiling/`, `resources/`,
+  `compiler/` (the source generators), `profiling/`, `resources/`,
   `common/`, and `src/rtl/` (the prelude `.kt` files, the hand-written headers, and `_res.md`,
   which holds the runtime's generated C++).
 - `modules/` — the reusable modules (`json`, `compiler`, `xml`, `io`, `linq`, `glob`, `http`,

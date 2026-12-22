@@ -10,10 +10,8 @@ import compiler
 import sema
 import common
 import linear
-import optimizations
 import profiling
 import resources
-
 
 // Storage for every file-level static, value-initialized so a read before the generated
 // pass below fills in the initializers yields the empty value, not indeterminate data

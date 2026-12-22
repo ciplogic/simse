@@ -12,7 +12,6 @@ import sema
 import common
 import io
 import linear
-import optimizations
 import profiling
 
 data class IlFrame(

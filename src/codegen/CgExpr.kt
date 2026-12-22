@@ -10,10 +10,8 @@ import compiler
 import sema
 import common
 import linear
-import optimizations
 import profiling
 import resources
-
 
 fun Emitter.expr(e: *AstXmlNode, minPrec: Int, expected: *AstXmlNode): Str {
     // The dst-driven half of the conversion table (`impl_specs/linear-il.md`): a `*T`/`&T`

@@ -10,11 +10,9 @@ import compiler
 import sema
 import common
 import linear
-import optimizations
 import profiling
 import resources
 import parser
-
 
 fun Emitter.fail(posNode: *AstXmlNode, message: *Str): Unit {
     if (this.failed) {

@@ -11,7 +11,6 @@ import sema
 import common
 import io
 import linear
-import optimizations
 import profiling
 
 // The closures a body constructs, into their own section: first every data class (so a
@@ -286,27 +285,12 @@ fun Emitter.emitMachine(
 ): Unit {
     this.sourceComment(decl)
     this.registerMachineType(className, machine)
-    // A machine's methods are the lowering's output (linear/Yield.kt), so they have not been
-    // optimized: a machine method is a body like any other (`Optimize.kt`), and its own
-    // control flow is what the passes are careful never to disturb. What they leave - a jump
-    // through a suspend point's trampoline (`LYk: goto Lx`), the label it orphans and the
-    // unreachable `goto` it guarded (a `C4102` if it stayed) - the jump cleanup takes out on
-    // the form, before the body is emitted (src/linear/JumpsIl.kt), and the dead stores
-    // after it.
-    for (*method in machine.methods) {
-        // To a fixed point, the interplay `linFinishForEmission` runs over an authored body: the
-        // optimizer's rounds expose jumps and stores the simplifier folds, and a folded jump
-        // frees a label the next round folds.
-        var round: Int = 0
-        var again: Bool = true
-        while (again && round < 8) {
-            round++
-            val optimized: LinOptResult = linOptimizeBody(*method.body)
-            val simplified: LinSimplified = linSimplifyBody(*method.body)
-            method.body = simplified.body
-            again = optimized.progress != LinProgress.Unchanged || simplified.progress != LinProgress.Unchanged
-        }
-    }
+    // A machine's methods are the lowering's output (linear/Yield.kt): they are not finished
+    // as an authored body is, and nothing here re-cleans them. What there is to fold in one - a
+    // jump through a suspend point's trampoline (`LYk: goto Lx`), the label it orphans and the
+    // unreachable `goto` it guarded (a `C4102` if it stayed) - the jump cleanup takes on the
+    // form, before the body is emitted (src/linear/JumpsIl.kt), and the dead stores after it
+    // (src/linear/DeadIl.kt).
     // A generic function's machine is a class template: its fields are typed with the
     // function's type parameters, so they are declared where used (impl_specs/yield.md).
     // A machine receiver adds its own class parameter to both (`fnTemplateParams`).

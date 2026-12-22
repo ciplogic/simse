@@ -7,7 +7,6 @@ package linear
 import compiler
 
 import common
-import optimizations
 
 
 // Every name a body binds, at any depth. A use inside a lambda belongs to the lambda, so the
@@ -470,7 +469,10 @@ fun linFoldElementBinding(block: *AstXmlNode, itemName: Str): Str {
 // declarations: shadowing resolved, the `for` bindings folded into their slots, declarations
 // hoisted to the top (which lets the folding fold the blocks they forced), then the peephole
 // again. The loop is `linLowerForEmission`'s shape with hoisting in place of the rewriting
-// stages. `reserved` is what the emitter has already declared in the body's scope (its
+// stages. It once had an optimizer in it, the passes over the lowered statements
+// (`src/optimizations/`): each is a pass over the instructions now, after the extraction
+// (`impl_specs/linear-il.md`, "The optimizer on the form"), and the folder is gone with the
+// stage. `reserved` is what the emitter has already declared in the body's scope (its
 // parameters, `self`).
 fun linFinishForEmission(body: *List<AstXmlNode>, reserved: *List<Str>): List<AstXmlNode> {
     diagStageStart()
@@ -481,7 +483,7 @@ fun linFinishForEmission(body: *List<AstXmlNode>, reserved: *List<Str>): List<As
 
 // The finishing's loop, over every body (`--diagnostics time`, `linFinishReport`): its
 // rounds, the most one body took, and each stage's runs and the runs that changed something.
-// The order is the loop's: the hoisting, the peephole, the flattening, the optimizer.
+// The order is the loop's: the hoisting, the peephole, the flattening.
 var linFinishBodies: Int = 0
 var linFinishRounds: Int = 0
 var linFinishMostRounds: Int = 0
@@ -492,13 +494,12 @@ var linFinishMoved: List<Int> = linFinishCounters()
 var linFinishMicros: List<Int64> = linFinishClocks()
 
 fun linFinishCounters(): List<Int> {
-    return listOf<Int>(0, 0, 0, 0)
+    return listOf<Int>(0, 0, 0)
 }
 
 fun linFinishClocks(): List<Int64> {
     val zero: Int64 = 0
     var clocks: List<Int64> = List<Int64>()
-    clocks.append(zero)
     clocks.append(zero)
     clocks.append(zero)
     clocks.append(zero)
@@ -529,10 +530,7 @@ fun linFinishReport(): Str {
     val flattenRunsText: Str = linFinishRuns[2].toString()
     val flattenMovedText: Str = linFinishMoved[2].toString()
     val flattenMsText: Str = (linFinishMicros[2] / 1000).toString()
-    val optimizeRunsText: Str = linFinishRuns[3].toString()
-    val optimizeMovedText: Str = linFinishMoved[3].toString()
-    val optimizeMsText: Str = (linFinishMicros[3] / 1000).toString()
-    return `the finishing's loop: @roundsText rounds over @bodiesText bodies, the most @mostText | runs, and the runs that changed something: hoisting @hoistRunsText/@hoistMovedText, peephole @peepholeRunsText/@peepholeMovedText, flattening @flattenRunsText/@flattenMovedText, optimizer @optimizeRunsText/@optimizeMovedText | the stages in ms: hoisting=@hoistMsText, peephole=@peepholeMsText, flattening=@flattenMsText, optimizer=@optimizeMsText`
+    return `the finishing's loop: @roundsText rounds over @bodiesText bodies, the most @mostText | runs, and the runs that changed something: hoisting @hoistRunsText/@hoistMovedText, peephole @peepholeRunsText/@peepholeMovedText, flattening @flattenRunsText/@flattenMovedText | the stages in ms: hoisting=@hoistMsText, peephole=@peepholeMsText, flattening=@flattenMsText`
 }
 
 fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>): List<AstXmlNode> {
@@ -552,10 +550,9 @@ fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>): Li
     // it last ran or its own guard stopped it before it settled.
     var peepholePending: Bool = true
     var flattenPending: Bool = true
-    var optimizePending: Bool = true
     var guard: Int = 0
     var rounds: Int = 0
-    while ((peepholePending || flattenPending || optimizePending) && guard < 256) {
+    while ((peepholePending || flattenPending) && guard < 256) {
         guard++
         rounds++
         if (peepholePending) {
@@ -569,7 +566,6 @@ fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>): Li
             peepholePending = simplified.progress == LinProgress.Bounded
             if (moved) {
                 flattenPending = true
-                optimizePending = true
             }
         }
         if (flattenPending) {
@@ -582,25 +578,6 @@ fun linFinishForEmissionInner(body: *List<AstXmlNode>, reserved: *List<Str>): Li
             flattenPending = false
             if (folded.changed) {
                 peepholePending = true
-                optimizePending = true
-            }
-        }
-        if (optimizePending) {
-            if (timed) {
-                mark = nowMicros()
-            }
-            // The linear form's own passes (src/optimizations) rewrite the body in place and
-            // answer whether it stayed unchanged, settled, or hit its guard, plus which facts
-            // moved: the peephole and the flattening re-run only when what they read moved.
-            val optimized: LinOptResult = linOptimizeBody(*current)
-            val moved: Bool = optimized.progress != LinProgress.Unchanged
-            linFinishStage(3, moved, timed, mark)
-            optimizePending = optimized.progress == LinProgress.Bounded
-            if ((optimized.written & linOptPeepholeReads()) != 0) {
-                peepholePending = true
-            }
-            if ((optimized.written & linOptFlattenReads()) != 0) {
-                flattenPending = true
             }
         }
     }

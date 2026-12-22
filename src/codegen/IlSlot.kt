@@ -12,7 +12,6 @@ import sema
 import common
 import io
 import linear
-import optimizations
 import profiling
 
 // An operand becomes a leaf `AstXmlNode` - a slot is a name, a constant its literal, a

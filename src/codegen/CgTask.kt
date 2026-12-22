@@ -10,10 +10,8 @@ import compiler
 import sema
 import common
 import linear
-import optimizations
 import profiling
 import resources
-
 
 // The async side of the program (impl_specs/async.md): which names can suspend and what a call
 // to each answers, plus the per-callee factory/result pair the lowering calls. The coloring is

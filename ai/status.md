@@ -993,8 +993,20 @@ under `--verify-il`, the second with the walk off).
   a `const char*` that `println` reads as a `bool`: it is spelled a `Str` now. **Found, and
   left** (`impl_specs/linear-form-next-session.md`): a `Pack` of `List<Str>` with a number,
   a bool or a float item is right only when the concat fusion takes it.
-- The single amalgamated translation unit is 4.38 MB of C++ (129,509 lines, measured
-  December 2026 after constants and branches are on the form; 4.38 MB, 129,667 lines
+- **The statement optimizer's folder is deleted** (2026-12-22; `src/optimizations/` with
+  `linOptimizeBody`, its table and the fifteen `import optimizations` lines that stayed for
+  it; the optimizer is `src/linear/OptimizeIl.kt`). The finishing's loop
+  (`linFinishForEmission`) keeps three stages - the hoisting, the peephole and the
+  flattening - and a machine's methods are no longer re-cleaned before they are emitted:
+  what the re-clean took out (a jump through a suspend point's trampoline, the label it
+  orphans and the unreachable `goto` it guarded) the jump cleanup takes on the form, and the
+  dead stores after it. With all of it gone the corpus's emission is byte-identical, 151
+  cases of 151, and no golden moves. The compiler's own C++ is 129,275 lines, 234 fewer. The
+  migration is done, four passes in five commits: the corpus is 247,036 lines against
+  248,371 where it began, and the compiler 129,275 against 130,265.
+- The single amalgamated translation unit is 4.37 MB of C++ (129,275 lines, measured
+  December 2026 after the statement optimizer's folder is deleted; 4.38 MB, 129,509 lines
+  after constants and branches are on the form; 4.38 MB, 129,667 lines
   after the jump cleanup is on the form; 4.38 MB, 129,532 lines
   after dead stores and dead locals are on the form; 4.40 MB, 129,911 lines
   after the local merge is on the form; 4.42 MB, 130,265 lines after fourteen

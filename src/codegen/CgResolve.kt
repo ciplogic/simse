@@ -9,7 +9,6 @@ import compiler
 import sema
 import common
 import linear
-import optimizations
 import profiling
 import resources
 

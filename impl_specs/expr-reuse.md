@@ -62,8 +62,9 @@ takes it and `whenCopySubject()` is read by the one predicate that decides - and
 its flag as "the A/B for the copy, not a mode to ship". Running the corpus and the self-transpile with
 and without it prices both sides before any of this is written.
 
-**B. Global simple expression elimination** (`src/optimizations/usedef/`). The framework is
-already there - `UseDefs.kt`, `DeadLocals.kt`, `DeadStores.kt`, `MergeLocals.kt` - with `FoldExprs.kt`
+**B. Global simple expression elimination** (the `usedef/` passes of the statement optimizer,
+since moved onto the form: `src/linear/DeadIl.kt`, `MergeSlotsIl.kt`). The framework was
+there - `UseDefs.kt`, `DeadLocals.kt`, `DeadStores.kt`, `MergeLocals.kt` - with `FoldExprs.kt`
 for the expression shape, so this is a new pass beside them rather than new machinery. The property
 is **invariance**, which is what "a parameter, or something unchanged from the beginning of the
 function" names precisely: an expression whose operands have no write between its first occurrence
@@ -78,8 +79,7 @@ result means reusing a *copy* unless the reuse is a borrow, which is where B and
 is what makes B's reuse free.
 
 The mechanism B needs - per-call purity, effect classes and value numbering - is written out under
-"Purity, effects and value numbering" below; the pass itself belongs beside the `usedef/` ones
-(`src/optimizations/`).
+"Purity, effects and value numbering" below.
 
 **Landed (the memory-independent half).** `src/linear/ReuseExprs.kt` implements the value
 numbering for the opcodes that read no memory - `BinaryOp`, `UnaryOp`, `FieldAddr`, `IndexAddr`,

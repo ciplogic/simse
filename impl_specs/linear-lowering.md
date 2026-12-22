@@ -364,17 +364,15 @@ ready   = finishForEmission(typed)     # hoist the slots, fold what that frees
 ```
 
 `linFinishForEmission` (`src/linear/SimplifyNames.kt`) runs the hoisting once up front (it
-moves declarations to the top, and nothing after it makes one), then loops over the peephole,
-the block folding and the optimizer (`linOptimizeBody`) — running every stage on the first
-round, and on later rounds only when what a stage reads moved since it last ran or its own
-bounded fixpoint guard stopped it (`LinProgress.Bounded`). Inside `linOptimizeBody`
-(`src/optimizations/Optimize.kt`), a reads/writes fact table applies the same rule across the
-optimization passes and reports the union of written facts back up, so the peephole and the
-flattening run again only for a pass that moved what they read. The passes move onto the form
-one at a time (`impl_specs/linear-il.md`, "The optimizer on the form"): the jump cleanup (with
-the peephole's two passes), the constants and the branches, the dead stores and dead locals,
-and the local merge (last of all the passes there) are the form's own now, and the use-def
-table the dead passes read is gone with them. From there the body is one
+moves declarations to the top, and nothing after it makes one), then loops over the peephole
+and the block folding — running both on the first round, and on later rounds only when the
+other moved since it last ran or its own bounded fixpoint guard stopped it
+(`LinProgress.Bounded`). The loop once had an optimizer in it, the passes over the lowered
+statements (`src/optimizations/`, a reads/writes fact table over them); they are passes over
+the instructions now (`impl_specs/linear-il.md`, "The optimizer on the form": the jump cleanup
+with the peephole's two passes, the constants and the branches, the dead stores and dead
+locals, and the local merge, last of all the passes there), and the folder and the stage are
+gone. From there the body is one
 flat sequence of labels, jumps and assignments, which is what the goldens record and
 what the emitter prints.
 

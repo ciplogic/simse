@@ -11,10 +11,8 @@ import compiler
 import sema
 import common
 import linear
-import optimizations
 import profiling
 import resources
-
 
 fun Emitter.emitFunctions(prototypeOnly: Bool, facts: *SemFacts): Unit {
     if (prototypeOnly) {

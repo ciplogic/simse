@@ -12,7 +12,6 @@ package linear
 import compiler
 
 import common
-import optimizations
 
 fun linIsLabel(stmt: *AstXmlNode): Bool {
     return xmlKind(stmt) == AstNodeCategory.StmtLabel

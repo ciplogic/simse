@@ -407,10 +407,15 @@ function's two calls are left alone however alike they look.
 
 ## The optimizer on the form
 
-The passes that optimized the lowered statements (`src/optimizations/`) move onto the
-instruction list one at a time, and each is deleted from the statements once its twin here
-holds - measured, as the plan's rule has it (`impl_specs/linear-form-plan.md`, "What this plan
-does not do"). What a pass asks of a body is its facts (`src/linear/OptimizeIl.kt`,
+The optimizer is on the form. The passes that optimized the lowered statements moved onto
+the instruction list one at a time, and each was deleted from the statements once its twin
+here held - measured, as the plan's rule has it (`impl_specs/linear-form-plan.md`, "What this
+plan does not do") - and with the last of them `src/optimizations/` is gone: the finishing's
+loop (`linFinishForEmission`, `src/linear/SimplifyNames.kt`) keeps its hoisting, its peephole
+and its flattening, and a machine's methods are not re-cleaned before emission (what the
+re-clean took out, the jump cleanup and the dead stores take; with it gone the corpus's
+emission is byte-identical, 151 cases of 151). What a pass asks of a body is its facts
+(`src/linear/OptimizeIl.kt`,
 `IlFacts`): per instruction the slots it reads and the slots it writes, and the block it falls
 in - the run between a boundary and the next, a boundary being a label or a jump, so no jump
 lands inside one; once per body, the slots whose storage is handed out (`ilFactsOf`): an

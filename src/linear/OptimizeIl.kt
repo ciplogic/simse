@@ -1,9 +1,11 @@
 // OptimizeIl.kt
 //
 // The optimizer on the form. A body is extracted into instructions and optimized there, one
-// instruction at a time. The passes that rewrote the lowered statements (src/optimizations/)
-// move here one at a time, and each is deleted there once its twin here holds - the rule the
-// linear form's plan set (impl_specs/linear-form-plan.md, "What this plan does not do").
+// instruction at a time. The passes that rewrote the lowered statements moved here one at a
+// time, each deleted from the statements once its twin here held - the rule the linear form's
+// plan set (impl_specs/linear-form-plan.md, "What this plan does not do") - and
+// `src/optimizations/` is gone: the finishing's loop keeps its hoisting, its peephole and its
+// flattening, and a machine's methods are not re-cleaned.
 //
 // A pass stands among the form's own - the span binding, the for-walk, the concat fusion, the
 // reference promotion and the reuse - in the emitter's order (`emitBodyAt`,

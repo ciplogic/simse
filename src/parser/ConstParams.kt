@@ -9,8 +9,8 @@
 // *before* sema, so the checker, the lowering and the emitter all see the rewritten program and
 // nothing downstream knows the optimization exists. It cannot live later: the emitter reads a
 // declaration's parameters from the AST at emit time and lowers that AST body into the IL
-// (`Codegen.kt`'s `emitFunction`), and the passes under `src/optimizations/` see one
-// already-lowered body at a time - a signature is not theirs to move. So this is an AST-to-AST
+// (`Codegen.kt`'s `emitFunction`), and the optimizer on the form (src/linear/OptimizeIl.kt)
+// sees one extracted body at a time - a signature is not its to move. So this is an AST-to-AST
 // rewrite beside Propagate.kt rather than a linear pass.
 //
 // The resolution is name-level, like the coloring pass (src/sema/Async.kt) and `!!`

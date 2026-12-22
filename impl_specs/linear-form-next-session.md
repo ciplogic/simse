@@ -56,9 +56,10 @@ thirty-three by the `liststorage` section, five by one spelling at `aebc972`.
 the owner's decision: one pass at a time, and each statement pass deleted once its twin over the
 instructions is measured to hold). Before it, fourteen functions nothing calls were deleted
 (`f159a0c`; 130,265 lines). The form is what every body is spelled from, but a body is still
-*projected*: `linLowerForEmission` lowers its statements, the finishing's loop optimizes them
-(`src/optimizations/`: a reads/writes fact table and the passes below), and the form is extracted
-from what they leave. The design is `impl_specs/linear-il.md`, "The optimizer on the form" - the
+*projected*: `linLowerForEmission` lowers its statements, the finishing's loop finishes them
+(the hoisting, the peephole, the flattening), and the form is extracted from what they leave.
+The optimizer is on the form now (`src/linear/OptimizeIl.kt`), and `src/optimizations/` is gone
+with the finishing loop's stage and the machine's re-clean. The design is `impl_specs/linear-il.md`, "The optimizer on the form" - the
 facts a pass reads (`src/linear/OptimizeIl.kt`), and the passes in the order they run there.
 Measured as each lands: the corpus's 151 cases that emit, against the compiler before.
 
@@ -68,7 +69,7 @@ Measured as each lands: the corpus's 151 cases that emit, against the compiler b
 | 2 | dead stores and dead locals, `src/linear/DeadIl.kt` - first of all the passes | `deadStores`, `deadLocals`, and the use-def table only they read | deleted; 247,353 lines against 247,327 (a machine's dead fields stay - "What is left"), three goldens; 129,532 lines |
 | 3 | the jump cleanup: a jump through a label that only jumps, a run of labels, a jump to the next label, code after a `goto` or a `return`, a label nothing targets | `threadJumps`, `foldLabels` | deleted; 247,353 lines, as they were - 146 cases identical, 5 renumbered; one golden; 129,667 lines |
 | 4 | constants and branches: the expression folds, a local written once with a literal, a file-level constant, a branch on a literal | `foldAll`, `foldConst`, `foldBranch`, `FoldGlobals` | deleted; 247,036 lines against 247,353 (111 cases identical, 40 moved: 35 smaller, 5 as long), eleven goldens read and re-pinned; 129,509 lines |
-| 5 | the folder goes - `linOptimizeBody`, the machine's re-clean (`emitMachine`), the `Optimize` stage of the finishing's loop | the rest | next |
+| 5 | the folder goes - `linOptimizeBody`, the machine's re-clean (`emitMachine`), the `Optimize` stage of the finishing's loop | the rest | deleted; the corpus byte-identical, 151 of 151, no golden moved; 129,275 lines |
 
 Escape analysis is not on the list: `epAnalyze` runs on the raw tree, before the lowering
 (`src/parser/EscapeParams.kt`), and its consumer, the reference promotion, has been on the form
@@ -80,14 +81,17 @@ which is a plan of its own.
 
 Nothing is owed to the plan's order of work. What stands open, none of it this tree owed:
 
-- **The statement optimizer's migration**, one step after the first four - the table under
-  "Where the work stands". Each is a commit of its own: the twin measured against the compiler
-  before, every golden it moves read by classification and pinned, the statement pass deleted
-  with it. Measure with the verifier on for every corpus case (`prep.sh <tag> --verify-il`), not
-  by the self-compile alone: the first dead-store pass miscompiled seven corpus cases and the
-  compiler, through a read no operand spells (`ilNamedCallee`), and only the loop's build
-  refused it. And the order is the passes' own on the form: a pass that drops instructions
-  (the jump cleanup) lands after the one that removes what they leave (the dead stores).
+- **The statement optimizer's migration is done** - the table under "Where the work stands",
+  four passes in five commits, the folder gone and the optimizer one driver
+  (`ilOptimizeUnit`). What it taught, for the next pass that moves onto the form. Measure with
+  the verifier on for every corpus case (`prep.sh <tag> --verify-il`), not by the self-compile
+  alone: the first dead-store pass miscompiled seven corpus cases and the compiler, through a
+  read no operand spells (`ilNamedCallee`), and only the loop's build refused it; the first
+  general constants rule wrote `List<Str>{5}`, which the self-compile took and the corpus refused
+  (`interp-dollar`). And a wrong value that still compiles is found only by running: a probe
+  against the compiler before (`build/drop/probe_q/run.mjs`) found the divisor, and confirmed
+  the narrow `Int`. The order is the passes' own on the form: a pass that drops instructions (the jump
+  cleanup) lands after the one that removes what they leave (the dead stores).
 - **A machine's dead field stores** - found at the dead stores' move, 32 lines over five cases
   (`machines`, `for-walk-index`, `for-walk-plan`, `for-walk-suspend`,
   `for-walk-suspend-callee`). A local the program never reads was a dead store when the

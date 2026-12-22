@@ -11,7 +11,6 @@ import sema
 import common
 import io
 import linear
-import optimizations
 import profiling
 
 // What a body's concatenations need declared at its top: whether any chain writes a byte (the
