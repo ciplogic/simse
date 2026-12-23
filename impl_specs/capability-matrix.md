@@ -8539,3 +8539,38 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **229/229** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **An item a string interpolation takes is its text, fused or not** (2026-12-23; the item
+  left open at the constants' move, "What is left" of
+  `impl_specs/linear-form-next-session.md`). The stringification builtins' items
+  (`fmtStr`/`fmtStrWith`, and every `"..."` interpolation through them) reached the `Pack` as
+  they were typed, and the concat fusion was the one thing standing between them and a list
+  C++ reads by count: where it declined - a template or a separator read from a name - the
+  emitter wrote `List<Str>{n}` and the item was gone, the template printed unfilled
+  (`fmtStr(tpl, twice(a))` printed `x|y` for `x14y`); a float never compiled, fused or not
+  (`"$f"` on a `Float64`: `C2398`, narrowing); a type with no text of its own was cl.exe's
+  refusal (`C2440`); and a literal item was wrong in every spelling, `"x${5}y"` printing
+  `x@y`, because the constants pass stringified a slot's literal and a literal riding on the
+  pack had no slot. Nothing in the corpus or the compiler's own sources holds a wrong shape -
+  the 34 calls the runtime answers between them all pack `Str`s - so the corpus's emission
+  is byte-identical, 151 cases of 151, with the walk on and with it off, and no golden moves;
+  the shapes were found by a probe, one program per item type, fused and unfused. An item is
+  its text at each layer that meets it (`impl_specs/linear-il.md`, the `Pack` bullet): the
+  extractor makes an item of a type no concatenation appends its `toString`, a member call
+  written for it and extracted like any other, so a type without one is the compiler's member
+  report at the item (`List<Int> has no method 'toString'`), and a lone argument is the list
+  itself only while it is a list of `Str`s; the constants pass makes a literal number or bool
+  on the pack a string literal, as far as `Int64`'s range (`ilIntLiteralText`); and after the
+  fusion a pack left for the runtime has each item of a part type made a one-part `Concat`
+  where the pack stands, spelled by the expansion that writes the same item inside a fused
+  chain - so the fused and the unfused answer alike, a `Char` being its byte in both. Under
+  `--no-concat`, which the loop does not run, three cases move (`for-walk-counter`,
+  `interp-dollar`, `strings`), each wrong or unbuilt there before. The compiler's own C++ is
+  129,816 lines, 541 more, and its emission of the same sources is byte-identical to the
+  compiler before's. `stress/interp-items` pins every item type both ways, its expectation by
+  hand, and `stress/diagnostic-interp-item` the report. The corpus is 231 cases, 54 with an
+  emission golden. **Found on the way, and left** (each small, in the next-session file): the
+  concat preamble's count temporary for a `Bool` part, which uses none; and on the flag's
+  path a separator hidden in an escape and `Str + Char`.
+  Verified: `bun tools/stress.js` - **231/231** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

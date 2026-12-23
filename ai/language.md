@@ -85,7 +85,10 @@ iteration (walk `keys()`), `break`/`continue` labels, `switch`.
 String interpolation has two spellings: a backtick string `` `n=@n` `` / `` `@(name)` ``, and
 Kotlin's `$name` / `${expr}` in an ordinary quoted string (`"n is $n"`, `"sum ${a + b}"`). A
 literal `@` in an interpolating backtick string is a diagnostic; a `$` that starts no item is
-a literal dollar (`\$` when the next byte would start one). `+` concatenates `Str`; `fmtStr("|.|", a, b)` builds one
+a literal dollar (`\$` when the next byte would start one). An item of any type is its text,
+whichever way the compiler answers the call: a number, a `Bool` or a `Char` as written,
+anything else through its `toString()` (`"f=$f"` on a `Float64` works) - and a type with no
+`toString()` is an error at the item. `+` concatenates `Str`; `fmtStr("|.|", a, b)` builds one
 buffer (prefer it to a chain of `+`). A method chain may wrap onto continuation lines that
 start with `.` — the one newline an expression may span (`Box(1)` then `.bumped()` on the
 next line); a newline that starts no `.` ends the expression.

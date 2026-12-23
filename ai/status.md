@@ -1004,7 +1004,25 @@ under `--verify-il`, the second with the walk off).
   cases of 151, and no golden moves. The compiler's own C++ is 129,275 lines, 234 fewer. The
   migration is done, four passes in five commits: the corpus is 247,036 lines against
   248,371 where it began, and the compiler 129,275 against 130,265.
-- The single amalgamated translation unit is 4.37 MB of C++ (129,275 lines, measured
+- **An item a string interpolation takes is its text, fused or not** (2026-12-23;
+  `ilStringItem` and `packStart` in `src/linear/LinearFormExpr.kt`, a literal on the pack in
+  `src/linear/ConstIl.kt`, `ilPackItemsText` in `src/linear/MergeConcat.kt`; the item left
+  open at the constants' move). The concat fusion was the one thing standing between an
+  `fmtStr`/`fmtStrWith` item and a list C++ reads by count: where it declined, `fmtStr(tpl,
+  twice(a))` printed `x|y` for `x14y`; a float never compiled (`"$f"` on a `Float64`); a
+  type with no text of its own was cl.exe's refusal; and a literal item was wrong in every
+  spelling, `"x${5}y"` printing `x@y`. An item is its text at each layer that meets it: its
+  `toString` at the extraction (a member call like any other, so `"$xs"` with a `List<Int>`
+  is `List<Int> has no method 'toString'` at the item, not `C2664`), a literal on the pack a
+  string literal at the constants pass, and - where the fusion declines - a one-part
+  `Concat` after it, the write the fusion itself makes of that item, so the fused and the
+  unfused answer alike. Nothing in the corpus or the compiler's own sources held a wrong
+  shape: the corpus's emission is byte-identical, 151 cases of 151, and no golden moves. The
+  compiler's own C++ is 129,816 lines. `stress/interp-items` pins every item type both ways
+  and `stress/diagnostic-interp-item` the report. The corpus is 231 cases, 54 with an
+  emission golden.
+- The single amalgamated translation unit is 4.39 MB of C++ (129,816 lines, measured
+  December 2026 after an interpolation item is its text; 4.37 MB, 129,275 lines, measured
   December 2026 after the statement optimizer's folder is deleted; 4.38 MB, 129,509 lines
   after constants and branches are on the form; 4.38 MB, 129,667 lines
   after the jump cleanup is on the form; 4.38 MB, 129,532 lines

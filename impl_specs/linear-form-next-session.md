@@ -100,15 +100,35 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   pass sees one body. The way to it: prepare a machine's methods together before any is emitted
   (`emitMachine` dry-extracts each already, for the closures they construct), drop the
   `SetField`s no method reads, and skip those fields in the struct.
-- **An unfused `Pack` with an item that is not a `Str`** - met at the constants' move, and on
-  the compiler before it too: `fmtStr("x|y", 5)` prints `x|y`, `"$f"` with a `Float64` does not
-  compile, and `fmtStr("a|b\t|c", n)` prints its template. The extractor packs the
-  stringification builtins' items as they are typed, into a `List<Str>`; the concat fusion
-  takes the whole call when every item is a part it can append, and otherwise the emitter
-  writes `List<Str>{n, true, 'c'}`, which C++ reads as a count and a value, not a list of
-  strings. The constants pass makes a number whose literal it knows a string on the form
-  (`ilStringified`); the rest is the extractor's to do - an item of another type is its
-  `toString` there.
+- **Closed (2026-12-23) - an item a stringification builtin takes is its text**, fused or
+  not. Met at the constants' move, and on the compiler before it too: `fmtStr("x|y", 5)`
+  printed `x|y`, `"x${5}y"` printed `x@y`, `"$f"` with a `Float64` did not compile, and
+  `fmtStr(tpl, twice(a))` printed its template - the item stood raw in a `List<Str>`, which
+  C++ read as a count. Nothing in the corpus or the compiler's own sources holds a wrong
+  shape (the 34 calls the runtime answers between them all pack `Str`s), so the emission is
+  byte-identical, 151 cases of 151; the shapes were found by a probe, one program per item
+  type, fused and unfused (`build/pack/probe.mjs <compiler>`: 48 rows run and the fused and
+  the unfused answer alike; eight rows are refused at the item), and `stress/interp-items`
+  and `stress/diagnostic-interp-item` pin them. The rule sits in the three layers that meet
+  an item (`impl_specs/linear-il.md`, the `Pack` bullet): the extractor makes an item of a
+  type no concatenation appends its `toString`, a member call like any other; the constants
+  pass makes a literal riding on the pack its text; and after the fusion a pack left for the
+  runtime has each item of a part type made a one-part `Concat`, the write the fusion itself
+  makes of it. The first cut put the *list's* check on the lone list argument (`"$xs"` with a
+  `List<Int>`: "the argument is a `List<Int>` and the parameter wants a `*List<Str>`", at the
+  call); a lone argument is an item unless it is a list of `Str`s now (`packStart`), and the
+  report is the member's, at the item. The corpus is 231 cases, 54 with an emission golden;
+  the compiler's own C++ is 129,816 lines, 4.39 MB. **Found on the way, and left open, each
+  small:** the concat preamble declares a count temporary for a `Bool` part, which is
+  written through `strBoolView` and uses none (`ilConcatPoolOf` counts `Bool` with the
+  numbers: `C4101 '__sm_catC0'` on the compiler's own `linLowerForEmissionInner`); on the
+  flag's path (`--no-concat`, which the loop does not run) a template whose *text* holds its
+  separator through an escape (`"esc \x40 sep | tail ${n}"`, `interp-dollar`) has two at run
+  time and is answered by the runtime's count rule, and `Str + Char` has no call without the
+  fusion (`plus(Span<Char>*, char)`, `C2664` on `strings`) - both as on the compiler before;
+  and `ai/language.md`'s one-line class example names a field bare (`Point(x+dx, y)`), which
+  the compiler does not resolve (the spec, the tour and the compiler's own sources spell
+  `this.x`) - the open item at the end of this file.
 - **The Linux run.** The flip was made without it, on the owner's word to assume Linux as it is. On
   the machine that has it: clone both repositories, build by `docs/building-on-linux.md` (the twin
   there skips the build step and tests the compiler as built), and take the readings with no
@@ -129,7 +149,13 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   `pinec.py` and `fielddiff.py`, below; `probe_q/run.mjs <probe.kt>...`, a probe against main's
   compiler - it transpiles with both, compiles both and diffs the outputs, which is how the
   constants pass's four wrong shapes were found; the `commit_*.txt` of each commit;
-  `build/flip/flake/` in main's tree is the twelfth item's experiments) and, of the session
+  `build/flip/flake/` in main's tree is the twelfth item's experiments), `build/pack/` there
+  (`probe.mjs <compiler> [--only <word>]`, every item type a stringification builtin may
+  take, one program each, fused and unfused, with `PROBE_ARGS` for the compiler's own
+  arguments; `case.mjs <compiler> <caseDir>...`, a case folder run as the harness runs it,
+  for one held under `build/flip/hold/`; `noc.mjs <case>...`, cases built under
+  `--no-concat` against their expectations; `before.txt` and `after.txt`, the probe on the
+  compiler before and after) and, of the session
   before, `build/probe13/`. Nothing there is recovered once cleaned.
 
 ## How a step is worked here
@@ -675,8 +701,12 @@ Found beside them, and closed: a member chain longer than the fold's depth bound
 `stress/read-lines`'s hard-coded path is gone (`8de6c0b`).
 
 Still open, and small: the compiler's time is square in a body's nesting depth; a plain name
-that resolves to nothing is silent (a member call is refused since `9bf40bc`); and a resource
+that resolves to nothing is silent (a member call is refused since `9bf40bc`) - a field named
+bare in a class method is one, and cl.exe refuses the file (`ai/language.md`'s class example
+spells it so); a resource
 section is reached by name - `reserve` is two natives in the prelude, `Str.reserve` and
 `List<T>.reserve`, so every program that builds a string spells the `liststorage` section's
 fifteen lines. Harmless, and the reason thirty-three goldens moved at `9bf40bc`; whoever
-splits a section again should know it.
+splits a section again should know it. And three met at the interpolation items (2026-12-23,
+under "What is left"): the concat preamble's count temporary for a `Bool` part, and on the
+flag's path a separator hidden in an escape and `Str + Char`.

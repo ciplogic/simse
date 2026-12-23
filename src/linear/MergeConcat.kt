@@ -36,6 +36,15 @@
 // it, and this instruction is not one assignment any more), and the chain may read it at most once,
 // as its *first* part: that is `s = s + x`, where the bytes already there are exactly what the rest
 // is appended to, so the emitter need not clear and copy them.
+//
+// A call the fusion declines is answered by the runtime's `fmtStr`, which reads the `Pack`'s
+// list - and that list holds `Str`s, whoever fills it: an item of a type the concatenation
+// appends, left standing as it was, reached C++ as `List<Str>{n}`, a *count* and not a
+// string. So after the fusion every such item of a pack into a `List<Str>` is made its text,
+// one `Concat` of the item alone (`ilPackItemsText`), spelled by the expansion that writes
+// it inside a fused chain. A literal number or bool never comes that far - the constants
+// pass makes it a string (`ilStringified`, ConstIl.kt) - and an item of any other type is
+// its `toString` before there is a pack at all (`ilStringItem`, LinearFormExpr.kt).
 
 package linear
 import compiler
@@ -141,6 +150,13 @@ fun ilConcatValueText(il: *IlBody, operand: Int): Str {
 fun ilConcatNumberOk(text: Str): Bool {
     return text == "Int8" || text == "Int16" || text == "Int32" || text == "Int64"
             || text == "Int" || text == "Bool"
+}
+
+// Whether a concatenation appends a value of a type as a part: a `Str`, a `Char`, or one of
+// the numbers and the bool. What an `fmtStr`/`fmtStrWith` item may stand as (`ilStringItem`
+// leaves it, LinearFormExpr.kt); any other type is the item's `toString` there.
+fun ilConcatAppends(text: Str): Bool {
+    return text == "Str" || text == "Char" || ilConcatNumberOk(text)
 }
 
 // Whether a `+` operand may be a part *without* a fold: a literal, or a `Str`/`Char` value.
@@ -647,23 +663,124 @@ fun ilConcatWrittenSlots(ops: *List<IlOp>, count: Int): List<Bool> {
     return written
 }
 
-// The body's instruction list, with every fusable concatenation merged. Answers whether the
-// body changed; a body with nothing to fuse is left exactly as it was.
+// The element of the list a `Pack` builds, spelled: "" when its type names none.
+fun ilPackElement(il: *IlBody, op: *IlOp): Str {
+    if (op.operands.size() == 0) {
+        return ""
+    }
+    val listType: AstXmlNode = ilVarType(il, op.operands[0])
+    val element: AstXmlNode = xmlChildPtr(listType, AstNodeKind.TypeArg)
+    if (xmlIsEmpty(element)) {
+        return ""
+    }
+    return ilTypeText(*element)
+}
+
+// Whether an item of a `Pack` into a `List<Str>` is the `Str` the list holds already. A
+// literal is by its first character: a string is itself, and a char is a byte the expansion
+// appends, so that one is not.
+fun ilPackItemIsStr(il: *IlBody, item: Int): Bool {
+    if (item < 0) {
+        val index: Int = -1 - item
+        return index >= 0 && index < il.pool.size() && il.pool[index].size() > 0
+            && il.pool[index][0] == '\"'
+    }
+    if (item >= il.vars.size()) {
+        return false
+    }
+    val typeNode: AstXmlNode = ilVarType(il, item)
+    return !xmlIsEmpty(typeNode) && !ilConcatIsHandle(*typeNode) && ilTypeText(typeNode) == "Str"
+}
+
+// The items of a `Pack` into a `List<Str>` are `Str`s. The fusion takes a pack whole when it
+// fires; when it declines - a template or a separator read from a name, a count that does
+// not line up - the runtime's `fmtStr` reads the list, and an item of a type the
+// concatenation appends stood there as it was: the emitter spelled `List<Str>{n}`, and C++
+// read the number as the list's *count* - the item gone, the template printed unfilled
+// (`x|y` for `x14y`). Such an item is its text now: one `Concat` of the item alone, written
+// where the pack stands and spelled by the expansion that writes the same item inside a
+// fused chain, so a fused call and a declined one answer alike. What is left alone is a
+// `Str` already: a literal number or bool, which the constants pass makes a string
+// (`ilStringified`, ConstIl.kt), and an item of any other type, which the extractor made its
+// `toString` (`ilStringItem`, LinearFormExpr.kt). The new slots are declared with the
+// body's own, ahead of every branch, as the for-walk's are.
+fun ilPackItemsText(il: *IlBody, fuser: *IlConcatFuser): Bool {
+    var declares: List<IlOp> = List<IlOp>()
+    var ops: List<IlOp> = List<IlOp>()
+    var lines: List<Int> = List<Int>()
+    var cols: List<Int> = List<Int>()
+    var changed: Bool = false
+    var i: Int = 0
+    while (i < fuser.ops.size()) {
+        val op: IlOp = fuser.ops[i]
+        if (op.kind != IlOpKind.Pack || op.operands.size() < 2 || ilPackElement(il, *op) != "Str") {
+            ilForPut(*ops, *lines, *cols, op, fuser.lines[i], fuser.cols[i])
+            i++
+            continue
+        }
+        var operands: List<Int> = List<Int>()
+        operands.append(op.operands[0])
+        var j: Int = 1
+        while (j < op.operands.size()) {
+            val item: Int = op.operands[j]
+            var text: Int = item
+            if (!ilPackItemIsStr(il, item) && ilConcatPartOk(il, item)) {
+                text = ilForFresh(il, *declares, "_sm_tx", ilForType(il, yldNamedType("Str")))
+                ilForPut(
+                    *ops, *lines, *cols, IlOp(IlOpKind.Concat, ilOps2(text, item)),
+                    fuser.lines[i], fuser.cols[i]
+                )
+                changed = true
+            }
+            operands.append(text)
+            j++
+        }
+        ilForPut(*ops, *lines, *cols, IlOp(IlOpKind.Pack, operands), fuser.lines[i], fuser.cols[i])
+        i++
+    }
+    if (!changed) {
+        return false
+    }
+    var body: List<IlOp> = List<IlOp>()
+    var bodyLines: List<Int> = List<Int>()
+    var bodyCols: List<Int> = List<Int>()
+    for (d in declares) {
+        ilForPut(*body, *bodyLines, *bodyCols, d, 0, 0)
+    }
+    i = 0
+    while (i < ops.size()) {
+        ilForPut(*body, *bodyLines, *bodyCols, ops[i], lines[i], cols[i])
+        i++
+    }
+    fuser.ops = body
+    fuser.lines = bodyLines
+    fuser.cols = bodyCols
+    return true
+}
+
+// The body's instruction list, with every fusable concatenation merged and every item of a
+// pack the runtime reads made its text. Answers whether the body changed; a body with
+// nothing to fuse is left exactly as it was.
 fun ilFuseConcat(il: *IlBody): Bool {
     // `--no-concat`: the pass's own switch, so one binary produces both shapes and the two
     // can be measured against each other - the same program, the same compiler, one flag.
-    // Nothing is fused and no reach is recorded, so the `strcat` section stays out of the
-    // program as well.
-    if (ilNoConcat()) {
-        return false
-    }
+    // No chain is fused. The items of a pack the runtime reads are their text all the same:
+    // that is no fusion but the list's own type, and without it such a program answers
+    // wrong. Under the flag the walk below reads the body as it stands.
     var fuser: IlConcatFuser = IlConcatFuser(
         il, ilConcatUseCounts(il), List<IlOp>(), List<Int>(), List<Int>(),
         Dictionary<Int, Bool>(), false,
         List<IlOp>(), List<Int>(), List<Int>()
     )
-    fuser.run()
-    if (!fuser.changed) {
+    if (ilNoConcat()) {
+        fuser.ops = il.ops
+        fuser.lines = il.lines
+        fuser.cols = il.cols
+    } else {
+        fuser.run()
+    }
+    val texted: Bool = ilPackItemsText(il, *fuser)
+    if (!fuser.changed && !texted) {
         return false
     }
     // A declaration whose slot the fusion left with no writer at all: drop it, so the
@@ -693,7 +810,7 @@ fun ilFuseConcat(il: *IlBody): Bool {
     return true
 }
 
-// `--no-concat`: skip the pass above, keeping the shape the lowering gave (see `ilFuseConcat`).
+// `--no-concat`: skip the fusion, keeping the shape the lowering gave (see `ilFuseConcat`).
 // Off by default: the fusion is a pure optimization and this only removes it.
 var ilNoConcatFlag: Bool = false
 

@@ -340,6 +340,22 @@ body whose dump has neither is fully covered by the IL.
   copied. A backend spells it as the RTL's initializer-list construction, which is what
   makes a packed list of up to four elements allocate nothing (`List` is
   `SmallVector<T, 4>`).
+- **A `Pack` into a `List<Str>` holds `Str`s** (2026-12-23). The stringification builtins'
+  items (`fmtStr`/`fmtStrWith`, and an interpolation through them) reach the pack as they
+  are typed, and the backend spells a pack as the list's initializer list - where C++ reads
+  a number as the list's *count*: `List<Str>{n}` was `n` empty strings, the item gone and
+  the template printed unfilled (`x|y` for `x14y`), and a float or a class was cl.exe's own
+  refusal. An item is its text at each layer that meets it. The extractor makes an item of a
+  type no concatenation appends its `toString` (`ilStringItem`, LinearFormExpr.kt) - a member
+  call like any other, so a type without one is the compiler's member report at the item -
+  and a lone argument is the list itself only while it is a list of `Str`s (`packStart`).
+  The constants pass makes a literal number or bool riding on the pack a string literal
+  (`ilStringified`; it had done so for a slot's literal only, so `"x${5}y"` printed `x@y`).
+  And after the fusion a pack left for the runtime has each remaining item of a part type
+  made a one-part `Concat` where the pack stands (`ilPackItemsText`), spelled by the
+  expansion that writes the same item inside a fused chain - so `fmtStr(tpl, n)` and
+  `"n=$n"` answer alike, a `Char` being its byte in both. The new slots are declared with
+  the body's, as the for-walk's are.
 - **`Concat` is the fused string concatenation** (`src/linear/MergeConcat.kt`). The
   language's `+` is binary, so `a + b + c` is two `BinaryOp`s with a `Str` temporary
   between them and one allocation per link, and an `fmtStr`/`fmtStrWith` whose format (and
@@ -354,11 +370,13 @@ body whose dump has neither is fully covered by the IL.
   *literal* part contributes a compile-time integer to the sum and a destination that is
   the chain's own first part is appended onto in place. It declines rather than guess - a
   `+` operand that is a number (`s + n` appends one *byte*), a format that is not a
-  literal or holds an escape, a `+`-count that does not match the packed items, a
-  destination the chain reads somewhere but first - and leaves the code as it was, where
-  the runtime's own `fmtStr`/`fmtStrWith` still answers. `--no-concat` turns the whole pass off (a `+`
-  chain and a literal `fmtStr`/`fmtStrWith` keep the lowering's shape, and the trio's bodies go
-  with it): the A/B switch for what the fusion costs and what it buys, off by default.
+  literal, a separator that is not, a `+`-count that does not match the packed items, a
+  destination the chain reads somewhere but first - and leaves the call as it was for the
+  runtime's own `fmtStr`/`fmtStrWith` to answer, its items made `Str`s first (the `Pack`
+  bullet above). `--no-concat` turns the fusion off (a `+`
+  chain and a literal `fmtStr`/`fmtStrWith` keep the lowering's shape; the items of a pack
+  are their text all the same): the A/B switch for what the fusion costs and what it buys,
+  off by default.
 - **A repeated pure call of an unchanged slot is merged into the first one**
   (`src/linear/ReusePure.kt`). A `Str` tested against literals lowers to a view of it per
 test - `spanOfStr(name) == "Int" || spanOfStr(name) == "Int8" || ...` (`Parser.kt`'s
@@ -463,7 +481,10 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   address - but for the `toString` with no arguments the pass takes whole; an element of a
   `Pack` that is not of the list's type, since a `List<Str>` packs a number or a bool as its
   text (the stringification builtins' items, `"n is $n"`), so the literal stands there as a
-  string literal and any other conversion is left; and a slot the literal is not a value of,
+  string literal and any other conversion is left (and since 2026-12-23 a literal riding on
+  the pack with no slot behind it is its text too - `"x${5}y"` printed `x@y` - as far as
+  `Int64`'s range, `ilIntLiteralText`; the `Pack` bullet under "Operand kinds"); and a slot the
+  literal is not a value of,
   since a narrow `Int` wraps what does not fit (`Int8` holds 300 as 44). A literal `0` or
   `-1` is not put into a divisor: the C++ refuses `10 / 0` at compile time, where the
   statement pass put it and the program divided at run time. A string literal the pass writes

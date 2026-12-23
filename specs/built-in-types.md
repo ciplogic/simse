@@ -93,9 +93,11 @@ is `fmtStrWith('@', "a=@ b=@", x, y)` and `"a=$x b=$y"` is `fmtStrWith('@', "a=@
 and the concatenation fusion turns either into one buffer exactly as for a hand-written
 call (`src/linear/MergeConcat.kt`). The split is on the template's own placeholder bytes
 and the pieces are re-pooled as written, so a template with escapes fuses too (`"x\ty $n"`
-is one buffer). An item is the `Str` the written call takes, so a name of another type
-formats only while the fusion is on - which it is for every template - and
-`name.toString()` first is always safe.
+is one buffer). An item is its text whichever way the call is answered, by the fusion or by
+the runtime (`fmtStr(tpl, n)` with a template read from a name): a number, a `Bool` or a
+`Char` as the fusion writes it (a `Char` as its byte), any other type through its
+`toString()` - a float as `std::to_string` spells it - and a type that has none is an error
+at the item (`List<Int> has no method 'toString'`), not a list the call reads.
 
 Both forms are one entry in the program's literal pool, and at a site a `StrView` into
 it, exactly alike (`impl_specs/rtl-abi.md`): a backtick string is spelled as the
@@ -213,7 +215,9 @@ Status: required for the first implementation.
 `fmtStr(fmt: StrView, items: *List<Str>): Str` writes one template whole, replacing its
 `|` characters in order with one item each. The format is a `StrView` because a format is
 almost always a literal, which already is a view. The trailing arguments pack into the
-`*List<Str>` (`fmtStr("| |", "a", "b")`). The result length is known up front, so it is
+`*List<Str>` (`fmtStr("| |", "a", "b")`), and an item of another type is its text (see
+"Interpolation" above); a lone argument is the list itself only while it is a list of
+`Str`s. The result length is known up front, so it is
 assembled in one buffer with no `reserve`. A string interpolation is rewritten to an
 `fmtStrWith('@', ...)` call before sema (see "Interpolation" above), so the same fusion
 applies to both.

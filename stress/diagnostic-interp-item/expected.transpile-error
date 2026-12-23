@@ -1,0 +1,3 @@
+stress/diagnostic-interp-item/src/main.kt:10:13: error: List<Int> has no method 'toString'
+10 |     println("xs=$xs")
+   |     println(^

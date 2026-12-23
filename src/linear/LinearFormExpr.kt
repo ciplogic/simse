@@ -760,7 +760,11 @@ fun IlExtractor.argumentType(e: AstXmlNode): AstXmlNode {
 
 // Where the *pack* starts in an argument list, or -1 when the arguments are passed as they
 // are. A single argument that *is* a list, whatever its handle form, is still the list
-// itself; an argument the rules cannot name leaves the call exactly as it was.
+// itself - for a stringification builtin (`fmtStr`, `fmtStrWith`), only while it is a list
+// of `Str`s: `"$xs"` with a `List<Int>` is one item with no text of its own, and it is the
+// member report at the item (`ilStringItem`), not a list the call reads with a type the
+// exemption let through to cl.exe. An argument the rules cannot name leaves the call
+// exactly as it was.
 fun IlExtractor.packStart(target: *AstXmlNode, args: *List<AstXmlNode>): Int {
     if (xmlIsEmpty(target)) {
         return -1
@@ -775,8 +779,17 @@ fun IlExtractor.packStart(target: *AstXmlNode, args: *List<AstXmlNode>): Int {
     }
     if (args.size() == params.size() - semReceiverParams(target) && args.size() > 0) {
         val last: AstXmlNode = this.argumentType(args[args.size() - 1])
-        if (xmlIsEmpty(last) || !xmlIsEmpty(semListTypeOf(last))) {
+        if (xmlIsEmpty(last)) {
             return -1
+        }
+        val list: AstXmlNode = semListTypeOf(last)
+        if (!xmlIsEmpty(list)) {
+            val element: AstXmlNode = xmlChildPtr(list, AstNodeKind.TypeArg)
+            val item: Bool = tcIsStringifyBuiltin(xmlAttr(target, AstNodeAttributeKind.Name))
+                && !xmlIsEmpty(element) && ilTypeText(element) != "Str"
+            if (!item) {
+                return -1
+            }
         }
     }
     return params.size() - 1 - semReceiverParams(target)
@@ -814,7 +827,7 @@ fun IlExtractor.packArguments(
     operands.append(slot)
     var i: Int = from
     while (i < args.size()) {
-        operands.append(this.convertArgument(target, element, args[i], false))
+        operands.append(this.convertArgument(target, element, this.ilStringItem(*target, args[i]), false))
         i++
     }
     this.emit(IlOpKind.Pack, operands)
@@ -825,6 +838,65 @@ fun IlExtractor.packArguments(
     val bound: Int = this.freshSlot(ilTypeText(handle), handle)
     this.emit(IlOpKind.Deref, ilOps2(bound, slot)) // `*List<T>`: the borrow of a fresh slot
     return bound
+}
+
+// An item of the stringification builtins (`fmtStr`, `fmtStrWith` - `tcIsStringifyBuiltin`)
+// whose type no concatenation appends is its `toString`: the member call is written for it
+// and goes through the call's own extraction, so a type that has none is the compiler's
+// member report at the item - where the item stood raw in a `List<Str>` for cl.exe to
+// refuse. What stands as it is: a `Str`, a borrowed one (`convertArgument` reads it
+// through), and the types the fusion appends (`ilConcatAppends`) - it folds them into its
+// one buffer, and where it declines the form makes each its text (`ilPackItemsText`,
+// MergeConcat.kt). A literal is bound to a slot first, as a box's source is (`boxSource`):
+// the language writes no method call on a temporary. The call carries the item's position,
+// so the report lands there.
+fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode {
+    if (!tcIsStringifyBuiltin(xmlAttr(callee, AstNodeAttributeKind.Name))) {
+        return item
+    }
+    val type: AstXmlNode = this.argumentType(item)
+    if (xmlIsEmpty(type)) {
+        return item
+    }
+    var text: Str = ilTypeText(type)
+    if (ilIsHandleType(*type)) {
+        text = ilTypeText(semPointee(*type))
+    }
+    if (ilConcatAppends(text)) {
+        return item
+    }
+    var receiver: AstXmlNode = item
+    if (yldLiteralType(*receiver) != "") {
+        val typeNode: AstXmlNode = this.valueType(*receiver)
+        val bound: Int = this.freshSlot(this.slotTypeText(typeNode), typeNode)
+        this.into(bound, *receiver)
+        val boundName: Str = this.out.vars[bound].name
+        receiver = linName(
+            AstNodeKind.Receiver, *boundName, xmlLine(*receiver), xmlColumn(*receiver)
+        )
+    } else {
+        receiver.name = AstNodeKind.Receiver
+    }
+    var member: AstXmlNode = AstXmlNode(
+        AstNodeKind.Expr, AstNodeCategory.ExprMember, List<AstNodeAttribute>(), Array<AstXmlNode>()
+    )
+    member.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, "toString"))
+    ilAtItem(*member, item)
+    xmlAddChild(member, receiver)
+    var call: AstXmlNode = AstXmlNode(
+        AstNodeKind.Expr, AstNodeCategory.ExprCall, List<AstNodeAttribute>(), Array<AstXmlNode>()
+    )
+    ilAtItem(*call, item)
+    member.name = AstNodeKind.Callee
+    xmlAddChild(call, member)
+    return call
+}
+
+// A node the compiler writes for an item stands where the item does: its line and column,
+// for the report that may come of it.
+fun ilAtItem(node: *AstXmlNode, item: AstXmlNode) {
+    node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Line, xmlAttr(*item, AstNodeAttributeKind.Line)))
+    node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Column, xmlAttr(*item, AstNodeAttributeKind.Column)))
 }
 
 // A value read out of a handle, as a slot of the pointee's type - what a by-value parameter
@@ -974,7 +1046,9 @@ fun IlExtractor.convertArgument(
     // conversion's own (`semArgumentReaches`), so a shape converted above is exactly a
     // shape allowed here. The stringification builtins are exempt: their parts reach the
     // runtime typed (`strAddInt` for an `Int` part, the C++ overload for a `println` of a
-    // float), and a part the rules type as a number is the interface, not a mistake.
+    // float), and a part the rules type as a number is the interface, not a mistake. What is
+    // not an item at all never reaches a parameter of theirs unchecked: a lone list argument
+    // is the list itself only when it is a list of `Str`s (`packStart`).
     if (semCheckTypes() && !tcIsStringifyBuiltin(xmlAttr(callee, AstNodeAttributeKind.Name))
         && !semArgumentReaches(callee, param, actual, this.fn.facts.types, this.fn.typeParams)
     ) {

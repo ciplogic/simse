@@ -260,16 +260,61 @@ fun ilStringified(il: *IlBody, literal: Int): Int {
     if (kind == IlLiteralKind.Bool) {
         digits = text
     } else if (kind == IlLiteralKind.Int) {
-        val value: Opt<Int> = ilLiteralInt(text)
-        if (!value.hasValue()) {
+        digits = ilIntLiteralText(text)
+        if (digits == "") {
             return 1
         }
-        digits = value.value().toString()
     } else {
         return 1
     }
     val quoted: Str = `"@digits"`
     return ilLiteral(il, quoted)
+}
+
+// The decimal text of an integer literal - what `Int64.toString()` writes for it: by its
+// value as `litParseInt64` reads it (a hexadecimal, a decimal up to `Int32`), and a longer
+// decimal its own digits while `Int64` holds them. Empty for anything else. A literal
+// riding on a `Pack` has no slot to be read through, so any integer literal can ask.
+fun ilIntLiteralText(text: Str): Str {
+    val wide: Opt<Int64> = litParseInt64(text)
+    if (wide.hasValue()) {
+        return wide.value().toString()
+    }
+    var digits: Str = text
+    var bound: Str = "9223372036854775807"
+    if (digits.size() > 0 && digits[0] == '-') {
+        digits = digits.substr(1, digits.size() - 1)
+        bound = "9223372036854775808"
+    }
+    while (digits.size() > 1 && digits[0] == '0') {
+        digits = digits.substr(1, digits.size() - 1)
+    }
+    // Digits only, and no more than `Int64`'s nineteen.
+    if (digits.size() == 0 || digits.size() > 19) {
+        return ""
+    }
+    var i: Int = 0
+    while (i < digits.size()) {
+        if (digits[i] < '0' || digits[i] > '9') {
+            return ""
+        }
+        i++
+    }
+    if (digits.size() < 19) {
+        return text
+    }
+    // Nineteen: within the bound, digit by digit from the first.
+    i = 0
+    while (i < 19) {
+        if (digits[i] != bound[i]) {
+            if (digits[i] > bound[i]) {
+                return ""
+            }
+            return text
+        }
+        i++
+    }
+    return text
 }
 
 // Whether the literal is a value of the slot's own type, so that it may stand for the slot
@@ -619,6 +664,24 @@ fun ilFoldConstantsRound(il: *IlBody): Bool {
                 }
             }
             j++
+        }
+        // A literal `Int` or `Bool` riding on a `Pack` into a `List<Str>` is its text as well
+        // (`ilPackRead`'s rule for a slot's literal): no slot stands for it to be read
+        // through, so `"x${5}y"` carried the number to a list C++ read as a count.
+        if (current.kind == IlOpKind.Pack && ilPackElement(il, *current) == "Str") {
+            var k: Int = 1
+            while (k < current.operands.size()) {
+                val riding: Int = current.operands[k]
+                var quoted: Int = 1
+                if (riding < 0) {
+                    quoted = ilStringified(il, riding)
+                }
+                if (quoted != 1) {
+                    current = ilWithOperand(*current, k, quoted)
+                    changed = true
+                }
+                k++
+            }
         }
         var gone: Bool = false
         val taken: Opt<Bool> = ilBranchTaken(*current, il)

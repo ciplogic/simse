@@ -825,7 +825,9 @@ An ordinary `"..."` string interpolates Kotlin's way: `$name`, and `${expr}` for
 expression - so a copied Kotlin string works as it stands. A `$` that starts no item is a
 literal dollar, `\$` escapes it where the next byte would start one, and an expression
 item cannot hold a string literal (the token ends at the first quote - bind one to a name
-outside):
+outside). An item of any type is its text, whether the compiler writes the string as one
+buffer or its runtime fills the template: a number, a `Bool` or a `Char` as written, and
+anything else through its `toString()` - a type that has none is an error at the item.
 
 ```kt
 println("hello $who")                  // hello world
