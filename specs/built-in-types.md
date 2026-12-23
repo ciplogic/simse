@@ -95,7 +95,8 @@ call (`src/linear/MergeConcat.kt`). The split is on the template's own placehold
 and the pieces are re-pooled as written, so a template with escapes fuses too (`"x\ty $n"`
 is one buffer). An item is its text whichever way the call is answered, by the fusion or by
 the runtime (`fmtStr(tpl, n)` with a template read from a name): a number, a `Bool` or a
-`Char` as the fusion writes it (a `Char` as its byte), any other type through its
+`Char` as the fusion writes it (a `Char` as its byte), an enum as its value - what `println`
+prints for it - any other type through its
 `toString()` - a float as `std::to_string` spells it - and a type that has none is an error
 at the item (`List<Int> has no method 'toString'`), not a list the call reads.
 

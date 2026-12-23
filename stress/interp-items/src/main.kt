@@ -12,7 +12,10 @@ package interpitems
 // literal at the constants pass, a type the fusion can never append through its `toString`
 // at the extraction, and the rest as one `Concat` where the pack stands - the write the
 // fusion itself makes of that item. A float prints as its `toString` does (`std::to_string`),
-// which the control line here pins beside it.
+// which the control line here pins beside it. An enum has no `toString` by design and is its
+// value, as `println` prints it.
+
+enum class Color { Red, Green = 5 }
 
 data class Pt(var x: Int, var y: Int) {
     fun toString(): Str {
@@ -74,5 +77,12 @@ fun main(): Int {
     val ps: *Str = *s
     println(fmtStr(xyView, s))
     println(fmtStr(xyView, ps))
+
+    // An enum is its value, as `println` prints it: fused, through the runtime, and a
+    // member spelled in the item.
+    val e: Color = Color.Green
+    println("e=$e r=${Color.Red}")
+    println(fmtStr(xyView, e))
+    println(e)
     return 0
 }

@@ -1034,7 +1034,27 @@ under `--verify-il`, the second with the walk off).
   on its line: 248,528 lines against 248,532, over the 152 cases that emit. One golden is
   re-pinned, `raw-ptr-handle`, its one line read. The compiler's own C++ is 129,821 lines,
   one fewer, and its build no longer carries that warning.
-- The single amalgamated translation unit is 4.39 MB of C++ (129,821 lines, measured
+- **An enum item is its value, and `println` prints one** (2026-12-23; `ilStringItem`,
+  `src/linear/LinearFormExpr.kt`; the runtime's `simse_write`, `src/rtl/_res.md`). An enum
+  has no `toString` by design, so an interpolated enum was the compiler's member report
+  where it had been cl.exe's refusal - and the control line written to pin it, `println(e)`,
+  did not compile either: the runtime has a `simse_write` for every scalar and none for an
+  enum, so "enums print their integer value" was true of `e.toInt()` alone (`C2665`, on the
+  compiler before; no corpus case prints a raw enum). An enum item is `e.toInt()` now, an
+  `Int` item like any other, whose digits the fusion writes or a one-part `Concat` does; and
+  one constrained overload takes every enum for `print`/`println`. The first cut spelled the
+  item `e.toInt().toString()`, as the enum's report suggests: that needs the prelude's
+  `Int.toString()`, a body reached only by the syntax that calls it, and a call the
+  extractor writes is in no syntax - `C3861` on any program spelling no `toString` of its
+  own, which the stress case hid by declaring one. No corpus case and nothing in the
+  compiler's own sources holds an enum item: the compiler's change moves `interp-items`
+  alone, which transpiles where the compiler before refused it, and every other emission is
+  byte-identical. The runtime block is in every program that prints: the 54 goldens gain the
+  same seven lines and lose nothing, each read by classification and re-pinned. The
+  compiler's own C++ is 129,862 lines. The item probe is 50 rows that run and agree, fused
+  and unfused, and 6 refused at the item.
+- The single amalgamated translation unit is 4.39 MB of C++ (129,862 lines, measured
+  December 2026 after an enum item is its value; 4.39 MB, 129,821 lines, measured
   December 2026 after the concat preamble's count for a bool is gone; 4.39 MB, 129,816
   lines, measured December 2026 after an interpolation item is its text; 4.37 MB, 129,275 lines, measured
   December 2026 after the statement optimizer's folder is deleted; 4.38 MB, 129,509 lines

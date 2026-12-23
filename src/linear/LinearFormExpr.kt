@@ -847,9 +847,13 @@ fun IlExtractor.packArguments(
 // refuse. What stands as it is: a `Str`, a borrowed one (`convertArgument` reads it
 // through), and the types the fusion appends (`ilConcatAppends`) - it folds them into its
 // one buffer, and where it declines the form makes each its text (`ilPackItemsText`,
-// MergeConcat.kt). A literal is bound to a slot first, as a box's source is (`boxSource`):
-// the language writes no method call on a temporary. The call carries the item's position,
-// so the report lands there.
+// MergeConcat.kt). An enum has no `toString` by design and is its value, as `println`
+// prints it: `e.toInt()` alone, an `Int` item like any other, whose digits the fusion
+// writes. (Not `e.toInt().toString()`: the prelude's `Int.toString()` is a body, reached by
+// the syntax that calls it, and a call written here is in no syntax - `C3861` on a program
+// that spells no `toString` of its own.) A literal is bound to a slot first, as a box's
+// source is (`boxSource`): the language writes no method call on a temporary. The call
+// carries the item's position, so the report lands there.
 fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode {
     if (!tcIsStringifyBuiltin(xmlAttr(callee, AstNodeAttributeKind.Name))) {
         return item
@@ -858,15 +862,14 @@ fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode 
     if (xmlIsEmpty(type)) {
         return item
     }
-    var text: Str = ilTypeText(type)
-    if (ilIsHandleType(*type)) {
-        text = ilTypeText(semPointee(*type))
-    }
+    val pointee: AstXmlNode = semPointee(*type)
+    val text: Str = ilTypeText(pointee)
     if (ilConcatAppends(text)) {
         return item
     }
+    val isEnum: Bool = ilItemIsEnum(pointee, this)
     var receiver: AstXmlNode = item
-    if (yldLiteralType(*receiver) != "") {
+    if (!isEnum && yldLiteralType(*receiver) != "") {
         val typeNode: AstXmlNode = this.valueType(*receiver)
         val bound: Int = this.freshSlot(this.slotTypeText(typeNode), typeNode)
         this.into(bound, *receiver)
@@ -874,15 +877,32 @@ fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode 
         receiver = linName(
             AstNodeKind.Receiver, *boundName, xmlLine(*receiver), xmlColumn(*receiver)
         )
-    } else {
-        receiver.name = AstNodeKind.Receiver
     }
+    var member: Str = "toString"
+    if (isEnum) {
+        member = "toInt"
+    }
+    return ilItemCallOn(receiver, member, item)
+}
+
+// Whether a type node names an enum, as the call extraction asks it (`receiverIsValue`).
+fun ilItemIsEnum(pointee: AstXmlNode, ex: *IlExtractor): Bool {
+    if (xmlKind(pointee) != AstNodeCategory.TypeNamed || ex.fn.facts == null) {
+        return false
+    }
+    return ex.fn.facts.enumNames.has(xmlAttr(*pointee, AstNodeAttributeKind.Name))
+}
+
+// The call `<receiver>.<name>()` written for an item, standing where the item does.
+fun ilItemCallOn(receiver: AstXmlNode, name: Str, item: AstXmlNode): AstXmlNode {
+    var self: AstXmlNode = receiver
+    self.name = AstNodeKind.Receiver
     var member: AstXmlNode = AstXmlNode(
         AstNodeKind.Expr, AstNodeCategory.ExprMember, List<AstNodeAttribute>(), Array<AstXmlNode>()
     )
-    member.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, "toString"))
+    member.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
     ilAtItem(*member, item)
-    xmlAddChild(member, receiver)
+    xmlAddChild(member, self)
     var call: AstXmlNode = AstXmlNode(
         AstNodeKind.Expr, AstNodeCategory.ExprCall, List<AstNodeAttribute>(), Array<AstXmlNode>()
     )

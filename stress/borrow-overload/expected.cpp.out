@@ -457,6 +457,11 @@ inline void simse_write(double value, FILE* out) {
     std::fprintf(out, "%g", value);
 }
 
+template <class T> requires std::is_enum_v<T>
+inline void simse_write(T value, FILE* out) {
+    std::fprintf(out, "%d", (int) value);
+}
+
 template <class T>
 inline void simse_print(const T& value, FILE* out) {
     simse_write(value, out);

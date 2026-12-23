@@ -107,8 +107,9 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   C++ read as a count. Nothing in the corpus or the compiler's own sources holds a wrong
   shape (the 34 calls the runtime answers between them all pack `Str`s), so the emission is
   byte-identical, 151 cases of 151; the shapes were found by a probe, one program per item
-  type, fused and unfused (`build/pack/probe.mjs <compiler>`: 48 rows run and the fused and
-  the unfused answer alike; eight rows are refused at the item), and `stress/interp-items`
+  type, fused and unfused (`build/pack/probe.mjs <compiler>`: 50 rows run and the fused and
+  the unfused answer alike, six refused at the item - the two enum rows joined at the commit
+  after, an enum being its value), and `stress/interp-items`
   and `stress/diagnostic-interp-item` pin them. The rule sits in the three layers that meet
   an item (`impl_specs/linear-il.md`, the `Pack` bullet): the extractor makes an item of a
   type no concatenation appends its `toString`, a member call like any other; the constants
@@ -157,7 +158,9 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   arguments; `case.mjs <compiler> <caseDir>...`, a case folder run as the harness runs it,
   for one held under `build/flip/hold/`; `noc.mjs <case>...`, cases built under
   `--no-concat` against their expectations; `before.txt` and `after.txt`, the probe on the
-  compiler before and after) and, of the session
+  compiler before and after; `goldblock.py <tree> <ec dir>`, every golden's difference
+  from an emission reduced to the lines lost and gained and counted by distinct pair, and
+  `catc.py <cpp>...`, the count temporaries a body declares and nothing reads) and, of the session
   before, `build/probe13/`. Nothing there is recovered once cleaned.
 
 ## How a step is worked here
@@ -496,6 +499,17 @@ What this tree adds to it:
   sixteen at a time, each run's stdout and stderr in their own files. A worker cut its report off
   at three lines until main was made to sleep before returning; and a pause anywhere between the
   drain's return and the exit hid the fault, so a cure by delay is a reading, not a fix.
+- **A call the extractor writes is in no syntax, and a prelude body is reached by the syntax
+  that calls it** (2026-12-23, the enum item). `e.toInt().toString()` written by the
+  extractor for an item needs the prelude's `Int.toString()`, a body: the reach is a fixpoint
+  over the syntax, and `ilCallNode`'s insertion at the spelling is late - the prelude's
+  bodies stand first in `emitFunctions` and are skipped before the program's bodies run. The
+  call went out unqualified and nothing defined it (`C3861`). A stress case hid it, because
+  that program declared a `toString` of its own and a name reaches its whole family; the
+  probe's bare program found it. A program's own function is emitted whatever reaches it -
+  only prelude bodies are reached. So: an item the extractor converts should need no prelude
+  body - a native is reached by its symbol where it is spelled, and a cast or a part needs
+  nothing - and a probe of a new shape is a program that declares nothing beside it.
 
 ## Leave alone
 

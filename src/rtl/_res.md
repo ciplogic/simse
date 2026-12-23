@@ -1451,6 +1451,14 @@ inline void simse_write(double value, FILE* out) {
     std::fprintf(out, "%g", value);
 }
 
+// An enum prints its integer value, which is what its `toInt()` is (`Color.Green` is `5`):
+// each enum is a C++ type of its own and converts to none of the above, so one overload
+// takes them all.
+template <class T> requires std::is_enum_v<T>
+inline void simse_write(T value, FILE* out) {
+    std::fprintf(out, "%d", (int) value);
+}
+
 template <class T>
 inline void simse_print(const T& value, FILE* out) {
     simse_write(value, out);

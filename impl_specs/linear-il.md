@@ -347,8 +347,9 @@ body whose dump has neither is fully covered by the IL.
   the template printed unfilled (`x|y` for `x14y`), and a float or a class was cl.exe's own
   refusal. An item is its text at each layer that meets it. The extractor makes an item of a
   type no concatenation appends its `toString` (`ilStringItem`, LinearFormExpr.kt) - a member
-  call like any other, so a type without one is the compiler's member report at the item -
-  and a lone argument is the list itself only while it is a list of `Str`s (`packStart`).
+  call like any other, so a type without one is the compiler's member report at the item; an
+  enum, which has none by design, is its value as `println` prints it, `e.toInt().toString()`
+  - and a lone argument is the list itself only while it is a list of `Str`s (`packStart`).
   The constants pass makes a literal number or bool riding on the pack a string literal
   (`ilStringified`; it had done so for a slot's literal only, so `"x${5}y"` printed `x@y`).
   And after the fusion a pack left for the runtime has each remaining item of a part type

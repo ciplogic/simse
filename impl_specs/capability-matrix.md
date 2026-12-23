@@ -8596,3 +8596,36 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **231/231** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **An enum item is its value, and `println` prints one** (2026-12-23; `ilStringItem`,
+  `src/linear/LinearFormExpr.kt`; `simse_write`, `src/rtl/_res.md`). Two faults in one rule.
+  *The item:* an enum has no `toString` by design, so `"$e"` was the compiler's member
+  report (`Color has no method 'toString' (an enum's value prints through 'toInt()')`) where
+  it had been cl.exe's refusal - though the member report's own comment says the value's
+  integer "is what prints (`println(c)`, interpolation too)". The item is `e.toInt()` now:
+  an `Int` item like any other, whose digits the fusion writes into its one buffer or a
+  one-part `Concat` writes where the pack stands, so no `toString` is called at all. *The
+  print:* the control line written to pin it, `println(e)`, did not compile - `C2665` on
+  `simse_write`, which has an overload for every scalar and none for an enum - so
+  "enums print their integer value" was true of `e.toInt()` alone; no corpus case prints a
+  raw enum. One constrained overload takes them all now,
+  `template <class T> requires std::is_enum_v<T>`, and `<type_traits>` is the third line of
+  every generated file. **What the first cut taught:** the item was spelled
+  `e.toInt().toString()`, the way the enum's report suggests. That needs the prelude's
+  `Int.toString()`, a body the emitter reaches by the syntax that calls it - and a call the
+  extractor writes is in no syntax: on a program spelling no `toString` of its own the call
+  went out unqualified and the overload was never emitted (`C3861`). The stress case hid it,
+  declaring a `toString` of its own; the probe's bare program found it. A scan that reaches
+  the family for every interpolating function, as the concat trio is reached, would put
+  those bodies in nearly every program; the cast alone needs none. **Measured:** the
+  compiler's change moves `interp-items` alone, which transpiles where the compiler before
+  refused it, and the other 151 cases that emit are byte-identical. The runtime block is in
+  every program that prints (the resource text is read at run time, so a comparison of two
+  compilers in one tree does not show it): the 54 goldens gain the same seven lines and
+  lose nothing - two alignments of one block, read by classification (`goldblock.py`) and
+  re-pinned together. The compiler's own C++ is 129,862 lines, 41 more: the block and the
+  item's code. The item probe is 50 rows that run with the fused and the unfused answer
+  alike, 6 refused at the item, none left for cl.exe. The corpus is 231 cases, 54 with an
+  emission golden.
+  Verified: `bun tools/stress.js` - **231/231** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.
