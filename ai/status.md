@@ -1021,8 +1021,22 @@ under `--verify-il`, the second with the walk off).
   compiler's own C++ is 129,816 lines. `stress/interp-items` pins every item type both ways
   and `stress/diagnostic-interp-item` the report. The corpus is 231 cases, 54 with an
   emission golden.
-- The single amalgamated translation unit is 4.39 MB of C++ (129,816 lines, measured
-  December 2026 after an interpolation item is its text; 4.37 MB, 129,275 lines, measured
+- **The concat preamble declares no count for a `Bool` part** (2026-12-23; `ilConcatPoolOf`,
+  `src/codegen/IlConcat.kt`; found on the way to the item above). A fused chain's integer
+  counts are the body's own temporaries, declared by one pass over its `Concat`s - and that
+  pass counted a `Bool` with the numbers, where the expansion writes a bool through
+  `strBoolView`, which measures its own bytes and takes no count: a body whose chain held a
+  bool declared one count it never read (`C4101 '__sm_catC0'` on the compiler's own
+  `linLowerForEmissionInner`, and the rule that a body declares exactly what it uses was
+  false for it). Only a number is counted now. Over the corpus five cases move, each by that
+  declaration and nothing else - `native-out-param`, `native-struct-pointer`,
+  `operator-strview` and `raw-ptr-handle` one line shorter, `interp-items` by the second name
+  on its line: 248,528 lines against 248,532, over the 152 cases that emit. One golden is
+  re-pinned, `raw-ptr-handle`, its one line read. The compiler's own C++ is 129,821 lines,
+  one fewer, and its build no longer carries that warning.
+- The single amalgamated translation unit is 4.39 MB of C++ (129,821 lines, measured
+  December 2026 after the concat preamble's count for a bool is gone; 4.39 MB, 129,816
+  lines, measured December 2026 after an interpolation item is its text; 4.37 MB, 129,275 lines, measured
   December 2026 after the statement optimizer's folder is deleted; 4.38 MB, 129,509 lines
   after constants and branches are on the form; 4.38 MB, 129,667 lines
   after the jump cleanup is on the form; 4.38 MB, 129,532 lines

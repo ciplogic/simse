@@ -8574,3 +8574,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **231/231** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **The concat preamble declares no count for a `Bool` part** (2026-12-23;
+  `ilConcatPoolOf`, `src/codegen/IlConcat.kt`). The preamble is read in one pass over a
+  body's `Concat`s - whether any chain writes a byte (the shared `Char*` cursor), whether any
+  is in place (the `at` temporary), and how many integer counts the widest chain needs - "so
+  the body declares exactly what it uses". The pass counted a `Bool` among the numbers
+  (`ilConcatNumberOk` lists it for the fold's sake), where `ilConcatStatements` writes a bool
+  through `strBoolView(@value).len` three times and takes no `__sm_catC`: a chain of a bool
+  and a number declared two counts and read one, and a chain of bools alone declared one and
+  read none. Found as `C4101 '__sm_catC0': unreferenced local variable` on the compiler's own
+  `linLowerForEmissionInner`, and counted before it was touched: one body in the compiler's
+  own emission, five over the corpus, six declarations nothing read. Only a number is counted
+  now. Against the compiler before: 147 cases byte-identical of the 152 that emit and five
+  moved, every moved line the one declaration - `native-out-param`,
+  `native-struct-pointer`, `operator-strview` and `raw-ptr-handle` one line shorter,
+  `interp-items` by the second name on its line; 248,528 lines against 248,532. One golden
+  moved, `raw-ptr-handle`, re-pinned after that reading; the other 53 stand. The compiler's
+  own C++ is 129,821 lines, one fewer, its emission of the same sources differs from the
+  compiler before's by that one line, and the warning is out of its build. The corpus is 231
+  cases, 54 with an emission golden.
+  Verified: `bun tools/stress.js` - **231/231** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

@@ -930,7 +930,6 @@ Str toString(Char* self) {
 // stress/raw-ptr-handle/src/main.kt
 int main() {
     Char* __sm_catP;
-    Int __sm_catC0;
     Int64 _sm_expr1, _sm_expr3, _sm_expr10;
     RawPtr nullHandle, transient, _sm_expr11;
     Int _sm_expr2;

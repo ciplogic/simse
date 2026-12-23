@@ -118,10 +118,12 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   `List<Int>`: "the argument is a `List<Int>` and the parameter wants a `*List<Str>`", at the
   call); a lone argument is an item unless it is a list of `Str`s now (`packStart`), and the
   report is the member's, at the item. The corpus is 231 cases, 54 with an emission golden;
-  the compiler's own C++ is 129,816 lines, 4.39 MB. **Found on the way, and left open, each
-  small:** the concat preamble declares a count temporary for a `Bool` part, which is
-  written through `strBoolView` and uses none (`ilConcatPoolOf` counts `Bool` with the
-  numbers: `C4101 '__sm_catC0'` on the compiler's own `linLowerForEmissionInner`); on the
+  the compiler's own C++ is 129,816 lines, 4.39 MB. **Found on the way:** the concat preamble
+  declared a count temporary for a `Bool` part, which is written through `strBoolView` and
+  used none (`ilConcatPoolOf` counted `Bool` with the numbers: `C4101 '__sm_catC0'` on the
+  compiler's own `linLowerForEmissionInner`) - closed in the commit after, six declarations
+  over the compiler and the corpus, one golden re-pinned (`raw-ptr-handle`). **Found on the
+  way, and left open, each small:** on the
   flag's path (`--no-concat`, which the loop does not run) a template whose *text* holds its
   separator through an escape (`"esc \x40 sep | tail ${n}"`, `interp-dollar`) has two at run
   time and is answered by the runtime's count rule, and `Str + Char` has no call without the
@@ -707,6 +709,5 @@ spells it so); a resource
 section is reached by name - `reserve` is two natives in the prelude, `Str.reserve` and
 `List<T>.reserve`, so every program that builds a string spells the `liststorage` section's
 fifteen lines. Harmless, and the reason thirty-three goldens moved at `9bf40bc`; whoever
-splits a section again should know it. And three met at the interpolation items (2026-12-23,
-under "What is left"): the concat preamble's count temporary for a `Bool` part, and on the
-flag's path a separator hidden in an escape and `Str + Char`.
+splits a section again should know it. And two met at the interpolation items (2026-12-23,
+under "What is left"), on the flag's path: a separator hidden in an escape and `Str + Char`.

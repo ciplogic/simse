@@ -42,7 +42,11 @@ fun ilConcatPoolOf(il: *IlBody): IlConcatPool {
                     }
                 } else {
                     pool.pointer = true
-                    if (ilConcatNumberOk(ilConcatValueText(il, part))) {
+                    // A `Bool` is written through `strBoolView`, which measures its own
+                    // bytes: only a number takes a count of the body's (`ilConcatStatements`),
+                    // and a count declared for a bool was one nothing read.
+                    val text: Str = ilConcatValueText(il, part)
+                    if (ilConcatNumberOk(text) && text != "Bool") {
                         counts++
                     }
                 }
