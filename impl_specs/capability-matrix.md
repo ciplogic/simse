@@ -8651,3 +8651,36 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **232/232** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **An interpolation's separator is chosen against the decoded text** (2026-12-25;
+  `litTextDenotes` and `litEscapeByte`, `src/common/literals.kt`; `parseInterpolatedQuoted`,
+  `src/parser/ParserInterp.kt`). *The fault:* a quoted string's desugar picks the first
+  candidate its template lacks - `@`, `|`, `~`, `^`, `%`, `\x01` - because the runtime
+  counts every separator byte of the template against the items; it asked that of the source's
+  bytes, and the string pool decodes the template before anyone counts. `"A \x40 tail ${n}"`
+  chose `@`, the decoded template held two for one item, and the count rule answered with the
+  template itself, unfilled (`A @ tail @`). The fusion alone answered it right - its split is
+  on the source's bytes - so the corpus never met it; `--no-concat` did, at the interpolation
+  items. *The fix:* the same walk as `litByteLength`, asked of a byte instead of its cost - a
+  plain byte is itself, a single-character escape its byte, `\xHH` and an octal run their
+  value - and an escape whose byte cannot be said (`\u`, a run past a byte) counts as
+  denoting, since a byte has to be free and a maybe is not free. *The trade, taken with open
+  eyes:* a text that denotes all six candidates (`"@|~^% \x01 ${n}"`) is refused by name now
+  (`no separator byte is free in the template`), where the fusion alone used to answer it and
+  the runtime's count did not - the desugar's rule is that the runtime's answer is right, the
+  fusion a speedup. Growing the list would need a control byte for the separator, a newline
+  or a CR among them, spelled through an escape in the template and in its `Char`; not worth
+  a shape no program has. **Found on the way:** the new function's local `run` turned the
+  driver's `run` by-value - `sretMarkValueUses` marks every bare name that is not a call's
+  callee, a local's read included, and a marked name keeps its by-value ABI (`Res<Str>
+  ns1_run(...)`, 13 lines fewer in C++). Renamed (`runValue`); the marking is an open item.
+  **Measured:** one corpus case's emission moves, `interp-dollar`, by one byte (its `\x40`
+  line takes `~` for its separator); the other 151 cases that emit are byte-identical, and
+  the compiler's own sources emit the same with either compiler. No golden moves. The
+  compiler's own C++ is 130,147 lines, 168 more: the two functions (180 lines) and their
+  declarations, less the sixteen lines the byte scan had. `stress/interp-separator` (run with
+  `--no-concat`, its `compiler-args`) fails on the compiler before at three of its eight
+  shapes and passes after; `stress/diagnostic-interp-separator` pins the refusal. The corpus
+  is 234 cases, 54 with an emission golden.
+  Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

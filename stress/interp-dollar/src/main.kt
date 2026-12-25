@@ -3,9 +3,9 @@ package interpdollar
 // `$name` and `${expr}` in an ordinary quoted string - Kotlin's spelling, so a copied
 // Kotlin string works as it stands. The desugar (ParserInterp.kt) is the same
 // `fmtStrWith` call a backtick `@name` becomes, with the separator chosen per string from
-// bytes the text does not contain (`@` first, `|`, `~`, `^`, `%` next) because a quoted
-// string may hold a literal `@` - an email address - where a raw string may not. `\$` is
-// a literal dollar, and a `$` that starts no item is one as written.
+// the bytes the text does not denote, escapes decoded (`@` first, `|`, `~`, `^`, `%` next)
+// because a quoted string may hold a literal `@` - an email address - where a raw string
+// may not. `\$` is a literal dollar, and a `$` that starts no item is one as written.
 
 fun main(): Int {
     val n: Int = 5
@@ -42,7 +42,10 @@ fun main(): Int {
     val lone: Str = "100% done, $ and $ done"
     println(lone)
 
-    // An escape is never a marker: `\x40` is one byte of output (`@`), not a separator.
+    // An escape is one byte of output, decoded before anyone counts separators: `\x40` is
+    // an `@` in the text, so `@` is no more free here than the `|` is, and the separator
+    // moves down the list. (The choice against the decoded text is what `interp-separator`
+    // runs, with the fusion off.)
     val esc: Str = "esc \x40 sep | tail ${n * 2}"
     println(esc)
 

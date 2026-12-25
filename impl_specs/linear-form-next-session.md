@@ -100,6 +100,31 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   pass sees one body. The way to it: prepare a machine's methods together before any is emitted
   (`emitMachine` dry-extracts each already, for the closures they construct), drop the
   `SetField`s no method reads, and skip those fields in the struct.
+- **`Str + Char` without the fusion** - left open, on purpose. On the flag's path (`--no-concat`)
+  `"a" + c` has no call: the prelude's `plus` takes two `StrView`s (`src/rtl/StrView.kt`) and
+  a `Char` converts to none, so cl.exe refuses it (`C2664`, on `strings`); fused, the concat
+  takes the `Char` as its byte. The fix would be a prelude `plus(StrView, Char)`, and a name
+  reaches its whole family: nearly every program would carry that body for a hole only the
+  flag has, in an operator the spec does not define for a `Char` ("`+` concatenates `Str`").
+  If the flag is ever run by the loop, this is the first thing it will ask for.
+- **The out-parameter set counts a local's read as a held function** - found 2026-12-25, at
+  the separator's fix. `sretMarkValueUses` (`src/codegen/CgCore.kt`) marks every bare
+  `ExprName` that is not a call's callee, a local's read included, and a function whose
+  *name* is marked keeps its by-value ABI: the new function's local `run` turned the driver's
+  `run` by-value (`Res<Str> ns1_run(...)`, 13 lines fewer in C++ and one copy more at run
+  time). Harmless - it only declines an optimization - and it means a common local name
+  (`value`, `run`, `text`) silently declines it for a program's function of that name, in
+  any package (the prelude's functions are never in the set). The mark needs the scopes'
+  answer (a name a local binds is not a function held), which the emitter's syntax walk does
+  not have.
+- **Closed (2026-12-25) - an interpolation's separator is chosen against the decoded text.**
+  On the flag's path `"A \x40 tail ${n}"` printed its template unfilled (`A @ tail @`): the
+  desugar chose `@` because the source's bytes held none, and the pool decodes the template
+  before the runtime counts. `litTextDenotes` asks the question of the text, escapes
+  decoded, and an escape whose byte cannot be said counts as denoting. One corpus case's
+  emission moves by one byte (`interp-dollar`); `stress/interp-separator` runs the shapes
+  with the fusion off (`compiler-args`), and `stress/diagnostic-interp-separator` the refusal
+  a text that denotes all six candidates now gets - where the fusion alone used to answer it.
 - **Closed (2026-12-23) - an item a stringification builtin takes is its text**, fused or
   not. Met at the constants' move, and on the compiler before it too: `fmtStr("x|y", 5)`
   printed `x|y`, `"x${5}y"` printed `x@y`, `"$f"` with a `Float64` did not compile, and
@@ -124,14 +149,13 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   used none (`ilConcatPoolOf` counted `Bool` with the numbers: `C4101 '__sm_catC0'` on the
   compiler's own `linLowerForEmissionInner`) - closed in the commit after, six declarations
   over the compiler and the corpus, one golden re-pinned (`raw-ptr-handle`). **Found on the
-  way, and left open, each small:** on the
-  flag's path (`--no-concat`, which the loop does not run) a template whose *text* holds its
-  separator through an escape (`"esc \x40 sep | tail ${n}"`, `interp-dollar`) has two at run
-  time and is answered by the runtime's count rule, and `Str + Char` has no call without the
-  fusion (`plus(Span<Char>*, char)`, `C2664` on `strings`) - both as on the compiler before;
-  and `ai/language.md`'s one-line class example named a field bare (`Point(x+dx, y)`), which
-  the compiler did not resolve - the example spells `this.` now and the compiler reports the
-  bare name (2026-12-25, the last section).
+  way:** on the flag's path (`--no-concat`, which the loop does not run) a template whose
+  *text* held its separator through an escape (`"esc \x40 sep | tail ${n}"`, `interp-dollar`)
+  had two at run time and was answered by the runtime's count rule - closed 2026-12-25
+  ("What is left"); `Str + Char` has no call without the fusion (`plus(Span<Char>*, char)`,
+  `C2664` on `strings`) and is left, with its reason there; and `ai/language.md`'s one-line
+  class example named a field bare (`Point(x+dx, y)`), which the compiler did not resolve -
+  the example spells `this.` now and the compiler reports the bare name (2026-12-25).
 - **The Linux run.** The flip was made without it, on the owner's word to assume Linux as it is. On
   the machine that has it: clone both repositories, build by `docs/building-on-linux.md` (the twin
   there skips the build step and tests the compiler as built), and take the readings with no
@@ -145,7 +169,8 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   wanted.
 - **Open, small:** the machine's two speeds (below), the cause not found; a plain name that resolves
   to nothing is silent (a field of the enclosing class named bare is reported since
-  2026-12-25; any other is still cl.exe's); the compiler's time is square in a body's nesting depth; and a resource
+  2026-12-25; any other is still cl.exe's); the compiler's time is square in a body's nesting depth; the
+  out-parameter set counts a local's read as a held function (under "What is left"); and a resource
   section is reached by name (the last section).
 - **The helper scripts are untracked**: `build/flip/` in the worktree (`prep.sh`, `integrate.sh`,
   `emitcmp.py`, `goldmoved.py`, `records.py`, and the `docs_*.py` and `edit_*.py` of each commit),
@@ -163,7 +188,10 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   from an emission reduced to the lines lost and gained and counted by distinct pair;
   `catc.py <cpp>...`, the count temporaries a body declares and nothing reads; and
   `clonly.mjs <cpp>...`, a transpiled program compiled and not run, for cl.exe's own words on
-  what the compiler let through) and, of the session
+  what the compiler let through; `runargs.mjs <compiler> <label> <caseDir> [<compiler
+  args>...]`, a case folder run with the compiler's own arguments - the flag's path, for one -
+  and a line-by-line report of what differs; `fnlines.py <old cpp> <new cpp>`, the emitted
+  definitions whose line count moved between two emissions) and, of the session
   before, `build/probe13/`. Nothing there is recovered once cleaned.
 
 ## How a step is worked here
@@ -728,4 +756,6 @@ section is reached by name - `reserve` is two natives in the prelude, `Str.reser
 `List<T>.reserve`, so every program that builds a string spells the `liststorage` section's
 fifteen lines. Harmless, and the reason thirty-three goldens moved at `9bf40bc`; whoever
 splits a section again should know it. And two met at the interpolation items (2026-12-23,
-under "What is left"), on the flag's path: a separator hidden in an escape and `Str + Char`.
+under "What is left"), on the flag's path: a separator hidden in an escape, closed
+2026-12-25, and `Str + Char`, left. A third met at that fix: the out-parameter set counts a
+local's read as a held function (under "What is left").

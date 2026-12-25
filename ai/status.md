@@ -1068,7 +1068,29 @@ under `--verify-il`, the second with the walk off).
   sources held one: the corpus's emission is byte-identical, 152 cases of 152, and no golden
   moves. The compiler's own C++ is 129,979 lines. `stress/diagnostic-bare-field` pins the
   method, the answered names and the lambda.
-- The single amalgamated translation unit is 4.39 MB of C++ (129,979 lines, measured
+- **An interpolation's separator is chosen against the decoded text** (2026-12-25;
+  `litTextDenotes`, `src/common/literals.kt`; `parseInterpolatedQuoted`,
+  `src/parser/ParserInterp.kt`). The quoted-string desugar picks the first candidate byte the
+  template lacks, because the runtime counts every separator byte of the template against the
+  items - and it asked that of the source's bytes, where the string pool decodes the template
+  first: `"A \x40 tail ${n}"` chose `@` (no `@` among the bytes), the decoded template held two
+  for one item, and the count rule answered with the template itself, unfilled (`A @ tail
+  @`). The fusion alone answered it right (its split is on the source's bytes), so the corpus
+  never met it; `--no-concat` did. The question is asked of the text now, escapes decoded -
+  the walk of `litByteLength`, asked of a byte instead of a cost - and an escape whose byte
+  cannot be said (`\u`, a run past a byte) counts as denoting: a byte has to be free, and a
+  maybe is not free. A text that denotes all six candidates is refused by name, where the
+  fusion alone used to answer it. Measured: one corpus case's emission moves, `interp-dollar`,
+  by one byte (its `\x40` line takes `~` for its separator); nothing in the compiler's own
+  sources moves, and no golden. The compiler's own C++ is 130,147 lines.
+  `stress/interp-separator` runs the shapes with the fusion off, and fails on the compiler
+  before at three of them; `stress/diagnostic-interp-separator` pins the refusal. **Found on
+  the way:** the out-parameter set's value-use marking (`sretMarkValueUses`) counts a local's
+  read as a function held as a value - the new function's local `run` turned the driver's
+  `run` by-value. Renamed; the marking is the open item.
+- The single amalgamated translation unit is 4.40 MB of C++ (130,147 lines, measured
+  December 2026 after an interpolation's separator is chosen against the decoded text; 4.39
+  MB, 129,979 lines, measured
   December 2026 after a field named bare in a method is the compiler's report; 4.39 MB,
   129,862 lines, measured
   December 2026 after an enum item is its value; 4.39 MB, 129,821 lines, measured

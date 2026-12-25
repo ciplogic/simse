@@ -87,8 +87,10 @@ call before sema (`src/parser/ParserInterp.kt`): the template is the content wit
 item reduced to a placeholder byte, and the items are the names or expressions, in order -
 one placeholder per item always holds. The raw string's separator is always `@`; the
 ordinary string's is *chosen*, because its text may hold a literal `@` (an email address)
-where a raw string's may not - the first byte the literal text does not contain, `@`
-first, then `|`, `~`, `^`, `%`, and `\x01`, which cannot be in the text. So `` `a=@x b=@y` ``
+where a raw string's may not - the first byte the literal's text does not denote, escapes
+decoded (a `\x40` is an `@` there and hides none), `@`
+first, then `|`, `~`, `^`, `%` and `\x01`; a literal whose text denotes all six is an error
+(`no separator byte is free in the template`). So `` `a=@x b=@y` ``
 is `fmtStrWith('@', "a=@ b=@", x, y)` and `"a=$x b=$y"` is `fmtStrWith('@', "a=@ b=@", x, y)`,
 and the concatenation fusion turns either into one buffer exactly as for a hand-written
 call (`src/linear/MergeConcat.kt`). The split is on the template's own placeholder bytes

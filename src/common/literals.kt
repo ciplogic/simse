@@ -1,9 +1,11 @@
 // literals.kt
 //
-// String-literal decoding, shared. Two callers need it and must agree: the emitter reads a
+// String-literal decoding, shared. Three callers need it and must agree: the emitter reads a
 // literal's *byte* length for the string pool's length index and for the concatenation
-// expansion, and the parser's `when` lowering reads the length (and, when it can spell it, the
-// first byte) to guard a label's test with something cheaper than the whole comparison.
+// expansion, the parser's `when` lowering reads the length (and, when it can spell it, the
+// first byte) to guard a label's test with something cheaper than the whole comparison, and
+// the interpolation desugar asks whether a literal's text denotes a byte, for the separator
+// it chooses (`litTextDenotes`).
 //
 // The escape set is the language's own (specs/built-in-types.md): the single-character escapes,
 // `\xNN` with any number of hex digits, and an octal escape of at most three digits - each one
@@ -53,6 +55,102 @@ fun litByteLength(text: *Str): Int {
         count++
     }
     return count
+}
+
+// Whether a string literal's source text - its content, escapes as written - denotes the
+// byte `wanted` anywhere. The same walk as `litByteLength`, asked of the byte instead of
+// its cost: a plain byte is itself, a single-character escape is its byte, `\xHH` and an
+// octal run their value. An escape whose byte this cannot say (`\u`, which is not the
+// language's, or a run out of a byte's range) is taken to denote it: the question is asked
+// of a byte that must be *free* - the interpolation desugar's separator - and a maybe is
+// not free.
+fun litTextDenotes(text: *Str, wanted: Char): Bool {
+    val target: Int = wanted
+    val end: Int = text.size()
+    var i: Int = 0
+    while (i < end) {
+        val ch: Char = text[i]
+        if (ch != '\\') {
+            if (ch == wanted) {
+                return true
+            }
+            i++
+            continue
+        }
+        i++
+        if (i >= end) {
+            return false
+        }
+        val escape: Char = text[i]
+        i++
+        var value: Int = litEscapeByte(escape)
+        // The run's value is `runValue`, not `run`: a local's name, read anywhere, is marked
+        // like a function held as a value (`sretMarkValueUses`), and the driver's `run` then
+        // loses the out-parameter ABI.
+        if (escape == 'x') {
+            var runValue: Int = 0
+            var digits: Int = 0
+            while (i < end && litIsHexDigit(text[i])) {
+                if (runValue <= 4095) {
+                    runValue = runValue * 16 + litHexValue(text[i])
+                }
+                digits++
+                i++
+            }
+            value = -1
+            if (digits > 0 && runValue <= 255) {
+                value = runValue
+            }
+        } else if (escape >= '0' && escape <= '7') {
+            var runValue: Int = escape - '0'
+            var digits: Int = 1
+            while (digits < 3 && i < end && text[i] >= '0' && text[i] <= '7') {
+                runValue = runValue * 8 + (text[i] - '0')
+                i++
+                digits++
+            }
+            value = runValue
+        }
+        if (value < 0 || value == target) {
+            return true
+        }
+    }
+    return false
+}
+
+// The byte a single-character escape denotes, -1 for one this cannot say. The literal is
+// emitted as written, so what decodes it is C++: its simple escapes by value (`\n` is 10), a
+// quoted or doubled character itself (`\\`, `\"`, `\'`, `\?`, and `\$`, the pool's own), and
+// an escape it does not know is its character. `\u` and `\U` are C++'s universal names,
+// which the language does not have: one may denote any byte, so it says nothing.
+fun litEscapeByte(escape: Char): Int {
+    when (escape) {
+        'n' -> {
+            return 10
+        }
+        't' -> {
+            return 9
+        }
+        'r' -> {
+            return 13
+        }
+        'a' -> {
+            return 7
+        }
+        'b' -> {
+            return 8
+        }
+        'f' -> {
+            return 12
+        }
+        'v' -> {
+            return 11
+        }
+        'u', 'U' -> {
+            return -1
+        }
+    }
+    return escape
 }
 
 // The `'c'` a string literal's first byte can be read as, or "" when it cannot be spelled as a

@@ -219,10 +219,13 @@ fun Parser.interpCallAt(callee: *Str, args: *List<AstXmlNode>, pos: SourcePos): 
 //   that would otherwise start an item is written.
 // - The separator is *chosen*: the runtime counts every separator byte of the template
 //   against the items, and a quoted string may hold a literal `@` (an email address) where
-//   a raw string may not - so the desugar picks the first candidate the template's literal
-//   text does not contain, `@` first (the raw-string spelling, and the one the fusion
-//   reads), then `|`, `~`, `^`, `%`, and - strings being bytes - `\x01`, which cannot be
-//   in the text. A non-fusing separator still runs; the fusion is a speedup, not a rule.
+//   a raw string may not - so the desugar picks the first candidate the template's *text*
+//   does not denote, `@` first (the raw-string spelling, and the one the fusion reads),
+//   then `|`, `~`, `^`, `%` and `\x01`. Asked of the text, escapes decoded
+//   (`litTextDenotes`), not of the source's bytes: the pool decodes the template before the
+//   runtime counts, so a `\x40` is an `@` there and hides none. A text that denotes all six
+//   is refused by name below. A non-fusing separator still runs; the fusion is a speedup,
+//   not a rule.
 //
 // `${` holds one expression, not just a name: the fragment is scanned and parsed with the
 // parser's own machinery, from positions that point into the original string, so a
@@ -304,14 +307,7 @@ fun Parser.parseInterpolatedQuoted(raw: *Str, pos: SourcePos): ExprNode {
         var present: Bool = false
         var s: Int = 0
         while (s < segments.size() && !present) {
-            var seg: Str = segments[s]
-            var b: Int = 0
-            while (b < seg.size()) {
-                if (seg[b] == candidate) {
-                    present = true
-                }
-                b++
-            }
+            present = litTextDenotes(segments[s], candidate)
             s++
         }
         if (!present) {
