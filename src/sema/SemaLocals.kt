@@ -101,7 +101,8 @@ fun Analyzer.localsLeaveScope(): Unit {
 // A name used where no scope binds it. A local this body declares later, or declared in a
 // block that has ended, is not what it means; whether anything else does is the next
 // question, and when nothing does the emitter and C++ have their say, as before (the
-// linear-form plan's step 12).
+// linear-form plan's step 12) - unless it is a field of the enclosing class named bare,
+// which is the compiler's report (`checkBareField`).
 fun Analyzer.checkLocalInScope(expr: *AstXmlNode): Unit {
     if (this.bodyDepth == 0) {
         return
@@ -115,6 +116,7 @@ fun Analyzer.checkLocalInScope(expr: *AstXmlNode): Unit {
     }
     val later: Bool = this.laterLocals.has(name)
     if (!later && !this.deadLocals.has(name)) {
+        this.checkBareField(name, expr)
         return
     }
     if (this.moduleAnswers(*name, expr)) {
@@ -131,6 +133,54 @@ fun Analyzer.checkLocalInScope(expr: *AstXmlNode): Unit {
         xmlLine(expr), xmlColumn(expr),
         `'@name' is not in scope here: the block that declares it has ended`
     )
+}
+
+// A field of the enclosing class named bare in a method. The language spells a method's
+// fields through `this` (`this.id`, specs/functions.md, "Methods inside classes"), and no
+// scope binds the bare name: it reached C++ as it stood, for cl.exe to refuse in its own
+// words (`'x': undeclared identifier`, then `C3536` for the temporary). Reported as the
+// compiler's own, naming the way out - unless something else answers for the name (a
+// function, a file-level val, a type), which is then what the use says, as it is for a
+// local. `this` is the binding `analyzeFunction` declares with the class's type (a
+// method's) or the receiver's (an extension's); a builtin receiver declares no fields, and
+// the name stays C++'s as before. In a lambda nested in the body the receiver is out of
+// reach, and the report says that and the lambda's own way out, a pointer bound outside it.
+fun Analyzer.checkBareField(name: Str, expr: *AstXmlNode) {
+    val self: Opt<ValueBinding> = this.lookupValue("this")
+    if (!self.hasValue()) {
+        return
+    }
+    val selfType: AstXmlNode = self.value().type
+    if (xmlKind(selfType) != AstNodeCategory.TypeNamed) {
+        return
+    }
+    val typeName: Str = xmlAttr(*selfType, AstNodeAttributeKind.Name)
+    val decl: *AstXmlNode = this.types.getPtr(typeName)
+    if (decl == null) {
+        return
+    }
+    for (*field in semAllFields(*this.types, *decl)) {
+        if (xmlAttr(field, AstNodeAttributeKind.Name) != name) {
+            continue
+        }
+        if (this.moduleAnswers(*name, expr)) {
+            return
+        }
+        if (this.bodyDepth > 1) {
+            // The lambda's own body (`beginBody` has two callers): `this` is not reached
+            // there (`diagnostic-lambda-this`), so the method's way out is not one.
+            this.diag(
+                xmlLine(expr), xmlColumn(expr),
+                `'@name' is a field of '@typeName': a lambda cannot reach 'this' - bind a pointer outside it ('var p: *@typeName = *this') and write 'p.@name'`
+            )
+            return
+        }
+        this.diag(
+            xmlLine(expr), xmlColumn(expr),
+            `'@name' is a field of '@typeName': a method names its fields through 'this' ('this.@name')`
+        )
+        return
+    }
 }
 
 

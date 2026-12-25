@@ -129,9 +129,9 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   separator through an escape (`"esc \x40 sep | tail ${n}"`, `interp-dollar`) has two at run
   time and is answered by the runtime's count rule, and `Str + Char` has no call without the
   fusion (`plus(Span<Char>*, char)`, `C2664` on `strings`) - both as on the compiler before;
-  and `ai/language.md`'s one-line class example names a field bare (`Point(x+dx, y)`), which
-  the compiler does not resolve (the spec, the tour and the compiler's own sources spell
-  `this.x`) - the open item at the end of this file.
+  and `ai/language.md`'s one-line class example named a field bare (`Point(x+dx, y)`), which
+  the compiler did not resolve - the example spells `this.` now and the compiler reports the
+  bare name (2026-12-25, the last section).
 - **The Linux run.** The flip was made without it, on the owner's word to assume Linux as it is. On
   the machine that has it: clone both repositories, build by `docs/building-on-linux.md` (the twin
   there skips the build step and tests the compiler as built), and take the readings with no
@@ -144,7 +144,8 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   contract keeps a real iterator's machine (`for-walk.md`) - each a plan of its own if one is
   wanted.
 - **Open, small:** the machine's two speeds (below), the cause not found; a plain name that resolves
-  to nothing is silent; the compiler's time is square in a body's nesting depth; and a resource
+  to nothing is silent (a field of the enclosing class named bare is reported since
+  2026-12-25; any other is still cl.exe's); the compiler's time is square in a body's nesting depth; and a resource
   section is reached by name (the last section).
 - **The helper scripts are untracked**: `build/flip/` in the worktree (`prep.sh`, `integrate.sh`,
   `emitcmp.py`, `goldmoved.py`, `records.py`, and the `docs_*.py` and `edit_*.py` of each commit),
@@ -159,8 +160,10 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   for one held under `build/flip/hold/`; `noc.mjs <case>...`, cases built under
   `--no-concat` against their expectations; `before.txt` and `after.txt`, the probe on the
   compiler before and after; `goldblock.py <tree> <ec dir>`, every golden's difference
-  from an emission reduced to the lines lost and gained and counted by distinct pair, and
-  `catc.py <cpp>...`, the count temporaries a body declares and nothing reads) and, of the session
+  from an emission reduced to the lines lost and gained and counted by distinct pair;
+  `catc.py <cpp>...`, the count temporaries a body declares and nothing reads; and
+  `clonly.mjs <cpp>...`, a transpiled program compiled and not run, for cl.exe's own words on
+  what the compiler let through) and, of the session
   before, `build/probe13/`. Nothing there is recovered once cleaned.
 
 ## How a step is worked here
@@ -718,8 +721,9 @@ Found beside them, and closed: a member chain longer than the fold's depth bound
 
 Still open, and small: the compiler's time is square in a body's nesting depth; a plain name
 that resolves to nothing is silent (a member call is refused since `9bf40bc`) - a field named
-bare in a class method is one, and cl.exe refuses the file (`ai/language.md`'s class example
-spells it so); a resource
+bare in a class method was one, and cl.exe refused the file, until 2026-12-25
+(`checkBareField`, `stress/diagnostic-bare-field`; `ai/language.md`'s class example spelled
+it so, and spells `this.` now); a resource
 section is reached by name - `reserve` is two natives in the prelude, `Str.reserve` and
 `List<T>.reserve`, so every program that builds a string spells the `liststorage` section's
 fifteen lines. Harmless, and the reason thirty-three goldens moved at `9bf40bc`; whoever

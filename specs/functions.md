@@ -291,6 +291,12 @@ method does not receive an implicit object/vtable pointer, and the class does no
 runtime method metadata. Method lookup is static and resolved from the compile-time
 receiver type.
 
+A method names its receiver's fields through it (`this.x`). The method has no implicit
+receiver, so a bare name is bound as it is anywhere else - a local, a function, a file-level
+`val`, a type - and a bare name that is none of those but a field of the enclosing class is
+an error at the name, pointing at the `this` form (inside a lambda in the method, where
+`this` is not reachable, at a pointer bound outside the lambda).
+
 The following features are not supported yet:
 
 - virtual dispatch;

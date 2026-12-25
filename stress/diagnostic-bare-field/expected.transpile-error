@@ -1,0 +1,9 @@
+stress/diagnostic-bare-field/src/main.kt:15:35: error: 'x' is a field of 'Point': a method names its fields through 'this' ('this.x')
+15 |         return helper() + bonus + x + y
+   |         return helper() + bonus + ^
+stress/diagnostic-bare-field/src/main.kt:15:39: error: 'y' is a field of 'Point': a method names its fields through 'this' ('this.y')
+15 |         return helper() + bonus + x + y
+   |         return helper() + bonus + x + ^
+stress/diagnostic-bare-field/src/main.kt:18:34: error: 'x' is a field of 'Point': a lambda cannot reach 'this' - bind a pointer outside it ('var p: *Point = *this') and write 'p.x'
+18 |         val f: () -> Int = () -> x + 1
+   |         val f: () -> Int = () -> ^

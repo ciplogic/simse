@@ -65,10 +65,14 @@ and a class with an `unInit` destructor must be declared `ref class`.
 
 ```kt
 data class Point(var x: Int, var y: Int) {
-    fun shift(dx: Int): Point { return Point(x+dx, y) }
+    fun shift(dx: Int): Point { return Point(this.x + dx, this.y) }
 }
 enum class Color { Red, Green = 5 }
 ```
+
+A method names its fields through `this` (`this.x`): a field named bare is refused at the
+name (`'x' is a field of 'Point': a method names its fields through 'this'`), and inside a
+lambda, where `this` is out of reach, the report names a pointer bound outside the lambda.
 
 ## Control flow
 

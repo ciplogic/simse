@@ -8629,3 +8629,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **231/231** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **A field named bare in a method is the compiler's report** (2026-12-25; `checkBareField`,
+  `src/sema/SemaLocals.kt`). *The fault:* the language spells a method's fields through
+  `this`, and nothing bound the bare name - it reached C++ as it stood, for cl.exe to refuse
+  in its own words (`C2065 'x': undeclared identifier`, then `C3536` for the temporary it was
+  initializing). `ai/language.md`'s class example spelled it so (`Point(x+dx, y)`), found
+  when the example became a stress case. *The report:* asked of a bare name no scope binds,
+  before the emitter has it - a field of the enclosing class (a derived class's with its
+  base's; an extension's receiver too) that nothing else answers for is reported at the name
+  with the way out; a name a function, a file-level val or a type answers for is not this, as
+  before. *What the first cut taught:* inside a lambda the report offered `this.x`, which the
+  checker itself refuses there (`this` is not reachable from a lambda) - the report names the
+  lambda's way out instead, a pointer bound outside it; followed, it compiles and runs. A
+  name that resolves to nothing at all is still cl.exe's (`C2065`), as before: the oracle
+  would have to say that nothing answers, native symbols included. **Measured:** no corpus
+  case and nothing in the compiler's own sources held one - the corpus's emission is
+  byte-identical, 152 cases of 152, and no golden moves; the new case alone moves, from
+  cl.exe's refusal to the report. The compiler's own C++ is 129,979 lines, 117 more: the
+  function and its declaration (the string pool gains two strings, and every index after
+  them shifts). The corpus is 232 cases, 54 with an emission golden.
+  Verified: `bun tools/stress.js` - **232/232** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

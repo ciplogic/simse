@@ -1053,8 +1053,26 @@ under `--verify-il`, the second with the walk off).
   same seven lines and lose nothing, each read by classification and re-pinned. The
   compiler's own C++ is 129,862 lines. The item probe is 50 rows that run and agree, fused
   and unfused, and 6 refused at the item.
-- The single amalgamated translation unit is 4.39 MB of C++ (129,862 lines, measured
+- **A field named bare in a method is the compiler's report** (2026-12-25; `checkBareField`,
+  `src/sema/SemaLocals.kt`). The language spells a method's fields through `this`, and
+  nothing bound the bare name: it reached C++ as it stood, for cl.exe to refuse in its own
+  words (`C2065 'x': undeclared identifier`, then `C3536` for the temporary it was
+  initializing) - and `ai/language.md`'s class example spelled it so, found when the example
+  became a stress case. A bare name no scope binds and nothing else answers for is now looked
+  up among the enclosing class's fields (a derived class's with its base's, an extension's
+  receiver too) and reported at the name with the way out; a name a function, a file-level
+  val or a type answers for is not this, as before. In a lambda the receiver is out of reach
+  (`this` there is its own report), so the report names the lambda's way out, a pointer bound
+  outside it - the first cut offered `this.x`, which the checker refuses there. A name that
+  resolves to nothing at all is still cl.exe's. Nothing in the corpus or the compiler's own
+  sources held one: the corpus's emission is byte-identical, 152 cases of 152, and no golden
+  moves. The compiler's own C++ is 129,979 lines. `stress/diagnostic-bare-field` pins the
+  method, the answered names and the lambda.
+- The single amalgamated translation unit is 4.39 MB of C++ (129,979 lines, measured
+  December 2026 after a field named bare in a method is the compiler's report; 4.39 MB,
+  129,862 lines, measured
   December 2026 after an enum item is its value; 4.39 MB, 129,821 lines, measured
+  December 2026 after the concat preamble's count for a bool is gone; 4.39 MB, 129,816
   December 2026 after the concat preamble's count for a bool is gone; 4.39 MB, 129,816
   lines, measured December 2026 after an interpolation item is its text; 4.37 MB, 129,275 lines, measured
   December 2026 after the statement optimizer's folder is deleted; 4.38 MB, 129,509 lines

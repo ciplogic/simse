@@ -383,7 +383,8 @@ fun main(): Int {
 
 A `data class` is a value type with named fields (separated by `,`, as in Kotlin), an
 implicit constructor, value semantics, and methods that may use `this`. Fields are
-accessed with `.`.
+accessed with `.` - a method names its own through it (`this.x`); a field named bare is an
+error at the name that says so.
 
 ```kt
 data class Point(var x: Int, var y: Int) {
