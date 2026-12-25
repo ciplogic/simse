@@ -209,21 +209,29 @@ fun Emitter.emitYieldable(
     val cgJoinText2: Str = cgJoin(factoryParams, ", ")
     this.line(0, `@factory(@cgJoinText2) {`)
     this.line(1, classType + " machine{};")
+    // A field no body of the machine reads is not in the class (`emitMachine`): nothing is
+    // stored into it here either.
     val declared: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Param)
     for (*param in declared) {
         val name: Str = xmlAttr(param, AstNodeAttributeKind.Name)
         // The field carries a mangled name when the parameter's own would collide with a
         // machine member (`linear::yldFieldName`), the same rule the body rewrite uses.
         val yldFieldNameText: Str = yldFieldName(name)
-        this.line(1, `machine.@yldFieldNameText = @name;`)
+        if (!ilMachineDeadFields.has(*className + "|" + yldFieldNameText)) {
+            this.line(1, `machine.@yldFieldNameText = @name;`)
+        }
     }
-    if (!xmlIsEmpty(xmlChildPtr(decl, AstNodeKind.Receiver))) {
+    if (!xmlIsEmpty(xmlChildPtr(decl, AstNodeKind.Receiver))
+        && !ilMachineDeadFields.has(*className + "|" + yldReceiverField())
+    ) {
         // An extension function's receiver crosses a yield like any other value, so it is
         // a field the factory fills from its own `self` (`yldReceiverField`).
         val yldReceiverFieldText: Str = yldReceiverField()
         this.line(1, `machine.@yldReceiverFieldText = self;`)
     }
-    this.line(1, "machine.branch = 0;")
+    if (!ilMachineDeadFields.has(*className + "|" + yldBranchField())) {
+        this.line(1, "machine.branch = 0;")
+    }
     this.line(1, "return machine;")
     this.line(0, "}")
     this.emitDeducedCallableOverload(fn, decl, *classType, qualifyText, false)
@@ -304,12 +312,24 @@ fun Emitter.emitMachine(
     // structs and writes the invoke definitions into `closures`.
     val savedClosureTable: Dictionary<Str, Str> = this.closureTypes
     var dryClosures: List<IlClosure> = List<IlClosure>()
+    // And what the same extraction answers for the whole class: a field no method reads, in
+    // no lambda of one either, is left out of the struct below and out of the factory
+    // (`emitYieldable`), and its stores are taken out of the methods as each is extracted
+    // (`ilDropDeadFieldStores`). Asked by name, whatever the base: a name read anywhere is
+    // read. Recorded on the planning stage's run too, which comes before any body is written.
+    var fieldReads: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (*method in machine.methods) {
         val dryInfo: IlFunction =
             this.ilMachineMethod(className, method, this.machineDecl, facts, inferred, tmplParams)
         val dryUnit: IlUnit = ilExtractUnit(dryInfo, method.body, fn.file)
+        ilRecordFieldReads(*dryUnit, *fieldReads)
         for (*held in dryUnit.closures) {
             dryClosures.append(*held)
+        }
+    }
+    for (*field in machine.fields) {
+        if (field.name != yldCurrentField() && !fieldReads.has(field.name)) {
+            ilMachineDeadFields.insert(*className + "|" + field.name, true)
         }
     }
     var dryTable: Dictionary<Str, Str> = Dictionary<Str, Str>()
@@ -351,6 +371,10 @@ fun Emitter.emitMachine(
                 val counterNameText: Str = field.name
                 this.line(1, `Int @counterNameText{};`)
             }
+            continue
+        }
+        if (ilMachineDeadFields.has(*className + "|" + field.name)) {
+            // No body of the machine reads it (the dry extraction above). Registered still.
             continue
         }
         if (xmlIsEmpty(field.typeNode)) {
@@ -576,6 +600,10 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     diagStageStart()
     val unit: IlUnit = ilExtractUnit(info, body, file)
     diagStageEnd(CompileStage.Extract)
+    // A field no body of the machine reads (`ilMachineDeadFields`, the class's answer to a
+    // question one body cannot ask): its stores go here, before the optimizer, which then
+    // takes what a store alone kept alive.
+    ilDropDeadFieldStores(*unit)
     // `--diagnostics walk`: the for-walk's finding and proof read off the body's ops
     // (src/linear/ForWalkIl.kt), one line per loop.
     if (diagOn("walk")) {

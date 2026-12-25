@@ -8684,3 +8684,23 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **A machine's dead field stores are gone** (2026-12-25; `ilMachineDeadFields`,
+  `ilDropDeadFieldStores`, `src/linear/DeadIl.kt`; `emitMachine` and the factory,
+  `src/codegen/IlMachine.kt`). The gap the dead stores' move left, and the form's last: a field
+  no method of the machine reads was still written, because whether a field is read is a
+  question for the whole class and the dead-store pass sees one body. The machine answers it
+  where it is made - every method extracted once, as the closures already were, on the
+  planning stage's run too - and a field nothing reads is left out of the struct, out of the
+  factory, and its stores out of the methods, before the optimizer, which then takes what a
+  store alone kept alive. `current` is always read (`tryAdvance`). **What the first cut
+  taught:** a read is not only a `GetField` or a `FieldAddr` - a callable the machine holds
+  is called as a method of `self` (`Call f(self, x)`), and the first cut dropped `f` and
+  `keep` from the linq machines; the emission compare caught it before anything ran, and the
+  form spells a pointer `*M` where the emitter writes `M*`. **Measured:** at the move this was
+  32 lines over five cases; today 6 lines over two (`for-walk-index` 4, `for-walk-plan` 2),
+  the counter field the walk leaves and its store. The other 151 cases that emit are
+  byte-identical; the compiler's own emission does not move. One golden re-pinned,
+  `for-walk-plan`, its two lines read. The compiler's own C++ is 130,553 lines, 406 more.
+  Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

@@ -22,7 +22,9 @@
 // Not a liveness analysis: a slot read anywhere in the body, before the store or after it,
 // keeps every store to it, as the statement pass kept them. And a field is not a slot: a
 // machine's method writes its state through `self`, and whether a field is read is a question
-// for every method of the class at once - not this pass's, which sees one body.
+// for every method of the class at once - not this pass's, which sees one body. It is
+// answered once per machine, where the machine is made (`ilMachineDeadFields`), and what it
+// answers is taken out before this pass runs (`ilDropDeadFieldStores`).
 
 package linear
 
@@ -183,6 +185,128 @@ fun ilDropDead(il: *IlBody): Bool {
         } else {
             ops.append(il.ops[i])
         }
+        lines.append(il.lines[i])
+        cols.append(il.cols[i])
+        i++
+    }
+    il.ops = ops
+    il.lines = lines
+    il.cols = cols
+    return true
+}
+
+// The fields of a machine no body of it reads, as keys (`<class>|<field>`): recorded when
+// the machine runs, after every method of it is extracted once (`Emitter.emitMachine`) - a
+// read is a `GetField` or a `FieldAddr` naming the field, in the method or in a lambda of
+// it, whatever its base (a name read anywhere is read). `current` is never among them:
+// `tryAdvance` reads it behind the form's back. The class leaves the fields out, the factory
+// stores nothing into them, and `ilDropDeadFieldStores` takes the methods' stores out.
+var ilMachineDeadFields: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+
+// Every field a body of the unit reads, into `reads` (`ilMachineDeadFields`): a `GetField`
+// or a `FieldAddr` naming it - and a call: a callable the machine holds is called as a
+// method of `self` (`Call f(self, x)`, `self->f(x)`), which names the field and reads
+// nothing else. Asked by name, whatever the base, so a call to a method named like a
+// field keeps the field: a read too many costs a line, one too few a program.
+fun ilRecordFieldReads(unit: *IlUnit, reads: *Dictionary<Str, Bool>): Unit {
+    ilRecordFieldReadsBody(*unit.body, reads)
+    for (*lambda in unit.lambdas) {
+        ilRecordFieldReadsBody(*lambda, reads)
+    }
+}
+
+fun ilRecordFieldReadsBody(il: *IlBody, reads: *Dictionary<Str, Bool>): Unit {
+    for (*op in il.ops) {
+        val operands: *List<Int> = *op.operands
+        if (op.kind == IlOpKind.GetField || op.kind == IlOpKind.FieldAddr) {
+            reads.insert(ilPoolText(il, ilOperandAt(operands, 2)), true)
+        } else if (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid) {
+            var methodAt: Int = ilOperandAt(operands, 0)
+            if (op.kind == IlOpKind.Call) {
+                methodAt = ilOperandAt(operands, 1)
+            }
+            if (methodAt >= 0 && methodAt < il.methods.size()) {
+                reads.insert(il.methods[methodAt].name, true)
+            }
+        }
+    }
+}
+
+// The class a slot's type names, for a key: the pointee of a pointer - the form writes
+// `*M`, the emitter `M*` - and the template of an instantiation (`*M<T>`) are the class.
+fun ilClassOfTypeText(typeText: Str): Str {
+    var start: Int = 0
+    while (start < typeText.size() && typeText[start] == '*') {
+        start++
+    }
+    var end: Int = typeText.size()
+    while (end > start && typeText[end - 1] == '*') {
+        end--
+    }
+    var i: Int = start
+    while (i < end && typeText[i] != '<') {
+        i++
+    }
+    return typeText.substr(start, i - start)
+}
+
+// The key of the `SetField` at `at` - `<class>|<field>`, the class of its base slot's type -
+// or "" when its operands are not in the tables.
+fun ilSetFieldKey(il: *IlBody, at: Int): Str {
+    val op: *IlOp = *il.ops[at]
+    val operands: *List<Int> = *op.operands
+    val base: Int = ilOperandAt(operands, 0)
+    if (base < 0 || base >= il.vars.size()) {
+        return ""
+    }
+    val typeIndex: Int = il.vars[base].typeIndex
+    if (typeIndex < 0 || typeIndex >= il.types.size()) {
+        return ""
+    }
+    return ilClassOfTypeText(il.types[typeIndex]) + "|" + ilPoolText(il, ilOperandAt(operands, 1))
+}
+
+// The stores to the fields of a machine no body of it reads, out of every body of the unit:
+// each `SetField` asked by its base's class. Before the optimizer, so that a value only the
+// store read is the optimizer's own dead store; a call keeps running, as ever.
+fun ilDropDeadFieldStores(unit: *IlUnit): Bool {
+    if (ilMachineDeadFields.size() == 0) {
+        return false
+    }
+    var changed: Bool = ilDropDeadFieldStoresBody(*unit.body)
+    for (*lambda in unit.lambdas) {
+        if (ilDropDeadFieldStoresBody(*lambda)) {
+            changed = true
+        }
+    }
+    return changed
+}
+
+fun ilDropDeadFieldStoresBody(il: *IlBody): Bool {
+    val count: Int = il.ops.size()
+    var gone: List<Bool> = List<Bool>(count, false)
+    var any: Bool = false
+    var i: Int = 0
+    while (i < count) {
+        if (il.ops[i].kind == IlOpKind.SetField && ilMachineDeadFields.has(ilSetFieldKey(il, i))) {
+            gone[i] = true
+            any = true
+        }
+        i++
+    }
+    if (!any) {
+        return false
+    }
+    var ops: List<IlOp> = List<IlOp>()
+    var lines: List<Int> = List<Int>()
+    var cols: List<Int> = List<Int>()
+    i = 0
+    while (i < count) {
+        if (gone[i]) {
+            i++
+            continue
+        }
+        ops.append(il.ops[i])
         lines.append(il.lines[i])
         cols.append(il.cols[i])
         i++

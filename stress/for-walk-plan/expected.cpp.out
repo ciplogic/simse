@@ -732,7 +732,6 @@ struct ns1_squares_yieldable {
     Int current{};
     Int n{};
     Int _sm_index2{};
-    Int i{};
     Int v{};
     Range _sm_expr1{};
 };
@@ -756,7 +755,6 @@ Bool advance(ns1_squares_yieldable* self) {
     _sm_ew = _sm_base9->from + _sm_base12;
     _sm_expr2 = _sm_ew <= _sm_base9->to;
     if (!(_sm_expr2)) goto L2;
-    self->i = self->_sm_index2;
     self->v = _sm_ew;
     _sm_expr3 = self->v * self->v;
     self->current = _sm_expr3;

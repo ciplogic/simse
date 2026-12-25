@@ -81,9 +81,8 @@ which is a plan of its own.
 
 **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on the
 form, the statement passes are deleted, and at each move the corpus's emission was read
-against the compiler before. Nothing below is owed to it: one gap of parity, a machine's
-dead field stores (32 lines over five cases), and finds from elsewhere in the compiler, each
-with its size or its reason for being left.
+against the compiler before. Nothing below is owed to it: finds from elsewhere in the
+compiler, each with its size or its reason for being left.
 
 Nothing is owed to the plan's order of work. What stands open, none of it this tree owed:
 
@@ -98,18 +97,16 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   against the compiler before (`build/drop/probe_q/run.mjs`) found the divisor, and confirmed
   the narrow `Int`. The order is the passes' own on the form: a pass that drops instructions (the jump
   cleanup) lands after the one that removes what they leave (the dead stores).
-- **A machine's dead field stores** - found at the dead stores' move, 32 lines over five cases
-  (`machines`, `for-walk-index`, `for-walk-plan`, `for-walk-suspend`,
-  `for-walk-suspend-callee`). A local the program never reads was a dead store when the
-  statement pass ran, before the machine was built; on the form it is `self->i = ...`, a
-  `SetField`, and whether a field is read asks for every method of the class at once, while the
-  pass sees one body. The way to it: prepare a machine's methods together before any is emitted
-  (`emitMachine` dry-extracts each already, for the closures they construct), drop the
-  `SetField`s no method reads, and skip those fields in the struct. Read again 2026-12-25,
-  and it is a pass, not a rename: `current` is read by `tryAdvance` behind the form's back, so
-  it is always a read; and a field's stores also stand in the yield function's own body,
-  outside the machine's methods, so the set has to be keyed by class (as
-  `ilForWalkDeadFields` is) and a store dropped by its base slot's type.
+- **Closed (2026-12-25) - a machine's dead field stores.** Found at the dead stores' move, 32
+  lines over five cases: a local the program never reads was a dead store when the statement
+  pass ran, before the machine was built; on the form it is `self->i = ...`, a `SetField`, and
+  whether a field is read asks for every method of the class at once, while the pass sees one
+  body. The machine answers it where it is made (`ilMachineDeadFields`: every method extracted
+  once, as the closures were; `current` always read), and what it answers is left out of the
+  struct and the factory and taken out of the methods (`ilDropDeadFieldStores`). A read is a
+  `GetField`, a `FieldAddr` or a call as a method of `self` - the first cut missed the last,
+  and the emission compare caught it. Today's measure was 6 lines over two cases, the rest of
+  the 32 having gone with later work; one golden re-pinned.
 - **`Str + Char` without the fusion** - left open, on purpose. On the flag's path (`--no-concat`)
   `"a" + c` has no call: the prelude's `plus` takes two `StrView`s (`src/rtl/StrView.kt`) and
   a `Char` converts to none, so cl.exe refuses it (`C2664`, on `strings`); fused, the concat

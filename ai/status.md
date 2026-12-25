@@ -96,9 +96,8 @@ under `--verify-il`, the second with the walk off).
   measurement to trust.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
-  still lists what the work met on the way, none of it owed to the form: one gap of parity (a
-  machine's dead field stores, 32 lines over five cases) and finds from elsewhere in the
-  compiler.
+  still lists what the work met on the way, none of it owed to the form: finds from
+  elsewhere in the compiler.
 - **The linear form's plan is carried through** (2026-12-22):
   `impl_specs/linear-form-plan.md` is the measured list of what is still wrong with the
   compiler's middle end now that it is typed - 94 decisions keyed on a name, the type rule
@@ -1093,7 +1092,23 @@ under `--verify-il`, the second with the walk off).
   the way:** the out-parameter set's value-use marking (`sretMarkValueUses`) counts a local's
   read as a function held as a value - the new function's local `run` turned the driver's
   `run` by-value. Renamed; the marking is the open item.
-- The single amalgamated translation unit is 4.40 MB of C++ (130,147 lines, measured
+- **A machine's dead field stores are gone** (2026-12-25; `ilMachineDeadFields` and
+  `ilDropDeadFieldStores`, `src/linear/DeadIl.kt`; `emitMachine` and the factory,
+  `src/codegen/IlMachine.kt`; the gap found at the dead stores' move, and the form's last).
+  Whether a field is read is a question for every method of the class at once, and the
+  dead-store pass sees one body, so the machine answers it where it is made - every method
+  extracted once, as the closures already were - and a field nothing reads is left out of
+  the struct, out of the factory, and its stores out of the methods, before the optimizer. A
+  read is a `GetField` or a `FieldAddr`, or a call: a callable the machine holds is called
+  as a method of `self`. The first cut counted the first two alone and dropped `f` and
+  `keep` from the linq machines; the emission compare caught it before anything ran (a C++
+  error, not a wrong answer). Measured: 6 lines over two cases (`for-walk-index`,
+  `for-walk-plan`), the counter field the walk leaves and its store; the other 151 cases
+  that emit are byte-identical, and the compiler's own emission does not move. One golden is
+  re-pinned, `for-walk-plan`, its two lines read. The compiler's own C++ is 130,553 lines.
+- The single amalgamated translation unit is 4.41 MB of C++ (130,553 lines, measured
+  December 2026 after a machine's dead field stores are gone; 4.40 MB, 130,147 lines,
+  measured
   December 2026 after an interpolation's separator is chosen against the decoded text; 4.39
   MB, 129,979 lines, measured
   December 2026 after a field named bare in a method is the compiler's report; 4.39 MB,
