@@ -94,6 +94,11 @@ under `--verify-il`, the second with the walk off).
   compiler could not compile it). The promotion trace is truthful (each loop walked once, in
   scope; every hoist refusal names the gate that failed) - `--diagnostics sema` is the
   measurement to trust.
+- **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
+  the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
+  still lists what the work met on the way, none of it owed to the form: one gap of parity (a
+  machine's dead field stores, 32 lines over five cases) and finds from elsewhere in the
+  compiler.
 - **The linear form's plan is carried through** (2026-12-22):
   `impl_specs/linear-form-plan.md` is the measured list of what is still wrong with the
   compiler's middle end now that it is typed - 94 decisions keyed on a name, the type rule

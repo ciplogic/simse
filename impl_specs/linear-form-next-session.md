@@ -79,6 +79,12 @@ which is a plan of its own.
 
 ## What is left
 
+**The linear form is finished** (2026-12-25). Every pass that ran on statements runs on the
+form, the statement passes are deleted, and at each move the corpus's emission was read
+against the compiler before. Nothing below is owed to it: one gap of parity, a machine's
+dead field stores (32 lines over five cases), and finds from elsewhere in the compiler, each
+with its size or its reason for being left.
+
 Nothing is owed to the plan's order of work. What stands open, none of it this tree owed:
 
 - **The statement optimizer's migration is done** - the table under "Where the work stands",
@@ -99,7 +105,11 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   `SetField`, and whether a field is read asks for every method of the class at once, while the
   pass sees one body. The way to it: prepare a machine's methods together before any is emitted
   (`emitMachine` dry-extracts each already, for the closures they construct), drop the
-  `SetField`s no method reads, and skip those fields in the struct.
+  `SetField`s no method reads, and skip those fields in the struct. Read again 2026-12-25,
+  and it is a pass, not a rename: `current` is read by `tryAdvance` behind the form's back, so
+  it is always a read; and a field's stores also stand in the yield function's own body,
+  outside the machine's methods, so the set has to be keyed by class (as
+  `ilForWalkDeadFields` is) and a store dropped by its base slot's type.
 - **`Str + Char` without the fusion** - left open, on purpose. On the flag's path (`--no-concat`)
   `"a" + c` has no call: the prelude's `plus` takes two `StrView`s (`src/rtl/StrView.kt`) and
   a `Char` converts to none, so cl.exe refuses it (`C2664`, on `strings`); fused, the concat
@@ -204,6 +214,10 @@ under the step; commit and push. One validated commit each.
 
 What this tree adds to it:
 
+- **A clash is renamed, not traced** (the owner's rule, 2026-12-25). When a name collides
+  with something - a local that a table keyed by name takes for a function's, a keyword -
+  rename it and go on. The shortest path is the rule: a finding met beside a step is one line
+  where it was met, or nothing, and is not followed while the step is open.
 - **Read the whole diff before the commit**, source and records: the twenty-first's first
   validation was of a tree that still marked the `Span` type at the conversion's spelling, a
   try abandoned and left in `ilCallNode`. Dead with the flag alone, a function spent under
