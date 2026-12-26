@@ -821,6 +821,15 @@ fun main(args: List<Str>): Int {
         val singleText: Str = ilTypedSingleUse.toString()
         val foldedText: Str = ilTypedFolded.toString()
         diagTrace("il", `typed single-use temporaries: @singleText, inlined at their use: @foldedText`)
+        // And why the rest do not, one line per reason.
+        val whys: List<Str> = ilFoldRefusals.keys()
+        for (why in whys) {
+            val count: *Int = ilFoldRefusals.getPtr(why)
+            if (count != null) {
+                val countText: Str = count.toString()
+                diagTrace("il", `not folded, @countText: @why`)
+            }
+        }
     }
     if (ilVerifyReported()) {
         val countText: Str = ilVerifyReports.toString()

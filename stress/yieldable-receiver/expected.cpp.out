@@ -924,7 +924,7 @@ struct ns2_Str_splitIter_yieldable_StrView {
 Bool advance(ns2_Str_splitIter_yieldable_StrView* self) {
     Span<Char> _sm_base9, _sm_base13, _sm_base18, _sm_base24, _sm_base27;
     Span<Char>* _sm_base15, * _sm_base23, * _sm_expr3;
-    Int _sm_expr1, _sm_expr9;
+    Int _sm_expr1;
     Bool _sm_expr2;
     if (self->branch == -1) goto L4;
     if (self->branch == 1) goto LY1;
@@ -972,8 +972,7 @@ Bool advance(ns2_Str_splitIter_yieldable_StrView* self) {
     _sm_base27 = slice((simse_addressOf(self->rest)), 0, self->found);
     self->head = _sm_base27;
     _sm_expr1 = self->pos + self->found;
-    _sm_expr9 = size((simse_addressOf(self->separator)));
-    self->pos = _sm_expr1 + _sm_expr9;
+    self->pos = _sm_expr1 + size((simse_addressOf(self->separator)));
     _sm_expr3 = simse_addressOf(self->head);
     self->current = _sm_expr3;
     self->branch = 3;
@@ -1236,10 +1235,8 @@ Str substr(Span<Char>* self, Int from, Int count) {
     return out;
 }
 Str toString(Span<Char>* self) {
-    Int _sm_expr1;
     Str _sm_expr2;
-    _sm_expr1 = size(self);
-    _sm_expr2 = substr(self, 0, _sm_expr1);
+    _sm_expr2 = substr(self, 0, size(self));
     return _sm_expr2;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
@@ -1547,7 +1544,6 @@ Span<Char> strBoolView(Bool value) {
 Str substr(Str* self, Int start, Int len) {
     Int begin, _sm_expr2, count;
     Bool _sm_expr1;
-    Char* _sm_expr8;
     begin = start;
     _sm_expr1 = begin < 0;
     if (_sm_expr1) goto L1;
@@ -1579,8 +1575,7 @@ Str substr(Str* self, Int start, Int len) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_expr8 = simse_str_data(self);
-    simse_str_setBytes(out, _sm_expr8, begin, count);
+    simse_str_setBytes(out, simse_str_data(self), begin, count);
     L9:;
     return out;
 }

@@ -114,13 +114,21 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   the next op where C++ sequences the call first (`ilScalarConversionOp`,
   `ilCallBearingFolds`, `src/codegen/IlSlot.kt`) - the compiler's own C++ 130,553 to 128,217
   lines, the corpus's emission 3.0% fewer, 53 goldens re-pinned after a classification, the
-  bench rows unmoved; the record is `impl_specs/capability-matrix.md`. *What it left, for the
-  next reading:* a record's copy stays a named object on purpose (bench `graph`, step 5), and
-  that rule also keeps a record-typed call result named (`_sm_expr2 = toString(...);` then
-  `println(_sm_expr2)`), which is a by-value result and not a copy - to be counted before it
-  is tried, on the dump. *And how a bench row is read here:* the harness times a process
-  spawn, 19 to 70 ms for one binary, so a row that moves is asked of a pinned run first
-  (`pinab.mjs`); `interp` +57% and `scene` +19% in the harness were nothing pinned.
+  bench rows unmoved; the record is `impl_specs/capability-matrix.md`. *The second is in
+  (2026-12-26):* a call's result folds beside a variable no call can write (`i < c.size()`),
+  and `--diagnostics il` now says, one count per reason, why any other typed temporary does
+  not fold - the reading taken in the compiler, which is how the next rule is ranked: a scan
+  of the dump had put a rule worth 21 sites first (it counted a slot's own `Declare` as a
+  read). *What the count leaves, in order, over the compiler's tree:* 5,267 a record stays a
+  named object on purpose (bench `graph`, step 5) - and that rule also keeps a record-typed
+  call result named (`_sm_expr2 = toString(...)` then `println(_sm_expr2)`), a by-value result
+  and not a copy; 1,174 an address (`Addr`) with a call between it and its read, 403 the
+  address of a field, 78 of a static - an address does not change across a call, where a load
+  does (474 through a pointer stay, rightly); 283 a call's result read later than the next op;
+  239 a call still beside something that observes. *And how a bench row is read here:* the
+  harness times a process spawn, 19 to 70 ms for one binary, so a row that moves is asked of
+  a pinned run first (`pinab.mjs`); `interp` +57% and `scene` +19% in the harness were
+  nothing pinned.
 - **`Str + Char` without the fusion** - left open, on purpose. On the flag's path (`--no-concat`)
   `"a" + c` has no call: the prelude's `plus` takes two `StrView`s (`src/rtl/StrView.kt`) and
   a `Char` converts to none, so cl.exe refuses it (`C2664`, on `strings`); fused, the concat
@@ -215,11 +223,15 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   definitions whose line count moved between two emissions; `goldclass2.py <tree> <ec dir>`
   and `goldwhy.py <tree> <ec dir> <case>`, every golden's difference from an emission sorted
   by shape - declarations, folds rebuilt from the lost lines, the rest printed to be read,
-  the second naming the hunks the first does not reach; `bench/pinab.mjs <mask> <runs>
-  <name=cpp>...` with `pinrun.py`, emissions compiled as the bench harness compiles them and
-  timed interleaved on one logical processor; `bench/harnessab.mjs <runs> <name=exe>...`, the
-  same timed through `Bun.spawnSync` as the harness times; `bench/fnswap.py`, one function's
-  definition copied out of one emission over another's) and, of the session
+  the second naming the hunks the first does not reach (the first joins a declaration the
+  emitter wraps, and rebuilds a fold two ways: a temporary's value substituted where it was
+  read, or a part of a line given a new `_sm_` name and spelled by it after); `bench/pinab.mjs
+  <mask> <runs> <name=cpp>...` with `pinrun.py`, emissions compiled as the bench harness
+  compiles them and timed interleaved on one logical processor; `bench/harnessab.mjs <runs>
+  <name=exe>...`, the same timed through `Bun.spawnSync` as the harness times;
+  `bench/fnswap.py`, one function's definition copied out of one emission over another's;
+  `refusals.py <dump files>`, the scan of the dump that read the first ranking wrong - kept
+  as the reason the count lives in the compiler now) and, of the session
   before, `build/probe13/`. Nothing there is recovered once cleaned.
 
 ## How a step is worked here

@@ -920,10 +920,8 @@ Str substr(Span<Char>* self, Int from, Int count) {
     return out;
 }
 Str toString(Span<Char>* self) {
-    Int _sm_expr1;
     Str _sm_expr2;
-    _sm_expr1 = size(self);
-    _sm_expr2 = substr(self, 0, _sm_expr1);
+    _sm_expr2 = substr(self, 0, size(self));
     return _sm_expr2;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
@@ -1320,7 +1318,6 @@ Int indexOf(Str* self, Str sub) {
 Str substr(Str* self, Int start, Int len) {
     Int begin, _sm_expr2, count;
     Bool _sm_expr1;
-    Char* _sm_expr8;
     begin = start;
     _sm_expr1 = begin < 0;
     if (_sm_expr1) goto L1;
@@ -1352,8 +1349,7 @@ Str substr(Str* self, Int start, Int len) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_expr8 = simse_str_data(self);
-    simse_str_setBytes(out, _sm_expr8, begin, count);
+    simse_str_setBytes(out, simse_str_data(self), begin, count);
     L9:;
     return out;
 }
@@ -1363,11 +1359,10 @@ void set(Str* self, Int index, Char value) {
     bytes[index] = value;
 }
 Bool startsWith(Str* self, Str prefix) {
-    Int count, _sm_expr1, i;
+    Int count, i;
     Bool _sm_expr2;
     count = simse_lenOf(prefix);
-    _sm_expr1 = simse_lenOf((*self));
-    _sm_expr2 = count > _sm_expr1;
+    _sm_expr2 = count > simse_lenOf((*self));
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -2002,12 +1997,11 @@ void ns1_format(Str* _sm_out, Str shape, List<Str>* items) {
     Char* __sm_catP;
     Int __sm_catC0;
     Str out, _sm_expr4, _sm_expr7, _sm_expr8;
-    Int i, _sm_expr1;
+    Int i;
     out = __sm_stringTable[31];
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*items));
-    if (!(i < _sm_expr1)) goto L2;
+    if (!(i < simse_lenOf((*items)))) goto L2;
     _sm_expr4.resize(1 + out.size() + shape.size());
     __sm_catP = simse_str_data(&_sm_expr4);
     std::memcpy(__sm_catP, out.data(), out.size());
@@ -2111,14 +2105,13 @@ Int ns1_sum(List<Int>* items) {
 // stress/collections/src/main.kt
 Int ns1_tailSum(List<Int>* items) {
     Span<Int> full, tail;
-    Int total, _sm_expr3;
+    Int total;
     full = simse_spanOf(items);
     tail = slice(simse_addressOf(full), 2);
     total = 0;
     L1:;
     if (!(!isEmpty(simse_addressOf(tail)))) goto L2;
-    _sm_expr3 = at(simse_addressOf(tail), 0);
-    total = total + _sm_expr3;
+    total = total + at(simse_addressOf(tail), 0);
     tail = slice(simse_addressOf(tail), 1);
     goto L1;
     L2:;
@@ -2145,7 +2138,7 @@ Int ns1_middleSum(List<Int>* items) {
 // stress/collections/src/main.kt
 void ns1_afterColon(Str* _sm_out, Str text) {
     Span<Char> bytes, _sm_expr6;
-    Int at, _sm_expr2, _sm_expr3;
+    Int at, _sm_expr2, _sm_expr5;
     Str _sm_expr7;
     bytes = simse_spanOfStr(&text);
     at = find(simse_addressOf(bytes), __sm_stringTable[23]);
@@ -2156,8 +2149,8 @@ void ns1_afterColon(Str* _sm_out, Str text) {
     return;
     L2:;
     _sm_expr2 = at + 1;
-    _sm_expr3 = size(simse_addressOf(bytes));
-    _sm_expr6 = slice(simse_addressOf(bytes), _sm_expr2, _sm_expr3 - at - 1);
+    _sm_expr5 = size(simse_addressOf(bytes)) - at - 1;
+    _sm_expr6 = slice(simse_addressOf(bytes), _sm_expr2, _sm_expr5);
     _sm_expr7 = toString(simse_addressOf(_sm_expr6));
     *_sm_out = _sm_expr7;
     return;
@@ -2206,7 +2199,7 @@ Int ns1_partSpan() {
 }
 // stress/collections/src/main.kt
 Int ns1_partForPromote() {
-    Int _sm_iw_4, _sm_iw_3, _sm_iw_2, _sm_iw_1, _sm_iw, total, _sm_expr5, _sm_expr6, _sm_expr7;
+    Int _sm_iw_4, _sm_iw_3, _sm_iw_2, _sm_iw_1, _sm_iw, total, _sm_expr5, _sm_expr6;
     List<ns1_Entry> entries, cells;
     ns1_Entry _sm_expr1, _sm_expr2, _sm_expr13;
     List<Str> names;
@@ -2236,8 +2229,7 @@ Int ns1_partForPromote() {
     e = (_sm_expr3.ptr[_sm_iw]);
     _sm_expr5 = e.count;
     _sm_expr6 = total + _sm_expr5;
-    _sm_expr7 = simse_lenOf((*(simse_addressOf(e.key))));
-    total = _sm_expr6 + _sm_expr7;
+    total = _sm_expr6 + simse_lenOf((*(simse_addressOf(e.key))));
     goto L1;
     L2:;
     _sm_expr8 = simse_spanOf(&names);

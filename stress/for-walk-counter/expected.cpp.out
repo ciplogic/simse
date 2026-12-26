@@ -1063,10 +1063,8 @@ Str substr(Span<Char>* self, Int from, Int count) {
     return out;
 }
 Str toString(Span<Char>* self) {
-    Int _sm_expr1;
     Str _sm_expr2;
-    _sm_expr1 = size(self);
-    _sm_expr2 = substr(self, 0, _sm_expr1);
+    _sm_expr2 = substr(self, 0, size(self));
     return _sm_expr2;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
@@ -1196,7 +1194,7 @@ void initByValue(Str* self) {
 Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     Str _sm_base2, out;
     Bool _sm_expr1;
-    Int points, i, _sm_expr2, _sm_expr8, used;
+    Int points, i, _sm_expr2, used;
     Char ch;
     _sm_expr1 = items == nullptr;
     if (_sm_expr1) goto L1;
@@ -1227,8 +1225,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     return templateText;
     L8:;
     out = __sm_stringTable[8];
-    _sm_expr8 = size(simse_addressOf(templateText));
-    simse_str_reserve(out, _sm_expr8);
+    simse_str_reserve(out, size(simse_addressOf(templateText)));
     used = 0;
     i = 0;
     L9:;
@@ -1352,7 +1349,6 @@ Span<Char> strBoolView(Bool value) {
 Str substr(Str* self, Int start, Int len) {
     Int begin, _sm_expr2, count;
     Bool _sm_expr1;
-    Char* _sm_expr8;
     begin = start;
     _sm_expr1 = begin < 0;
     if (_sm_expr1) goto L1;
@@ -1384,8 +1380,7 @@ Str substr(Str* self, Int start, Int len) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_expr8 = simse_str_data(self);
-    simse_str_setBytes(out, _sm_expr8, begin, count);
+    simse_str_setBytes(out, simse_str_data(self), begin, count);
     L9:;
     return out;
 }

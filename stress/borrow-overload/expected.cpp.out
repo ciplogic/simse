@@ -741,16 +741,13 @@ Int ns1_width(Str* value) {
 }
 // stress/borrow-overload/src/main.kt
 Int ns1_width(Str* value, Int extra) {
-    Int _sm_expr1;
-    _sm_expr1 = simse_lenOf((*value));
-    return _sm_expr1 + extra;
+    return simse_lenOf((*value)) + extra;
 }
 // stress/borrow-overload/src/main.kt
 Int ns1_use(Str* text) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     _sm_expr1 = ns1_width(text);
-    _sm_expr2 = ns1_width(text, 1);
-    return _sm_expr1 + _sm_expr2;
+    return _sm_expr1 + ns1_width(text, 1);
 }
 // stress/borrow-overload/src/main.kt
 int main() {

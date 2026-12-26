@@ -8743,3 +8743,43 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **A call's result folds beside a variable no call can write, and the fold says why it does
+  not** (2026-12-26; `ilAddressedSlots`, `ilInertOperand`, `ilCallBearingFolds`,
+  `ilFoldRefusals`, `src/codegen/IlSlot.kt`; the print beside the step-5 measurement in
+  `src/compiler/Driver.kt`, under `--diagnostics il`). **The reading came first, and it is in
+  the compiler now:** one count per reason a compiler-made slot does not fold. A scan of the
+  dump had ranked first a rule that was worth nothing - it counted a slot's own `Declare` as
+  a read, so single-use slots read "twice" - and the compiler's own count replaces it. Over
+  the compiler's tree: 5,267 a record stays a named object, 4,077 not defined exactly once,
+  1,542 read more than once, 1,174 an address with a call between it and its read, 701 a call
+  in its expression read where C++ does not sequence it first, 667, 614 and 547 an aggregate
+  (`CallCtor`, `Concat`, `SpanOf`), 474 a load through a pointer and a call between, 283 a
+  call's result read later than the next op. **Over the sixteen benchmarks the call is the
+  shape that matters** - 183 sites, 138 of them a comparison. A comparison's operand order is
+  C++'s to choose, and it is the form's whenever the other operand observes nothing a call can
+  change (`ilInertOperand`): a literal, or a named slot of a scalar or a handle type that
+  nothing in the body addresses (`ilAddressedSlots`: the source of an `Addr`, a `Box`, a
+  `Deref` over a value or a `SpanOf`, the place a store writes through, an `Out` argument) - a
+  variable read. Lambdas capture by value, so no closure reaches such a slot either. Not a
+  folded expression, which may read memory; not a record, which a call copies on the way. So
+  `i < c.size()` folds, and `substr(self, 0, size(self))`; a concatenation's part still does
+  not, being spelled three times, which is what keeps `strBoolView(transient !=
+  simse_rawPtr(Int64(0)))` a named slot in `raw-ptr-handle`. A `SpanOf`'s source was not
+  counted as addressed in the first cut, and 39 more sites folded; a span is a view into the
+  slot's storage, so it is. **What the count rules out, with its number:** a pure value read
+  several times - 1,542 sites, 21 of them inside one run of pure definitions, not worth a
+  rule. **Measured:** the typed single-use temporaries inlined at their use 15,747 to 16,211
+  over the compiler's tree; the compiler's own C++ 128,217 to 128,006 lines (4.33 MB, the
+  count's strings in its pool); the corpus's emission 242,884 to 242,225 lines; the sixteen
+  benchmarks 33,088 to 32,808. **31 goldens re-pinned, 255 hunks all classified:** 102
+  declaration hunks (names that differ by `_sm_` names alone) and 153 fold hunks - the
+  classifier (`goldclass2.py`, under `build/pack/`) learnt the shape this rule makes, a part
+  of a line given a new name: `_sm_expr3 = size(bytes)` and `slice(bytes, at, _sm_expr3 - at
+  - 1)` become `_sm_expr5 = size(bytes) - at - 1` and `slice(bytes, at, _sm_expr5)`. **The
+  bench:** every checksum agrees in the harness, and pinned to one logical processor
+  (`pinab.mjs`) twelve interleaved runs put every row's min between -4% and +5%; the four
+  whose medians stood out (`words` +11%, `push`, `particles`, `calc`) were asked again with
+  forty runs - mins +1%, -3%, -3% and +1%, medians -3%, +4%, +1% and +3%.
+  Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding, its emission the
+  same as without it; the bootstrap fixed point holds.

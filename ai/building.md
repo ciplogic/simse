@@ -121,9 +121,11 @@ build's wall time moves by a few per cent between two layouts of the same source
 place-promoted or refused and why); `borrow`/`escape` bridge to
 what `--showBorrow`/`--showEscape` report; `lowering` prints each body's statement head
 after every linear stage, and how many rounds the stages took over that body; `il`
-counts and dumps the extracted IL; `walk` prints, for every `for` a body holds, the
-walk's decision read off the IL's ops - walked, another machine, or refused and by which
-op (`impl_specs/for-walk.md`, "The walk on the form"); with the walk on - the default -
+counts and dumps the extracted IL, and with its counts says why a typed temporary does not
+fold - one line per reason, most of a program's slots under a handful (`not folded, <n>:
+<reason>`), the reading a new fold rule is ranked by; `walk` prints, for every `for` a body
+holds, the walk's decision read off the IL's ops - walked, another machine, or refused and by
+which op (`impl_specs/for-walk.md`, "The walk on the form"); with the walk on - the default -
 each walked loop is then rewritten, and one the rewrite keeps says why (`forWalk kept ...`);
 `spanhoist` prints the span binding's decision for each loop of a body - the binding is
 made on the form, read off the ops - in four shapes: `refuse <root>: <reason>`, `<root> ->

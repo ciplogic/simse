@@ -599,14 +599,13 @@ Int ns1_totalOf(Ref<List<Int>> items) {
 }
 // stress/span-reference/src/main.kt
 Int ns1_sumRows(Ref<List<Int>> c) {
-    Int total, i, _sm_expr1;
+    Int total, i;
     Span<Int> _sm_span1;
     total = 0;
     i = 0;
     _sm_span1 = simse_spanOf((c).get());
     L1:;
-    _sm_expr1 = simse_lenOf((*c));
-    if (!(i < _sm_expr1)) goto L2;
+    if (!(i < simse_lenOf((*c)))) goto L2;
     total = total + (_sm_span1.ptr[i]);
     i = i + 1;
     goto L1;
@@ -630,13 +629,12 @@ Int ns1_countBytes(Ref<Str> s) {
 }
 // stress/span-reference/src/main.kt
 Int ns1_noisy(Ref<List<Int>> c, List<Int> out) {
-    Int total, i, _sm_expr1;
+    Int total, i;
     Span<Int> _sm_base2;
     total = 0;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*c));
-    if (!(i < _sm_expr1)) goto L2;
+    if (!(i < simse_lenOf((*c)))) goto L2;
     _sm_base2 = simse_spanOf((c).get());
     total = total + (_sm_base2.ptr[i]);
     simse_list_append(out, total);

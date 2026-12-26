@@ -671,7 +671,7 @@ void initByValue(Str* self) {
 Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     Str _sm_base2, out;
     Bool _sm_expr1;
-    Int points, i, _sm_expr2, _sm_expr8, used;
+    Int points, i, _sm_expr2, used;
     Char ch;
     _sm_expr1 = items == nullptr;
     if (_sm_expr1) goto L1;
@@ -702,8 +702,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     return templateText;
     L8:;
     out = __sm_stringTable[7];
-    _sm_expr8 = size(simse_addressOf(templateText));
-    simse_str_reserve(out, _sm_expr8);
+    simse_str_reserve(out, size(simse_addressOf(templateText)));
     used = 0;
     i = 0;
     L9:;

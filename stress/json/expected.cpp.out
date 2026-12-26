@@ -789,7 +789,7 @@ int main() {
 // <generated>/kt.kt
 void jsonQuoted(Str* _sm_out, Str* value) {
     Str out;
-    Int i, _sm_expr1;
+    Int i;
     Bool _sm_expr2;
     Char ch;
     Span<Char> _sm_base1;
@@ -797,8 +797,7 @@ void jsonQuoted(Str* _sm_out, Str* value) {
     simse_str_append(out, '"');
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*value));
-    _sm_expr2 = i < _sm_expr1;
+    _sm_expr2 = i < simse_lenOf((*value));
     if (!(_sm_expr2)) goto L2;
     _sm_base1 = simse_spanOfStr(value);
     ch = (_sm_base1.ptr[i]);

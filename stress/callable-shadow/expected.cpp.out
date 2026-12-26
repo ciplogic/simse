@@ -800,15 +800,13 @@ int main(int argc, char** argv) {
         simse_argIndex = simse_argIndex + 1;
     }
     Func<Int(Int)> step, captured;
-    Int _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, total;
+    Int _sm_expr1, _sm_expr3, total;
     Str _sm_expr5;
     step = ns1_twice;
     ns1_makeStep(&captured);
     _sm_expr1 = step(10);
-    _sm_expr2 = ns1_runStepper(captured);
-    _sm_expr3 = _sm_expr1 + _sm_expr2;
-    _sm_expr4 = captured(5);
-    total = _sm_expr3 + _sm_expr4;
+    _sm_expr3 = _sm_expr1 + ns1_runStepper(captured);
+    total = _sm_expr3 + captured(5);
     _sm_expr5 = toString(simse_addressOf(total));
     simse_println((_sm_expr5), stdout);
 }

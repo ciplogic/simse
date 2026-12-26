@@ -131,7 +131,9 @@ under `--verify-il`, the second with the walk off).
   assignments; 39 goldens were re-pinned after a three-level mechanical audit. Since
   2026-12-25 the lowering's own expression slot folds on the same answer, a conversion
   between the built-in scalars is a pure value, and a call's result folds into the next op
-  where C++ sequences the call first - the compiler's own emission 2,336 lines fewer.
+  where C++ sequences the call first - the compiler's own emission 2,336 lines fewer - and,
+  the day after, beside a named variable no call can write, with `--diagnostics il` saying
+  why any other does not.
   Step 6 is in:
   `linMergeForElements` folds every machine-form `for` binding (`val v = _sm_item<n>`) into
   its out slot after shadowing resolution (`0` `_sm_item<n>` slots and `0` copies remain in
@@ -1125,7 +1127,24 @@ under `--verify-il`, the second with the walk off).
   from the lost lines, two read by eye. The bench rows do not move: every checksum agrees,
   and pinned to one core every row is within the machine's own swing (the harness's own
   `interp` +57% and `scene` +19% are the noise of a process spawn it times at 19 to 70 ms).
-- The single amalgamated translation unit is 4.33 MB of C++ (128,217 lines, measured
+- **A call's result folds beside a variable no call can write, and the fold says why it does
+  not** (2026-12-26; `ilAddressedSlots`, `ilInertOperand`, `src/codegen/IlSlot.kt`). Under
+  `--diagnostics il` the step-5 measurement now carries one count per reason a typed
+  temporary does not fold - the reading a fold rule is ranked by, taken in the compiler
+  (a scan of the dump had ranked a worthless rule first: it counted a slot's own `Declare`
+  as a read). By that count the shape that matters in the benchmarks is a call in its
+  expression, read where C++ does not sequence it first (`i < c.size()`, 138 sites of 183);
+  it folds now when everything else the reading op takes observes nothing a call can change:
+  a literal, or a named variable of a scalar or a handle type that nothing in the body
+  addresses - the source of an `Addr`, a `Box`, a `Deref` over a value or a `SpanOf`, the
+  place a store writes through, an `Out` argument. A concatenation's part still stays named
+  (it is spelled three times). Measured: 464 more typed temporaries inlined over the
+  compiler's tree; the compiler's own C++ 128,217 to 128,006 lines; the corpus's emission
+  659 lines fewer; 31 goldens re-pinned, every hunk classified. The bench rows do not move,
+  every checksum the same.
+- The single amalgamated translation unit is 4.33 MB of C++ (128,006 lines, measured
+  December 2026 after a call's result folds beside a variable no call can write; 4.33 MB,
+  128,217 lines, measured
   December 2026 after an expression slot folds at its read and a call's result where C++
   sequences it; 4.41 MB, 130,553 lines, measured
   December 2026 after a machine's dead field stores are gone; 4.40 MB, 130,147 lines,

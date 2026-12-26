@@ -158,6 +158,20 @@ fun ilListHasInt(list: *List<Int>, wanted: Int): Bool {
 var ilTypedSingleUse: Int = 0
 var ilTypedFolded: Int = 0
 
+// Why a compiler-made slot does not fold, one count per reason, printed with the measurement
+// (`--diagnostics il`): the reading the next fold rule is ranked by. Asked once per slot
+// defined by a writing op, so a slot counts under the first rule that refuses it.
+var ilFoldRefusals: Dictionary<Str, Int> = Dictionary<Str, Int>()
+
+fun ilNoteFoldRefusal(why: Str): Unit {
+    val prev: *Int = ilFoldRefusals.getPtr(why)
+    if (prev != null) {
+        ilFoldRefusals.insert(why, *prev + 1)
+    } else {
+        ilFoldRefusals.insert(why, 1)
+    }
+}
+
 // How deep a run of inlined temporaries may nest in one expression. The spelling rebuilds an
 // inlined slot's value by recursion (`ilSlotNode`, `ilOpValueNode`), one level per link, and
 // a link asked deeper than this is spelled as nothing - so a link that would stand there is
@@ -194,14 +208,25 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     if (kind != IlVarKind.Temp && kind != IlVarKind.Expression) {
         return false
     }
-    if (this.ilIntAt(frame.defineCount, slot, 0) != 1 || this.ilIntAt(frame.useCount, slot, 0) != 1) {
+    if (this.ilIntAt(frame.defineCount, slot, 0) != 1) {
+        ilNoteFoldRefusal("not defined exactly once")
+        return false
+    }
+    if (this.ilIntAt(frame.useCount, slot, 0) > 1) {
+        ilNoteFoldRefusal("read more than once")
+        return false
+    }
+    if (this.ilIntAt(frame.useCount, slot, 0) == 0) {
+        ilNoteFoldRefusal("never read")
         return false
     }
     if (def < 0 || def >= il.ops.size()) {
+        ilNoteFoldRefusal("no definition op")
         return false
     }
     val defOp: *IlOp = *il.ops[def]
     if (this.ilConstructsClosure(defOp, il)) {
+        ilNoteFoldRefusal("constructs a closure")
         return false
     }
     if (defOp.kind == IlOpKind.SetVar_Null || defOp.kind == IlOpKind.GetStatic) {
@@ -215,9 +240,11 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     val conversion: Bool = ilScalarConversionOp(il, defOp)
     val call: Bool = defOp.kind == IlOpKind.Call && !conversion
     if (!ilFoldPureKind(defOp.kind) && !conversion && !call) {
+        ilNoteFoldRefusal("defined by a " + ilOpKindText(defOp.kind))
         return false
     }
     if (!ilIsScalarOrHandle(*ilVarType(il, slot))) {
+        ilNoteFoldRefusal("a record stays a named object")
         return false // a record's copy stays a named object
     }
     var reads: List<Int> = List<Int>()
@@ -227,6 +254,7 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     while (i < il.ops.size()) {
         val op: *IlOp = *il.ops[i]
         if (call && i != def + 1) {
+            ilNoteFoldRefusal("a call's result read later than the next op")
             return false // a call's result folds into the next op or stays a named slot
         }
         if (ilOpReadsSlot(il, op, slot)) {
@@ -240,15 +268,18 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
         if (!ilWritesDestination(op.kind)
             || !(ilFoldPureKind(op.kind) || ilScalarConversionOp(il, op))
         ) {
+            ilNoteFoldRefusal("between: a " + ilOpKindText(op.kind) + ", from a " + ilOpKindText(defOp.kind))
             return false
         }
         val other: Int = ilOperandAt(op.operands, 0)
         if (other >= 0 && other < il.vars.size() && ilListHasInt(*reads, other)) {
+            ilNoteFoldRefusal("between: a definition writes a slot the definition reads")
             return false
         }
         i++
     }
     if (use < 0) {
+        ilNoteFoldRefusal("the read is before the definition")
         return false // the one read is not after the definition
     }
     val useOp: *IlOp = *il.ops[use]
@@ -258,15 +289,18 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     // `Store`, a `SetField` or a `SetIndex`. In any other position it is the op's value.
     val atZero: Bool = useOp.operands.size() > 0 && useOp.operands[0] == slot
     if (useOp.kind == IlOpKind.Addr) {
+        ilNoteFoldRefusal("its address is taken")
         return false // `&slot`: the address of the temporary, not its value
     }
     if (!handle) {
         if (useOp.kind == IlOpKind.Deref) {
+            ilNoteFoldRefusal("its address is taken (a Deref over the value)")
             return false // `&slot` again: the conversion's spelling of it over a value
         }
         if (atZero && (useOp.kind == IlOpKind.Store || useOp.kind == IlOpKind.SetField
                 || useOp.kind == IlOpKind.SetIndex)
         ) {
+            ilNoteFoldRefusal("the place a store writes through")
             return false // a value used as the place a store writes through
         }
     }
@@ -297,19 +331,87 @@ fun ilScalarConversionOp(il: *IlBody, op: *IlOp): Bool {
     return il.methods[methodAt].name == name
 }
 
-// Whether a slot whose expression carries a call (defined at `def`) keeps the form's order
-// where it is read. C++17 sequences a `return`'s and a branch's one operand, a unary
-// operator's operand, a store's right-hand side before its left (`x = f()`), and a call's
-// one argument; everywhere else - an operand of a binary operator beside anything but a
-// literal, a call's receiver beside an argument of its own, a packed element - it leaves the
-// order to the C++ compiler, where the form's is explicit. The read is the first op after
-// the definition that reads the slot, a value read (`ilTypedTempFolds` refused the rest).
-fun ilCallBearingFolds(il: *IlBody, slot: Int, def: Int): Bool {
+// The first op after `def` that reads `slot`, or -1.
+fun ilFirstRead(il: *IlBody, slot: Int, def: Int): Int {
     var use: Int = def + 1
     while (use < il.ops.size() && !ilOpReadsSlot(il, *il.ops[use], slot)) {
         use++
     }
     if (use >= il.ops.size()) {
+        return -1
+    }
+    return use
+}
+
+// The slots whose storage something in the body takes rather than their value: the source of
+// an `Addr` or of a `Box`, the source of a `Deref` over a value (the two spell `&slot`), what
+// a `SpanOf` views, the place a `Store`, a `SetField` or a `SetIndex` writes through, or an
+// argument a callee fills (`Out`). A slot not among them is written by this body's own ops
+// alone - no call can change it - so where it is read against a call does not matter.
+fun ilAddressedSlots(il: *IlBody): Dictionary<Int, Bool> {
+    var addressed: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
+    var i: Int = 0
+    while (i < il.ops.size()) {
+        val op: *IlOp = *il.ops[i]
+        var source: Int = -1
+        if (op.operands.size() > 1 && (op.kind == IlOpKind.Addr || op.kind == IlOpKind.Box)) {
+            source = op.operands[1]
+        }
+        if (op.operands.size() > 1 && op.kind == IlOpKind.Deref
+            && op.operands[1] >= 0 && op.operands[1] < il.vars.size()
+            && !ilIsHandleType(ilVarType(il, op.operands[1]))
+        ) {
+            source = op.operands[1]
+        }
+        if (op.operands.size() > 2 && op.kind == IlOpKind.SpanOf) {
+            source = op.operands[2]
+        }
+        if (source >= 0 && source < il.vars.size()) {
+            addressed.insert(source, true)
+        }
+        if (op.operands.size() > 0 && op.operands[0] >= 0 && il.vars.size() > op.operands[0]
+            && (op.kind == IlOpKind.Store || op.kind == IlOpKind.SetField
+                || op.kind == IlOpKind.SetIndex)
+        ) {
+            addressed.insert(op.operands[0], true)
+        }
+        var j: Int = 0
+        while (j < op.operands.size()) {
+            if (op.operands[j] >= 0 && op.operands[j] < il.vars.size() && ilOperandIsOut(il, op, j)) {
+                addressed.insert(op.operands[j], true)
+            }
+            j++
+        }
+        i++
+    }
+    return addressed
+}
+
+// Whether the operand observes nothing a call can change: a literal, or a named slot
+// (`ilFolded` refused it) of a scalar or a handle type that nothing in the body addresses - a
+// variable read. Not a folded expression, which may read memory; not an addressed slot, which
+// a call may write; not a record, which a call may copy on the way.
+fun Emitter.ilInertOperand(il: *IlBody, frame: *IlFrame, addressed: *Dictionary<Int, Bool>, operand: Int): Bool {
+    if (operand < 0) {
+        return true
+    }
+    if (operand >= il.vars.size() || this.ilFolded(il, frame, operand) || addressed.has(operand)) {
+        return false
+    }
+    return ilIsScalarOrHandle(*ilVarType(il, operand))
+}
+
+// Whether a slot whose expression carries a call (defined at `def`) keeps the form's order
+// where it is read. C++17 sequences a `return`'s and a branch's one operand, a unary
+// operator's operand, a store's right-hand side before its left (`x = f()`). Everywhere else
+// - an operand of a binary operator, a call's argument beside its receiver or another
+// argument - it leaves the order to the C++ compiler, and there the form's order stands only
+// when everything else the op reads observes nothing (`ilInertOperand`): `i < c.size()` is
+// the shape, and `i` a variable no call can write. The read is the first op after the
+// definition that reads the slot, a value read (`ilTypedTempFolds` refused the rest).
+fun Emitter.ilCallBearingFolds(il: *IlBody, frame: *IlFrame, addressed: *Dictionary<Int, Bool>, slot: Int, def: Int): Bool {
+    val use: Int = ilFirstRead(il, slot, def)
+    if (use < 0) {
         return false
     }
     val op: *IlOp = *il.ops[use]
@@ -318,22 +420,23 @@ fun ilCallBearingFolds(il: *IlBody, slot: Int, def: Int): Bool {
         IlOpKind.SetField, IlOpKind.Store, IlOpKind.SetIndex -> {
             return true
         }
-        IlOpKind.Call -> {
-            return op.operands.size() == 3
-        }
-        IlOpKind.CallVoid -> {
-            return op.operands.size() == 2
-        }
-        IlOpKind.BinaryOp -> {
-            // The call is one operand; the other is a literal, which observes nothing.
-            var other: Int = 3
-            if (op.operands.size() > 2 && op.operands[2] != slot) {
-                other = 2
-            }
-            return ilOperandAt(op.operands, other) < 0
-        }
     }
-    return false
+    if (op.kind != IlOpKind.BinaryOp && op.kind != IlOpKind.Call && op.kind != IlOpKind.CallVoid) {
+        return false // a packed element, a concatenation's part: spelled again, not once
+    }
+    var j: Int = 0
+    while (j < op.operands.size()) {
+        val kind: IlOperandKind = ilOperandKind(op, j)
+        if ((j > 0 || !ilWritesDestination(op.kind))
+            && (kind == IlOperandKind.Var || kind == IlOperandKind.Value)
+            && op.operands[j] != slot && !ilOperandIsOut(il, op, j)
+            && !this.ilInertOperand(il, frame, addressed, op.operands[j])
+        ) {
+            return false
+        }
+        j++
+    }
+    return true
 }
 
 // After the counts, three questions. First, with the ops alone: is the temporary a pure
@@ -352,11 +455,12 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
         i++
     }
     // And a half, with the first answers in: a slot whose expression carries a call - its
-    // definition is one, or it reads a slot that carries one - folds only where C++ sequences
-    // the call first (`ilCallBearingFolds`). Asked here and not in the first pass because
-    // what a slot reads was decided there; a slot kept named carries nothing, so what reads
-    // it carries a call only from elsewhere. Read in definition order: a link reads only
-    // links defined before it.
+    // definition is one, or it reads a slot that carries one - folds only where C++ keeps the
+    // call's order against everything else the reading op takes (`ilCallBearingFolds`). Asked
+    // here and not in the first pass because what a slot reads was decided there; a slot kept
+    // named carries nothing, so what reads it carries a call only from elsewhere. Read in
+    // definition order: a link reads only links defined before it.
+    val addressed: Dictionary<Int, Bool> = ilAddressedSlots(il)
     var callOf: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
     i = 0
     while (i < il.ops.size()) {
@@ -373,7 +477,14 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
                         bearing = true
                     }
                 }
-                if (bearing && !ilCallBearingFolds(il, slot, i)) {
+                if (bearing && !this.ilCallBearingFolds(il, frame, *addressed, slot, i)) {
+                    val readAt: Int = ilFirstRead(il, slot, i)
+                    if (readAt < 0) {
+                        ilNoteFoldRefusal("a call in its expression, never read after it")
+                    } else {
+                        ilNoteFoldRefusal("a call in its expression, read by a "
+                            + ilOpKindText((*il.ops[readAt]).kind) + " beside a value that observes")
+                    }
                     frame.typedFold.insert(slot, false)
                     bearing = false
                 }
@@ -406,6 +517,7 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
                     }
                 }
                 if (deepest >= ilFoldDepth) {
+                    ilNoteFoldRefusal("deeper than the fold's bound")
                     frame.deepNamed.insert(slot, true)
                 } else {
                     depthOf.insert(slot, deepest + 1)
@@ -434,6 +546,7 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
         if (this.ilFoldTypeAgrees(il, frame, slot, this.ilIntAt(frame.defOp, slot, -1))) {
             ilTypedFolded++
         } else {
+            ilNoteFoldRefusal("the built expression is not of the slot's type")
             frame.typedFold.insert(slot, false)
         }
     }

@@ -780,10 +780,9 @@ Int ns1_pureTwice(Str* s) {
 }
 // stress/pure-function/src/main.kt
 Int ns1_impureTwice(Str s) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     _sm_expr1 = ns1_bump(simse_addressOf(s));
-    _sm_expr2 = ns1_bump(simse_addressOf(s));
-    return _sm_expr1 + _sm_expr2;
+    return _sm_expr1 + ns1_bump(simse_addressOf(s));
 }
 // stress/pure-function/src/main.kt
 Int ns1_viaSum(ns1_Point* p) {

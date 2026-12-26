@@ -1500,10 +1500,8 @@ Str substr(Span<Char>* self, Int from, Int count) {
     return out;
 }
 Str toString(Span<Char>* self) {
-    Int _sm_expr1;
     Str _sm_expr2;
-    _sm_expr1 = size(self);
-    _sm_expr2 = substr(self, 0, _sm_expr1);
+    _sm_expr2 = substr(self, 0, size(self));
     return _sm_expr2;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
@@ -1846,7 +1844,6 @@ Int find(Str* self, Str* sub) {
 Str substr(Str* self, Int start, Int len) {
     Int begin, _sm_expr2, count;
     Bool _sm_expr1;
-    Char* _sm_expr8;
     begin = start;
     _sm_expr1 = begin < 0;
     if (_sm_expr1) goto L1;
@@ -1878,8 +1875,7 @@ Str substr(Str* self, Int start, Int len) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_expr8 = simse_str_data(self);
-    simse_str_setBytes(out, _sm_expr8, begin, count);
+    simse_str_setBytes(out, simse_str_data(self), begin, count);
     L9:;
     return out;
 }
@@ -1889,12 +1885,11 @@ void set(Str* self, Int index, Char value) {
     bytes[index] = value;
 }
 Bool startsWith(Str* self, Str* prefix) {
-    Int count, _sm_expr1, i;
+    Int count, i;
     Bool _sm_expr2;
     Span<Char> _sm_span1;
     count = simse_lenOf((*prefix));
-    _sm_expr1 = simse_lenOf((*self));
-    _sm_expr2 = count > _sm_expr1;
+    _sm_expr2 = count > simse_lenOf((*self));
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -2219,7 +2214,7 @@ void ns2_paintFrame(ns2_Frame* f, ns2_UiTheme* theme, ns2_Ui* ui, Func<void(Int)
 void ns2_paintNode(ns2_Frame* f, ns2_UiTheme* theme, ns2_Ui* ui, Int node, Func<void(Int)> custom) {
     List<Int>* _sm_base3;
     Bool _sm_expr1;
-    Int i, _sm_expr3;
+    Int i;
     _sm_expr1 = (simse_addressOf((*(simse_addressOf(f->nodes)))[node]))->visible;
     if (!_sm_expr1) goto L1;
     goto L2;
@@ -2230,8 +2225,7 @@ void ns2_paintNode(ns2_Frame* f, ns2_UiTheme* theme, ns2_Ui* ui, Int node, Func<
     i = 0;
     L3:;
     _sm_base3 = simse_addressOf((simse_addressOf((*(simse_addressOf(f->nodes)))[node]))->children);
-    _sm_expr3 = simse_lenOf((*_sm_base3));
-    _sm_expr1 = i < _sm_expr3;
+    _sm_expr1 = i < simse_lenOf((*_sm_base3));
     if (!(_sm_expr1)) goto L4;
     ns2_paintNode(f, theme, ui, (*_sm_base3)[i], custom);
     i = i + 1;
@@ -2246,7 +2240,7 @@ void ns2_paintSelf(ns2_Frame* f, ns2_UiTheme* theme, ns2_Ui* ui, Int node, Func<
     ns2_NodeKind kind, _sm_expr1;
     Bool _sm_expr2;
     ns2_Rect rect, _sm_rect_2;
-    Int _sm_expr3, _sm_expr4;
+    Int _sm_expr3;
     _sm_base2 = simse_addressOf(f->nodes);
     _sm_base1 = simse_addressOf((*_sm_base2)[node]);
     kind = _sm_base1->kind;
@@ -2259,8 +2253,7 @@ void ns2_paintSelf(ns2_Frame* f, ns2_UiTheme* theme, ns2_Ui* ui, Int node, Func<
     _sm_base5 = theme->panel;
     ns2_uiRoundFill(ui, rect, 8, _sm_base5);
     _sm_expr3 = (simse_addressOf((*_sm_base2)[node]))->palette;
-    _sm_expr4 = static_cast<Int>(ns2_Palette::Emphasized);
-    _sm_expr2 = _sm_expr3 == _sm_expr4;
+    _sm_expr2 = _sm_expr3 == static_cast<Int>(ns2_Palette::Emphasized);
     if (_sm_expr2) goto L3;
     goto L4;
     L3:;
@@ -2730,14 +2723,13 @@ ns2_Frame* ns2_stackTop(ns2_ScreenStack* stack) {
 // modules/minui/screens.kt
 Int ns2_stackPaintBase(ns2_ScreenStack* stack) {
     List<ns2_Layer>* _sm_base1;
-    Int base, level, _sm_expr1;
+    Int base, level;
     Bool _sm_expr2;
     base = 0;
     level = 0;
     L1:;
     _sm_base1 = simse_addressOf(stack->layers);
-    _sm_expr1 = simse_lenOf((*_sm_base1));
-    _sm_expr2 = level < _sm_expr1;
+    _sm_expr2 = level < simse_lenOf((*_sm_base1));
     if (!(_sm_expr2)) goto L2;
     _sm_expr2 = (simse_addressOf((*_sm_base1)[level]))->opaque;
     if (_sm_expr2) goto L3;
@@ -3035,15 +3027,14 @@ void ns2_layoutFrame(ns2_Frame* f) {
 // modules/minui/tree.kt
 void ns2_layoutNode(ns2_Frame* f, Int node) {
     List<ns2_Node>* _sm_base2;
-    Int layout, _sm_expr1;
+    Int layout;
     Bool _sm_expr2;
     List<Int> kids;
     Span<Int> _sm_expr3;
     Span_iterValues_yieldable<Int> _sm_for1;
     _sm_base2 = simse_addressOf(f->nodes);
     layout = (simse_addressOf((*_sm_base2)[node]))->layout;
-    _sm_expr1 = static_cast<Int>(ns2_BoxLayout::None);
-    _sm_expr2 = layout != _sm_expr1;
+    _sm_expr2 = layout != static_cast<Int>(ns2_BoxLayout::None);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -3067,8 +3058,7 @@ void ns2_layoutChildren(ns2_Frame* f, Int box, Int layout) {
     List<ns2_Node>* _sm_base23;
     List<Int> kids;
     Int count, pad, gap, _sm_expr2, innerX, _sm_expr3, innerY, _sm_expr4, _sm_expr5, innerWidth,
-        innerHeight, _sm_expr8, fixed, fills, i, child, each, remain, cursor, _sm_child_2, x, y, width,
-        height, dx, dy;
+        innerHeight, fixed, fills, i, child, each, remain, cursor, _sm_child_2, x, y, width, height, dx, dy;
     Bool _sm_expr1, column;
     ns2_Rect rect, old;
     Span<Int> _sm_span2;
@@ -3092,8 +3082,7 @@ void ns2_layoutChildren(ns2_Frame* f, Int box, Int layout) {
     _sm_expr5 = pad * 2;
     innerWidth = _sm_expr4 - _sm_expr5;
     innerHeight = rect.height - _sm_expr5;
-    _sm_expr8 = static_cast<Int>(ns2_BoxLayout::Column);
-    column = layout == _sm_expr8;
+    column = layout == static_cast<Int>(ns2_BoxLayout::Column);
     fixed = 0;
     fills = 0;
     i = 0;
@@ -4145,7 +4134,7 @@ Int ns2_uiButtons(ns2_Ui* ui) {
 }
 // modules/minui/ui.kt
 Bool ns2_uiPushMouse(ns2_UiEventKind kind, Int x, Int y, ns2_Button button) {
-    Int code, _sm_expr7;
+    Int code;
     ns2_UiEventKind _sm_expr1;
     Bool _sm_expr2;
     RawPtr _sm_expr8;
@@ -4176,8 +4165,7 @@ Bool ns2_uiPushMouse(ns2_UiEventKind kind, Int x, Int y, ns2_Button button) {
     L8:;
     return false;
     L9:;
-    _sm_expr7 = static_cast<Int>(button);
-    _sm_expr8 = simse_ui_mouseEvent(code, x, y, _sm_expr7);
+    _sm_expr8 = simse_ui_mouseEvent(code, x, y, static_cast<Int>(button));
     _sm_expr2 = __sm_native_SDL_PushEvent(_sm_expr8) != 0;
     return _sm_expr2;
 }
@@ -4727,7 +4715,7 @@ void ns2_xmlRectAttr(Res<ns2_Rect>* _sm_out, ns3_XmlNode* node) {
     Char* __sm_catP;
     Str _sm_base4, name, tag, value, _sm_expr6, _sm_expr12, _sm_expr17, _sm_expr18, _sm_expr20,
         _sm_expr27;
-    Int line, _sm_expr1, i, _sm_expr22;
+    Int line, _sm_expr1, i;
     Bool _sm_expr2;
     Res<ns2_Rect> _sm_expr7;
     List<Str> parts;
@@ -4807,8 +4795,7 @@ void ns2_xmlRectAttr(Res<ns2_Rect>* _sm_out, ns3_XmlNode* node) {
     *_sm_out = _sm_expr7;
     return;
     L8:;
-    _sm_expr22 = simse_optValue(simse_addressOf(parsed));
-    simse_list_append(numbers, _sm_expr22);
+    simse_list_append(numbers, simse_optValue(simse_addressOf(parsed)));
     i = i + 1;
     goto L5;
     L6:;
@@ -5161,9 +5148,8 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
         _sm_expr55, _sm_expr58, _sm_expr60, name, _sm_name_2, _sm_expr92, _sm_expr101, _sm_expr106,
         _sm_expr111, _sm_expr116, text, _sm_expr128, _sm_expr135, _sm_expr147, _sm_expr154, _sm_expr163,
         _sm_expr172, _sm_expr185, _sm_expr190, _sm_expr195;
-    Int line, _sm_expr1, _sm_expr2, x, y, width, height, index, cell, _sm_expr140, _sm_expr149,
-        _sm_expr174, _sm_expr192, _sm_expr197;
-    Bool boxed, _sm_expr4, _sm_expr23, _sm_expr113, _sm_expr118;
+    Int line, _sm_expr1, x, y, width, height, index, cell;
+    Bool boxed, _sm_expr4, _sm_expr23;
     Res<Int> _sm_expr7, checked, widthResult, heightResult, cellResult, sprite, payload, value, spacing,
         padding, mapped;
     Span<Char> _sm_expr8;
@@ -5183,8 +5169,7 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     ns2_xmlElementName(&element, &node);
     line = ns2_xmlLine(&node);
     _sm_expr1 = (simse_addressOf((*(simse_addressOf(f->nodes)))[parent]))->layout;
-    _sm_expr2 = static_cast<Int>(ns2_BoxLayout::None);
-    boxed = _sm_expr1 != _sm_expr2;
+    boxed = _sm_expr1 != static_cast<Int>(ns2_BoxLayout::None);
     ns2_xmlAllowedAttrs(&allowed, &element, boxed);
     _sm_expr4 = simse_lenOf(allowed) == 0;
     if (_sm_expr4) goto L1;
@@ -5536,8 +5521,7 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     *_sm_out = _sm_expr7;
     return;
     L67:;
-    _sm_expr113 = simse_resValue(simse_addressOf(visible));
-    ns2_setVisible(f, index, _sm_expr113);
+    ns2_setVisible(f, index, simse_resValue(simse_addressOf(visible)));
     _sm_base73 = __sm_stringTable[137];
     ns2_xmlBoolAttr(&enabled, &node, &_sm_base73, true);
     _sm_expr4 = simse_resHasValue(simse_addressOf(enabled));
@@ -5550,8 +5534,7 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     *_sm_out = _sm_expr7;
     return;
     L69:;
-    _sm_expr118 = simse_resValue(simse_addressOf(enabled));
-    ns2_setEnabled(f, index, _sm_expr118);
+    ns2_setEnabled(f, index, simse_resValue(simse_addressOf(enabled)));
     _sm_base77 = __sm_stringTable[199];
     ns2_xmlAttrOf(&text, &node, &_sm_base77);
     _sm_expr1 = simse_lenOf(text);
@@ -5612,8 +5595,7 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     *_sm_out = _sm_expr7;
     return;
     L81:;
-    _sm_expr140 = simse_resValue(simse_addressOf(sprite));
-    ns2_setSprite(f, index, _sm_expr140);
+    ns2_setSprite(f, index, simse_resValue(simse_addressOf(sprite)));
     L77:;
     _sm_expr8 = simse_spanOfStr(&element);
     _sm_expr4 = equals(simse_addressOf(_sm_expr8), __sm_stringTable[153]);
@@ -5635,8 +5617,7 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     *_sm_out = _sm_expr7;
     return;
     L86:;
-    _sm_expr149 = simse_resValue(simse_addressOf(payload));
-    ns2_setPayload(f, index, _sm_expr149);
+    ns2_setPayload(f, index, simse_resValue(simse_addressOf(payload)));
     L83:;
     _sm_expr8 = simse_spanOfStr(&element);
     _sm_expr4 = equals(simse_addressOf(_sm_expr8), __sm_stringTable[168]);
@@ -5702,8 +5683,7 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     *_sm_out = _sm_expr7;
     return;
     L99:;
-    _sm_expr174 = simse_resValue(simse_addressOf(value));
-    ns2_setValue(f, index, _sm_expr174);
+    ns2_setValue(f, index, simse_resValue(simse_addressOf(value)));
     L94:;
     _sm_expr8 = simse_spanOfStr(&element);
     _sm_expr4 = equals(simse_addressOf(_sm_expr8), __sm_stringTable[175]);
@@ -5747,8 +5727,7 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     *_sm_out = _sm_expr7;
     return;
     L110:;
-    _sm_expr192 = simse_resValue(simse_addressOf(spacing));
-    ns2_setSpacing(f, index, _sm_expr192);
+    ns2_setSpacing(f, index, simse_resValue(simse_addressOf(spacing)));
     _sm_base118 = __sm_stringTable[138];
     ns2_xmlNonNegative(&padding, &node, &_sm_base118);
     _sm_expr4 = simse_resHasValue(simse_addressOf(padding));
@@ -5761,8 +5740,7 @@ void ns2_xmlMapElement(Res<Int>* _sm_out, ns2_Frame* f, Int parent, ns3_XmlNode 
     *_sm_out = _sm_expr7;
     return;
     L112:;
-    _sm_expr197 = simse_resValue(simse_addressOf(padding));
-    ns2_setPadding(f, index, _sm_expr197);
+    ns2_setPadding(f, index, simse_resValue(simse_addressOf(padding)));
     L102:;
     children = node.Children;
     _sm_expr198 = simse_spanOf(&children);
@@ -5795,7 +5773,7 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     Res<ns3_XmlNode> parsed;
     Bool _sm_expr1, _sm_expr2;
     Res<ns2_Frame> _sm_expr4;
-    Int line, _sm_expr24, _sm_expr29, _sm_expr30, _sm_expr48, _sm_expr53, index;
+    Int line, _sm_expr24, _sm_expr29, _sm_expr48, _sm_expr53, index;
     Span<Char> _sm_expr5;
     Res<Int> checked, widthResult, heightResult, spacing, padding, mapped;
     ns2_Size _sm_expr31;
@@ -5883,8 +5861,7 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     return;
     L12:;
     _sm_expr29 = simse_resValue(simse_addressOf(widthResult));
-    _sm_expr30 = simse_resValue(simse_addressOf(heightResult));
-    ns2_smSize(&_sm_expr31, _sm_expr29, _sm_expr30);
+    ns2_smSize(&_sm_expr31, _sm_expr29, simse_resValue(simse_addressOf(heightResult)));
     ns2_newFrame(&f, &_sm_expr31);
     _sm_base23 = __sm_stringTable[193];
     ns2_xmlAttrOf(&name, &doc, &_sm_base23);
@@ -5984,10 +5961,9 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
 }
 // modules/minui/xmlread.kt
 Bool ns2_xmlAtEnd(ns2_XmlCursor* c) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     _sm_expr1 = c->at;
-    _sm_expr2 = simse_lenOf((*(simse_addressOf(c->text))));
-    return _sm_expr1 >= _sm_expr2;
+    return _sm_expr1 >= simse_lenOf((*(simse_addressOf(c->text))));
 }
 // modules/minui/xmlread.kt
 Char ns2_xmlPeek(ns2_XmlCursor* c) {
@@ -6296,7 +6272,7 @@ void ns2_xmlOpenTag(Res<Str>* _sm_out, ns2_XmlCursor* c) {
 // modules/minui/xmlread.kt
 void ns2_xmlElement(Res<ns3_XmlNode>* _sm_out, ns2_XmlCursor* c) {
     Char* __sm_catP;
-    Int _sm_iw_1, _sm_iw, open, attrLine, _sm_expr62, _sm_expr63, _sm_expr64, closeLine;
+    Int _sm_iw_1, _sm_iw, open, attrLine, _sm_expr62, _sm_expr63, closeLine;
     Str* _sm_base10, * _sm_base18, * _sm_base29;
     Str _sm_base14, _sm_expr3, tag, _sm_expr5, _sm_expr9, _sm_expr17, _sm_expr24, key, _sm_expr29,
         _sm_expr33, _sm_expr38, value, _sm_expr40, _sm_expr43, _sm_expr50, _sm_expr53, content, _sm_expr58,
@@ -6536,8 +6512,7 @@ void ns2_xmlElement(Res<ns3_XmlNode>* _sm_out, ns2_XmlCursor* c) {
     _sm_expr62 = c->at;
     _sm_expr63 = _sm_expr62 + 1;
     _sm_base18 = simse_addressOf(c->text);
-    _sm_expr64 = simse_lenOf((*_sm_base18));
-    _sm_expr1 = _sm_expr63 < _sm_expr64;
+    _sm_expr1 = _sm_expr63 < simse_lenOf((*_sm_base18));
     if (_sm_expr1) goto L40;
     goto L39;
     L40:;
@@ -7567,7 +7542,7 @@ void ns3_xmlDecodeEntity(Res<Str>* _sm_out, ns3_XmlParser* p) {
         _sm_expr43;
     Int startLine, _sm_expr4;
     Bool _sm_expr1;
-    Char _sm_expr2, _sm_expr6;
+    Char _sm_expr2;
     Res<Str> _sm_expr13;
     Span<Char> _sm_expr14;
     startLine = p->line;
@@ -7586,8 +7561,7 @@ void ns3_xmlDecodeEntity(Res<Str>* _sm_out, ns3_XmlParser* p) {
     if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr6 = ns3_xmlPeek(p);
-    simse_str_append(body, _sm_expr6);
+    simse_str_append(body, ns3_xmlPeek(p));
     ns3_xmlStep(p);
     goto L1;
     L2:;
@@ -7802,10 +7776,9 @@ Int ns3_xmlDigitValue(Char ch, Int base) {
 }
 // modules/xml/parse.kt
 Bool ns3_xmlAtEnd(ns3_XmlParser* p) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     _sm_expr1 = p->at;
-    _sm_expr2 = simse_lenOf((*(simse_addressOf(p->text))));
-    return _sm_expr1 >= _sm_expr2;
+    return _sm_expr1 >= simse_lenOf((*(simse_addressOf(p->text))));
 }
 // modules/xml/parse.kt
 Char ns3_xmlPeek(ns3_XmlParser* p) {
@@ -7833,9 +7806,7 @@ void ns3_xmlSkip(ns3_XmlParser* p, Int count) {
 }
 // modules/xml/parse.kt
 void ns3_xmlAppendStep(ns3_XmlParser* p, Str* out) {
-    Char _sm_expr1;
-    _sm_expr1 = ns3_xmlPeek(p);
-    simse_str_append((*out), _sm_expr1);
+    simse_str_append((*out), ns3_xmlPeek(p));
     ns3_xmlStep(p);
 }
 // modules/xml/parse.kt
@@ -7987,14 +7958,13 @@ void ns3_xmlUpTo(Str* _sm_out, ns3_XmlParser* p, Str end) {
 Bool ns3_xmlHas(ns3_XmlParser* p, Str* prefix) {
     Str* _sm_base1;
     Str _sm_base4, _sm_expr7;
-    Int _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4;
+    Int _sm_expr1, _sm_expr2, _sm_expr3;
     Bool _sm_expr5;
     _sm_expr1 = p->at;
     _sm_expr2 = simse_lenOf((*prefix));
     _sm_expr3 = _sm_expr1 + _sm_expr2;
     _sm_base1 = simse_addressOf(p->text);
-    _sm_expr4 = simse_lenOf((*_sm_base1));
-    _sm_expr5 = _sm_expr3 > _sm_expr4;
+    _sm_expr5 = _sm_expr3 > simse_lenOf((*_sm_base1));
     if (_sm_expr5) goto L1;
     goto L2;
     L1:;
@@ -8010,14 +7980,13 @@ Opt<Str> ns3_attribute(ns3_XmlNode* self, Str name) {
     List<ns3_Attribute>* _sm_base1;
     ns3_Attribute* _sm_base2;
     Str _sm_base4, _sm_expr3;
-    Int i, _sm_expr1;
+    Int i;
     Bool _sm_expr2;
     Opt<Str> _sm_expr5;
     i = 0;
     L1:;
     _sm_base1 = simse_addressOf(self->attributes);
-    _sm_expr1 = simse_lenOf((*_sm_base1));
-    _sm_expr2 = i < _sm_expr1;
+    _sm_expr2 = i < simse_lenOf((*_sm_base1));
     if (!(_sm_expr2)) goto L2;
     _sm_base2 = simse_addressOf((*_sm_base1)[i]);
     _sm_expr3 = _sm_base2->name;
@@ -8055,15 +8024,14 @@ void ns3_attributeOr(Str* _sm_out, ns3_XmlNode* self, Str* name, Str* fallback) 
 Opt<ns3_XmlNode> ns3_child(ns3_XmlNode* self, Str name) {
     Array<ns3_XmlNode>* _sm_base1;
     ns3_XmlNode _sm_base4;
-    Int i, _sm_expr1;
+    Int i;
     Bool _sm_expr2;
     Str _sm_expr3;
     Opt<ns3_XmlNode> _sm_expr5;
     i = 0;
     L1:;
     _sm_base1 = simse_addressOf(self->Children);
-    _sm_expr1 = simse_array_count((*_sm_base1));
-    _sm_expr2 = i < _sm_expr1;
+    _sm_expr2 = i < simse_array_count((*_sm_base1));
     if (!(_sm_expr2)) goto L2;
     _sm_expr3 = (simse_addressOf((*_sm_base1)[i]))->name;
     _sm_expr2 = equals(simse_addressOf(simse_spanOfStr(simse_addressOf(_sm_expr3))), simse_spanOfStr(simse_addressOf(name)));
@@ -8146,15 +8114,14 @@ void ns3_elementList(List<ns3_XmlNode>* _sm_out, ns3_XmlNode* self) {
     Array<ns3_XmlNode>* _sm_base1;
     ns3_XmlNode _sm_base6;
     List<ns3_XmlNode> out;
-    Int i, _sm_expr1;
+    Int i;
     Bool _sm_expr2;
     Span<Char> _sm_expr3;
     out = List<ns3_XmlNode>();
     i = 0;
     L1:;
     _sm_base1 = simse_addressOf(self->Children);
-    _sm_expr1 = simse_array_count((*_sm_base1));
-    _sm_expr2 = i < _sm_expr1;
+    _sm_expr2 = i < simse_array_count((*_sm_base1));
     if (!(_sm_expr2)) goto L2;
     _sm_expr3 = simse_spanOfStr(simse_addressOf((simse_addressOf((*_sm_base1)[i]))->name));
     _sm_expr2 = (!equals(simse_addressOf(_sm_expr3), __sm_stringTable[162]));
@@ -8183,7 +8150,7 @@ void ns3_descendants(List<ns3_XmlNode>* _sm_out, ns3_XmlNode* self, Str name) {
 // modules/xml/query.kt
 void ns3_xmlDescendantsInto(ns3_XmlNode node, Str name, List<ns3_XmlNode>* out) {
     Array<ns3_XmlNode>* _sm_base1;
-    Int i, _sm_expr1;
+    Int i;
     Bool _sm_expr2;
     ns3_XmlNode child;
     Span<Char> _sm_expr3;
@@ -8191,8 +8158,7 @@ void ns3_xmlDescendantsInto(ns3_XmlNode node, Str name, List<ns3_XmlNode>* out) 
     i = 0;
     L1:;
     _sm_base1 = simse_addressOf(node.Children);
-    _sm_expr1 = simse_array_count((*_sm_base1));
-    _sm_expr2 = i < _sm_expr1;
+    _sm_expr2 = i < simse_array_count((*_sm_base1));
     if (!(_sm_expr2)) goto L2;
     child = (*_sm_base1)[i];
     _sm_expr3 = simse_spanOfStr(simse_addressOf(child.name));
@@ -8216,15 +8182,14 @@ void ns3_xmlDescendantsInto(ns3_XmlNode node, Str name, List<ns3_XmlNode>* out) 
 // modules/xml/write.kt
 void ns3_xmlEscape(Str* _sm_out, Str* text) {
     Str out;
-    Int i, _sm_expr1;
+    Int i;
     Bool _sm_expr2;
     Char ch;
     Span<Char> _sm_base1;
     out = Str();
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*text));
-    _sm_expr2 = i < _sm_expr1;
+    _sm_expr2 = i < simse_lenOf((*text));
     if (!(_sm_expr2)) goto L2;
     _sm_base1 = simse_spanOfStr(text);
     ch = (_sm_base1.ptr[i]);
@@ -8615,7 +8580,7 @@ void ns1_partXmlBoxes() {
     Bool _sm_expr1, _sm_expr2;
     ns2_Frame f, g;
     ns2_Frame* fp, * gp;
-    Int _sm_expr5, _sm_expr7, _sm_expr9, _sm_expr11, _sm_expr13, cells, _sm_expr19;
+    Int cells;
     simse_println((__sm_stringTable[53]), stdout);
     ns2_loadScreen(&loaded, __sm_stringTable[0]);
     _sm_expr1 = simse_resHasValue(simse_addressOf(loaded));
@@ -8635,24 +8600,19 @@ void ns1_partXmlBoxes() {
     f = simse_resValue(simse_addressOf(loaded));
     fp = &f;
     _sm_base3 = __sm_stringTable[215];
-    _sm_expr5 = ns2_nodeNamed(fp, &_sm_base3);
-    ns1_rectText(&_sm_expr6, fp, _sm_expr5);
+    ns1_rectText(&_sm_expr6, fp, ns2_nodeNamed(fp, &_sm_base3));
     simse_println((_sm_expr6), stdout);
     _sm_base5 = __sm_stringTable[210];
-    _sm_expr7 = ns2_nodeNamed(fp, &_sm_base5);
-    ns1_rectText(&_sm_expr8, fp, _sm_expr7);
+    ns1_rectText(&_sm_expr8, fp, ns2_nodeNamed(fp, &_sm_base5));
     simse_println((_sm_expr8), stdout);
     _sm_base7 = __sm_stringTable[236];
-    _sm_expr9 = ns2_nodeNamed(fp, &_sm_base7);
-    ns1_rectText(&_sm_expr10, fp, _sm_expr9);
+    ns1_rectText(&_sm_expr10, fp, ns2_nodeNamed(fp, &_sm_base7));
     simse_println((_sm_expr10), stdout);
     _sm_base9 = __sm_stringTable[237];
-    _sm_expr11 = ns2_nodeNamed(fp, &_sm_base9);
-    ns1_rectText(&_sm_expr12, fp, _sm_expr11);
+    ns1_rectText(&_sm_expr12, fp, ns2_nodeNamed(fp, &_sm_base9));
     simse_println((_sm_expr12), stdout);
     _sm_base11 = __sm_stringTable[207];
-    _sm_expr13 = ns2_nodeNamed(fp, &_sm_base11);
-    ns1_rectText(&_sm_expr14, fp, _sm_expr13);
+    ns1_rectText(&_sm_expr14, fp, ns2_nodeNamed(fp, &_sm_base11));
     simse_println((_sm_expr14), stdout);
     simse_println((__sm_stringTable[21]), stdout);
     ns2_loadScreen(&loadedGrid, __sm_stringTable[1]);
@@ -8675,8 +8635,7 @@ void ns1_partXmlBoxes() {
     _sm_base14 = __sm_stringTable[167];
     cells = ns2_nodeNamed(gp, &_sm_base14);
     _sm_base16 = __sm_stringTable[208];
-    _sm_expr19 = ns2_nodeNamed(gp, &_sm_base16);
-    ns1_rectText(&_sm_expr20, gp, _sm_expr19);
+    ns1_rectText(&_sm_expr20, gp, ns2_nodeNamed(gp, &_sm_base16));
     simse_println((_sm_expr20), stdout);
     ns1_rectText(&_sm_expr21, gp, cells);
     simse_println((_sm_expr21), stdout);
@@ -8731,8 +8690,8 @@ void ns1_partControls() {
     ns2_Size _sm_expr1;
     ns2_Frame f;
     ns2_Frame* fp;
-    Int opt, off, vol, gain, field, _sm_expr2, _sm_expr6, _sm_expr8, _sm_expr11, _sm_expr14, _sm_expr28,
-        _sm_expr34, _sm_expr40, _sm_expr48, _sm_expr52, _sm_expr56, _sm_expr60;
+    Int opt, off, vol, gain, field, _sm_expr2, _sm_expr28, _sm_expr34, _sm_expr40, _sm_expr48,
+        _sm_expr52, _sm_expr56, _sm_expr60;
     ns1_Taken taken;
     ns1_Taken* takenPtr;
     Func<Bool(ns2_Hit, ns2_UiEvent*)> answer;
@@ -8764,24 +8723,20 @@ void ns1_partControls() {
     taken = ns1_Taken{_sm_expr2, -1, -1, -1};
     takenPtr = &taken;
     answer = ns1_partControls_closure1{takenPtr, fp};
-    _sm_expr6 = static_cast<Int>(ns1_Act::Opt);
-    bound = ns2_frameOn(fp, __sm_stringTable[213], _sm_expr6);
-    _sm_expr8 = static_cast<Int>(ns1_Act::Off);
-    _sm_expr9 = ns2_frameOn(fp, __sm_stringTable[211], _sm_expr8);
+    bound = ns2_frameOn(fp, __sm_stringTable[213], static_cast<Int>(ns1_Act::Opt));
+    _sm_expr9 = ns2_frameOn(fp, __sm_stringTable[211], static_cast<Int>(ns1_Act::Off));
     _sm_expr7 = _sm_expr9;
     if (!(_sm_expr7)) goto _sm_sc1;
     _sm_expr7 = bound;
     _sm_sc1:;
     bound = _sm_expr7;
-    _sm_expr11 = static_cast<Int>(ns1_Act::Gain);
-    _sm_expr9 = ns2_frameOn(fp, __sm_stringTable[188], _sm_expr11);
+    _sm_expr9 = ns2_frameOn(fp, __sm_stringTable[188], static_cast<Int>(ns1_Act::Gain));
     _sm_expr10 = _sm_expr9;
     if (!(_sm_expr10)) goto _sm_sc2;
     _sm_expr10 = bound;
     _sm_sc2:;
     bound = _sm_expr10;
-    _sm_expr14 = static_cast<Int>(ns1_Act::Commit);
-    _sm_expr9 = ns2_frameOn(fp, __sm_stringTable[170], _sm_expr14);
+    _sm_expr9 = ns2_frameOn(fp, __sm_stringTable[170], static_cast<Int>(ns1_Act::Commit));
     _sm_expr13 = _sm_expr9;
     if (!(_sm_expr13)) goto _sm_sc3;
     _sm_expr13 = bound;

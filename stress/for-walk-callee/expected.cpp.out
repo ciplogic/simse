@@ -683,10 +683,8 @@ Str substr(Span<Char>* self, Int from, Int count) {
     return out;
 }
 Str toString(Span<Char>* self) {
-    Int _sm_expr1;
     Str _sm_expr2;
-    _sm_expr1 = size(self);
-    _sm_expr2 = substr(self, 0, _sm_expr1);
+    _sm_expr2 = substr(self, 0, size(self));
     return _sm_expr2;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
@@ -933,7 +931,6 @@ Span<Char> strBoolView(Bool value) {
 Str substr(Str* self, Int start, Int len) {
     Int begin, _sm_expr2, count;
     Bool _sm_expr1;
-    Char* _sm_expr8;
     begin = start;
     _sm_expr1 = begin < 0;
     if (_sm_expr1) goto L1;
@@ -965,8 +962,7 @@ Str substr(Str* self, Int start, Int len) {
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;
-    _sm_expr8 = simse_str_data(self);
-    simse_str_setBytes(out, _sm_expr8, begin, count);
+    simse_str_setBytes(out, simse_str_data(self), begin, count);
     L9:;
     return out;
 }
@@ -1076,10 +1072,9 @@ Int ns2_compareTo(ns2_UInt8* self, ns2_UInt8* other) {
 }
 // modules/unsafe/api.kt
 Bool ns2_equals(ns2_UInt8* self, ns2_UInt8* other) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     _sm_expr1 = ns2_value(self);
-    _sm_expr2 = ns2_value(other);
-    return _sm_expr1 == _sm_expr2;
+    return _sm_expr1 == ns2_value(other);
 }
 // modules/unsafe/api.kt
 void ns2_andWith(ns2_UInt8* _sm_out, ns2_UInt8* self, ns2_UInt8* other) {
@@ -1105,7 +1100,6 @@ void ns2_xorWith(ns2_UInt8* _sm_out, ns2_UInt8* self, ns2_UInt8* other) {
 // modules/unsafe/api.kt
 void ns2_shl(ns2_UInt8* _sm_out, ns2_UInt8* self, Int count) {
     ns2_UInt8 _sm_expr2;
-    Int _sm_expr3;
     if (count >= 8) goto L1;
     goto L2;
     L1:;
@@ -1113,23 +1107,20 @@ void ns2_shl(ns2_UInt8* _sm_out, ns2_UInt8* self, Int count) {
     *_sm_out = _sm_expr2;
     return;
     L2:;
-    _sm_expr3 = ns2_value(self);
-    _sm_expr2 = ns2_UInt8{_sm_expr3 << count & 255};
+    _sm_expr2 = ns2_UInt8{ns2_value(self) << count & 255};
     *_sm_out = _sm_expr2;
     return;
 }
 // modules/unsafe/api.kt
 ns2_UInt8 ns2_shr(ns2_UInt8* self, Int count) {
     ns2_UInt8 _sm_expr2;
-    Int _sm_expr3;
     if (count >= 8) goto L1;
     goto L2;
     L1:;
     _sm_expr2 = ns2_UInt8{0};
     return _sm_expr2;
     L2:;
-    _sm_expr3 = ns2_value(self);
-    _sm_expr2 = ns2_UInt8{_sm_expr3 >> count};
+    _sm_expr2 = ns2_UInt8{ns2_value(self) >> count};
     return _sm_expr2;
 }
 // modules/unsafe/api.kt
@@ -1181,10 +1172,9 @@ Int ns2_compareTo(ns2_UInt16* self, ns2_UInt16* other) {
 }
 // modules/unsafe/api.kt
 Bool ns2_equals(ns2_UInt16* self, ns2_UInt16* other) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     _sm_expr1 = ns2_value(self);
-    _sm_expr2 = ns2_value(other);
-    return _sm_expr1 == _sm_expr2;
+    return _sm_expr1 == ns2_value(other);
 }
 // modules/unsafe/api.kt
 void ns2_andWith(ns2_UInt16* _sm_out, ns2_UInt16* self, ns2_UInt16* other) {
@@ -1210,7 +1200,6 @@ void ns2_xorWith(ns2_UInt16* _sm_out, ns2_UInt16* self, ns2_UInt16* other) {
 // modules/unsafe/api.kt
 void ns2_shl(ns2_UInt16* _sm_out, ns2_UInt16* self, Int count) {
     ns2_UInt16 _sm_expr2;
-    Int _sm_expr3;
     if (count >= 16) goto L1;
     goto L2;
     L1:;
@@ -1218,23 +1207,20 @@ void ns2_shl(ns2_UInt16* _sm_out, ns2_UInt16* self, Int count) {
     *_sm_out = _sm_expr2;
     return;
     L2:;
-    _sm_expr3 = ns2_value(self);
-    _sm_expr2 = ns2_UInt16{_sm_expr3 << count & 65535};
+    _sm_expr2 = ns2_UInt16{ns2_value(self) << count & 65535};
     *_sm_out = _sm_expr2;
     return;
 }
 // modules/unsafe/api.kt
 ns2_UInt16 ns2_shr(ns2_UInt16* self, Int count) {
     ns2_UInt16 _sm_expr2;
-    Int _sm_expr3;
     if (count >= 16) goto L1;
     goto L2;
     L1:;
     _sm_expr2 = ns2_UInt16{0};
     return _sm_expr2;
     L2:;
-    _sm_expr3 = ns2_value(self);
-    _sm_expr2 = ns2_UInt16{_sm_expr3 >> count};
+    _sm_expr2 = ns2_UInt16{ns2_value(self) >> count};
     return _sm_expr2;
 }
 // modules/unsafe/api.kt
@@ -1290,10 +1276,9 @@ Int ns2_compareTo(ns2_UInt32* self, ns2_UInt32* other) {
 }
 // modules/unsafe/api.kt
 Bool ns2_equals(ns2_UInt32* self, ns2_UInt32* other) {
-    Int64 _sm_expr1, _sm_expr2;
+    Int64 _sm_expr1;
     _sm_expr1 = ns2_value(self);
-    _sm_expr2 = ns2_value(other);
-    return _sm_expr1 == _sm_expr2;
+    return _sm_expr1 == ns2_value(other);
 }
 // modules/unsafe/api.kt
 void ns2_andWith(ns2_UInt32* _sm_out, ns2_UInt32* self, ns2_UInt32* other) {

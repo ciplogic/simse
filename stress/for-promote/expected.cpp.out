@@ -718,7 +718,7 @@ Int64 ns1_partPromoted(List<Str>* words) {
 }
 // stress/for-promote/src/main.kt
 Int ns1_partEscaped(List<Str>* words) {
-    Int _sm_iw, _sm_base1, total;
+    Int _sm_iw, total;
     Span<Str> _sm_expr1;
     total = 0;
     _sm_expr1 = simse_spanOf(words);
@@ -728,8 +728,7 @@ Int ns1_partEscaped(List<Str>* words) {
     _sm_iw = _sm_iw + 1;
     if (!(_sm_iw < _sm_expr1.len)) goto L2;
     w = (_sm_expr1.ptr[_sm_iw]);
-    _sm_base1 = ns1_firstByte(&w);
-    total = total + _sm_base1;
+    total = total + ns1_firstByte(&w);
     goto L1;
     L2:;
     return total;

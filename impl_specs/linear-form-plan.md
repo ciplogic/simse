@@ -602,6 +602,23 @@ compiler's own C++ 130,553 to 128,217 lines; the corpus's emission 3.0% fewer; 5
 re-pinned, read by classification; the bench rows do not move, every checksum the same. The
 record is `impl_specs/capability-matrix.md`.
 
+*Read again with the compiler's own count (2026-12-26), and the second rule.*
+`--diagnostics il` prints, with the measurement, one count per reason a compiler-made slot
+does not fold (`ilFoldRefusals`): the reading a rule is ranked by, taken in the compiler. (A
+scan of the dump had ranked a rule worth 21 sites first - it counted a slot's own `Declare`
+as a read.) Over the compiler's tree: 5,267 a record stays a named object, 4,077 not defined
+exactly once, 1,542 read more than once, 1,174 an address with a call between it and its
+read, 701 a call in its expression read where C++ does not sequence it first; over the
+sixteen benchmarks the last is 183 and the shape that matters. A call's result folded only
+where C++ sequences the call first, because everywhere else C++ chooses the order of two
+operands - and the order is the form's whenever the other operand observes nothing a call
+can change (`ilInertOperand`): a literal, or a named slot of a scalar or a handle type that
+nothing in the body addresses (`ilAddressedSlots`). So `i < c.size()` and
+`substr(self, 0, size(self))` fold; a concatenation's part still does not, being spelled
+three times. The compiler's own C++ 128,217 to 128,006 lines; the corpus's emission 659
+fewer; 31 goldens re-pinned, every hunk classified; the bench rows do not move. The record
+is `impl_specs/capability-matrix.md`.
+
 ### 6. The element lands in the loop variable (S, after 3 and 5)
 
 The `for` binding (`val v = _sm_item<n>`) becomes the step's own out argument: `v` is

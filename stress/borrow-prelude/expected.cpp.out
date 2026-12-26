@@ -773,12 +773,11 @@ void set(Str* self, Int index, Char value) {
     bytes[index] = value;
 }
 Bool startsWith(Str* self, Str* prefix) {
-    Int count, _sm_expr1, i;
+    Int count, i;
     Bool _sm_expr2;
     Span<Char> _sm_span1;
     count = simse_lenOf((*prefix));
-    _sm_expr1 = simse_lenOf((*self));
-    _sm_expr2 = count > _sm_expr1;
+    _sm_expr2 = count > simse_lenOf((*self));
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
