@@ -266,6 +266,82 @@ The design is in `impl_specs/linear-il.md`, "Lowering from the syntax".
   they show, they choose no slower path - and the escape hatches around a proof
   (`--no-borrow`, `--no-escape`, `--no-for-walk`, `--no-check-types`), each the way to tell a
   wrong analysis from a wrong program. And: push at a milestone that works.
+- *Taken on that word, the same day:* the unfused concatenation (`1046eb1`), the `when`-lowering's
+  three experiment switches (`961da62`), and nine functions nothing calls (`3a67855`).
+
+**Step 2's reading (2026-12-27).** *What the spelling does today.* Per op, `ilOpValueNode`,
+`ilSlotNode` and `ilOperandNode` (`src/codegen/IlSlot.kt`) rebuild a syntax node - nine
+builders, about 430 lines (`ilOpValueNode` 167, `ilCallNode` 123, `ilSlotNode` 48,
+`attachMachineCallArgs` 42, `ilTypeBaseNode` 26, `ilLiteralNode` 24, `ilBinaryNode` 18) -
+stamped with the slot's type (`IlSlotType`), and `this.expr(node, 0, expected)` spells it:
+the read-through (`cgNeedsReadThrough`: a `*T`/`&T` read where a `T` is due) and the subtype
+conversion (`cgSubtypeText`), then `exprInner` by node kind (305 lines), a call through
+`call` (417 lines) - which *resolves again, by name*: `findFunction(name, arity)`,
+`nativeSymbols`, `functionPackage`, `dataClassNames`, `findExtensionFn`, `findNativeExt`,
+`staticCallSymbol` - beside the record the node carries (`IlCallRecord`, read by
+`ilCallSurface`). The printers are `CgExpr.kt` 431, `CgCall.kt` 968 and `CgResolve.kt` 588
+lines, and nothing but the spelling calls them: 20 `this.expr` and 6 `this.type` sites
+(`IlEmit.kt`, `IlConcat.kt`, one in `IlSlot.kt`). Of their helpers only `receiverArg`
+(`CgProtocol.kt`), `staticCallSymbol` (`CgEmitType.kt`), `unifyType` and `kindOf` are asked
+elsewhere, and stay.
+
+*What a value printer over the ops is.* One function per question `expr` asks of a node,
+asked of the op instead - a value's type is its destination slot's (`ilVarType`), a literal's
+is its text's:
+
+- an operand: a slot's name, or a literal by its kind (`literals.spelling` for a string,
+  `nullTo` for `SetVar_Null`), under the two conversions;
+- `BinaryOp` (a null comparison; a declared operator through its record; else `lhs op rhs`
+  with the precedence), `UnaryOp`, `GetField` (an enum member; `memberAccess`), `GetIndex`
+  (a span's `.ptr[i]`, a declared `get`, a handle read through), `Deref`/`Addr`/`CopyValue`/
+  `Box` (the address rules: `&x` for a name, `simse_addressOf` for a temporary, `.get()` for
+  a box), `GetStatic` (a package's prefix, a native's symbol);
+- a call from its record: the callee (a method's receiver, a closure's `<symbol>_invoke`
+  with the instance by copy, a native's symbol, a static's type, a package's prefix), the
+  receiver as its declaration takes it (`receiverArg`, `nativeReceiverArg`), each argument
+  against the record's `argTypes` (the borrow by address, the `places` spelled `&`, a string
+  literal made a `Str`), and the surfaces `ilCallSurface` already names - the machine
+  identity, `toInt`/`fromInt`, a `Resources` call, `print`/`println`, a data class's
+  construction, the sret ABI;
+- a type from the table's text, as `Emitter.type` spells a node today (that one stays:
+  prototypes, classes and the runtime's headers ask it).
+
+*What the record must carry that the printer re-derives by name:* the callee's declaration
+(`declAt`, there already), its symbol and package (there), whether it constructs a data
+class, the native it resolves to, and - per argument - the parameter it binds and whether
+that parameter is a bare type parameter (a string literal is made a `Str`).
+
+*The order.* The printer whole: an argument of a call that is itself an expression is printed
+by the same `expr` today, so no family can go before the call does. Then the builders go,
+then the printers, then `IlSlotType`, `ilStampTypes` and `inferType`'s bridge to the oracle.
+*The check:* the emission byte-identical over the corpus (`emitcmp.py`: 156 cases that emit)
+and over the compiler's own C++ (`cmp` against the compiler before) - a printer that decides
+as `expr` decides moves nothing; only once it does may it decide better.
+
+**Step 3's reading (2026-12-27).** The three statement stages run for two callers
+(`IlMachine.kt:125`, a yielding function; `CgTask.kt:422`, a task's `run`), and what they
+serve is the rewrite that follows: `linLowerYield` (`Yield.kt`, 1,522 lines) and the task's
+(`Task.kt`, 1,482) read a body *in the label form* - labels and jumps, every declaration
+hoisted to the top under one name, every slot typed - and hand back the machine's methods as
+statements of the same form, which `emitBodyAt` extracts. So the trio cannot go before the
+rewrite reads the form; and the form is the better input - its frame is flat by construction
+(the hoisting existed for the resume jump), its slots are typed, its jumps are labels. What
+the rewrite asks of a body, each a question the ops already answer: which slots are live
+across a `yield` (`yldLiveSlots`: a def/use walk over the statements' successors; on the form
+`ilOperandKind` says read and write per operand, and the labels make the flow); which locals
+become fields (`yldHeldSlots`, `yldStampClosures`: a lambda local needs its class for a
+field); the addressed literals bound before a suspension (`yldBindAddressedLiterals`: the
+constants pass already refuses a literal an address is taken of); the suspend points
+expanded (`yldExpandSuspend`). The machine's class, its factory, the dispatcher, the planning
+stage's dry run and the dead fields are `IlMachine.kt`'s and stay. What is built: a `Yield`
+op (and suspend's) from the lowerer; a pass after the lowering that makes the methods - the
+slots live across a yield become fields, their operands field reads and writes as the
+for-walk's rewrite changes operands; each `Yield v` becomes `current = v; branch = n;
+return` and a label after it; the entry a dispatcher - and the methods emitted as units.
+Then go: `Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` (1,971
+lines), `semInferTypes`'s statement walk, the unstructured extraction (`structured = false`
+through `LinearForm*.kt`), `cgLowerWhere`/`cgDiagStmts`, `--diagnostics lowering`, and
+`linear-lowering.md`.
 
 ## Where the work stands
 
