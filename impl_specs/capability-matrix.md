@@ -8861,3 +8861,14 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   `--show*` flags stay, by the same word: they show, they choose nothing.
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+- **Nine functions nothing calls are deleted** (2026-12-27). A scan for a definition whose
+  name appears nowhere else in `src`, `modules` and `tools` - taken once the four plain-body
+  callers of the statement stages were gone - finds 47, and 38 of those are a module's or the
+  prelude's own surface, a program's to call. The nine in the compiler: `ilLambdaLower` (a
+  lambda in the label form goes through the three stages where it is met, `lambdaOf`);
+  `ilUnsupportedReason`, `expectedCallable`, `isUnitType` and `namedType` (the old printers'
+  helpers); `semaYieldElement`; `SemInfer.spellableName` (the free `semSpellableName` is what
+  is asked); and the parser's `boolLiteralAt` and `breakNode`. No emission moves: 237/237
+  with the goldens; the compiler's own C++ 127,971 to 127,837 lines.
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

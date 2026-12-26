@@ -202,10 +202,6 @@ fun Emitter.operandKind(e: *AstXmlNode): NameKind {
     return NameKind.Value
 }
 
-fun Emitter.namedType(name: *Str): AstXmlNode {
-    return this.namedTypeExpr(name)
-}
-
 fun Emitter.pointee(typeNode: *AstXmlNode): AstXmlNode {
     var current: AstXmlNode = typeNode
     while (!xmlIsEmpty(current)) {

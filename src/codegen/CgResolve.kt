@@ -568,14 +568,6 @@ fun Emitter.resolveAlias(typeNode: *AstXmlNode): AstXmlNode {
     return semResolveTypeAlias(typeNode, this.types)
 }
 
-fun Emitter.expectedCallable(expected: *AstXmlNode): AstXmlNode {
-    val resolved: AstXmlNode = this.resolveAlias(expected)
-    if (!xmlIsEmpty(resolved) && xmlKind(resolved) == AstNodeCategory.TypeFunction) {
-        return resolved
-    }
-    return xmlEmptyNode()
-}
-
 // A non-native function with the given name and parameter count; a method is not one.
 fun Emitter.findFunction(name: *Str, argCount: Int): AstXmlNode {
     val named: *List<Int> = this.functionsByName.getPtr(name)
@@ -594,9 +586,3 @@ fun Emitter.findFunction(name: *Str, argCount: Int): AstXmlNode {
     return xmlEmptyNode()
 }
 
-fun Emitter.isUnitType(typeNode: *AstXmlNode): Bool {
-    if (xmlIsEmpty(typeNode)) {
-        return true
-    }
-    return xmlKind(typeNode) == AstNodeCategory.TypeNamed && xmlAttr(typeNode, AstNodeAttributeKind.Name) == "Unit"
-}

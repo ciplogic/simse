@@ -457,15 +457,6 @@ fun ilLambdaStatements(body: *List<AstXmlNode>, unitResult: Bool): List<AstXmlNo
     return out
 }
 
-// A lambda's body in the label form: `ilLambdaStatements`, then the statement stages an
-// authored body went through (`linLowerForEmission`). `where` names the lambda for the report
-// of a body that does not settle (`linUnsettled`).
-fun ilLambdaLower(
-    body: *List<AstXmlNode>, unitResult: Bool, where: *Str, reserved: *List<Str>
-): List<AstXmlNode> {
-    return linLowerForEmission(ilLambdaStatements(body, unitResult), where, reserved)
-}
-
 // The type node of a frame slot, or empty when the extractor could not name it.
 fun ilVarTypeNode(body: *IlBody, slot: Int): AstXmlNode {
     if (slot < 0 || slot >= body.vars.size()) {

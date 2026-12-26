@@ -745,13 +745,6 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
     return IlText(true, text, "")
 }
 
-// The report an `Unsupported` instruction carries: the extractor's own reason, as the
-// instruction's text operand.
-fun Emitter.ilUnsupportedReason(il: *IlBody, opIndex: Int): Str {
-    val op: *IlOp = *il.ops[opIndex]
-    return "unsupported: " + ilUnsupportedText(il, op)
-}
-
 // The refusal's own text, without the prefix.
 fun ilUnsupportedText(il: *IlBody, op: *IlOp): Str {
     val textIndex: Int = ilOperandAt(op.operands, 1)

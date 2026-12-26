@@ -457,15 +457,6 @@ fun Analyzer.oracleType(expr: *AstXmlNode): AstXmlNode {
     return semTypeOfExpr(expr, *this.oracleFacts, *ctx, *this.oracleNames)
 }
 
-// The element a machine hands out: the `Inner` of its `..T`, as a value type.
-fun Analyzer.semaYieldElement(machine: AstXmlNode): AstXmlNode {
-    val inner: AstXmlNode = xmlChild(machine, AstNodeKind.Inner)
-    if (xmlIsEmpty(inner)) {
-        return xmlEmptyNode()
-    }
-    return semReRole(inner, AstNodeKind.Type)
-}
-
 // The receiver a function declares, whichever spelling: the `fun T.f()` receiver child, or
 // the first parameter named `this` (`fun f(this: T)`). Empty when the function has none.
 fun semaReceiverPattern(fn: *AstXmlNode): AstXmlNode {

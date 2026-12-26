@@ -79,10 +79,6 @@ fun semSpellableName(name: *Str, types: *Dictionary<Str, AstXmlNode>, typeParams
     return semIsRtlTypeName(name)
 }
 
-fun SemInfer.spellableName(name: *Str): Bool {
-    return semSpellableName(name, *this.facts.types, this.body.typeParams)
-}
-
 // Whether the emitter can spell this type in this body: an out-of-scope type parameter
 // or an undeclared name would not compile, so both mean "leave it to `auto`".
 fun semSpellable(

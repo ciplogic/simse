@@ -42,15 +42,6 @@ fun Parser.assignNode(target: *ExprNode, value: *ExprNode, pos: SourcePos): AstX
     return node
 }
 
-fun Parser.breakNode(pos: SourcePos): AstXmlNode {
-    return AstXmlNode(
-        AstNodeKind.Stmt,
-        AstNodeCategory.StmtBreak,
-        this.posAttrs(pos.line, pos.column),
-        Array<AstXmlNode>()
-    )
-}
-
 fun Parser.ifNode(cond: *ExprNode, thenBody: *List<AstXmlNode>, pos: SourcePos): AstXmlNode {
     var attrs: List<AstNodeAttribute> = this.posAttrs(pos.line, pos.column)
     var node: AstXmlNode = AstXmlNode(AstNodeKind.Stmt, AstNodeCategory.StmtIf, attrs, Array<AstXmlNode>())
@@ -82,16 +73,6 @@ fun Parser.intLiteralAt(value: Int, pos: SourcePos): ExprNode {
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Text, value.toString()))
     return ExprNode(
         AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprIntLit, attrs, Array<AstXmlNode>()),
-        pos.line,
-        pos.column
-    )
-}
-
-fun Parser.boolLiteralAt(value: Bool, pos: SourcePos): ExprNode {
-    var attrs: List<AstNodeAttribute> = this.posAttrs(pos.line, pos.column)
-    attrs.append(AstNodeAttribute(AstNodeAttributeKind.Value, boolText(value)))
-    return ExprNode(
-        AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprBoolLit, attrs, Array<AstXmlNode>()),
         pos.line,
         pos.column
     )
