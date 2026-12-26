@@ -94,6 +94,16 @@ under `--verify-il`, the second with the walk off).
   compiler could not compile it). The promotion trace is truthful (each loop walked once, in
   scope; every hoist refusal names the gate that failed) - `--diagnostics sema` is the
   measurement to trust.
+- **The old code that is not the form's goes** - the owner's priority of 2026-12-26, after
+  the form was finished and two fold rules were added to it (an expression slot and a call's
+  result fold; `--diagnostics il` says why any other does not): *reasonable replacements, not
+  one-to-one optimizations*. What still runs on statements or on syntax nodes: the statement
+  lowering (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070
+  lines), the type pass over statements, the spelling through rebuilt nodes and the old
+  expression printers it calls, yield and suspend as statement rewrites (3,000 lines). The
+  plan, its order and its rules of the game are in `impl_specs/linear-form-next-session.md`,
+  "The next session". The finishing of the lowered syntax alone is a third of the compile
+  (below, under `--diagnostics time`).
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

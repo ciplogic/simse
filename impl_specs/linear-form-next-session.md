@@ -9,6 +9,114 @@ the work stands, what is left, and how a step is worked in this tree.
 Read this file first, then "The order of work" of `linear-form-plan.md`, then the last section of
 `for-walk.md` ("The flip: the walk is on by default"), then `ai/contributing.md` for the rules.
 
+From 2026-12-26 read "The next session" below before any of that: it is the owner's priority,
+and it is deletion.
+
+## The next session (2026-12-26): the old code that is not the form's goes
+
+The owner set the priority after the form was finished and two fold rules were added: *add
+reasonable replacements, not one-to-one optimizations; the most important thing is to be able
+to remove the old code that is not IL based.* So the fold rules stop here (the third is parked
+below, as a patch), and what a session owes is deletion: each step takes a stage that still
+runs on statements or on syntax nodes out, puts a reasonable replacement on the form, and is
+held to *behaviour* - never to the emission.
+
+**What a body goes through today.** The parser's statements go through
+`linLowerForEmission` (`src/linear/Linear.kt`) - rounds of `linLowerBody` (control flow to
+labels), `linSimplifyBody` (`Simplify.kt`, a peephole over statements) and
+`linExtractExpressions` (`ExpressionLowering.kt`, every expression deeper than one operation
+bound to a `_sm_expr<n>` temporary), names analysed by `SimplifyNames.kt`, then the block
+folding and the rounds again - then `semInferTypes` over the *statements*
+(`src/sema/TypeInfer.kt`), then `linFinishForEmission` (the slot hoisting and a rename).
+Only then does `ilExtractUnit` read them; the form's passes run (`emitBodyAt`,
+`src/codegen/IlMachine.kt`); and the spelling *rebuilds syntax nodes* from the ops
+(`IlSlot.kt`, `IlEmit.kt`, `IlConcat.kt`: 21 calls of the old expression printer,
+`this.expr`). Six callers run that trio of statement stages: `CgEmitFn.kt` (a function, a
+lambda, a closure body), `CgEmitType.kt:172`, `CgTask.kt:422`, `IlMachine.kt:125`. And a
+yielding or suspending body is a machine before any of that: `Yield.kt` and `Task.kt`
+rewrite its statements - the form has no yield or suspend op (its 37 kinds end at `Addr` and
+`SpanOf`).
+
+**Where the old code is**, by what it costs to replace it, smallest first:
+
+| still on statements or on nodes | lines | the replacement, on the form |
+| --- | --- | --- |
+| the statement lowering: `Linear.kt` 495, `Simplify.kt` 405, `SimplifyNames.kt` 602, `ExpressionLowering.kt` 470; `impl_specs/linear-lowering.md` 582; `--diagnostics lowering` | 2,070 | the extractor lowers a body from the syntax straight to ops, in one pass; the form's own jump cleanup (`JumpsIl.kt`), constants (`ConstIl.kt`), dead stores and the local merge do what the peephole and the hoisting did |
+| the type pass over statements (`semInferTypes`, at the six callers) | its statement walk | the lowerer types the slots it makes - the extractor already keeps a body's types (`IlBody.types`) |
+| the spelling through rebuilt nodes, and the old expression printers it calls: `CgExpr.kt` 435, `CgCall.kt` 968, `CgResolve.kt` 602 | 2,000 and the node rebuilding | the ops spelled to C++ directly: a value printer over slots, literals and ops, a call spelled from its record |
+| yield and suspend as statement rewrites: `Yield.kt` 1,522, `Task.kt` 1,482, the statement side of `CgTask.kt` 944 | 3,000 | a `Yield` op on the form, and the machine made from the ops after the lowering - a slot live across a yield becomes a field, the dispatcher is labels - as the for-walk's rewrite already works (`ForWalkRewrite.kt`) |
+| `ConstGlobals.kt`'s walk of the syntax for a constant global | 263 | `SetStatic`, `GetStaticAddr` and the callee records say who writes or takes a global |
+
+The front end stays what it is - the parser, the sema's names and checks, the emission of
+types (`CgEmitType.kt`), reachability, protocols, the string table, resources: none of it is
+a stage the form replaces.
+
+**What "a reasonable replacement" means here.** Held to behaviour: every corpus case's
+stdout, `--verify-il` on both corpus passes, the self-compile under the verifier, the fixed
+point. Not held to the emission: the goldens will move by thousands of lines at each step,
+and may grow between steps - read them by classification (`goldclass2.py`: a declaration
+that loses `_sm_` names, a line rebuilt from the lost ones, a part of a line given a new
+name; anything else by eye), then re-pin, and do not chase the bytes back. Do not recreate a
+stage's rounds or its fixed point where one pass and the form's passes will do, nor carry its
+diagnostics or its doc: `linear-lowering.md` goes with the lowering (what in it is still true
+of the form moves to `linear-il.md`). The bench is asked once at the end of a step, pinned
+(`pinab.mjs`), and a row is asked again with forty runs before it is believed.
+
+**The order.** A step starts with a reading - a count, a probe, written down here before
+anything is built - and proceeds in slices, each deleting something, one validated commit
+each (`ai/contributing.md`; then `bash build/flip/integrate.sh`).
+
+*Step 1 - a body goes from the syntax to the ops directly.* The gate: everything after it
+gets easier, and it is a third of the compile: the finishing of the lowered syntax alone
+(`linFinishForEmission`) is 1.33 s of a 4 s self-transpile, more than the whole IL after it
+(0.85 s - `ai/status.md`, under `--diagnostics time`). The reading: what `Linear.kt` lowers besides the obvious (`&&` and `||` as
+control flow, the forms of `for`, pattern arms); which `_sm_expr<n>` temporaries the
+extractor keys on by name (`IlVarKind.Expression`) and what it does with them; what
+`linFinishForEmission` gives that the emitter's `Declare` ops do not (the scope a jump
+crosses, `IlCrossing`; the reserved names); what `semInferTypes` leaves in `inferred` that
+the emitter reads (a slot that holds a machine). Then the lowerer: a visitor beside
+`LinearFormStmt.kt` taking the parser's statements - structured control flow to labels as
+`Linear.kt` does it, an expression deeper than one op to a slot as `ExpressionLowering.kt`
+does it, both writing ops, once, no rounds. The extractor refuses `StmtIf`, `StmtWhile`,
+`StmtBreak` and `StmtContinue` today (`LinearFormStmt.kt:191`): those four arms are the
+work. The cheapest way in is a flag that lowers the old way and the new and dumps both
+(`--showLinearRepresentation`), compared body by body over the corpus until the differences
+left are ones the form's passes take out; then the flag flips; then the old trio and its doc
+are deleted at the six callers. The machines (`Yield.kt`, `Task.kt`) still hand over
+statements in the label form, which the lowerer reads as it does today.
+
+*Step 2 - the spelling writes the ops.* A value printer (a slot's name, a literal, a member,
+an index, an address, a dereference, a `BinaryOp` with its parentheses by precedence, a call
+from its `IlMethod` record - receiver, `places`, symbol, package), then statement by
+statement, in slices by op family, each slice deleting the `il*Node` builder it replaces in
+`IlSlot.kt` and `IlEmit.kt`. The fold decisions stay - they are the form's - but are asked
+while a value is printed. `IlConcat.kt`'s fusion stays (it is the form's) and calls the
+printer. Last: `ilFoldTypeAgrees` answered from the slots' types on the form instead of
+`inferType` over rebuilt nodes, which is the plan's step 7.
+
+*Step 3 - the machines from the ops.* A `Yield` op (and suspend's) on the form, the resume
+point the label after it; after the lowering a pass makes the machine: the slots live across
+one become fields, the entry a dispatcher, each one `branch = n; return`. The planning
+stage's dry run and `tryAdvance` (`IlMachine.kt`) stay. This is the for-walk's size: a plan
+of its own, written once step 1 has landed, with the reading first - which locals `Yield.kt`
+and `Task.kt` make fields and why, what `yldStampClosures` does.
+
+*Step 4 - what the reading finds still on statements*: `ConstGlobals.kt`, the `lowering`
+diagnostics, `tools/_foldscan.mjs`.
+
+**Parked, with its measure - not owed.** The third fold rule: an address folds across calls,
+and a handle a callee writes *through* is read. It is a patch against `IlSlot.kt` at
+`5df0897`, `build/pack/j/rule3_address.patch` (252 lines), built and measured, not validated:
+the typed temporaries inlined 16,211 to 19,008 over the compiler's tree, the compiler's own
+C++ 128,006 to 124,499 lines, 22 goldens move and their 218 hunks are all classified
+(`build/pack/j/emit`); no corpus run, no bench. To take it: `git apply`, build, `emitcmp.py`,
+`goldclass2.py`, pin, the two corpus passes, `pinab.mjs`, the loop - half an hour. Or leave it.
+
+**First moves of the session.** `cd C:\code\simse-linear-form && git status --short` must
+print nothing; `./build.bat --release`; the compiler's own emission must `cmp` equal with
+the published bootstrap (128,006 lines, `builds/simse_bootstrap.cpp`). Then step 1's reading,
+its counts written under this heading.
+
 ## Where the work stands
 
 The plan's order of work is in. The last commit before this file's own is `aebc972`; this file's
