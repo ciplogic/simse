@@ -103,7 +103,8 @@ under `--verify-il`, the second with the walk off).
   expression printers it calls, yield and suspend as statement rewrites (3,000 lines). The
   plan, its order and its rules of the game are in `impl_specs/linear-form-next-session.md`,
   "The next session". The finishing of the lowered syntax alone is a third of the compile
-  (below, under `--diagnostics time`).
+  (below, under `--diagnostics time`). Step 1 is in: a body goes from the syntax to the ops
+  (below), and the statement stages run for a machine's bodies alone.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from
@@ -226,7 +227,10 @@ under `--verify-il`, the second with the walk off).
   steps and a body's stages, in milliseconds. Its first reading on the self-transpile
   (about 4.0 s): the body pass is 2.9 s, and inside it the *finishing* of the lowered
   syntax (`linFinishForEmission`) is 1.33 s - a third of the compile, more than the whole
-  IL after it (0.85 s).
+  IL after it (0.85 s). Since a body goes from the syntax to the ops (2026-12-26): the
+  emission 2.35 s and its bodies 2.21 s - the lowering from the syntax 1.01 s, the passes
+  after it 0.97 s, the statement stages 2 ms (19 machine bodies) - and 3.6 s for the whole
+  transpile by the wall, 4.4 before.
 - An enum's `toInt()` reads its receiver as a value, on any receiver. It used to compile
   only when the receiver was a plain local or a parameter: a file-level variable, a member
   or an element was emitted as a cast of the *address* (C++ `C2440`), and the compiler's
@@ -1152,9 +1156,36 @@ under `--verify-il`, the second with the walk off).
   compiler's tree; the compiler's own C++ 128,217 to 128,006 lines; the corpus's emission
   659 lines fewer; 31 goldens re-pinned, every hunk classified. The bench rows do not move,
   every checksum the same.
-- The single amalgamated translation unit is 4.33 MB of C++ (128,006 lines, measured
-  December 2026 after a call's result folds beside a variable no call can write; 4.33 MB,
-  128,217 lines, measured
+- **A body goes from the syntax to the ops** (2026-12-26; `ilLowerUnit`,
+  `src/linear/LinearFormLower.kt`; `emitSyntaxAt`, `src/codegen/IlMachine.kt`). The first
+  step of "the old code that is not the form's goes": a function, its fresh-handle twin, a
+  destructor, a file's initializers and the lambdas inside them are no longer lowered to
+  labels, typed over statements and hoisted before the form reads them - one pass reads the
+  parser's statements to ops, a name resolved through the body's scopes, a declaration typed
+  as it is made. The three statement stages stay for a machine's bodies alone (19 in the
+  compiler). It closes a miscompile the old path had: a local read after its block ended
+  answered a stale slot where a file-level name was due (`stress/local-after-block`, which
+  the compiler before prints `local` for `static`; `local-shadows-parameter` and
+  `local-named-self` pin the two names beside it). Closed on the way: the type rules' answer
+  for a one-element list literal (`listOf(1)` at a `*List<T>` parameter), a call's method
+  record read as a slot by two passes when the numbers met, a literal the constants pass
+  folded into an unplaced call's argument, a destructor's record naming the receiver by its
+  emitted name, and a copy of every `for`'s element each iteration. Measured, both compilers
+  in one sitting: the emission 3,149 → 2,348 ms and its bodies 3,018 → 2,209 - the statement
+  stages 1,203 ms → 2, the lowering from the syntax (under `extraction`) 614 → 1,013, the
+  passes after it as they were; the whole transpile 4.38 → 3.58 s by the wall. The compiler's
+  own C++ 128,006 → 128,094 lines. The corpus is 237 cases, 54 with an emission golden; 50
+  goldens re-pinned, every hunk classified (a branch's position and label numbers, a
+  temporary's family, the local merge's choices, a call folded into its consumer). The bench
+  rows do not move: every benchmark's output agrees, and pinned to one logical processor no
+  row stands beyond the machine's own swing at twelve or forty runs. The design
+  is `impl_specs/linear-il.md`, "Lowering from the syntax"; the record and what was tried and
+  put back (a jump cleanup rule that inverts a branch) are in
+  `impl_specs/linear-form-next-session.md`, "Step 1's record".
+- The single amalgamated translation unit is 4.36 MB of C++ (128,094 lines, measured
+  December 2026 after a body goes from the syntax to the ops; 4.33 MB, 128,006 lines,
+  measured December 2026 after a call's result folds beside a variable no call can
+  write; 4.33 MB, 128,217 lines, measured
   December 2026 after an expression slot folds at its read and a call's result where C++
   sequences it; 4.41 MB, 130,553 lines, measured
   December 2026 after a machine's dead field stores are gone; 4.40 MB, 130,147 lines,

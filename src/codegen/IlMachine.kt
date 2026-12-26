@@ -595,25 +595,46 @@ fun Emitter.ilFuseConcatUnit(unit: *IlUnit): Unit {
 }
 
 // A body is emitted from its instruction list - the IL is the *only* codegen
-// (impl_specs/linear-il.md). One it cannot spell is an extractor bug, so it fails.
+// (impl_specs/linear-il.md). One it cannot spell is an extractor bug, so it fails. This is
+// the entry for a body in the label form, what a machine's rewrite hands over; a body the
+// parser wrote enters by `emitSyntaxAt`.
 fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, level: Int, measure: Bool): Unit {
     diagStageStart()
     val unit: IlUnit = ilExtractUnit(info, body, file)
     diagStageEnd(CompileStage.Extract)
+    this.emitUnit(*unit, info, level, measure)
+}
+
+// A body the parser wrote: lowered from the syntax straight to ops
+// (`ilLowerUnit`, src/linear/LinearFormLower.kt), then emitted as every body is. `reserved`
+// is what the emitter declares in the body's C++ scope (its parameters, `self`), which a
+// local's frame name keeps off.
+fun Emitter.emitSyntaxAt(
+    info: *IlFunction, body: *List<AstXmlNode>, file: *Str, reserved: *List<Str>,
+    level: Int, measure: Bool
+): Unit {
+    diagStageStart()
+    val unit: IlUnit = ilLowerUnit(info, body, file, reserved)
+    diagStageEnd(CompileStage.Extract)
+    this.emitUnit(*unit, info, level, measure)
+}
+
+// The passes over a body's instruction list, then its text.
+fun Emitter.emitUnit(unit: *IlUnit, info: *IlFunction, level: Int, measure: Bool): Unit {
     // A field no body of the machine reads (`ilMachineDeadFields`, the class's answer to a
     // question one body cannot ask): its stores go here, before the optimizer, which then
     // takes what a store alone kept alive.
-    ilDropDeadFieldStores(*unit)
+    ilDropDeadFieldStores(unit)
     // `--diagnostics walk`: the for-walk's finding and proof read off the body's ops
     // (src/linear/ForWalkIl.kt), one line per loop.
     if (diagOn("walk")) {
-        ilForLoopsTrace(*unit)
+        ilForLoopsTrace(unit)
     }
     // The pass checks (`--verify-il`, src/linear/VerifyIl.kt): the form's own findings are
     // taken as extracted, and each pass answers for any it adds.
     var baseline: List<List<Str>> = List<List<Str>>()
     if (ilVerify()) {
-        baseline = ilVerifyBaseline(*unit)
+        baseline = ilVerifyBaseline(unit)
     }
     // The optimizer on the form (src/linear/OptimizeIl.kt), a round of the jump cleanup
     // (src/linear/JumpsIl.kt), the constants and the branches (src/linear/ConstIl.kt) and the
@@ -621,10 +642,10 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     // Checked like the passes after it: what they add is their own against the extraction's.
     // Timed with the local merge, as the optimizer.
     diagStageStart()
-    ilOptimizeUnit(*unit)
+    ilOptimizeUnit(unit)
     diagStageEnd(CompileStage.Optimize)
     if (ilVerify()) {
-        ilVerifyStage(*unit, *baseline, "the optimizer")
+        ilVerifyStage(unit, *baseline, "the optimizer")
     }
     // The span binding, made on the form (src/linear/SpanHoistIl.kt) - the only binding,
     // the tree-level pass (`SemaCall.kt`, `hoistSpanAt`) being deleted. Before the for-walk,
@@ -632,36 +653,36 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     // never a counter walk the walk makes of one - and the body as extracted, before the
     // concat fusion, the reference promotion and the reuse. A pass like the walk, and
     // checked like one: what it adds is its own against the extraction's.
-    ilSpanHoistUnit(*unit, info)
+    ilSpanHoistUnit(unit, info)
     if (ilVerify()) {
-        ilVerifyStage(*unit, *baseline, "the span binding")
+        ilVerifyStage(unit, *baseline, "the span binding")
     }
     // The for-walk: each loop the proof accepts becomes the counter walk
     // (src/linear/ForWalkRewrite.kt). A pass like the three after it, and checked like one:
     // what it adds is its own against the extraction's.
     if (ilForWalk()) {
-        ilForWalkApply(*unit, info.facts)
+        ilForWalkApply(unit, info.facts)
         if (ilVerify()) {
-            ilVerifyStage(*unit, *baseline, "the for-walk")
+            ilVerifyStage(unit, *baseline, "the for-walk")
         }
     }
     diagStageStart()
     this.ilFuseConcatUnit(unit)
     diagStageEnd(CompileStage.Fuse)
     if (ilVerify()) {
-        ilVerifyStage(*unit, *baseline, "the concat fusion")
+        ilVerifyStage(unit, *baseline, "the concat fusion")
     }
     diagStageStart()
     ilPromoteRefsUnit(unit, info.facts, *this.freshHandles)
     diagStageEnd(CompileStage.Promote)
     if (ilVerify()) {
-        ilVerifyStage(*unit, *baseline, "the reference promotion")
+        ilVerifyStage(unit, *baseline, "the reference promotion")
     }
     diagStageStart()
     ilReuseUnit(unit, *this.pureCallees)
     diagStageEnd(CompileStage.Reuse)
     if (ilVerify()) {
-        ilVerifyStage(*unit, *baseline, "the pure-call reuse")
+        ilVerifyStage(unit, *baseline, "the pure-call reuse")
     }
     // The local merge (src/linear/MergeSlotsIl.kt), the optimizer's last pass and the last
     // of all: the fusion and the reuse take the single-use temporaries they need first - a
@@ -671,7 +692,7 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     ilMergeSlotsUnit(unit)
     diagStageEnd(CompileStage.Optimize)
     if (ilVerify()) {
-        ilVerifyStage(*unit, *baseline, "the local merge")
+        ilVerifyStage(unit, *baseline, "the local merge")
     }
     // The reach's IL counter (`CgReach.kt`, ForWalkIl.kt), while the planning stage runs
     // only: every call this body - and every lambda it constructs - still makes after the
@@ -682,7 +703,7 @@ fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, l
     // class joins `cgReachMachines`.
     if (this.countingIlCalls) {
         var bodyCounts: Dictionary<Str, Int> = Dictionary<Str, Int>()
-        ilCountUnitCallsTo(*unit, *bodyCounts, *cgReachWrapNames, *cgReachMachines)
+        ilCountUnitCallsTo(unit, *bodyCounts, *cgReachWrapNames, *cgReachMachines)
         for (*name in bodyCounts.keys()) {
             val seen: *Int = this.ilCallsSeen.getPtr(*name)
             var total: Int = 0

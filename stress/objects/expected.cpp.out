@@ -755,9 +755,9 @@ T at(Span<T>* self, Int index) {
 }
 template <class T>
 Span<T> slice(Span<T>* self, Int start) {
-    Span<T> _sm_expr3;
-    _sm_expr3 = Span<T>{simse_addressOf(self->ptr[start]), self->len - start};
-    return _sm_expr3;
+    Span<T> _sm_expr1;
+    _sm_expr1 = Span<T>{simse_addressOf(self->ptr[start]), self->len - start};
+    return _sm_expr1;
 }
 template <class T>
 Span<T> slice(Span<T>* self, Int start, Int count) {
@@ -787,8 +787,8 @@ Bool startsWith(Span<Char>* self, Str* text) {
     L1:;
     return false;
     L2:;
-    _sm_expr2 = simse_str_data(text);
-    thisLen = simse_mem_compare(self->ptr, 0, _sm_expr2, 0, count);
+    _sm_expr2 = self->ptr;
+    thisLen = simse_mem_compare(_sm_expr2, 0, simse_str_data(text), 0, count);
     _sm_expr1 = thisLen == 0;
     return _sm_expr1;
 }
@@ -815,23 +815,23 @@ Int find(Span<Char>* self, Str* sub) {
     i = simse_mem_findByte(self->ptr, 0, len, subBytes[0]);
     L5:;
     _sm_expr1 = i >= 0;
-    if (_sm_expr1) goto L11;
+    if (_sm_expr1) goto L8;
     goto L6;
-    L11:;
+    L8:;
     _sm_expr3 = i + needle;
     _sm_expr1 = _sm_expr3 <= len;
-    if (_sm_expr1) goto L10;
-    goto L6;
-    L10:;
-    _sm_expr1 = needle == 1;
     if (_sm_expr1) goto L7;
+    goto L6;
+    L7:;
+    _sm_expr1 = needle == 1;
+    if (_sm_expr1) goto L9;
     _sm_expr3 = simse_mem_compare(self->ptr, i, subBytes, 0, needle);
     _sm_expr1 = _sm_expr3 == 0;
-    if (_sm_expr1) goto L7;
-    goto L8;
-    L7:;
+    if (_sm_expr1) goto L9;
+    goto L10;
+    L9:;
     return i;
-    L8:;
+    L10:;
     _sm_expr3 = len - i;
     i = simse_mem_findByte(self->ptr, i + 1, _sm_expr3 - 1, subBytes[0]);
     goto L5;
@@ -842,6 +842,7 @@ Int find(Span<Char>* self, Str* sub) {
 Str substr(Span<Char>* self, Int from, Int count) {
     Int len, begin, take;
     Bool _sm_expr1;
+    Str out;
     len = size(self);
     begin = from;
     _sm_expr1 = begin < 0;
@@ -867,7 +868,6 @@ Str substr(Span<Char>* self, Int from, Int count) {
     L5:;
     take = count;
     L6:;
-    Str out;
     _sm_expr1 = take > 0;
     if (_sm_expr1) goto L8;
     goto L9;
@@ -877,40 +877,40 @@ Str substr(Span<Char>* self, Int from, Int count) {
     return out;
 }
 Str toString(Span<Char>* self) {
-    Str _sm_expr2;
-    _sm_expr2 = substr(self, 0, size(self));
-    return _sm_expr2;
+    Str _sm_expr1;
+    _sm_expr1 = substr(self, 0, size(self));
+    return _sm_expr1;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2, _sm_diff_2, diff;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 <= _sm_expr2;
-    if (_sm_expr3) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2, _sm_expr3, _sm_diff_2, diff;
+    _sm_expr2 = self->len;
+    _sm_expr3 = other.len;
+    _sm_expr1 = _sm_expr2 <= _sm_expr3;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_diff_2 != 0;
-    if (_sm_expr3) goto L3;
+    _sm_expr1 = _sm_diff_2 != 0;
+    if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     return _sm_diff_2;
     L4:;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr3) goto L5;
+    _sm_expr2 = self->len;
+    _sm_expr3 = other.len;
+    _sm_expr1 = _sm_expr2 == _sm_expr3;
+    if (_sm_expr1) goto L5;
     goto L6;
     L5:;
     return 0;
     L6:;
-    _sm_expr1 = -1;
-    return _sm_expr1;
+    _sm_expr2 = -1;
+    return _sm_expr2;
     L2:;
     diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
-    _sm_expr3 = diff != 0;
-    if (_sm_expr3) goto L7;
+    _sm_expr1 = diff != 0;
+    if (_sm_expr1) goto L7;
     goto L8;
     L7:;
     return diff;
@@ -918,33 +918,33 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr3 = _sm_expr1 != other.len;
-    if (_sm_expr3) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2;
+    _sm_expr2 = self->len;
+    _sm_expr1 = _sm_expr2 != other.len;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     return false;
     L2:;
-    _sm_expr1 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_expr1 == 0;
-    return _sm_expr3;
+    _sm_expr2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
+    _sm_expr1 = _sm_expr2 == 0;
+    return _sm_expr1;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at;
-    Char* _sm_expr5;
     Str result;
+    Int _sm_expr4, at;
+    Char* _sm_expr7;
     simse_str_setBytes(result, self->ptr, 0, self->len);
-    _sm_expr1 = other.len;
-    if (_sm_expr1 > 0) goto L1;
+    _sm_expr4 = other.len;
+    if (_sm_expr4 > 0) goto L1;
     goto L2;
     L1:;
     at = simse_lenOf(result);
-    _sm_expr1 = other.len;
-    simse_str_resize(result, at + _sm_expr1);
-    _sm_expr5 = simse_str_data(&result);
-    simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
+    _sm_expr4 = other.len;
+    simse_str_resize(result, at + _sm_expr4);
+    _sm_expr7 = simse_str_data(&result);
+    simse_mem_copy(_sm_expr7, at, other.ptr, 0, other.len);
     L2:;
     return result;
 }
@@ -1006,9 +1006,9 @@ Res<T> simse_resErr(Str* message) {
 void initByValue(Str* self) {
 }
 Str fmtStr(Span<Char> fmt, List<Str>* items) {
-    Str _sm_base2, out;
     Bool _sm_expr1;
-    Int points, i, _sm_expr2, used;
+    Int points, i, _sm_expr3, used;
+    Str out, _sm_expr12;
     Char ch;
     _sm_expr1 = items == nullptr;
     if (_sm_expr1) goto L1;
@@ -1019,8 +1019,8 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     points = 0;
     i = 0;
     L3:;
-    _sm_expr2 = size(simse_addressOf(fmt));
-    _sm_expr1 = i < _sm_expr2;
+    _sm_expr3 = size(simse_addressOf(fmt));
+    _sm_expr1 = i < _sm_expr3;
     if (!(_sm_expr1)) goto L4;
     _sm_expr1 = (fmt.ptr[i]) == '|';
     if (_sm_expr1) goto L5;
@@ -1031,8 +1031,8 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     i = i + 1;
     goto L3;
     L4:;
-    _sm_expr2 = simse_lenOf((*items));
-    _sm_expr1 = points != _sm_expr2;
+    _sm_expr3 = simse_lenOf((*items));
+    _sm_expr1 = points != _sm_expr3;
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
@@ -1043,16 +1043,16 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     used = 0;
     i = 0;
     L9:;
-    _sm_expr2 = size(simse_addressOf(fmt));
-    _sm_expr1 = i < _sm_expr2;
+    _sm_expr3 = size(simse_addressOf(fmt));
+    _sm_expr1 = i < _sm_expr3;
     if (!(_sm_expr1)) goto L10;
     ch = (fmt.ptr[i]);
     _sm_expr1 = ch == '|';
     if (_sm_expr1) goto L11;
     goto L12;
     L11:;
-    _sm_base2 = (*items)[used];
-    simse_str_appendStr(out, _sm_base2);
+    _sm_expr12 = (*items)[used];
+    simse_str_appendStr(out, _sm_expr12);
     used = used + 1;
     goto L13;
     L12:;
@@ -1064,19 +1064,19 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     return out;
 }
 Int strCountDigits(Int64 value) {
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     Int bits, guess, i, digits;
     Int64 limit;
-    _sm_expr2 = value > -10;
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = value > -10;
+    if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr2 = value < 10;
-    if (_sm_expr2) goto L1;
+    _sm_expr1 = value < 10;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L4;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L4;
     goto L5;
     L4:;
     return 2;
@@ -1085,8 +1085,8 @@ Int strCountDigits(Int64 value) {
     L2:;
     bits = simse_bit_width64(value);
     guess = bits * 1233 / 4096;
-    _sm_expr2 = guess >= 19;
-    if (_sm_expr2) goto L6;
+    _sm_expr1 = guess >= 19;
+    if (_sm_expr1) goto L6;
     goto L7;
     L6:;
     return 20;
@@ -1094,23 +1094,23 @@ Int strCountDigits(Int64 value) {
     limit = 10;
     i = 1;
     L8:;
-    _sm_expr2 = i < guess;
-    if (!(_sm_expr2)) goto L9;
+    _sm_expr1 = i < guess;
+    if (!(_sm_expr1)) goto L9;
     limit = limit * 10;
     i = i + 1;
     goto L8;
     L9:;
     digits = guess;
-    _sm_expr2 = value >= limit;
-    if (_sm_expr2) goto L10;
-    _sm_expr2 = value <= 0 - limit;
-    if (_sm_expr2) goto L10;
+    _sm_expr1 = value >= limit;
+    if (_sm_expr1) goto L10;
+    _sm_expr1 = value <= 0 - limit;
+    if (_sm_expr1) goto L10;
     goto L11;
     L10:;
     digits = digits + 1;
     L11:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L13;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     digits = digits + 1;
@@ -1120,7 +1120,7 @@ Int strCountDigits(Int64 value) {
 void strAddInt(Char* target, Int64 value, Int count) {
     Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit;
+    Int at, _sm_expr4;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1136,20 +1136,19 @@ void strAddInt(Char* target, Int64 value, Int count) {
     L3:;
     target[0] = '-';
     L4:;
-    _sm_expr3 = -10;
-    _sm_expr1 = rest <= _sm_expr3;
+    _sm_expr4 = -10;
+    _sm_expr1 = rest <= _sm_expr4;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr3 = Int(rest % 10);
-    digit = 0 - _sm_expr3;
+    _sm_expr4 = 0 - Int(rest % 10);
     at = at - 1;
-    ch = Char('0' + digit);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr3 = Int(0 - rest);
-    ch = Char('0' + _sm_expr3);
+    _sm_expr4 = Int(0 - rest);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -1161,7 +1160,7 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[9];
 }
 Int findFrom(Str* self, Str* sub, Int from) {
-    Int len, needle, _sm_expr5, i;
+    Int len, needle, _sm_expr6, i;
     Bool _sm_expr1;
     Char* bytes, * subBytes;
     len = simse_lenOf((*self));
@@ -1180,8 +1179,8 @@ Int findFrom(Str* self, Str* sub, Int from) {
     L2:;
     _sm_expr1 = needle > len;
     if (_sm_expr1) goto L5;
-    _sm_expr5 = len - needle;
-    _sm_expr1 = from > _sm_expr5;
+    _sm_expr6 = len - needle;
+    _sm_expr1 = from > _sm_expr6;
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
@@ -1192,25 +1191,25 @@ Int findFrom(Str* self, Str* sub, Int from) {
     i = simse_mem_findByte(bytes, from, len - from, subBytes[0]);
     L8:;
     _sm_expr1 = i >= 0;
-    if (_sm_expr1) goto L14;
+    if (_sm_expr1) goto L11;
     goto L9;
-    L14:;
-    _sm_expr5 = i + needle;
-    _sm_expr1 = _sm_expr5 <= len;
-    if (_sm_expr1) goto L13;
-    goto L9;
-    L13:;
-    _sm_expr1 = needle == 1;
-    if (_sm_expr1) goto L10;
-    _sm_expr5 = simse_mem_compare(bytes, i, subBytes, 0, needle);
-    _sm_expr1 = _sm_expr5 == 0;
-    if (_sm_expr1) goto L10;
-    goto L11;
-    L10:;
-    return i;
     L11:;
-    _sm_expr5 = len - i;
-    i = simse_mem_findByte(bytes, i + 1, _sm_expr5 - 1, subBytes[0]);
+    _sm_expr6 = i + needle;
+    _sm_expr1 = _sm_expr6 <= len;
+    if (_sm_expr1) goto L10;
+    goto L9;
+    L10:;
+    _sm_expr1 = needle == 1;
+    if (_sm_expr1) goto L12;
+    _sm_expr6 = simse_mem_compare(bytes, i, subBytes, 0, needle);
+    _sm_expr1 = _sm_expr6 == 0;
+    if (_sm_expr1) goto L12;
+    goto L13;
+    L12:;
+    return i;
+    L13:;
+    _sm_expr6 = len - i;
+    i = simse_mem_findByte(bytes, i + 1, _sm_expr6 - 1, subBytes[0]);
     goto L8;
     L9:;
     return -1;
@@ -1219,8 +1218,9 @@ Int find(Str* self, Str* sub) {
     return findFrom(self, sub, 0);
 }
 Str substr(Str* self, Int start, Int len) {
-    Int begin, _sm_expr2, count;
+    Int begin, _sm_expr3, count;
     Bool _sm_expr1;
+    Str out;
     begin = start;
     _sm_expr1 = begin < 0;
     if (_sm_expr1) goto L1;
@@ -1228,15 +1228,15 @@ Str substr(Str* self, Int start, Int len) {
     L1:;
     begin = 0;
     L2:;
-    _sm_expr2 = simse_lenOf((*self));
-    _sm_expr1 = begin > _sm_expr2;
+    _sm_expr3 = simse_lenOf((*self));
+    _sm_expr1 = begin > _sm_expr3;
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     begin = simse_lenOf((*self));
     L4:;
-    _sm_expr2 = simse_lenOf((*self));
-    count = _sm_expr2 - begin;
+    _sm_expr3 = simse_lenOf((*self));
+    count = _sm_expr3 - begin;
     _sm_expr1 = len >= 0;
     if (_sm_expr1) goto L7;
     goto L6;
@@ -1247,7 +1247,6 @@ Str substr(Str* self, Int start, Int len) {
     L5:;
     count = len;
     L6:;
-    Str out;
     _sm_expr1 = count > 0;
     if (_sm_expr1) goto L8;
     goto L9;
@@ -1263,11 +1262,11 @@ void set(Str* self, Int index, Char value) {
 }
 Bool startsWith(Str* self, Str* prefix) {
     Int count, i;
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     Span<Char> _sm_span1;
     count = simse_lenOf((*prefix));
-    _sm_expr2 = count > simse_lenOf((*self));
-    if (_sm_expr2) goto L1;
+    _sm_expr1 = count > simse_lenOf((*self));
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     return false;
@@ -1275,10 +1274,10 @@ Bool startsWith(Str* self, Str* prefix) {
     i = 0;
     _sm_span1 = simse_spanOfStr(prefix);
     L3:;
-    _sm_expr2 = i < count;
-    if (!(_sm_expr2)) goto L4;
-    _sm_expr2 = (*self)[i] != (_sm_span1.ptr[i]);
-    if (_sm_expr2) goto L5;
+    _sm_expr1 = i < count;
+    if (!(_sm_expr1)) goto L4;
+    _sm_expr1 = (*self)[i] != (_sm_span1.ptr[i]);
+    if (_sm_expr1) goto L5;
     goto L6;
     L5:;
     return false;
@@ -1317,35 +1316,35 @@ Bool endsWith(Str* self, Str* suffix) {
     return true;
 }
 Str replace(Str* self, Str* from, Str* to) {
-    Str _sm_base1, out, _sm_expr8, _sm_expr10;
-    Int _sm_expr1, _sm_expr3, pos, found;
-    Bool _sm_expr2;
-    _sm_expr1 = simse_lenOf((*from));
-    _sm_expr2 = _sm_expr1 == 0;
-    if (_sm_expr2) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2, _sm_expr4, pos, found;
+    Str out, _sm_expr7, _sm_expr9, _sm_base1;
+    _sm_expr2 = simse_lenOf((*from));
+    _sm_expr1 = _sm_expr2 == 0;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     return (*self);
     L2:;
     out = __sm_stringTable[40];
-    _sm_expr3 = simse_lenOf((*self));
-    simse_str_reserve(out, _sm_expr3 + simse_lenOf((*to)));
+    _sm_expr4 = simse_lenOf((*self));
+    simse_str_reserve(out, _sm_expr4 + simse_lenOf((*to)));
     pos = 0;
     L3:;
     found = findFrom(self, from, pos);
-    _sm_expr2 = found < 0;
-    if (_sm_expr2) goto L5;
+    _sm_expr1 = found < 0;
+    if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    _sm_expr8 = substr(self, pos, -1);
-    simse_str_appendStr(out, _sm_expr8);
+    _sm_expr7 = substr(self, pos, -1);
+    simse_str_appendStr(out, _sm_expr7);
     goto L4;
     L6:;
-    _sm_expr10 = substr(self, pos, found - pos);
-    simse_str_appendStr(out, _sm_expr10);
+    _sm_expr9 = substr(self, pos, found - pos);
+    simse_str_appendStr(out, _sm_expr9);
     _sm_base1 = *(to);
     simse_str_appendStr(out, _sm_base1);
-    pos = found + _sm_expr1;
+    pos = found + _sm_expr2;
     goto L3;
     L4:;
     return out;
@@ -1400,10 +1399,7 @@ Opt<Int> toInt(Str* self) {
     _sm_expr2 = simse_optNone<Int>();
     return _sm_expr2;
     L10:;
-    _sm_expr1 = !overflow;
-    if (_sm_expr1) goto L12;
-    goto L16;
-    L12:;
+    if (overflow) goto L16;
     _sm_expr1 = value < -214748364;
     if (_sm_expr1) goto L14;
     goto L15;
@@ -1443,56 +1439,56 @@ Opt<Int> toInt(Str* self) {
     return _sm_expr2;
 }
 Bool isDigit(Char* self) {
-    Bool _sm_expr2, _sm_expr1;
+    Bool _sm_expr1, _sm_expr2;
     _sm_expr2 = ((*self)) >= '0';
     _sm_expr1 = _sm_expr2;
-    if (!(_sm_expr1)) goto _sm_sc1;
+    if (!(_sm_expr1)) goto L1;
     _sm_expr2 = ((*self)) <= '9';
     _sm_expr1 = _sm_expr2;
-    _sm_sc1:;
+    L1:;
     return _sm_expr1;
 }
 Bool isAlpha(Char* self) {
-    Bool _sm_expr3, _sm_expr2, _sm_expr1, _sm_expr5;
+    Bool _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr5;
     _sm_expr3 = ((*self)) >= 'a';
     _sm_expr2 = _sm_expr3;
-    if (!(_sm_expr2)) goto _sm_sc2;
+    if (!(_sm_expr2)) goto L2;
     _sm_expr3 = ((*self)) <= 'z';
     _sm_expr2 = _sm_expr3;
-    _sm_sc2:;
+    L2:;
     _sm_expr1 = _sm_expr2;
-    if (_sm_expr1) goto _sm_sc1;
+    if (_sm_expr1) goto L1;
     _sm_expr3 = ((*self)) >= 'A';
     _sm_expr5 = _sm_expr3;
-    if (!(_sm_expr5)) goto _sm_sc3;
+    if (!(_sm_expr5)) goto L3;
     _sm_expr3 = ((*self)) <= 'Z';
     _sm_expr5 = _sm_expr3;
-    _sm_sc3:;
+    L3:;
     _sm_expr1 = _sm_expr5;
-    _sm_sc1:;
+    L1:;
     return _sm_expr1;
 }
 Bool isSpace(Char* self) {
-    Bool _sm_expr2, _sm_expr1;
+    Bool _sm_expr1, _sm_expr2;
     _sm_expr2 = ((*self)) == ' ';
     _sm_expr1 = _sm_expr2;
-    if (_sm_expr1) goto _sm_sc1;
+    if (_sm_expr1) goto L1;
     _sm_expr2 = ((*self)) == '\t';
     _sm_expr1 = _sm_expr2;
-    if (_sm_expr1) goto _sm_sc1;
+    if (_sm_expr1) goto L1;
     _sm_expr2 = ((*self)) == '\n';
     _sm_expr1 = _sm_expr2;
-    if (_sm_expr1) goto _sm_sc1;
+    if (_sm_expr1) goto L1;
     _sm_expr2 = ((*self)) == '\r';
     _sm_expr1 = _sm_expr2;
-    _sm_sc1:;
+    L1:;
     return _sm_expr1;
 }
 Str intToStr(Int64 value) {
     Int64 rest;
     Bool _sm_expr1;
     Str reversed, out;
-    Int _sm_expr5, digit, i;
+    Int digit, i;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1510,24 +1506,23 @@ Str intToStr(Int64 value) {
     L4:;
     _sm_expr1 = rest < 0;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = Int(rest % 10);
-    digit = 0 - _sm_expr5;
+    digit = 0 - Int(rest % 10);
     ch = Char('0' + digit);
     simse_str_append(reversed, ch);
     rest = rest / 10;
     goto L4;
     L6:;
     out = __sm_stringTable[40];
-    _sm_expr5 = simse_lenOf(reversed);
-    simse_str_reserve(out, _sm_expr5 + 1);
+    digit = simse_lenOf(reversed);
+    simse_str_reserve(out, digit + 1);
     _sm_expr1 = value < 0;
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
     simse_str_append(out, '-');
     L8:;
-    _sm_expr5 = simse_lenOf(reversed);
-    i = _sm_expr5 - 1;
+    digit = simse_lenOf(reversed);
+    i = digit - 1;
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
@@ -1667,8 +1662,8 @@ Int ns1_countIf(List<Int>* items, Func<Bool(Int)> predicate) {
     count = 0;
     c = simse_spanOf(items);
     L1:;
-    _sm_expr1 = isEmpty(simse_addressOf(c));
-    if (!(!_sm_expr1)) goto L2;
+    _sm_expr1 = !isEmpty(simse_addressOf(c));
+    if (!(_sm_expr1)) goto L2;
     _sm_expr1 = predicate((c.ptr[0]));
     if (_sm_expr1) goto L3;
     goto L4;
@@ -1689,12 +1684,12 @@ void ns1_makeAdder(Func<Int(Int)>* _sm_out) {
 }
 // stress/objects/src/main.kt
 Int ns1_partLambdas() {
-    ns1_partLambdas_closure2 _sm_base1;
-    List<Int>* _sm_base2, * _sm_base3;
-    ns1_partLambdas_closure4 _sm_base4;
     Func<Int(Int)> doubler, add10, big;
+    ns1_partLambdas_closure2 _sm_base1;
     List<Int> items;
     Func<Bool(Int)> isEven;
+    List<Int>* _sm_expr6, * _sm_expr8;
+    ns1_partLambdas_closure4 _sm_base2;
     doubler = ns1_partLambdas_closure1{};
     simse_println((doubler(21)), stdout);
     simse_println((ns1_apply(doubler, 5)), stdout);
@@ -1708,30 +1703,30 @@ Int ns1_partLambdas() {
     simse_list_append(items, 3);
     simse_list_append(items, 4);
     isEven = ns1_partLambdas_closure3{};
-    _sm_base2 = &items;
-    simse_println((ns1_countIf(_sm_base2, isEven)), stdout);
-    _sm_base3 = &items;
-    _sm_base4 = ns1_partLambdas_closure4{};
-    simse_println((ns1_countIf(_sm_base3, _sm_base4)), stdout);
+    _sm_expr6 = &items;
+    simse_println((ns1_countIf(_sm_expr6, isEven)), stdout);
+    _sm_expr8 = &items;
+    _sm_base2 = ns1_partLambdas_closure4{};
+    simse_println((ns1_countIf(_sm_expr8, _sm_base2)), stdout);
     big = ns1_partLambdas_closure5{};
     simse_println((big(3)), stdout);
     return 0;
 }
 // stress/objects/src/main.kt
 void ns1_label(Str* _sm_out, ns1_Color c) {
-    ns1_Color _sm_expr1;
-    Bool _sm_expr2;
-    _sm_expr1 = ns1_Color::Red;
-    _sm_expr2 = c == _sm_expr1;
-    if (_sm_expr2) goto L1;
+    Bool _sm_expr1;
+    ns1_Color _sm_expr2;
+    _sm_expr2 = ns1_Color::Red;
+    _sm_expr1 = c == _sm_expr2;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     *_sm_out = __sm_stringTable[26];
     return;
     L2:;
-    _sm_expr1 = ns1_Color::Green;
-    _sm_expr2 = c == _sm_expr1;
-    if (_sm_expr2) goto L4;
+    _sm_expr2 = ns1_Color::Green;
+    _sm_expr1 = c == _sm_expr2;
+    if (_sm_expr1) goto L4;
     goto L5;
     L4:;
     *_sm_out = __sm_stringTable[10];
@@ -1782,97 +1777,95 @@ ns1_Box* ns1_maybePointer(Ref<ns1_Box> box, Bool flag) {
 }
 // stress/objects/src/main.kt
 Int ns1_partLanguageTour() {
-    Str _sm_base12, _sm_base14, _sm_base16, _sm_base18, _sm_base20, _sm_base22, _sm_base23, _sm_base24,
-        _sm_base25, _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr7, text, _sm_expr16,
-        _sm_expr19, _sm_expr32;
-    Char _sm_base26, _sm_base27, letter;
-    Float64 _sm_base29;
-    ns1_Color parsed, _sm_expr8;
+    Str _sm_expr1, _sm_expr3, _sm_expr5, _sm_expr7, _sm_expr8, _sm_expr10, text, _sm_base8, _sm_base10,
+        _sm_expr20, _sm_base12, _sm_base14, _sm_expr23, _sm_base16, _sm_base18, _sm_base19, _sm_base20,
+        _sm_base21, _sm_expr35;
+    ns1_Color parsed, _sm_base2;
     Ref<ns1_Box> present, absent, boxed;
-    Bool _sm_expr10;
+    Bool _sm_expr12;
     ns1_Box* rawPresent, * rawAbsent;
     Opt<Int> number, badNumber;
     Opt<Float64> fraction;
+    Char letter, _sm_base22, _sm_base23;
+    Float64 _sm_base25;
     ns1_label(&_sm_expr1, ns1_Color::Red);
     simse_println((_sm_expr1), stdout);
-    ns1_label(&_sm_expr2, ns1_Color::Green);
-    simse_println((_sm_expr2), stdout);
-    ns1_label(&_sm_expr3, ns1_Color::Blue);
+    ns1_label(&_sm_expr3, ns1_Color::Green);
     simse_println((_sm_expr3), stdout);
-    ns1_describe(&_sm_expr4, 0);
-    simse_println((_sm_expr4), stdout);
-    ns1_describe(&_sm_expr5, 5);
+    ns1_label(&_sm_expr5, ns1_Color::Blue);
     simse_println((_sm_expr5), stdout);
+    ns1_describe(&_sm_expr7, 0);
+    simse_println((_sm_expr7), stdout);
+    ns1_describe(&_sm_expr8, 5);
+    simse_println((_sm_expr8), stdout);
     simse_println((static_cast<Int>(ns1_Color::Green)), stdout);
     parsed = ns1_simse_Color_fromInt(4);
-    ns1_label(&_sm_expr7, parsed);
-    simse_println((_sm_expr7), stdout);
-    _sm_expr8 = ns1_simse_Color_fromInt(5);
-    simse_println((static_cast<Int>(_sm_expr8)), stdout);
+    ns1_label(&_sm_expr10, parsed);
+    simse_println((_sm_expr10), stdout);
+    _sm_base2 = ns1_simse_Color_fromInt(5);
+    simse_println((static_cast<Int>(_sm_base2)), stdout);
     present = ns1_maybeRef(true);
-    _sm_expr10 = present != nullptr;
-    if (_sm_expr10) goto L1;
+    _sm_expr12 = present != nullptr;
+    if (_sm_expr12) goto L1;
     goto L2;
     L1:;
     simse_println((present->value), stdout);
     L2:;
     absent = ns1_maybeRef(false);
-    _sm_expr10 = absent == nullptr;
-    if (_sm_expr10) goto L3;
+    _sm_expr12 = absent == nullptr;
+    if (_sm_expr12) goto L3;
     goto L4;
     L3:;
     simse_println((__sm_stringTable[8]), stdout);
     L4:;
     boxed = makeRef<ns1_Box>(3);
     rawPresent = ns1_maybePointer(boxed, true);
-    _sm_expr10 = rawPresent != nullptr;
-    if (_sm_expr10) goto L5;
+    _sm_expr12 = rawPresent != nullptr;
+    if (_sm_expr12) goto L5;
     goto L6;
     L5:;
     simse_println((rawPresent->value), stdout);
     L6:;
     rawAbsent = ns1_maybePointer(boxed, false);
-    _sm_expr10 = rawAbsent == nullptr;
-    if (_sm_expr10) goto L7;
+    _sm_expr12 = rawAbsent == nullptr;
+    if (_sm_expr12) goto L7;
     goto L8;
     L7:;
     simse_println((__sm_stringTable[3]), stdout);
     L8:;
     text = __sm_stringTable[1];
-    _sm_base12 = __sm_stringTable[14];
-    simse_println((find(simse_addressOf(text), &_sm_base12)), stdout);
-    _sm_base14 = __sm_stringTable[28];
-    simse_println((find(simse_addressOf(text), &_sm_base14)), stdout);
-    _sm_expr16 = substr(simse_addressOf(text), 0, 5);
-    simse_println((_sm_expr16), stdout);
-    _sm_base16 = __sm_stringTable[11];
-    simse_println((startsWith(simse_addressOf(text), &_sm_base16)), stdout);
-    _sm_base18 = __sm_stringTable[14];
-    simse_println((endsWith(simse_addressOf(text), &_sm_base18)), stdout);
-    _sm_base20 = __sm_stringTable[14];
-    _sm_base22 = __sm_stringTable[13];
-    _sm_expr19 = replace(simse_addressOf(text), &_sm_base20, &_sm_base22);
-    simse_println((_sm_expr19), stdout);
-    _sm_base23 = __sm_stringTable[30];
-    number = toInt(simse_addressOf(_sm_base23));
-    _sm_expr10 = simse_optHasValue(simse_addressOf(number));
-    if (_sm_expr10) goto L9;
+    _sm_base8 = __sm_stringTable[14];
+    simse_println((find(simse_addressOf(text), &_sm_base8)), stdout);
+    _sm_base10 = __sm_stringTable[28];
+    simse_println((find(simse_addressOf(text), &_sm_base10)), stdout);
+    _sm_expr20 = substr(simse_addressOf(text), 0, 5);
+    simse_println((_sm_expr20), stdout);
+    _sm_base12 = __sm_stringTable[11];
+    simse_println((startsWith(simse_addressOf(text), &_sm_base12)), stdout);
+    _sm_base14 = __sm_stringTable[14];
+    simse_println((endsWith(simse_addressOf(text), &_sm_base14)), stdout);
+    _sm_base16 = __sm_stringTable[14];
+    _sm_base18 = __sm_stringTable[13];
+    _sm_expr23 = replace(simse_addressOf(text), &_sm_base16, &_sm_base18);
+    simse_println((_sm_expr23), stdout);
+    _sm_base19 = __sm_stringTable[30];
+    number = toInt(simse_addressOf(_sm_base19));
+    _sm_expr12 = simse_optHasValue(simse_addressOf(number));
+    if (_sm_expr12) goto L9;
     goto L10;
     L9:;
     simse_println((simse_optValue(simse_addressOf(number))), stdout);
     L10:;
-    _sm_base24 = __sm_stringTable[20];
-    badNumber = toInt(simse_addressOf(_sm_base24));
-    _sm_expr10 = simse_optHasValue(simse_addressOf(badNumber));
-    if (!_sm_expr10) goto L11;
-    goto L12;
-    L11:;
+    _sm_base20 = __sm_stringTable[20];
+    badNumber = toInt(simse_addressOf(_sm_base20));
+    _sm_expr12 = simse_optHasValue(simse_addressOf(badNumber));
+    if (_sm_expr12) goto L12;
     simse_println((__sm_stringTable[6]), stdout);
     L12:;
-    _sm_base25 = __sm_stringTable[23];
-    fraction = simse_str_toFloat(_sm_base25);
-    _sm_expr10 = simse_optHasValue(simse_addressOf(fraction));
-    if (_sm_expr10) goto L13;
+    _sm_base21 = __sm_stringTable[23];
+    fraction = simse_str_toFloat(_sm_base21);
+    _sm_expr12 = simse_optHasValue(simse_addressOf(fraction));
+    if (_sm_expr12) goto L13;
     goto L14;
     L13:;
     simse_println((simse_optValue(simse_addressOf(fraction))), stdout);
@@ -1880,15 +1873,15 @@ Int ns1_partLanguageTour() {
     letter = 'a';
     simse_println((isAlpha(simse_addressOf(letter))), stdout);
     simse_println((isDigit(simse_addressOf(letter))), stdout);
-    _sm_base26 = '7';
-    simse_println((isDigit(simse_addressOf(_sm_base26))), stdout);
-    _sm_base27 = ' ';
-    simse_println((isSpace(simse_addressOf(_sm_base27))), stdout);
+    _sm_base22 = '7';
+    simse_println((isDigit(simse_addressOf(_sm_base22))), stdout);
+    _sm_base23 = ' ';
+    simse_println((isSpace(simse_addressOf(_sm_base23))), stdout);
     simse_println((Str("5")), stdout);
     simse_println((__sm_stringTable[21]), stdout);
-    _sm_base29 = 2.5;
-    _sm_expr32 = simse_num_toString(_sm_base29);
-    simse_println((_sm_expr32), stdout);
+    _sm_base25 = 2.5;
+    _sm_expr35 = simse_num_toString(_sm_base25);
+    simse_println((_sm_expr35), stdout);
     simse_println((min(3, 9)), stdout);
     simse_println((max(3, 9)), stdout);
     return 0;
@@ -1909,8 +1902,8 @@ void ns1_half(Opt<Int>* _sm_out, Int n) {
 }
 // stress/objects/src/main.kt
 void ns1_labelOptionalResult(Res<Str>* _sm_out, Int n) {
-    Str _sm_base2;
     Res<Str> _sm_expr2;
+    Str _sm_base2;
     if (n < 0) goto L1;
     goto L2;
     L1:;
@@ -1925,8 +1918,8 @@ void ns1_labelOptionalResult(Res<Str>* _sm_out, Int n) {
 }
 // stress/objects/src/main.kt
 void ns1_longError(Res<Int>* _sm_out) {
-    Str _sm_base2;
     Res<Int> _sm_expr1;
+    Str _sm_base2;
     _sm_base2 = __sm_stringTable[0];
     _sm_expr1 = simse_resErr<Int>(&_sm_base2);
     *_sm_out = _sm_expr1;
@@ -1934,28 +1927,26 @@ void ns1_longError(Res<Int>* _sm_out) {
 }
 // stress/objects/src/main.kt
 void ns1_echo(Res<Int>* _sm_out, Res<Int>* r) {
-    Res<Int> copy, _sm_expr3;
+    Res<Int> copy, _sm_expr2;
     copy = *(r);
-    if (!simse_resHasValue(simse_addressOf(copy))) goto L1;
-    goto L2;
-    L1:;
-    _sm_expr3 = simse_resErr<Int>(simse_addressOf(copy.Error));
-    *_sm_out = _sm_expr3;
+    if (simse_resHasValue(simse_addressOf(copy))) goto L2;
+    _sm_expr2 = simse_resErr<Int>(simse_addressOf(copy.Error));
+    *_sm_out = _sm_expr2;
     return;
     L2:;
-    _sm_expr3 = simse_resOk<Int>(copy.Value);
-    *_sm_out = _sm_expr3;
+    _sm_expr2 = simse_resOk<Int>(copy.Value);
+    *_sm_out = _sm_expr2;
     return;
 }
 // stress/objects/src/main.kt
 Int ns1_partOptionalResult() {
-    Str _sm_base2, _sm_base6, _sm_expr5, _sm_expr8;
-    Opt<Int>* _sm_base3, * _sm_base4;
     Opt<Int> empty, found, _sm_expr13, _sm_expr14;
     Opt<Str> text, copy;
+    Str _sm_base1, _sm_expr7, _sm_expr12, _sm_expr18;
     Res<Str> bad, good;
     List<Opt<Int>> counts;
-    Res<Int> failed, again, _sm_expr18, _sm_expr19;
+    Opt<Int>* _sm_base3, * _sm_base4;
+    Res<Int> failed, again, _sm_base6, _sm_base8;
     empty = Opt<Int>();
     simse_println((simse_optHasValue(simse_addressOf(empty))), stdout);
     ns1_half(&found, 8);
@@ -1966,19 +1957,19 @@ Int ns1_partOptionalResult() {
     simse_println((simse_optValue(simse_addressOf(found))), stdout);
     text = simse_optSome<Str>(__sm_stringTable[11]);
     copy = text;
-    _sm_expr5 = simse_optValue(simse_addressOf(copy));
-    simse_println((simse_lenOf(_sm_expr5)), stdout);
+    _sm_base1 = simse_optValue(simse_addressOf(copy));
+    simse_println((simse_lenOf(_sm_base1)), stdout);
     text = simse_optNone<Str>();
     simse_println((simse_optHasValue(simse_addressOf(text))), stdout);
-    _sm_expr8 = simse_optValue(simse_addressOf(copy));
-    simse_println((_sm_expr8), stdout);
+    _sm_expr7 = simse_optValue(simse_addressOf(copy));
+    simse_println((_sm_expr7), stdout);
     ns1_labelOptionalResult(&bad, -1);
     simse_println((simse_resHasValue(simse_addressOf(bad))), stdout);
     simse_println((simse_lenOf((*(simse_addressOf(bad.Error))))), stdout);
     ns1_labelOptionalResult(&good, 7);
     simse_println((simse_resHasValue(simse_addressOf(good))), stdout);
-    _sm_base2 = good.Value;
-    simse_println((_sm_base2), stdout);
+    _sm_expr12 = good.Value;
+    simse_println((_sm_expr12), stdout);
     counts = List<Opt<Int>>();
     ns1_half(&_sm_expr13, 4);
     simse_list_append(counts, _sm_expr13);
@@ -1991,11 +1982,11 @@ Int ns1_partOptionalResult() {
     ns1_longError(&failed);
     simse_println((simse_resHasValue(simse_addressOf(failed))), stdout);
     ns1_echo(&again, &failed);
-    _sm_base6 = again.Error;
-    simse_println((_sm_base6), stdout);
-    _sm_expr18 = simse_resOk<Int>(9);
-    ns1_echo(&_sm_expr19, &_sm_expr18);
-    simse_println((_sm_expr19.Value), stdout);
+    _sm_expr18 = again.Error;
+    simse_println((_sm_expr18), stdout);
+    _sm_base8 = simse_resOk<Int>(9);
+    ns1_echo(&_sm_base6, &_sm_base8);
+    simse_println((_sm_base6.Value), stdout);
     return 0;
 }
 // stress/objects/src/main.kt
@@ -2008,12 +1999,12 @@ void ns1_bumpCell(ns1_Cell* cell) {
 }
 // stress/objects/src/main.kt
 Int ns1_partPointerPlace() {
-    Int* _sm_base1, * _sm_base10, * _sm_base15;
-    ns1_Cell* _sm_base2, * _sm_base6, * _sm_base7;
     Int local;
-    Str _sm_expr1, _sm_expr4, _sm_expr6, _sm_expr7, _sm_expr8;
-    ns1_Cell _sm_expr2, _sm_expr3, _sm_expr5;
+    Int* _sm_base1, * _sm_base10, * _sm_expr8;
+    Str _sm_expr1, _sm_expr4, _sm_expr6, _sm_expr7, _sm_expr9;
     List<ns1_Cell> cells;
+    ns1_Cell _sm_expr2, _sm_expr3, _sm_expr5;
+    ns1_Cell* _sm_base2, * _sm_base6, * _sm_base7;
     ns1_Grid grid;
     local = 1;
     _sm_base1 = &local;
@@ -2038,10 +2029,10 @@ Int ns1_partPointerPlace() {
     ns1_bump(_sm_base10);
     _sm_expr7 = toString((simse_addressOf((simse_addressOf(cells[1]))->value)));
     simse_println((_sm_expr7), stdout);
-    _sm_base15 = &local;
-    ns1_bump(_sm_base15);
-    _sm_expr8 = toString(simse_addressOf(local));
-    simse_println((_sm_expr8), stdout);
+    _sm_expr8 = &local;
+    ns1_bump(_sm_expr8);
+    _sm_expr9 = toString(simse_addressOf(local));
+    simse_println((_sm_expr9), stdout);
     return 0;
 }
 // stress/objects/src/main.kt
@@ -2069,35 +2060,35 @@ void ns1_bumpTwice(ns1_CounterReceiverShapes* counter) {
 }
 // stress/objects/src/main.kt
 Int ns1_partReceiverShapes() {
-    Int* _sm_base1;
-    ns1_CounterReceiverShapes* _sm_base2, * _sm_base5, * through;
-    ns1_CounterReceiverShapes counter, _sm_expr4;
-    Str _sm_expr2, _sm_expr3, _sm_expr5, _sm_expr6;
+    ns1_CounterReceiverShapes counter, _sm_expr3;
+    Str _sm_expr1, _sm_expr2, _sm_expr4, _sm_expr6;
+    ns1_CounterReceiverShapes* through, * _sm_base3, * _sm_expr5;
+    Int* _sm_base2;
     ns1_Holder holder;
     counter = ns1_CounterReceiverShapes{0};
-    _sm_expr2 = toString(simse_addressOf(ns1_twice(simse_addressOf(counter))));
-    simse_println((_sm_expr2), stdout);
+    _sm_expr1 = toString(simse_addressOf(ns1_twice(simse_addressOf(counter))));
+    simse_println((_sm_expr1), stdout);
     through = ns1_self(simse_addressOf(counter));
     ns1_add(through, 3);
-    _sm_base1 = simse_addressOf(counter.n);
-    _sm_expr3 = toString(_sm_base1);
-    simse_println((_sm_expr3), stdout);
-    _sm_expr4 = ns1_CounterReceiverShapes{10};
-    holder = ns1_Holder{_sm_expr4};
-    _sm_base2 = simse_addressOf(holder.counter);
-    ns1_bump(_sm_base2);
-    _sm_expr5 = toString((simse_addressOf(_sm_base2->n)));
-    simse_println((_sm_expr5), stdout);
-    _sm_base5 = &counter;
-    ns1_bumpTwice(_sm_base5);
-    _sm_expr6 = toString(_sm_base1);
+    _sm_base2 = simse_addressOf(counter.n);
+    _sm_expr2 = toString(_sm_base2);
+    simse_println((_sm_expr2), stdout);
+    _sm_expr3 = ns1_CounterReceiverShapes{10};
+    holder = ns1_Holder{_sm_expr3};
+    _sm_base3 = simse_addressOf(holder.counter);
+    ns1_bump(_sm_base3);
+    _sm_expr4 = toString((simse_addressOf(_sm_base3->n)));
+    simse_println((_sm_expr4), stdout);
+    _sm_expr5 = &counter;
+    ns1_bumpTwice(_sm_expr5);
+    _sm_expr6 = toString(_sm_base2);
     simse_println((_sm_expr6), stdout);
     return 0;
 }
 // stress/objects/src/main.kt
 void ns1_mirror(Str* _sm_out, Str* a, Ref<Str> b) {
     Char* __sm_catP;
-    Str _sm_base2, _sm_base3, _sm_expr1;
+    Str _sm_expr1, _sm_base2, _sm_base3;
     _sm_base2 = *(a);
     _sm_base3 = *(b);
     _sm_expr1.resize(4 + _sm_base2.size() + _sm_base3.size());
@@ -2145,14 +2136,14 @@ void ns1_parcel(Str* _sm_out, Str* after, List<Str>* items) {
 // stress/objects/src/main.kt
 Int ns1_partRtlSimse() {
     Char* __sm_catP;
-    List<Str> _sm_base7, _sm_base9, _sm_base18, parts;
-    Str _sm_base11, _sm_base12, _sm_base13, _sm_base14, _sm_base15, _sm_base17, _sm_base19, _sm_base20,
-        _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9, _sm_expr10,
-        _sm_expr11, text, borrowed, _sm_expr17, _sm_expr19, _sm_expr20;
-    Str* _sm_base16, * ptr;
     Int least, most;
-    Float64 _sm_expr5;
-    ns1_Shell _sm_expr15;
+    Str _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr8,
+        _sm_expr9, _sm_expr10, _sm_base12, _sm_base13, text, borrowed, _sm_expr15, _sm_base15, _sm_base16,
+        _sm_expr16, _sm_expr17, _sm_expr18, _sm_base19, _sm_base21, _sm_base22;
+    Float64 _sm_base1;
+    List<Str> _sm_base8, _sm_base10, parts, _sm_base20;
+    ns1_Shell _sm_base14;
+    Str* ptr, * _sm_base18;
     Ref<Str> boxed;
     least = min(3, 2);
     most = max(3, 2);
@@ -2164,11 +2155,11 @@ Int ns1_partRtlSimse() {
     simse_println((_sm_expr3), stdout);
     _sm_expr4 = max<Str>(__sm_stringTable[37], __sm_stringTable[36]);
     simse_println((_sm_expr4), stdout);
-    _sm_expr5 = min<Float64>(2.5, 1.5);
-    _sm_expr6 = simse_num_toString(_sm_expr5);
-    simse_println((_sm_expr6), stdout);
-    _sm_expr7.resize(6);
-    __sm_catP = simse_str_data(&_sm_expr7);
+    _sm_base1 = min<Float64>(2.5, 1.5);
+    _sm_expr5 = simse_num_toString(_sm_base1);
+    simse_println((_sm_expr5), stdout);
+    _sm_expr6.resize(6);
+    __sm_catP = simse_str_data(&_sm_expr6);
     *__sm_catP = (char) ('[');
     __sm_catP = __sm_catP + 1;
     *__sm_catP = (char) ('a');
@@ -2178,9 +2169,9 @@ Int ns1_partRtlSimse() {
     *__sm_catP = (char) ('b');
     __sm_catP = __sm_catP + 1;
     *__sm_catP = (char) (']');
-    simse_println((_sm_expr7), stdout);
-    _sm_expr8.resize(5);
-    __sm_catP = simse_str_data(&_sm_expr8);
+    simse_println((_sm_expr6), stdout);
+    _sm_expr7.resize(5);
+    __sm_catP = simse_str_data(&_sm_expr7);
     *__sm_catP = (char) ('1');
     __sm_catP = __sm_catP + 1;
     *__sm_catP = (char) (',');
@@ -2190,46 +2181,46 @@ Int ns1_partRtlSimse() {
     *__sm_catP = (char) (',');
     __sm_catP = __sm_catP + 1;
     *__sm_catP = (char) ('3');
-    simse_println((_sm_expr8), stdout);
-    _sm_expr9.resize(2);
-    __sm_catP = simse_str_data(&_sm_expr9);
+    simse_println((_sm_expr7), stdout);
+    _sm_expr8.resize(2);
+    __sm_catP = simse_str_data(&_sm_expr8);
     *__sm_catP = (char) ('x');
     __sm_catP = __sm_catP + 1;
     *__sm_catP = (char) ('y');
+    simse_println((_sm_expr8), stdout);
+    _sm_base8 = List<Str>{__sm_stringTable[38]};
+    _sm_expr9 = fmtStr(__sm_stringTable[2], &_sm_base8);
     simse_println((_sm_expr9), stdout);
-    _sm_base7 = List<Str>{__sm_stringTable[38]};
-    _sm_expr10 = fmtStr(__sm_stringTable[2], &_sm_base7);
+    _sm_base10 = List<Str>{__sm_stringTable[4]};
+    _sm_expr10 = fmtStr(__sm_stringTable[29], &_sm_base10);
     simse_println((_sm_expr10), stdout);
-    _sm_base9 = List<Str>{__sm_stringTable[4]};
-    _sm_expr11 = fmtStr(__sm_stringTable[29], &_sm_base9);
-    simse_println((_sm_expr11), stdout);
-    _sm_base11 = __sm_stringTable[36];
-    simse_println((isEmpty(simse_addressOf(_sm_base11))), stdout);
-    _sm_base12 = __sm_stringTable[40];
+    _sm_base12 = __sm_stringTable[36];
     simse_println((isEmpty(simse_addressOf(_sm_base12))), stdout);
+    _sm_base13 = __sm_stringTable[40];
+    simse_println((isEmpty(simse_addressOf(_sm_base13))), stdout);
     text = __sm_stringTable[37];
     simse_println((isEmpty(simse_addressOf(text))), stdout);
-    _sm_expr15 = ns1_Shell{__sm_stringTable[40]};
-    simse_println((ns1_isEmpty(simse_addressOf(_sm_expr15))), stdout);
+    _sm_base14 = ns1_Shell{__sm_stringTable[40]};
+    simse_println((ns1_isEmpty(simse_addressOf(_sm_base14))), stdout);
     borrowed = __sm_stringTable[17];
     ptr = &borrowed;
     boxed = makeRef<std::remove_cvref_t<decltype((borrowed))>>(borrowed);
-    ns1_mirror(&_sm_expr17, ptr, boxed);
+    ns1_mirror(&_sm_expr15, ptr, boxed);
+    simse_println((_sm_expr15), stdout);
+    _sm_base15 = *(ptr);
+    _sm_base16 = *(boxed);
+    parts = List<Str>{_sm_base15, _sm_base16, __sm_stringTable[18]};
+    _sm_expr16 = toString(simse_addressOf(simse_lenOf(parts)));
+    simse_println((_sm_expr16), stdout);
+    _sm_expr17 = parts[0];
     simse_println((_sm_expr17), stdout);
-    _sm_base13 = *(ptr);
-    _sm_base14 = *(boxed);
-    parts = List<Str>{_sm_base13, _sm_base14, __sm_stringTable[18]};
-    _sm_expr19 = toString(simse_addressOf(simse_lenOf(parts)));
-    simse_println((_sm_expr19), stdout);
-    _sm_base15 = parts[0];
-    simse_println((_sm_base15), stdout);
-    _sm_base17 = __sm_stringTable[16];
-    _sm_base16 = &_sm_base17;
-    _sm_base19 = *(ptr);
-    _sm_base20 = *(boxed);
-    _sm_base18 = List<Str>{_sm_base19, _sm_base20, __sm_stringTable[18]};
-    ns1_parcel(&_sm_expr20, _sm_base16, &_sm_base18);
-    simse_println((_sm_expr20), stdout);
+    _sm_base19 = __sm_stringTable[16];
+    _sm_base18 = &_sm_base19;
+    _sm_base21 = *(ptr);
+    _sm_base22 = *(boxed);
+    _sm_base20 = List<Str>{_sm_base21, _sm_base22, __sm_stringTable[18]};
+    ns1_parcel(&_sm_expr18, _sm_base18, &_sm_base20);
+    simse_println((_sm_expr18), stdout);
     return 0;
 }
 // stress/objects/src/main.kt

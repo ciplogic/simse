@@ -53,31 +53,44 @@ data class IlText(
 )
 
 // `--showLinearRepresentation`: the IL of the body the emitter is about to read, on
-// stderr (impl_specs/linear-il.md).
-fun Emitter.dumpIl(
-    fn: *CgFn, decl: *AstXmlNode, body: *List<AstXmlNode>, facts: *SemFacts,
-    inferred: *Dictionary<Str, AstXmlNode>
-): Unit {
+// stderr (impl_specs/linear-il.md). A body the parser wrote, lowered as `emitSyntaxAt`
+// lowers it; `reserved` is what that takes.
+fun Emitter.dumpIl(fn: *CgFn, decl: *AstXmlNode, body: *List<AstXmlNode>, facts: *SemFacts, reserved: *List<Str>): Unit {
     if (!ilShow()) {
         return
     }
-    this.dumpIlUnit(this.ilFunctionFor(fn, decl, facts, inferred), body, fn.file)
+    this.dumpSyntaxUnit(this.ilFunctionFor(fn, decl, facts, *ilNoTypes), body, fn.file, reserved)
 }
 
-// The same for a body whose function record the caller built - a task's `run`, a machine's
-// method (src/codegen/CgTask.kt, IlMachine.kt). Every body goes through `emitBodyAt`, and
-// every body is dumped: a flattened one too, where a pass that reads loops (the for-walk,
-// the span binding) meets its hardest shapes.
+// The same for a body in the label form whose function record the caller built - a task's
+// `run`, a machine's method (src/codegen/CgTask.kt, IlMachine.kt). Every body goes through
+// `emitUnit`, and every body is dumped: a flattened one too, where a pass that reads loops
+// (the for-walk, the span binding) meets its hardest shapes.
 fun Emitter.dumpIlUnit(info: *IlFunction, body: *List<AstXmlNode>, file: *Str): Unit {
     if (!ilShow()) {
         return
     }
-    val unit: IlUnit = ilExtractUnit(info, body, file)
-    // The dump shows the IL the emitter is about to read, so the optimizer, the fusion, the
-    // reuse and the local merge run here too, in the emitter's order.
+    var unit: IlUnit = ilExtractUnit(info, body, file)
+    this.dumpUnit(*unit, info.facts)
+}
+
+// The same for a body the parser wrote.
+fun Emitter.dumpSyntaxUnit(
+    info: *IlFunction, body: *List<AstXmlNode>, file: *Str, reserved: *List<Str>
+): Unit {
+    if (!ilShow()) {
+        return
+    }
+    var unit: IlUnit = ilLowerUnit(info, body, file, reserved)
+    this.dumpUnit(*unit, info.facts)
+}
+
+// The dump shows the IL the emitter is about to read, so the optimizer, the fusion, the
+// reuse and the local merge run here too, in the emitter's order.
+fun Emitter.dumpUnit(unit: *IlUnit, facts: *SemFacts): Unit {
     ilOptimizeUnit(unit)
     this.ilFuseConcatUnit(unit)
-    ilPromoteRefsUnit(unit, info.facts, *this.freshHandles)
+    ilPromoteRefsUnit(unit, facts, *this.freshHandles)
     ilReuseUnit(unit, *this.pureCallees)
     ilMergeSlotsUnit(unit)
     val text: Str = printIlUnit(unit)
@@ -151,13 +164,17 @@ fun Emitter.ilFunctionFor(
 
 // The extractor's view of a destructor body: like a machine method's, there is no `self`
 // parameter - `this` is C++'s - so the class travels as `closureSymbol`/`selfDecl` and the
-// frame's receiver slot is what `this` names.
+// frame's receiver slot is what `this` names. The receiver the *type rules* read it as is
+// the class under the name the program declares it (`receiver`): `closureSymbol` is the
+// emitted name (`ns1_Box`), which names no type the rules know, and a body lowered from
+// the syntax asks them what `this.field` is - as a label-form body's types were proved
+// before the extraction (`stress/uninit`: the destructor's concatenation fused).
 fun Emitter.ilDestructorFor(
     fn: *CgFn, decl: *AstXmlNode, classDecl: AstXmlNode, symbol: Str, className: Str,
     facts: *SemFacts, inferred: *Dictionary<Str, AstXmlNode>
 ): IlFunction {
     var info: IlFunction = IlFunction(
-        decl, xmlEmptyNode(), symbol,
+        decl, ilNamedTypeNode(xmlAttr(classDecl, AstNodeAttributeKind.Name)), symbol,
         Dictionary<Str, Str>(), classDecl, List<Str>(), List<AstXmlNode>(),
         className, Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
         facts, fn.templateParams, inferred,

@@ -564,15 +564,15 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/smgen-res/src/main.kt
 int main() {
-    List<Int>* _sm_base1;
     List<Int> items;
     Span<Int> view;
+    List<Int>* _sm_expr1;
     items = List<Int>();
     simse_list_append(items, 11);
     simse_list_append(items, 22);
     simse_list_append(items, 33);
-    _sm_base1 = &items;
-    view = simse_spanOf(_sm_base1);
+    _sm_expr1 = &items;
+    view = simse_spanOf(_sm_expr1);
     simse_println((size(simse_addressOf(view))), stdout);
     simse_println((at(simse_addressOf(view), 2)), stdout);
     return 0;

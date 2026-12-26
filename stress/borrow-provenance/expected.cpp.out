@@ -511,9 +511,9 @@ Int ns1_stain(Str label);
 // File-level static storage (specs/statics.md): initialized before main's body.
 void simse_initStatics() {
     {
-        List<Str> _sm_base1;
-        _sm_base1 = List<Str>();
-        ns1_pool = _sm_base1;
+        List<Str> _sm_expr1;
+        _sm_expr1 = List<Str>();
+        ns1_pool = _sm_expr1;
     }
 }
 
@@ -591,8 +591,8 @@ List<Str> ns1_view(ns1_Tray* self) {
 }
 // stress/borrow-provenance/src/main.kt
 Int ns1_restock(ns1_Tray* self, Str* label) {
-    Str _sm_base1;
     List<Str> held;
+    Str _sm_base1;
     held = ns1_view(self);
     _sm_base1 = *(label);
     simse_list_append(held, _sm_base1);
@@ -600,8 +600,8 @@ Int ns1_restock(ns1_Tray* self, Str* label) {
 }
 // stress/borrow-provenance/src/main.kt
 void ns1_buildTags(List<Str>* _sm_out, Str* seed) {
-    Str _sm_base1;
     List<Str> out;
+    Str _sm_base1;
     out = List<Str>();
     _sm_base1 = *(seed);
     simse_list_append(out, _sm_base1);
@@ -610,8 +610,8 @@ void ns1_buildTags(List<Str>* _sm_out, Str* seed) {
 }
 // stress/borrow-provenance/src/main.kt
 Int ns1_tally(Str* label) {
-    Str _sm_base1;
     List<Str> made;
+    Str _sm_base1;
     ns1_buildTags(&made, label);
     _sm_base1 = *(label);
     simse_list_append(made, _sm_base1);
@@ -632,9 +632,9 @@ Int ns1_stain(Str label) {
 // stress/borrow-provenance/src/main.kt
 int main() {
     simse_initStatics();
-    Str _sm_base2, mark;
-    List<Str> _sm_expr1;
     ns1_Tray tray;
+    List<Str> _sm_expr1;
+    Str _sm_base2, mark, spot;
     _sm_expr1 = List<Str>();
     tray = ns1_Tray{__sm_stringTable[3], _sm_expr1};
     _sm_base2 = __sm_stringTable[0];
@@ -642,7 +642,8 @@ int main() {
     simse_println((simse_lenOf((*(simse_addressOf(tray.items))))), stdout);
     mark = __sm_stringTable[1];
     simse_println((ns1_tally(&mark)), stdout);
-    simse_println((ns1_stain(__sm_stringTable[2])), stdout);
+    spot = __sm_stringTable[2];
+    simse_println((ns1_stain(spot)), stdout);
     simse_println((simse_lenOf((*(&ns1_pool)))), stdout);
     return 0;
 }

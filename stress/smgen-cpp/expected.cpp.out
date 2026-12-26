@@ -484,13 +484,13 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/smgen-cpp/src/main.kt
 int main() {
-    Opt<Float64> _sm_expr1, _sm_expr3, _sm_expr5;
-    _sm_expr1 = simse_str_toFloat(__sm_stringTable[1]);
-    simse_println((simse_optHasValue(simse_addressOf(_sm_expr1))), stdout);
-    _sm_expr3 = simse_str_toFloat(__sm_stringTable[0]);
-    simse_println((simse_optHasValue(simse_addressOf(_sm_expr3))), stdout);
-    _sm_expr5 = simse_str_toFloat(__sm_stringTable[1]);
-    simse_println((simse_optValue(simse_addressOf(_sm_expr5))), stdout);
+    Opt<Float64> _sm_base1, _sm_base2, _sm_base3;
+    _sm_base1 = simse_str_toFloat(__sm_stringTable[1]);
+    simse_println((simse_optHasValue(simse_addressOf(_sm_base1))), stdout);
+    _sm_base2 = simse_str_toFloat(__sm_stringTable[0]);
+    simse_println((simse_optHasValue(simse_addressOf(_sm_base2))), stdout);
+    _sm_base3 = simse_str_toFloat(__sm_stringTable[1]);
+    simse_println((simse_optValue(simse_addressOf(_sm_base3))), stdout);
     return 0;
 }
 

@@ -1,15 +1,26 @@
 # Lowering to linear control flow
 
-`linLowerBody` (`src/linear/Linear.kt`, called by `src/codegen/Codegen.kt`) rewrites
-every function-like body (function/method or lambda) into a linear sequence of labels, jumps
-and blocks, so the C++ emitter has no structured-control-flow cases. `for` and `when` are
-desugared while parsing (`impl_specs/for.md`, `specs/functions.md`), so this pass owns `while`
-→ `goto` and everything above it.
+**Scope (2026-12-26).** This is the path of a body a machine's rewrite hands over - a
+yielding or suspending body's methods (`src/codegen/IlMachine.kt`), a task's `run`
+(`src/codegen/CgTask.kt`) - and of a lambda inside one, until the machines are made from the
+ops (step 3 of `impl_specs/linear-form-next-session.md`). A body the parser wrote no longer
+goes through it: `ilLowerUnit` (`src/linear/LinearFormLower.kt`) lowers one from the syntax
+straight to the form's ops in a single pass, and `impl_specs/linear-il.md`, "Lowering from
+the syntax", is its design. What this document says of a *shape* - the labels and jumps an
+`if` or a `while` is, a branch keeping the condition it was given, the spelling of a renamed
+name, a short-circuit's jumps - is true of that lowering too, and is restated there. What it
+says of the *stages* - the rounds, the peephole over statements, the hoisting, the type pass
+over statements - is this path's alone, and goes with it.
+
+`linLowerForEmission` (`src/linear/Linear.kt`) rewrites the body into a linear sequence of
+labels, jumps and blocks, so the C++ emitter has no structured-control-flow cases. `for` and
+`when` are desugared while parsing (`impl_specs/for.md`, `specs/functions.md`), so this pass
+owns `while` → `goto` and everything above it.
 
 The pass runs **after sema and before emission**. Sema stays the only place that checks
 `break`/`continue` legality, and it still sees the structured AST. Emission calls the pass per
-body, so anything the emitter emits is already linear; if a structured statement ever reaches
-the emitter it fails with an internal error instead of guessing.
+body (`emitBodyAt`), so anything the emitter emits is already linear; if a structured
+statement ever reaches the emitter it fails with an internal error instead of guessing.
 
 ## The primitives
 

@@ -32,6 +32,10 @@
 //   - a method's receiver, which the emitter spells by its address, a place the literal is
 //     not - except the one call the pass takes whole, `toString` with no arguments on a
 //     number or a bool, where the receiver is never spelled;
+//   - an argument of a call the tables did not place (`IlMethod.unplaced`): no declaration
+//     says whether the emitter spells it by value or by the slot's address - a task factory
+//     picks the overload that borrows (`tellTask(s, xs)`, `stress/task-spawn-copy`) - and a
+//     literal has no storage to lend;
 //   - an element of a `Pack` that is not of the list's own type: a `List<Str>` packs a
 //     number or a bool as its text (the stringification builtins' items, `"n is $n"`), so the
 //     literal stands there as a string literal, and any other conversion is left alone;
@@ -418,6 +422,30 @@ fun ilIsReceiver(op: *IlOp, il: *IlBody, j: Int): Bool {
     return il.methods[record].kind == IlMethodKind.Method
 }
 
+// Whether operand `j` of `op` is an argument of a call whose spelling the emitter decides:
+// no table places the callee (`IlMethod.unplaced`), or the call carries no record at all
+// (the indirect forms). Such an argument may be spelled by the slot's address, so no
+// literal stands for the slot there.
+fun ilUnplacedArg(op: *IlOp, il: *IlBody, j: Int): Bool {
+    val kind: IlOpKind = op.kind
+    if (j < ilArgBase(kind)) {
+        return false
+    }
+    // The indirect forms carry no declaration: unknown is not "by value".
+    if (kind == IlOpKind.CallIndirect || kind == IlOpKind.CallIndirectVoid) {
+        return true
+    }
+    if (kind != IlOpKind.Call && kind != IlOpKind.CallVoid) {
+        return false
+    }
+    // The record is the `Call`'s second operand and the `CallVoid`'s first.
+    val at: Int = ilOperandAt(op.operands, ilReuseArgBase(kind) - 1)
+    if (at < 0 || at >= il.methods.size()) {
+        return true
+    }
+    return il.methods[at].unplaced
+}
+
 // Whether every read of `slot` takes its value: an operand that takes a value and that no
 // callee writes, and not a receiver - but for the `toString` the pass takes whole - and a
 // `Pack` element only as the list's own type or as a `Str`'s text (the header).
@@ -428,8 +456,13 @@ fun ilReadsByValue(il: *IlBody, facts: *IlFacts, slot: Int): Bool {
         var seen: Bool = false
         var j: Int = 0
         while (j < op.operands.size()) {
-            if (op.operands[j] == slot) {
-                if (ilOperandKind(op, j) != IlOperandKind.Value || ilOperandIsOut(il, op, j)) {
+            // Only an operand that names a slot reads one: a call's method record is an
+            // index into another table, and one that happens to equal a slot's number is
+            // no read of it (`stress/protocols`: `n` in slot 5, the `toString` record 5 -
+            // the literal stopped standing for `n`, and its `toString` stayed a call).
+            val kind: IlOperandKind = ilOperandKind(op, j)
+            if (op.operands[j] == slot && (kind == IlOperandKind.Var || kind == IlOperandKind.Value)) {
+                if (kind != IlOperandKind.Value || ilOperandIsOut(il, op, j) || ilUnplacedArg(op, il, j)) {
                     return false
                 }
                 // A receiver is a place, but for the `toString` the pass takes whole.

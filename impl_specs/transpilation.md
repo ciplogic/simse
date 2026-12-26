@@ -34,9 +34,11 @@ and produces the next stage's. At minimum the implementation separates:
 2. lexing/parsing;
 3. name and type resolution;
 4. generic reification and specialization;
-5. lowering of Simse constructs to C++ constructs (`impl_specs/linear-lowering.md`
-   rewrites every body into labels and gotos, then prunes them, before emission,
-   so the emitter only handles the linear statement forms); and
+5. lowering of Simse constructs to the form's operations (`impl_specs/linear-il.md`,
+   "Lowering from the syntax": a body the parser wrote is read from its statements to
+   labels, jumps and one-operation values in one pass, and the form's passes prune it,
+   before emission; a machine's bodies still go through the statement stages of
+   `impl_specs/linear-lowering.md`); and
 6. C++ amalgamation and final file emission.
 
 The exact data structures and number of stages are implementation details.

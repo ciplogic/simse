@@ -900,16 +900,17 @@ struct ns1_main_task : simse_tasks::Task {
     Int _sm_f10{};
     Int _sm_f11{};
     List<Int> _sm_f12{};
-    ns1_genShapes_yieldable _sm_f13{};
-    ns1_genWhole_yieldable _sm_f14{};
-    Int _sm_f15{};
+    List<Int> _sm_f13{};
+    ns1_genShapes_yieldable _sm_f14{};
+    ns1_genWhole_yieldable _sm_f15{};
     Int _sm_f16{};
     Int _sm_f17{};
     Int _sm_f18{};
-    RawPtr _sm_f19{};
+    Int _sm_f19{};
     RawPtr _sm_f20{};
     RawPtr _sm_f21{};
     RawPtr _sm_f22{};
+    RawPtr _sm_f23{};
     void run() override;
 };
 
@@ -1008,6 +1009,7 @@ void set(Span<T>* self, Int index, T value) {
 Str substr(Span<Char>* self, Int from, Int count) {
     Int len, begin, take;
     Bool _sm_expr1;
+    Str out;
     len = size(self);
     begin = from;
     _sm_expr1 = begin < 0;
@@ -1033,7 +1035,6 @@ Str substr(Span<Char>* self, Int from, Int count) {
     L5:;
     take = count;
     L6:;
-    Str out;
     _sm_expr1 = take > 0;
     if (_sm_expr1) goto L8;
     goto L9;
@@ -1043,40 +1044,40 @@ Str substr(Span<Char>* self, Int from, Int count) {
     return out;
 }
 Str toString(Span<Char>* self) {
-    Str _sm_expr2;
-    _sm_expr2 = substr(self, 0, size(self));
-    return _sm_expr2;
+    Str _sm_expr1;
+    _sm_expr1 = substr(self, 0, size(self));
+    return _sm_expr1;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2, _sm_diff_2, diff;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 <= _sm_expr2;
-    if (_sm_expr3) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2, _sm_expr3, _sm_diff_2, diff;
+    _sm_expr2 = self->len;
+    _sm_expr3 = other.len;
+    _sm_expr1 = _sm_expr2 <= _sm_expr3;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_diff_2 != 0;
-    if (_sm_expr3) goto L3;
+    _sm_expr1 = _sm_diff_2 != 0;
+    if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     return _sm_diff_2;
     L4:;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr3) goto L5;
+    _sm_expr2 = self->len;
+    _sm_expr3 = other.len;
+    _sm_expr1 = _sm_expr2 == _sm_expr3;
+    if (_sm_expr1) goto L5;
     goto L6;
     L5:;
     return 0;
     L6:;
-    _sm_expr1 = -1;
-    return _sm_expr1;
+    _sm_expr2 = -1;
+    return _sm_expr2;
     L2:;
     diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
-    _sm_expr3 = diff != 0;
-    if (_sm_expr3) goto L7;
+    _sm_expr1 = diff != 0;
+    if (_sm_expr1) goto L7;
     goto L8;
     L7:;
     return diff;
@@ -1084,33 +1085,33 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr3 = _sm_expr1 != other.len;
-    if (_sm_expr3) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2;
+    _sm_expr2 = self->len;
+    _sm_expr1 = _sm_expr2 != other.len;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     return false;
     L2:;
-    _sm_expr1 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_expr1 == 0;
-    return _sm_expr3;
+    _sm_expr2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
+    _sm_expr1 = _sm_expr2 == 0;
+    return _sm_expr1;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at;
-    Char* _sm_expr5;
     Str result;
+    Int _sm_expr4, at;
+    Char* _sm_expr7;
     simse_str_setBytes(result, self->ptr, 0, self->len);
-    _sm_expr1 = other.len;
-    if (_sm_expr1 > 0) goto L1;
+    _sm_expr4 = other.len;
+    if (_sm_expr4 > 0) goto L1;
     goto L2;
     L1:;
     at = simse_lenOf(result);
-    _sm_expr1 = other.len;
-    simse_str_resize(result, at + _sm_expr1);
-    _sm_expr5 = simse_str_data(&result);
-    simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
+    _sm_expr4 = other.len;
+    simse_str_resize(result, at + _sm_expr4);
+    _sm_expr7 = simse_str_data(&result);
+    simse_mem_copy(_sm_expr7, at, other.ptr, 0, other.len);
     L2:;
     return result;
 }
@@ -1172,19 +1173,19 @@ Res<T> simse_resErr(Str* message) {
 void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     Int bits, guess, i, digits;
     Int64 limit;
-    _sm_expr2 = value > -10;
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = value > -10;
+    if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr2 = value < 10;
-    if (_sm_expr2) goto L1;
+    _sm_expr1 = value < 10;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L4;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L4;
     goto L5;
     L4:;
     return 2;
@@ -1193,8 +1194,8 @@ Int strCountDigits(Int64 value) {
     L2:;
     bits = simse_bit_width64(value);
     guess = bits * 1233 / 4096;
-    _sm_expr2 = guess >= 19;
-    if (_sm_expr2) goto L6;
+    _sm_expr1 = guess >= 19;
+    if (_sm_expr1) goto L6;
     goto L7;
     L6:;
     return 20;
@@ -1202,23 +1203,23 @@ Int strCountDigits(Int64 value) {
     limit = 10;
     i = 1;
     L8:;
-    _sm_expr2 = i < guess;
-    if (!(_sm_expr2)) goto L9;
+    _sm_expr1 = i < guess;
+    if (!(_sm_expr1)) goto L9;
     limit = limit * 10;
     i = i + 1;
     goto L8;
     L9:;
     digits = guess;
-    _sm_expr2 = value >= limit;
-    if (_sm_expr2) goto L10;
-    _sm_expr2 = value <= 0 - limit;
-    if (_sm_expr2) goto L10;
+    _sm_expr1 = value >= limit;
+    if (_sm_expr1) goto L10;
+    _sm_expr1 = value <= 0 - limit;
+    if (_sm_expr1) goto L10;
     goto L11;
     L10:;
     digits = digits + 1;
     L11:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L13;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     digits = digits + 1;
@@ -1228,7 +1229,7 @@ Int strCountDigits(Int64 value) {
 void strAddInt(Char* target, Int64 value, Int count) {
     Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit;
+    Int at, _sm_expr4;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1244,20 +1245,19 @@ void strAddInt(Char* target, Int64 value, Int count) {
     L3:;
     target[0] = '-';
     L4:;
-    _sm_expr3 = -10;
-    _sm_expr1 = rest <= _sm_expr3;
+    _sm_expr4 = -10;
+    _sm_expr1 = rest <= _sm_expr4;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr3 = Int(rest % 10);
-    digit = 0 - _sm_expr3;
+    _sm_expr4 = 0 - Int(rest % 10);
     at = at - 1;
-    ch = Char('0' + digit);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr3 = Int(0 - rest);
-    ch = Char('0' + _sm_expr3);
+    _sm_expr4 = Int(0 - rest);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -1269,8 +1269,9 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[1];
 }
 Str substr(Str* self, Int start, Int len) {
-    Int begin, _sm_expr2, count;
+    Int begin, _sm_expr3, count;
     Bool _sm_expr1;
+    Str out;
     begin = start;
     _sm_expr1 = begin < 0;
     if (_sm_expr1) goto L1;
@@ -1278,15 +1279,15 @@ Str substr(Str* self, Int start, Int len) {
     L1:;
     begin = 0;
     L2:;
-    _sm_expr2 = simse_lenOf((*self));
-    _sm_expr1 = begin > _sm_expr2;
+    _sm_expr3 = simse_lenOf((*self));
+    _sm_expr1 = begin > _sm_expr3;
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     begin = simse_lenOf((*self));
     L4:;
-    _sm_expr2 = simse_lenOf((*self));
-    count = _sm_expr2 - begin;
+    _sm_expr3 = simse_lenOf((*self));
+    count = _sm_expr3 - begin;
     _sm_expr1 = len >= 0;
     if (_sm_expr1) goto L7;
     goto L6;
@@ -1297,7 +1298,6 @@ Str substr(Str* self, Int start, Int len) {
     L5:;
     count = len;
     L6:;
-    Str out;
     _sm_expr1 = count > 0;
     if (_sm_expr1) goto L8;
     goto L9;
@@ -1315,7 +1315,7 @@ Str intToStr(Int64 value) {
     Int64 rest;
     Bool _sm_expr1;
     Str reversed, out;
-    Int _sm_expr5, digit, i;
+    Int digit, i;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1333,24 +1333,23 @@ Str intToStr(Int64 value) {
     L4:;
     _sm_expr1 = rest < 0;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = Int(rest % 10);
-    digit = 0 - _sm_expr5;
+    digit = 0 - Int(rest % 10);
     ch = Char('0' + digit);
     simse_str_append(reversed, ch);
     rest = rest / 10;
     goto L4;
     L6:;
     out = __sm_stringTable[58];
-    _sm_expr5 = simse_lenOf(reversed);
-    simse_str_reserve(out, _sm_expr5 + 1);
+    digit = simse_lenOf(reversed);
+    simse_str_reserve(out, digit + 1);
     _sm_expr1 = value < 0;
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
     simse_str_append(out, '-');
     L8:;
-    _sm_expr5 = simse_lenOf(reversed);
-    i = _sm_expr5 - 1;
+    digit = simse_lenOf(reversed);
+    i = digit - 1;
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
@@ -1404,29 +1403,30 @@ Int ns1_twice(Int v) {
 // stress/span-shapes/src/main.kt
 void ns1_rows(List<ns1_Row>* _sm_out) {
     List<ns1_Row> c;
-    List<Int> _sm_expr1;
-    ns1_Row _sm_expr2, _sm_expr4;
+    ns1_Row _sm_expr1, _sm_expr3;
+    List<Int> _sm_expr2, _sm_expr4;
     c = List<ns1_Row>();
-    _sm_expr1 = List<Int>{1, 2};
-    _sm_expr2 = ns1_Row{__sm_stringTable[55], _sm_expr1, 1};
-    simse_list_append(c, _sm_expr2);
-    List<Int> _sm_expr3;
-    _sm_expr3 = List<Int>{3};
-    _sm_expr4 = ns1_Row{__sm_stringTable[56], _sm_expr3, 2};
-    simse_list_append(c, _sm_expr4);
+    _sm_expr2 = List<Int>{1, 2};
+    _sm_expr1 = ns1_Row{__sm_stringTable[55], _sm_expr2, 1};
+    simse_list_append(c, _sm_expr1);
+    _sm_expr4 = List<Int>{3};
+    _sm_expr3 = ns1_Row{__sm_stringTable[56], _sm_expr4, 2};
+    simse_list_append(c, _sm_expr3);
     *_sm_out = c;
     return;
 }
 // stress/span-shapes/src/main.kt
 Int ns1_fieldRead(List<ns1_Row>* c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span1;
     total = 0;
     i = 0;
     _sm_span1 = simse_spanOf(c);
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
-    total = total + simse_lenOf((*(simse_addressOf((simse_addressOf((_sm_span1.ptr[i])))->name))));
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = simse_lenOf((*(simse_addressOf((simse_addressOf((_sm_span1.ptr[i])))->name))));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1434,33 +1434,35 @@ Int ns1_fieldRead(List<ns1_Row>* c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_fieldStore(List<ns1_Row> c) {
-    Int i, _sm_expr1;
+    Int i, _sm_expr2;
     Span<ns1_Row> _sm_span2;
     i = 0;
     _sm_span2 = simse_spanOf(&c);
     L1:;
-    _sm_expr1 = simse_lenOf(c);
-    if (!(i < _sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     (simse_addressOf((_sm_span2.ptr[i])))->tag = i;
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = (simse_addressOf(c[0]))->tag;
-    return _sm_expr1 + (simse_addressOf(c[1]))->tag;
+    _sm_expr2 = (simse_addressOf(c[0]))->tag + (simse_addressOf(c[1]))->tag;
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 Int ns1_chainRead(List<ns1_Row>* c) {
-    List<Int>* _sm_base2;
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span3;
+    List<Int>* _sm_base1;
     total = 0;
     i = 0;
     _sm_span3 = simse_spanOf(c);
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
-    _sm_base2 = simse_addressOf((simse_addressOf((_sm_span3.ptr[i])))->kids);
-    total = total + simse_lenOf((*_sm_base2));
-    total = total + (*_sm_base2)[0];
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_base1 = simse_addressOf((simse_addressOf((_sm_span3.ptr[i])))->kids);
+    _sm_expr2 = simse_lenOf((*_sm_base1));
+    total = total + _sm_expr2;
+    total = total + (*_sm_base1)[0];
     i = i + 1;
     goto L1;
     L2:;
@@ -1468,46 +1470,49 @@ Int ns1_chainRead(List<ns1_Row>* c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_chainStore(List<ns1_Row> c) {
-    Int i, _sm_expr1;
+    Int i, _sm_expr2;
     Span<ns1_Row> _sm_span4;
     i = 0;
     _sm_span4 = simse_spanOf(&c);
     L1:;
-    _sm_expr1 = simse_lenOf(c);
-    if (!(i < _sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     (*(simse_addressOf((simse_addressOf((_sm_span4.ptr[i])))->kids)))[0] = i;
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = (*(simse_addressOf((simse_addressOf(c[0]))->kids)))[0];
-    return _sm_expr1 + (*(simse_addressOf((simse_addressOf(c[1]))->kids)))[0];
+    _sm_expr2 = (*(simse_addressOf((simse_addressOf(c[0]))->kids)))[0] + (*(simse_addressOf((simse_addressOf(c[1]))->kids)))[0];
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 Int ns1_chainCall(List<ns1_Row> c) {
+    Int i, _sm_expr2, _sm_expr4;
     List<Int>* _sm_base1;
-    Int i, _sm_expr1;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf(c);
-    if (!(i < _sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     _sm_base1 = simse_addressOf((simse_addressOf(c[i]))->kids);
     simse_list_append((*_sm_base1), i);
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = simse_lenOf((*(simse_addressOf((simse_addressOf(c[0]))->kids))));
-    return _sm_expr1 + simse_lenOf((*(simse_addressOf((simse_addressOf(c[1]))->kids))));
+    _sm_expr4 = simse_lenOf((*(simse_addressOf((simse_addressOf(c[0]))->kids))));
+    _sm_expr2 = _sm_expr4 + simse_lenOf((*(simse_addressOf((simse_addressOf(c[1]))->kids))));
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 Int ns1_chainAddress(List<ns1_Row> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span5;
     total = 0;
     i = 0;
     _sm_span5 = simse_spanOf(&c);
     L1:;
-    if (!(i < simse_lenOf(c))) goto L2;
-    total = total + ns1_takesPtr(simse_addressOf((simse_addressOf((_sm_span5.ptr[i])))->name));
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = ns1_takesPtr(simse_addressOf((simse_addressOf((_sm_span5.ptr[i])))->name));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1515,14 +1520,16 @@ Int ns1_chainAddress(List<ns1_Row> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_elementAddress(List<ns1_Row> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span6;
     total = 0;
     i = 0;
     _sm_span6 = simse_spanOf(&c);
     L1:;
-    if (!(i < simse_lenOf(c))) goto L2;
-    total = total + ns1_takesRow(simse_addressOf((_sm_span6.ptr[i])));
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = ns1_takesRow(simse_addressOf((_sm_span6.ptr[i])));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1530,14 +1537,16 @@ Int ns1_elementAddress(List<ns1_Row> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_borrowed(List<ns1_Row>* c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span7;
     total = 0;
     i = 0;
     _sm_span7 = simse_spanOf(c);
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
-    total = total + ns1_takesRow(simse_addressOf((_sm_span7.ptr[i])));
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = ns1_takesRow(simse_addressOf((_sm_span7.ptr[i])));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1545,14 +1554,16 @@ Int ns1_borrowed(List<ns1_Row>* c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_promotedElement(List<ns1_Row>* c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     ns1_Row* row;
     total = 0;
     i = 0;
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
     row = simse_addressOf((*c)[i]);
-    total = total + row->tag;
+    _sm_expr2 = row->tag;
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1560,14 +1571,16 @@ Int ns1_promotedElement(List<ns1_Row>* c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_promotedField(List<ns1_Row>* c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Str* text;
     total = 0;
     i = 0;
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
     text = simse_addressOf((simse_addressOf((*c)[i]))->name);
-    total = total + simse_lenOf((*text));
+    _sm_expr2 = simse_lenOf((*text));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1575,16 +1588,18 @@ Int ns1_promotedField(List<ns1_Row>* c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_writtenCopy(List<ns1_Row> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span8;
     ns1_Row row;
     total = 0;
     i = 0;
     _sm_span8 = simse_spanOf(&c);
     L1:;
-    if (!(i < simse_lenOf(c))) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     row = (_sm_span8.ptr[i]);
-    row.tag = i + 1;
+    _sm_expr2 = i + 1;
+    row.tag = _sm_expr2;
     total = total + row.tag;
     i = i + 1;
     goto L1;
@@ -1593,14 +1608,16 @@ Int ns1_writtenCopy(List<ns1_Row> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_elementMethod(List<Str>* texts) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<Str> _sm_span9;
     total = 0;
     i = 0;
     _sm_span9 = simse_spanOf(texts);
     L1:;
-    if (!(i < simse_lenOf((*texts)))) goto L2;
-    total = total + simse_lenOf((*(simse_addressOf((_sm_span9.ptr[i])))));
+    _sm_expr2 = simse_lenOf((*texts));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = simse_lenOf((*(simse_addressOf((_sm_span9.ptr[i])))));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1608,16 +1625,16 @@ Int ns1_elementMethod(List<Str>* texts) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_boxedCopy(List<ns1_Row> c) {
-    ns1_Row _sm_base1;
-    Int total, i;
-    Ref<ns1_Row> _sm_expr3;
+    Int total, i, _sm_expr2;
+    ns1_Row _sm_expr4;
     total = 0;
     i = 0;
     L1:;
-    if (!(i < simse_lenOf(c))) goto L2;
-    _sm_base1 = c[i];
-    _sm_expr3 = makeRef<std::remove_cvref_t<decltype((_sm_base1))>>(_sm_base1);
-    total = total + ns1_takesRowRef((_sm_expr3).get());
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr4 = c[i];
+    _sm_expr2 = ns1_takesRowRef(&_sm_expr4);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1625,24 +1642,25 @@ Int ns1_boxedCopy(List<ns1_Row> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_elementElement(List<List<Int>>* nested) {
-    List<Int>* _sm_base1;
-    Int total, i, _sm_expr1, k;
-    Bool _sm_expr2;
+    Int total, i, _sm_expr2, k;
+    Bool _sm_expr1;
     Span<List<Int>> _sm_span10;
+    List<Int>* _sm_base1;
     total = 0;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*nested));
-    _sm_expr2 = i < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
+    _sm_expr2 = simse_lenOf((*nested));
+    _sm_expr1 = i < _sm_expr2;
+    if (!(_sm_expr1)) goto L2;
     k = 0;
     _sm_span10 = simse_spanOf(nested);
     L3:;
     _sm_base1 = simse_addressOf((_sm_span10.ptr[i]));
-    _sm_expr1 = simse_lenOf((*_sm_base1));
-    _sm_expr2 = k < _sm_expr1;
-    if (!(_sm_expr2)) goto L4;
-    total = total + (*_sm_base1)[k];
+    _sm_expr2 = simse_lenOf((*_sm_base1));
+    _sm_expr1 = k < _sm_expr2;
+    if (!(_sm_expr1)) goto L4;
+    _sm_expr2 = (*_sm_base1)[k];
+    total = total + _sm_expr2;
     k = k + 1;
     goto L3;
     L4:;
@@ -1653,25 +1671,25 @@ Int ns1_elementElement(List<List<Int>>* nested) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_loopOverField(List<ns1_Row>* c) {
-    Int _sm_iw, total, i, _sm_expr1;
+    Int _sm_iw, total, i, _sm_expr2;
     Span<ns1_Row> _sm_span11;
-    Bool _sm_expr2;
-    Span<Int> _sm_expr3;
+    Bool _sm_expr1;
+    Span<Int> _sm_base1;
     total = 0;
     i = 0;
     _sm_span11 = simse_spanOf(c);
     L1:;
-    _sm_expr1 = simse_lenOf((*c));
-    _sm_expr2 = i < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
-    _sm_expr3 = simse_spanOf(simse_addressOf((simse_addressOf((_sm_span11.ptr[i])))->kids));
+    _sm_expr2 = simse_lenOf((*c));
+    _sm_expr1 = i < _sm_expr2;
+    if (!(_sm_expr1)) goto L2;
+    _sm_base1 = simse_spanOf(simse_addressOf((simse_addressOf((_sm_span11.ptr[i])))->kids));
     _sm_iw = -1;
     L3:;
     _sm_iw = _sm_iw + 1;
-    _sm_expr2 = _sm_iw < _sm_expr3.len;
-    if (!(_sm_expr2)) goto L4;
-    _sm_expr1 = (_sm_expr3.ptr[_sm_iw]);
-    total = total + _sm_expr1;
+    _sm_expr1 = _sm_iw < _sm_base1.len;
+    if (!(_sm_expr1)) goto L4;
+    _sm_expr2 = (_sm_base1.ptr[_sm_iw]);
+    total = total + _sm_expr2;
     goto L3;
     L4:;
     i = i + 1;
@@ -1681,14 +1699,16 @@ Int ns1_loopOverField(List<ns1_Row>* c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_closureOverRoot(List<ns1_Row> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Func<Int()> read;
     total = 0;
     i = 0;
     L1:;
-    if (!(i < simse_lenOf(c))) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     read = ns1_closureOverRoot_closure1{c, i};
-    total = total + read();
+    _sm_expr2 = read();
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1696,50 +1716,54 @@ Int ns1_closureOverRoot(List<ns1_Row> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_chainShrink(List<ns1_Row> c) {
+    Int i, _sm_expr2, _sm_expr4;
     List<Int>* _sm_base1;
-    Int i, _sm_expr1;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf(c);
-    if (!(i < _sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     _sm_base1 = simse_addressOf((simse_addressOf(c[i]))->kids);
     simse_list_removeAt((*_sm_base1), 0);
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = simse_lenOf((*(simse_addressOf((simse_addressOf(c[0]))->kids))));
-    return _sm_expr1 + simse_lenOf((*(simse_addressOf((simse_addressOf(c[1]))->kids))));
+    _sm_expr4 = simse_lenOf((*(simse_addressOf((simse_addressOf(c[0]))->kids))));
+    _sm_expr2 = _sm_expr4 + simse_lenOf((*(simse_addressOf((simse_addressOf(c[1]))->kids))));
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 Int ns1_pointerGrowing(List<ns1_Row>* g) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2;
     Str text;
-    Span<ns1_Row> _sm_base3;
+    Span<ns1_Row> _sm_base2;
     total = 0;
     text = __sm_stringTable[58];
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*g));
-    if (!(i < _sm_expr1)) goto L2;
-    _sm_base3 = simse_spanOf(g);
-    total = total + (simse_addressOf((_sm_base3.ptr[i])))->tag;
+    _sm_expr2 = simse_lenOf((*g));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_base2 = simse_spanOf(g);
+    _sm_expr2 = (simse_addressOf((_sm_base2.ptr[i])))->tag;
+    total = total + _sm_expr2;
     simse_str_appendStr(text, __sm_stringTable[57]);
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = simse_lenOf(text);
-    return total + _sm_expr1;
+    _sm_expr2 = total + simse_lenOf(text);
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 Int ns1_pointerUnknown(List<ns1_Row>* g) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span12;
     total = 0;
     i = 0;
     _sm_span12 = simse_spanOf(g);
     L1:;
-    if (!(i < simse_lenOf((*g)))) goto L2;
-    total = total + ns1_unknownCall(simse_addressOf((_sm_span12.ptr[i])));
+    _sm_expr2 = simse_lenOf((*g));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = ns1_unknownCall(simse_addressOf((_sm_span12.ptr[i])));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1747,14 +1771,14 @@ Int ns1_pointerUnknown(List<ns1_Row>* g) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_nameDeclared(List<ns1_Row> c) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2;
     total = 0;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf(c);
-    if (!(i < _sm_expr1)) goto L2;
-    _sm_expr1 = i + 1;
-    total = total + _sm_expr1;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = i + 1;
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1762,14 +1786,16 @@ Int ns1_nameDeclared(List<ns1_Row> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_chainElementAddress(List<ns1_Row> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span13;
     total = 0;
     i = 0;
     _sm_span13 = simse_spanOf(&c);
     L1:;
-    if (!(i < simse_lenOf(c))) goto L2;
-    total = total + ns1_takesIntPtr(simse_addressOf((*(simse_addressOf((simse_addressOf((_sm_span13.ptr[i])))->kids)))[i]));
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = ns1_takesIntPtr(simse_addressOf((*(simse_addressOf((simse_addressOf((_sm_span13.ptr[i])))->kids)))[i]));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1777,14 +1803,16 @@ Int ns1_chainElementAddress(List<ns1_Row> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_referenceBound(Ref<List<ns1_Row>> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span14;
     total = 0;
     i = 0;
     _sm_span14 = simse_spanOf((c).get());
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
-    total = total + (simse_addressOf((_sm_span14.ptr[i])))->tag;
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (simse_addressOf((_sm_span14.ptr[i])))->tag;
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1792,14 +1820,16 @@ Int ns1_referenceBound(Ref<List<ns1_Row>> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_referenceUnknown(Ref<List<ns1_Row>> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span15;
     total = 0;
     i = 0;
     _sm_span15 = simse_spanOf((c).get());
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
-    total = total + ns1_unknownCall(simse_addressOf((_sm_span15.ptr[i])));
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = ns1_unknownCall(simse_addressOf((_sm_span15.ptr[i])));
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1807,14 +1837,16 @@ Int ns1_referenceUnknown(Ref<List<ns1_Row>> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_pointerImmobile(List<ns1_Row>* g) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<ns1_Row> _sm_span16;
     total = 0;
     i = 0;
     _sm_span16 = simse_spanOf(g);
     L1:;
-    if (!(i < simse_lenOf((*g)))) goto L2;
-    total = total + (simse_addressOf((_sm_span16.ptr[i])))->tag;
+    _sm_expr2 = simse_lenOf((*g));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (simse_addressOf((_sm_span16.ptr[i])))->tag;
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1822,36 +1854,38 @@ Int ns1_pointerImmobile(List<ns1_Row>* g) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_pointerChainAddress(List<ns1_Row>* g) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2;
     Str text;
-    Span<ns1_Row> _sm_base5;
+    Span<ns1_Row> _sm_base3;
     total = 0;
     text = __sm_stringTable[58];
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*g));
-    if (!(i < _sm_expr1)) goto L2;
-    _sm_base5 = simse_spanOf(g);
-    total = total + ns1_takesPtr(simse_addressOf((simse_addressOf((_sm_base5.ptr[i])))->name));
+    _sm_expr2 = simse_lenOf((*g));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_base3 = simse_spanOf(g);
+    _sm_expr2 = ns1_takesPtr(simse_addressOf((simse_addressOf((_sm_base3.ptr[i])))->name));
+    total = total + _sm_expr2;
     simse_str_appendStr(text, __sm_stringTable[57]);
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = simse_lenOf(text);
-    return total + _sm_expr1;
+    _sm_expr2 = total + simse_lenOf(text);
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 Int ns1_closureParameter(List<ns1_Row> c) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2, _sm_expr4;
     Func<Int(List<ns1_Row>)> firstOf;
     total = 0;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf(c);
-    if (!(i < _sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     firstOf = ns1_closureParameter_closure1{};
-    _sm_expr1 = (simse_addressOf(c[i]))->tag;
-    total = total + (_sm_expr1 + firstOf(c));
+    _sm_expr4 = (simse_addressOf(c[i]))->tag;
+    _sm_expr2 = _sm_expr4 + firstOf(c);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -1859,16 +1893,17 @@ Int ns1_closureParameter(List<ns1_Row> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_closureNoIndex(List<ns1_Row> c) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2, _sm_expr4;
     Func<Int()> count;
     total = 0;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf(c);
-    if (!(i < _sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     count = ns1_closureNoIndex_closure1{c};
-    _sm_expr1 = (simse_addressOf(c[i]))->tag;
-    total = total + (_sm_expr1 + count());
+    _sm_expr4 = (simse_addressOf(c[i]))->tag;
+    _sm_expr2 = _sm_expr4 + count();
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -2003,14 +2038,16 @@ Int ns1_taskInside_smResult(RawPtr _sm_h) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_plainWhole(List<Int>* xs) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span21;
     total = 0;
     i = 0;
     _sm_span21 = simse_spanOf(xs);
     L1:;
-    if (!(i < simse_lenOf((*xs)))) goto L2;
-    total = total + (_sm_span21.ptr[i]);
+    _sm_expr2 = simse_lenOf((*xs));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (_sm_span21.ptr[i]);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -2018,14 +2055,16 @@ Int ns1_plainWhole(List<Int>* xs) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_argumentWhole(List<Int>* xs) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span22;
     total = 0;
     i = 0;
     _sm_span22 = simse_spanOf(xs);
     L1:;
-    if (!(i < simse_lenOf((*xs)))) goto L2;
-    total = total + ns1_twice((*xs)[i]);
+    _sm_expr2 = simse_lenOf((*xs));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = ns1_twice((*xs)[i]);
+    total = total + _sm_expr2;
     total = total + (_sm_span22.ptr[i]);
     i = i + 1;
     goto L1;
@@ -2034,14 +2073,16 @@ Int ns1_argumentWhole(List<Int>* xs) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_pointerWhole(List<Int>* g) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span23;
     total = 0;
     i = 0;
     _sm_span23 = simse_spanOf(g);
     L1:;
-    if (!(i < simse_lenOf((*g)))) goto L2;
-    total = total + (_sm_span23.ptr[i]);
+    _sm_expr2 = simse_lenOf((*g));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (_sm_span23.ptr[i]);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -2049,32 +2090,36 @@ Int ns1_pointerWhole(List<Int>* g) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_pointerFalling(List<Int>* g, List<Int> out) {
-    Int total, i, _sm_expr1;
-    Span<Int> _sm_base2;
+    Int total, i, _sm_expr2, _sm_expr5;
+    Span<Int> _sm_base1;
     total = 0;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*g));
-    if (!(i < _sm_expr1)) goto L2;
-    _sm_base2 = simse_spanOf(g);
-    total = total + (_sm_base2.ptr[i]);
+    _sm_expr2 = simse_lenOf((*g));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_base1 = simse_spanOf(g);
+    _sm_expr2 = (_sm_base1.ptr[i]);
+    total = total + _sm_expr2;
     simse_list_append(out, i);
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = total * 10;
-    return _sm_expr1 + simse_lenOf(out);
+    _sm_expr5 = total * 10;
+    _sm_expr2 = _sm_expr5 + simse_lenOf(out);
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 Int ns1_referenceWhole(Ref<List<Int>> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span24;
     total = 0;
     i = 0;
     _sm_span24 = simse_spanOf((c).get());
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
-    total = total + (_sm_span24.ptr[i]);
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (_sm_span24.ptr[i]);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -2085,16 +2130,16 @@ Int ns1_strWhole() {
     Str text;
     Int count, i;
     Span<Char> _sm_span25;
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     text = __sm_stringTable[0];
     count = 0;
     i = 0;
     _sm_span25 = simse_spanOfStr(&text);
     L1:;
-    _sm_expr2 = i < simse_lenOf(text);
-    if (!(_sm_expr2)) goto L2;
-    _sm_expr2 = (_sm_span25.ptr[i]) == 'a';
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = i < simse_lenOf(text);
+    if (!(_sm_expr1)) goto L2;
+    _sm_expr1 = (_sm_span25.ptr[i]) == 'a';
+    if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     count = count + 1;
@@ -2108,15 +2153,15 @@ Int ns1_strWhole() {
 Int ns1_strPointer(Str* text) {
     Int count, i;
     Span<Char> _sm_span26;
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     count = 0;
     i = 0;
     _sm_span26 = simse_spanOfStr(text);
     L1:;
-    _sm_expr2 = i < simse_lenOf((*text));
-    if (!(_sm_expr2)) goto L2;
-    _sm_expr2 = (_sm_span26.ptr[i]) == 'a';
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = i < simse_lenOf((*text));
+    if (!(_sm_expr1)) goto L2;
+    _sm_expr1 = (_sm_span26.ptr[i]) == 'a';
+    if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     count = count + 1;
@@ -2141,17 +2186,17 @@ void ns1_setWhole(Str* _sm_out, Str text) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_compoundWhole(List<Int> scores) {
-    Int i, _sm_expr1;
+    Int i, _sm_expr2;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf(scores);
-    if (!(i < _sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf(scores);
+    if (!(i < _sm_expr2)) goto L2;
     scores[i] = scores[i] + 10;
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = scores[0];
-    return _sm_expr1 + scores[1] + scores[2];
+    _sm_expr2 = scores[0] + scores[1] + scores[2];
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 void ns1_taskWhole_task::run() {
@@ -2249,26 +2294,28 @@ ns1_genWhole_yieldable ns1_genWhole(List<Int>* xs) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_nestedWhole(List<List<Int>>* nested) {
-    List<Int>* _sm_base3;
-    Int total, i, _sm_expr1, k;
+    Int total, i, _sm_expr2, k;
     Span<List<Int>> _sm_span31, _sm_span30;
-    Bool _sm_expr2;
+    Bool _sm_expr1;
+    List<Int>* _sm_base2;
     total = 0;
     i = 0;
     _sm_span31 = simse_spanOf(nested);
     L1:;
-    _sm_expr1 = simse_lenOf((*nested));
-    _sm_expr2 = i < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
-    total = total + simse_lenOf((*(simse_addressOf((_sm_span31.ptr[i])))));
+    _sm_expr2 = simse_lenOf((*nested));
+    _sm_expr1 = i < _sm_expr2;
+    if (!(_sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf((*(simse_addressOf((_sm_span31.ptr[i])))));
+    total = total + _sm_expr2;
     k = 0;
     _sm_span30 = simse_spanOf(nested);
     L3:;
-    _sm_base3 = simse_addressOf((_sm_span30.ptr[i]));
-    _sm_expr1 = simse_lenOf((*_sm_base3));
-    _sm_expr2 = k < _sm_expr1;
-    if (!(_sm_expr2)) goto L4;
-    total = total + (*_sm_base3)[k];
+    _sm_base2 = simse_addressOf((_sm_span30.ptr[i]));
+    _sm_expr2 = simse_lenOf((*_sm_base2));
+    _sm_expr1 = k < _sm_expr2;
+    if (!(_sm_expr1)) goto L4;
+    _sm_expr2 = (*_sm_base2)[k];
+    total = total + _sm_expr2;
     k = k + 1;
     goto L3;
     L4:;
@@ -2279,14 +2326,16 @@ Int ns1_nestedWhole(List<List<Int>>* nested) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_closureWhole(List<Int> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Func<Int()> read;
     total = 0;
     i = 0;
     L1:;
-    if (!(i < simse_lenOf(c))) goto L2;
+    _sm_expr2 = simse_lenOf(c);
+    if (!(i < _sm_expr2)) goto L2;
     read = ns1_closureWhole_closure1{c, i};
-    total = total + read();
+    _sm_expr2 = read();
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -2294,17 +2343,17 @@ Int ns1_closureWhole(List<Int> c) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_bothRoots(List<Int>* a, List<Int>* b) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span33, _sm_span32;
     total = 0;
     i = 0;
     _sm_span33 = simse_spanOf(b);
     _sm_span32 = simse_spanOf(a);
     L1:;
-    _sm_expr1 = simse_lenOf((*a));
-    if (!(i < _sm_expr1)) goto L2;
-    _sm_expr1 = (_sm_span32.ptr[i]);
-    total = total + (_sm_expr1 + (_sm_span33.ptr[i]));
+    _sm_expr2 = simse_lenOf((*a));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (_sm_span32.ptr[i]) + (_sm_span33.ptr[i]);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -2312,7 +2361,7 @@ Int ns1_bothRoots(List<Int>* a, List<Int>* b) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_mixedPlaceAndWhole(List<ns1_Row>* items, List<Int>* weights) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span35;
     Span<ns1_Row> _sm_span34;
     total = 0;
@@ -2320,10 +2369,10 @@ Int ns1_mixedPlaceAndWhole(List<ns1_Row>* items, List<Int>* weights) {
     _sm_span35 = simse_spanOf(weights);
     _sm_span34 = simse_spanOf(items);
     L1:;
-    _sm_expr1 = simse_lenOf((*items));
-    if (!(i < _sm_expr1)) goto L2;
-    _sm_expr1 = (simse_addressOf((_sm_span34.ptr[i])))->tag;
-    total = total + (_sm_expr1 + (_sm_span35.ptr[i]));
+    _sm_expr2 = simse_lenOf((*items));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (simse_addressOf((_sm_span34.ptr[i])))->tag + (_sm_span35.ptr[i]);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -2331,23 +2380,23 @@ Int ns1_mixedPlaceAndWhole(List<ns1_Row>* items, List<Int>* weights) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_loopInLoop(List<Int>* xs) {
-    Int total, j, _sm_expr1, i;
-    Bool _sm_expr2;
+    Int total, j, _sm_expr2, i;
+    Bool _sm_expr1;
     Span<Int> _sm_span36;
     total = 0;
     j = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*xs));
-    _sm_expr2 = j < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
+    _sm_expr2 = simse_lenOf((*xs));
+    _sm_expr1 = j < _sm_expr2;
+    if (!(_sm_expr1)) goto L2;
     i = 0;
     _sm_span36 = simse_spanOf(xs);
     L3:;
-    _sm_expr1 = simse_lenOf((*xs));
-    _sm_expr2 = i < _sm_expr1;
-    if (!(_sm_expr2)) goto L4;
-    _sm_expr1 = (_sm_span36.ptr[i]);
-    total = total + _sm_expr1 * (j + 1);
+    _sm_expr2 = simse_lenOf((*xs));
+    _sm_expr1 = i < _sm_expr2;
+    if (!(_sm_expr1)) goto L4;
+    _sm_expr2 = (_sm_span36.ptr[i]) * (j + 1);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L3;
     L4:;
@@ -2358,14 +2407,16 @@ Int ns1_loopInLoop(List<Int>* xs) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_conditionWhole(List<Int>* xs) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span37;
     total = 0;
     i = 0;
     _sm_span37 = simse_spanOf(xs);
     L1:;
-    if (!((_sm_span37.ptr[i]) < 3)) goto L2;
-    total = total + (_sm_span37.ptr[i]);
+    _sm_expr2 = (_sm_span37.ptr[i]);
+    if (!(_sm_expr2 < 3)) goto L2;
+    _sm_expr2 = (_sm_span37.ptr[i]);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -2373,31 +2424,32 @@ Int ns1_conditionWhole(List<Int>* xs) {
 }
 // stress/span-shapes/src/main.kt
 Int ns1_afterLoop(List<Int>* xs) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span38;
     total = 0;
     i = 0;
     _sm_span38 = simse_spanOf(xs);
     L1:;
-    _sm_expr1 = simse_lenOf((*xs));
-    if (!(i < _sm_expr1)) goto L2;
-    total = total + (_sm_span38.ptr[i]);
+    _sm_expr2 = simse_lenOf((*xs));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (_sm_span38.ptr[i]);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = (*xs)[0];
-    return total + _sm_expr1;
+    _sm_expr2 = total + (*xs)[0];
+    return _sm_expr2;
 }
 // stress/span-shapes/src/main.kt
 void ns1_main_task::run() {
     Char* __sm_catP;
     Int __sm_catC0;
     List<Str> _sm_base11;
-    List<Int> _sm_base12, _sm_base14, _sm_base15, _sm_base16, _sm_base71, _sm_base106, _sm_expr147,
-        _sm_expr167;
-    List<List<Int>> _sm_base13;
-    ns1_genShapes_yieldable _sm_base34, _sm_base37;
-    Str _sm_base42, _sm_base43, _sm_base44, _sm_base101, _sm_base102, _sm_base103, _sm_expr6, _sm_expr10,
+    List<Int> _sm_base12, _sm_base13, _sm_base15, _sm_base16, _sm_base17, _sm_base18, _sm_base73,
+        _sm_base108, _sm_expr132, _sm_expr147, _sm_expr167;
+    List<List<Int>> _sm_base14;
+    ns1_genShapes_yieldable _sm_base36, _sm_base39;
+    Str _sm_base44, _sm_base45, _sm_base46, _sm_base103, _sm_base104, _sm_base105, _sm_expr6, _sm_expr10,
         _sm_expr14, _sm_expr18, _sm_expr22, _sm_expr26, _sm_expr30, _sm_expr34, _sm_expr38, _sm_expr42,
         _sm_expr46, _sm_expr49, _sm_expr53, _sm_expr56, _sm_expr60, _sm_expr64, _sm_expr68, _sm_expr72,
         _sm_expr76, _sm_expr80, _sm_expr84, _sm_expr88, _sm_expr92, _sm_expr96, _sm_expr100, _sm_expr104,
@@ -2405,10 +2457,10 @@ void ns1_main_task::run() {
         _sm_expr128, _sm_expr131, _sm_expr135, _sm_expr138, _sm_expr141, _sm_expr144, _sm_expr146,
         _sm_expr150, _sm_expr153, _sm_expr156, _sm_expr160, _sm_expr163, _sm_expr166, _sm_expr170,
         _sm_expr174, _sm_expr177, _sm_expr180, _sm_expr183;
-    List<Int>* _sm_base46, * _sm_base55, * _sm_base64, * _sm_base76, * _sm_base85, * _sm_base108;
-    RawPtr _sm_base48, _sm_base51, _sm_base57, _sm_base60, _sm_base78, _sm_base81, _sm_base87,
-        _sm_base90;
-    ns1_genWhole_yieldable _sm_base93, _sm_base96;
+    List<Int>* _sm_base48, * _sm_base57, * _sm_base66, * _sm_base78, * _sm_base87, * _sm_base110;
+    RawPtr _sm_base50, _sm_base53, _sm_base59, _sm_base62, _sm_base80, _sm_base83, _sm_base89,
+        _sm_base92;
+    ns1_genWhole_yieldable _sm_base95, _sm_base98;
     List<ns1_Row> _sm_expr3, _sm_expr7, _sm_expr11, _sm_expr15, _sm_expr19, _sm_expr23, _sm_expr27,
         _sm_expr31, _sm_expr35, _sm_expr39, _sm_expr43, _sm_expr50, _sm_expr57, _sm_expr61, _sm_expr65,
         _sm_expr69, _sm_expr73, _sm_expr77, _sm_expr81, _sm_expr85, _sm_expr89, _sm_expr93, _sm_expr97,
@@ -2418,10 +2470,6 @@ void ns1_main_task::run() {
         _sm_expr66, _sm_expr70, _sm_expr74, _sm_expr78, _sm_expr82, _sm_expr86, _sm_expr90, _sm_expr94,
         _sm_expr98, _sm_expr102, _sm_expr106, _sm_expr110;
     Bool _sm_expr114;
-    List<Int> _sm_expr2;
-    _sm_expr2 = List<Int>{3};
-    List<Int> _sm_expr132;
-    _sm_expr132 = List<Int>{9};
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     if (this->branch == 2) goto LT2;
@@ -2431,13 +2479,16 @@ void ns1_main_task::run() {
     this->_sm_f1 = _sm_base11;
     _sm_base12 = List<Int>{1, 2};
     this->_sm_f12 = _sm_base12;
-    _sm_base14 = this->_sm_f12;
-    _sm_base13 = List<List<Int>>{_sm_base14, _sm_expr2};
-    this->_sm_f2 = _sm_base13;
-    _sm_base15 = List<Int>{1, 2, 3};
-    this->_sm_f3 = _sm_base15;
-    _sm_base16 = List<Int>{5, 5};
-    this->_sm_f4 = _sm_base16;
+    _sm_base13 = List<Int>{3};
+    this->_sm_f13 = _sm_base13;
+    _sm_base15 = this->_sm_f12;
+    _sm_base16 = this->_sm_f13;
+    _sm_base14 = List<List<Int>>{_sm_base15, _sm_base16};
+    this->_sm_f2 = _sm_base14;
+    _sm_base17 = List<Int>{1, 2, 3};
+    this->_sm_f3 = _sm_base17;
+    _sm_base18 = List<Int>{5, 5};
+    this->_sm_f4 = _sm_base18;
     this->_sm_f5 = __sm_stringTable[0];
     ns1_rows(&_sm_expr3);
     _sm_expr4 = ns1_fieldRead(&_sm_expr3);
@@ -2690,66 +2741,66 @@ void ns1_main_task::run() {
     strAddInt(__sm_catP, _sm_expr110, __sm_catC0);
     simse_println((_sm_expr112), stdout);
     this->_sm_f6 = __sm_stringTable[58];
-    _sm_base34 = ns1_genShapes(simse_addressOf(this->_sm_f3));
-    this->_sm_f13 = _sm_base34;
-    _sm_base37 = *simse_addressOf(this->_sm_f13);
-    this->_sm_f7 = _sm_base37;
+    _sm_base36 = ns1_genShapes(simse_addressOf(this->_sm_f3));
+    this->_sm_f14 = _sm_base36;
+    _sm_base39 = *simse_addressOf(this->_sm_f14);
+    this->_sm_f7 = _sm_base39;
     L1:;
     _sm_expr114 = tryAdvance((simse_addressOf(this->_sm_f7)), &this->_sm_f10);
     if (!(_sm_expr114)) goto L2;
     _sm_expr115 = toString((simse_addressOf(this->_sm_f10)));
-    _sm_base43 = this->_sm_f6;
-    _sm_base42.resize(_sm_base43.size() + _sm_expr115.size());
-    __sm_catP = simse_str_data(&_sm_base42);
-    std::memcpy(__sm_catP, _sm_base43.data(), _sm_base43.size());
-    __sm_catP = __sm_catP + _sm_base43.size();
+    _sm_base45 = this->_sm_f6;
+    _sm_base44.resize(_sm_base45.size() + _sm_expr115.size());
+    __sm_catP = simse_str_data(&_sm_base44);
+    std::memcpy(__sm_catP, _sm_base45.data(), _sm_base45.size());
+    __sm_catP = __sm_catP + _sm_base45.size();
     std::memcpy(__sm_catP, _sm_expr115.data(), _sm_expr115.size());
-    this->_sm_f6 = _sm_base42;
+    this->_sm_f6 = _sm_base44;
     goto L1;
     L2:;
-    _sm_base44 = this->_sm_f6;
-    _sm_expr116.resize(3 + _sm_base44.size());
+    _sm_base46 = this->_sm_f6;
+    _sm_expr116.resize(3 + _sm_base46.size());
     __sm_catP = simse_str_data(&_sm_expr116);
     std::memcpy(__sm_catP, "29 ", 3);
     __sm_catP = __sm_catP + 3;
-    std::memcpy(__sm_catP, _sm_base44.data(), _sm_base44.size());
+    std::memcpy(__sm_catP, _sm_base46.data(), _sm_base46.size());
     simse_println((_sm_expr116), stdout);
-    _sm_base46 = simse_addressOf(this->_sm_f3);
-    this->_sm_f19 = ns1_taskShapesTask(_sm_base46);
-    _sm_base48 = this->_sm_f19;
-    simse_tasksSuspendAt(_sm_base48, 1);
+    _sm_base48 = simse_addressOf(this->_sm_f3);
+    this->_sm_f20 = ns1_taskShapesTask(_sm_base48);
+    _sm_base50 = this->_sm_f20;
+    simse_tasksSuspendAt(_sm_base50, 1);
     return;
     LT1:;
-    this->_sm_f15 = ns1_taskShapes_smResult(this->_sm_f19);
-    _sm_base51 = this->_sm_f19;
-    simse_tasksReleaseHandle(_sm_base51);
-    this->_sm_f19 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f15))));
+    this->_sm_f16 = ns1_taskShapes_smResult(this->_sm_f20);
+    _sm_base53 = this->_sm_f20;
+    simse_tasksReleaseHandle(_sm_base53);
+    this->_sm_f20 = nullptr;
+    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f16))));
     _sm_expr119.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr119);
     std::memcpy(__sm_catP, "30 ", 3);
     __sm_catP = __sm_catP + 3;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f15))), __sm_catC0);
+    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f16))), __sm_catC0);
     simse_println((_sm_expr119), stdout);
-    _sm_base55 = simse_addressOf(this->_sm_f3);
-    this->_sm_f20 = ns1_taskInsideTask(_sm_base55);
-    _sm_base57 = this->_sm_f20;
-    simse_tasksSuspendAt(_sm_base57, 2);
+    _sm_base57 = simse_addressOf(this->_sm_f3);
+    this->_sm_f21 = ns1_taskInsideTask(_sm_base57);
+    _sm_base59 = this->_sm_f21;
+    simse_tasksSuspendAt(_sm_base59, 2);
     return;
     LT2:;
-    this->_sm_f16 = ns1_taskInside_smResult(this->_sm_f20);
-    _sm_base60 = this->_sm_f20;
-    simse_tasksReleaseHandle(_sm_base60);
-    this->_sm_f20 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f16))));
+    this->_sm_f17 = ns1_taskInside_smResult(this->_sm_f21);
+    _sm_base62 = this->_sm_f21;
+    simse_tasksReleaseHandle(_sm_base62);
+    this->_sm_f21 = nullptr;
+    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f17))));
     _sm_expr122.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr122);
     std::memcpy(__sm_catP, "31 ", 3);
     __sm_catP = __sm_catP + 3;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f16))), __sm_catC0);
+    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f17))), __sm_catC0);
     simse_println((_sm_expr122), stdout);
-    _sm_base64 = simse_addressOf(this->_sm_f3);
-    _sm_expr4 = ns1_plainWhole(_sm_base64);
+    _sm_base66 = simse_addressOf(this->_sm_f3);
+    _sm_expr4 = ns1_plainWhole(_sm_base66);
     __sm_catC0 = strCountDigits(_sm_expr4);
     _sm_expr125.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr125);
@@ -2757,7 +2808,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr4, __sm_catC0);
     simse_println((_sm_expr125), stdout);
-    _sm_expr8 = ns1_argumentWhole(_sm_base64);
+    _sm_expr8 = ns1_argumentWhole(_sm_base66);
     __sm_catC0 = strCountDigits(_sm_expr8);
     _sm_expr128.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr128);
@@ -2765,7 +2816,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr8, __sm_catC0);
     simse_println((_sm_expr128), stdout);
-    _sm_expr12 = ns1_pointerWhole(_sm_base64);
+    _sm_expr12 = ns1_pointerWhole(_sm_base66);
     __sm_catC0 = strCountDigits(_sm_expr12);
     _sm_expr131.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr131);
@@ -2773,7 +2824,8 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr12, __sm_catC0);
     simse_println((_sm_expr131), stdout);
-    _sm_expr16 = ns1_pointerFalling(_sm_base64, _sm_expr132);
+    _sm_expr132 = List<Int>{9};
+    _sm_expr16 = ns1_pointerFalling(_sm_base66, _sm_expr132);
     __sm_catC0 = strCountDigits(_sm_expr16);
     _sm_expr135.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr135);
@@ -2781,8 +2833,8 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr16, __sm_catC0);
     simse_println((_sm_expr135), stdout);
-    _sm_base71 = this->_sm_f3;
-    _sm_expr20 = ns1_referenceWhole(makeRef<std::remove_cvref_t<decltype((_sm_base71))>>(_sm_base71));
+    _sm_base73 = this->_sm_f3;
+    _sm_expr20 = ns1_referenceWhole(makeRef<std::remove_cvref_t<decltype((_sm_base73))>>(_sm_base73));
     __sm_catC0 = strCountDigits(_sm_expr20);
     _sm_expr138.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr138);
@@ -2822,64 +2874,64 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr32, __sm_catC0);
     simse_println((_sm_expr150), stdout);
-    _sm_base76 = _sm_base64;
-    this->_sm_f21 = ns1_taskWholeTask(_sm_base76);
-    _sm_base78 = this->_sm_f21;
-    simse_tasksSuspendAt(_sm_base78, 3);
+    _sm_base78 = _sm_base66;
+    this->_sm_f22 = ns1_taskWholeTask(_sm_base78);
+    _sm_base80 = this->_sm_f22;
+    simse_tasksSuspendAt(_sm_base80, 3);
     return;
     LT3:;
-    this->_sm_f17 = ns1_taskWhole_smResult(this->_sm_f21);
-    _sm_base81 = this->_sm_f21;
-    simse_tasksReleaseHandle(_sm_base81);
-    this->_sm_f21 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f17))));
+    this->_sm_f18 = ns1_taskWhole_smResult(this->_sm_f22);
+    _sm_base83 = this->_sm_f22;
+    simse_tasksReleaseHandle(_sm_base83);
+    this->_sm_f22 = nullptr;
+    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f18))));
     _sm_expr153.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr153);
     std::memcpy(__sm_catP, "41 ", 3);
     __sm_catP = __sm_catP + 3;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f17))), __sm_catC0);
+    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f18))), __sm_catC0);
     simse_println((_sm_expr153), stdout);
-    _sm_base85 = simse_addressOf(this->_sm_f3);
-    this->_sm_f22 = ns1_taskWholeInsideTask(_sm_base85);
-    _sm_base87 = this->_sm_f22;
-    simse_tasksSuspendAt(_sm_base87, 4);
+    _sm_base87 = simse_addressOf(this->_sm_f3);
+    this->_sm_f23 = ns1_taskWholeInsideTask(_sm_base87);
+    _sm_base89 = this->_sm_f23;
+    simse_tasksSuspendAt(_sm_base89, 4);
     return;
     LT4:;
-    this->_sm_f18 = ns1_taskWholeInside_smResult(this->_sm_f22);
-    _sm_base90 = this->_sm_f22;
-    simse_tasksReleaseHandle(_sm_base90);
-    this->_sm_f22 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f18))));
+    this->_sm_f19 = ns1_taskWholeInside_smResult(this->_sm_f23);
+    _sm_base92 = this->_sm_f23;
+    simse_tasksReleaseHandle(_sm_base92);
+    this->_sm_f23 = nullptr;
+    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f19))));
     _sm_expr156.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr156);
     std::memcpy(__sm_catP, "42 ", 3);
     __sm_catP = __sm_catP + 3;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f18))), __sm_catC0);
+    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f19))), __sm_catC0);
     simse_println((_sm_expr156), stdout);
     this->_sm_f8 = __sm_stringTable[58];
-    _sm_base93 = ns1_genWhole(simse_addressOf(this->_sm_f3));
-    this->_sm_f14 = _sm_base93;
-    _sm_base96 = *simse_addressOf(this->_sm_f14);
-    this->_sm_f9 = _sm_base96;
+    _sm_base95 = ns1_genWhole(simse_addressOf(this->_sm_f3));
+    this->_sm_f15 = _sm_base95;
+    _sm_base98 = *simse_addressOf(this->_sm_f15);
+    this->_sm_f9 = _sm_base98;
     L3:;
     _sm_expr114 = tryAdvance((simse_addressOf(this->_sm_f9)), &this->_sm_f11);
     if (!(_sm_expr114)) goto L4;
     _sm_expr115 = toString((simse_addressOf(this->_sm_f11)));
-    _sm_base102 = this->_sm_f8;
-    _sm_base101.resize(_sm_base102.size() + _sm_expr115.size());
-    __sm_catP = simse_str_data(&_sm_base101);
-    std::memcpy(__sm_catP, _sm_base102.data(), _sm_base102.size());
-    __sm_catP = __sm_catP + _sm_base102.size();
+    _sm_base104 = this->_sm_f8;
+    _sm_base103.resize(_sm_base104.size() + _sm_expr115.size());
+    __sm_catP = simse_str_data(&_sm_base103);
+    std::memcpy(__sm_catP, _sm_base104.data(), _sm_base104.size());
+    __sm_catP = __sm_catP + _sm_base104.size();
     std::memcpy(__sm_catP, _sm_expr115.data(), _sm_expr115.size());
-    this->_sm_f8 = _sm_base101;
+    this->_sm_f8 = _sm_base103;
     goto L3;
     L4:;
-    _sm_base103 = this->_sm_f8;
-    _sm_expr160.resize(3 + _sm_base103.size());
+    _sm_base105 = this->_sm_f8;
+    _sm_expr160.resize(3 + _sm_base105.size());
     __sm_catP = simse_str_data(&_sm_expr160);
     std::memcpy(__sm_catP, "43 ", 3);
     __sm_catP = __sm_catP + 3;
-    std::memcpy(__sm_catP, _sm_base103.data(), _sm_base103.size());
+    std::memcpy(__sm_catP, _sm_base105.data(), _sm_base105.size());
     simse_println((_sm_expr160), stdout);
     _sm_expr4 = ns1_nestedWhole(simse_addressOf(this->_sm_f2));
     __sm_catC0 = strCountDigits(_sm_expr4);
@@ -2889,8 +2941,8 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr4, __sm_catC0);
     simse_println((_sm_expr163), stdout);
-    _sm_base106 = this->_sm_f3;
-    _sm_expr8 = ns1_closureWhole(_sm_base106);
+    _sm_base108 = this->_sm_f3;
+    _sm_expr8 = ns1_closureWhole(_sm_base108);
     __sm_catC0 = strCountDigits(_sm_expr8);
     _sm_expr166.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr166);
@@ -2899,8 +2951,8 @@ void ns1_main_task::run() {
     strAddInt(__sm_catP, _sm_expr8, __sm_catC0);
     simse_println((_sm_expr166), stdout);
     _sm_expr167 = List<Int>{10, 20, 30};
-    _sm_base108 = simse_addressOf(this->_sm_f3);
-    _sm_expr12 = ns1_bothRoots(_sm_base108, &_sm_expr167);
+    _sm_base110 = simse_addressOf(this->_sm_f3);
+    _sm_expr12 = ns1_bothRoots(_sm_base110, &_sm_expr167);
     __sm_catC0 = strCountDigits(_sm_expr12);
     _sm_expr170.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr170);
@@ -2917,7 +2969,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr16, __sm_catC0);
     simse_println((_sm_expr174), stdout);
-    _sm_expr20 = ns1_loopInLoop(_sm_base108);
+    _sm_expr20 = ns1_loopInLoop(_sm_base110);
     __sm_catC0 = strCountDigits(_sm_expr20);
     _sm_expr177.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr177);
@@ -2925,7 +2977,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr20, __sm_catC0);
     simse_println((_sm_expr177), stdout);
-    _sm_expr24 = ns1_conditionWhole(_sm_base108);
+    _sm_expr24 = ns1_conditionWhole(_sm_base110);
     __sm_catC0 = strCountDigits(_sm_expr24);
     _sm_expr180.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr180);
@@ -2933,7 +2985,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_expr24, __sm_catC0);
     simse_println((_sm_expr180), stdout);
-    _sm_expr28 = ns1_afterLoop(_sm_base108);
+    _sm_expr28 = ns1_afterLoop(_sm_base110);
     __sm_catC0 = strCountDigits(_sm_expr28);
     _sm_expr183.resize(3 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr183);

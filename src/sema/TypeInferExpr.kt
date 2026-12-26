@@ -63,22 +63,31 @@ fun SemInfer.declarable(init: *AstXmlNode): Bool {
     return true
 }
 
-fun SemInfer.spellableName(name: *Str): Bool {
+// Whether a type *name* can be spelled in a body, by the facts and the type parameters in
+// scope there: asked by the inference and by the lowerer, which types a declaration as it
+// makes it (`LinearFormLower.kt`).
+fun semSpellableName(name: *Str, types: *Dictionary<Str, AstXmlNode>, typeParams: *List<Str>): Bool {
     if (name == "Unit") {
         return false // `void` has no values
     }
-    if (xmlIsTypeParam(name, this.body.typeParams)) {
+    if (xmlIsTypeParam(name, typeParams)) {
         return true
     }
-    if (this.facts.types.has(name)) {
+    if (types.has(name)) {
         return true
     }
     return semIsRtlTypeName(name)
 }
 
+fun SemInfer.spellableName(name: *Str): Bool {
+    return semSpellableName(name, *this.facts.types, this.body.typeParams)
+}
+
 // Whether the emitter can spell this type in this body: an out-of-scope type parameter
 // or an undeclared name would not compile, so both mean "leave it to `auto`".
-fun SemInfer.spellable(typeNode: *AstXmlNode): Bool {
+fun semSpellable(
+    typeNode: *AstXmlNode, types: *Dictionary<Str, AstXmlNode>, typeParams: *List<Str>
+): Bool {
     if (xmlIsEmpty(typeNode)) {
         return false
     }
@@ -89,17 +98,18 @@ fun SemInfer.spellable(typeNode: *AstXmlNode): Bool {
         }
 
         AstNodeCategory.TypeNamed -> {
-            return this.spellableName(xmlAttr(typeNode, AstNodeAttributeKind.Name))
+            return semSpellableName(xmlAttr(typeNode, AstNodeAttributeKind.Name), types, typeParams)
         }
 
         AstNodeCategory.TypeGeneric -> {
-            if (!this.spellableName(xmlAttr(typeNode, AstNodeAttributeKind.Name))) {
+            if (!semSpellableName(xmlAttr(typeNode, AstNodeAttributeKind.Name), types, typeParams)) {
                 return false
             }
-            val args: List<AstXmlNode> = xmlChildren(typeNode, AstNodeKind.TypeArg)
-            for (*arg in args) {
-                if (!this.spellable(arg)) {
-                    return false
+            for (*arg in typeNode.Children) {
+                if (arg.name == AstNodeKind.TypeArg) {
+                    if (!semSpellable(*arg, types, typeParams)) {
+                        return false
+                    }
                 }
             }
             return true
@@ -112,17 +122,18 @@ fun SemInfer.spellable(typeNode: *AstXmlNode): Bool {
             if (xmlKind(typeNode) == AstNodeCategory.TypePointer && xmlIsRawPtrType(typeNode)) {
                 return true
             }
-            return this.spellable(xmlChildPtr(typeNode, AstNodeKind.Inner))
+            return semSpellable(xmlChildPtr(typeNode, AstNodeKind.Inner), types, typeParams)
         }
 
         AstNodeCategory.TypeFunction -> {
-            if (!this.spellable(xmlChildPtr(typeNode, AstNodeKind.ReturnType))) {
+            if (!semSpellable(xmlChildPtr(typeNode, AstNodeKind.ReturnType), types, typeParams)) {
                 return false
             }
-            val params: List<AstXmlNode> = xmlChildren(typeNode, AstNodeKind.ParamType)
-            for (*param in params) {
-                if (!this.spellable(param)) {
-                    return false
+            for (*param in typeNode.Children) {
+                if (param.name == AstNodeKind.ParamType) {
+                    if (!semSpellable(*param, types, typeParams)) {
+                        return false
+                    }
                 }
             }
             return true
@@ -134,16 +145,21 @@ fun SemInfer.spellable(typeNode: *AstXmlNode): Bool {
             if (xmlAttr(typeNode, AstNodeAttributeKind.Name) == "") {
                 return false
             }
-            val args: List<AstXmlNode> = xmlChildren(typeNode, AstNodeKind.TypeArg)
-            for (*arg in args) {
-                if (!this.spellable(arg)) {
-                    return false
+            for (*arg in typeNode.Children) {
+                if (arg.name == AstNodeKind.TypeArg) {
+                    if (!semSpellable(*arg, types, typeParams)) {
+                        return false
+                    }
                 }
             }
             return true
         }
     }
     return false
+}
+
+fun SemInfer.spellable(typeNode: *AstXmlNode): Bool {
+    return semSpellable(typeNode, *this.facts.types, this.body.typeParams)
 }
 
 fun SemInfer.isTypeName(name: *Str): Bool {

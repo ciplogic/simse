@@ -280,26 +280,45 @@ fun semBindCallArgs(
     // (which has to be declared) had nothing to declare.
     val last: Int = params.size() - 1
     val packedFrom: Int = last - offset
-    if (packedFrom >= 0 && argTypes.size() > packedFrom + 1
+    if (packedFrom >= 0 && argTypes.size() > packedFrom
         && semIsPackTarget(xmlChildPtr(params[last], AstNodeKind.Type))
     ) {
-        var element: AstXmlNode = xmlEmptyNode()
-        var agree: Bool = true
-        var e: Int = packedFrom
-        while (e < argTypes.size()) {
-            val one: AstXmlNode = argTypes[e]
-            if (xmlIsEmpty(one)
-                || (!xmlIsEmpty(element) && semaTypeText(element) != semaTypeText(one))
-            ) {
-                agree = false
-                break
+        val lastType: *AstXmlNode = xmlChildPtr(params[last], AstNodeKind.Type)
+        // One argument at the last parameter is that parameter's own when its type is the
+        // parameter's - `spanOf(xs)` hands `spanOf` its list (a `List<Int>` into a `*List<T>`) -
+        // and an argument of any other type there is the pack's one element: `listOf(1)` is
+        // `List<Int>`. The literal of a single element went untyped before this rule, and
+        // with it every question asked of it in the same statement - a callee's `*List<T>`
+        // parameter reads its argument's type to take its address, and found none to take.
+        var packed: Bool = argTypes.size() > packedFrom + 1
+        if (!packed && !xmlIsEmpty(argTypes[packedFrom])) {
+            val only: AstXmlNode = argTypes[packedFrom]
+            var own: Bool = semUnifyType(*lastType, only, templateParams)
+            if (!own) {
+                val pointee: AstXmlNode = semPointee(*lastType)
+                own = !xmlIsEmpty(pointee) && semUnifyType(pointee, only, templateParams)
             }
-            element = one
-            e++
+            packed = !own
         }
-        if (agree) {
-            val listType: AstXmlNode = semPointee(xmlChild(params[last], AstNodeKind.Type))
-            semBindBestEffort(xmlChild(listType, AstNodeKind.TypeArg), element, templateParams, bindings)
+        if (packed) {
+            var element: AstXmlNode = xmlEmptyNode()
+            var agree: Bool = true
+            var e: Int = packedFrom
+            while (e < argTypes.size()) {
+                val one: AstXmlNode = argTypes[e]
+                if (xmlIsEmpty(one)
+                    || (!xmlIsEmpty(element) && semaTypeText(element) != semaTypeText(one))
+                ) {
+                    agree = false
+                    break
+                }
+                element = one
+                e++
+            }
+            if (agree) {
+                val listType: AstXmlNode = semPointee(xmlChild(params[last], AstNodeKind.Type))
+                semBindBestEffort(xmlChild(listType, AstNodeKind.TypeArg), element, templateParams, bindings)
+            }
         }
     }
     var i: Int = 0

@@ -876,11 +876,14 @@ fun ilForHandleKept(il: *IlBody, slot: Int): Bool {
     return false
 }
 
-// The operand index at which `op` reads `slot`, -1 when none.
+// The operand index at which `op` reads `slot`, -1 when none. Only an operand that names a
+// slot: a call's method record is an index into another table, and one that equals a
+// slot's number is no read of it.
 fun ilForOperandOf(op: *IlOp, slot: Int): Int {
     var j: Int = 0
     while (j < op.operands.size()) {
-        if (op.operands[j] == slot) {
+        val kind: IlOperandKind = ilOperandKind(op, j)
+        if (op.operands[j] == slot && (kind == IlOperandKind.Var || kind == IlOperandKind.Value)) {
             return j
         }
         j++

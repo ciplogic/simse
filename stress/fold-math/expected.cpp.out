@@ -580,35 +580,35 @@ void set(Span<T>* self, Int index, T value) {
     self->ptr[index] = value;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2, _sm_diff_2, diff;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 <= _sm_expr2;
-    if (_sm_expr3) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2, _sm_expr3, _sm_diff_2, diff;
+    _sm_expr2 = self->len;
+    _sm_expr3 = other.len;
+    _sm_expr1 = _sm_expr2 <= _sm_expr3;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_diff_2 != 0;
-    if (_sm_expr3) goto L3;
+    _sm_expr1 = _sm_diff_2 != 0;
+    if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     return _sm_diff_2;
     L4:;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr3) goto L5;
+    _sm_expr2 = self->len;
+    _sm_expr3 = other.len;
+    _sm_expr1 = _sm_expr2 == _sm_expr3;
+    if (_sm_expr1) goto L5;
     goto L6;
     L5:;
     return 0;
     L6:;
-    _sm_expr1 = -1;
-    return _sm_expr1;
+    _sm_expr2 = -1;
+    return _sm_expr2;
     L2:;
     diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
-    _sm_expr3 = diff != 0;
-    if (_sm_expr3) goto L7;
+    _sm_expr1 = diff != 0;
+    if (_sm_expr1) goto L7;
     goto L8;
     L7:;
     return diff;
@@ -616,33 +616,33 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr3 = _sm_expr1 != other.len;
-    if (_sm_expr3) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2;
+    _sm_expr2 = self->len;
+    _sm_expr1 = _sm_expr2 != other.len;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     return false;
     L2:;
-    _sm_expr1 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_expr1 == 0;
-    return _sm_expr3;
+    _sm_expr2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
+    _sm_expr1 = _sm_expr2 == 0;
+    return _sm_expr1;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at;
-    Char* _sm_expr5;
     Str result;
+    Int _sm_expr4, at;
+    Char* _sm_expr7;
     simse_str_setBytes(result, self->ptr, 0, self->len);
-    _sm_expr1 = other.len;
-    if (_sm_expr1 > 0) goto L1;
+    _sm_expr4 = other.len;
+    if (_sm_expr4 > 0) goto L1;
     goto L2;
     L1:;
     at = simse_lenOf(result);
-    _sm_expr1 = other.len;
-    simse_str_resize(result, at + _sm_expr1);
-    _sm_expr5 = simse_str_data(&result);
-    simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
+    _sm_expr4 = other.len;
+    simse_str_resize(result, at + _sm_expr4);
+    _sm_expr7 = simse_str_data(&result);
+    simse_mem_copy(_sm_expr7, at, other.ptr, 0, other.len);
     L2:;
     return result;
 }
@@ -702,21 +702,21 @@ Res<T> simse_resErr(Str* message) {
     return result;
 }
 void resourcesInstall(Span<Char>* table, Int tableCount, Int* index, Int count) {
-    Span<Char> _sm_base1, _sm_base2;
-    List<ResourceEntry>* _sm_base3;
     Span<Span<Char>> views;
-    Int i, _sm_expr2;
+    Int i, _sm_expr4;
     ResourceEntry entry;
+    Span<Char> _sm_expr2, _sm_expr5;
+    List<ResourceEntry>* _sm_base1;
     views = Span<Span<Char>>{table, tableCount};
     i = 0;
     L1:;
     if (!(i < count)) goto L2;
-    _sm_expr2 = i * 2;
-    _sm_base1 = (views.ptr[index[_sm_expr2]]);
-    _sm_base2 = (views.ptr[index[_sm_expr2 + 1]]);
-    entry = ResourceEntry{_sm_base1, _sm_base2};
-    _sm_base3 = &resourceStore;
-    simse_list_append((*_sm_base3), entry);
+    _sm_expr4 = i * 2;
+    _sm_expr2 = (views.ptr[index[_sm_expr4]]);
+    _sm_expr5 = (views.ptr[index[_sm_expr4 + 1]]);
+    entry = ResourceEntry{_sm_expr2, _sm_expr5};
+    _sm_base1 = &resourceStore;
+    simse_list_append((*_sm_base1), entry);
     i = i + 1;
     goto L1;
     L2:;
@@ -724,19 +724,19 @@ void resourcesInstall(Span<Char>* table, Int tableCount, Int* index, Int count) 
 void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     Int bits, guess, i, digits;
     Int64 limit;
-    _sm_expr2 = value > -10;
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = value > -10;
+    if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr2 = value < 10;
-    if (_sm_expr2) goto L1;
+    _sm_expr1 = value < 10;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L4;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L4;
     goto L5;
     L4:;
     return 2;
@@ -745,8 +745,8 @@ Int strCountDigits(Int64 value) {
     L2:;
     bits = simse_bit_width64(value);
     guess = bits * 1233 / 4096;
-    _sm_expr2 = guess >= 19;
-    if (_sm_expr2) goto L6;
+    _sm_expr1 = guess >= 19;
+    if (_sm_expr1) goto L6;
     goto L7;
     L6:;
     return 20;
@@ -754,23 +754,23 @@ Int strCountDigits(Int64 value) {
     limit = 10;
     i = 1;
     L8:;
-    _sm_expr2 = i < guess;
-    if (!(_sm_expr2)) goto L9;
+    _sm_expr1 = i < guess;
+    if (!(_sm_expr1)) goto L9;
     limit = limit * 10;
     i = i + 1;
     goto L8;
     L9:;
     digits = guess;
-    _sm_expr2 = value >= limit;
-    if (_sm_expr2) goto L10;
-    _sm_expr2 = value <= 0 - limit;
-    if (_sm_expr2) goto L10;
+    _sm_expr1 = value >= limit;
+    if (_sm_expr1) goto L10;
+    _sm_expr1 = value <= 0 - limit;
+    if (_sm_expr1) goto L10;
     goto L11;
     L10:;
     digits = digits + 1;
     L11:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L13;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     digits = digits + 1;
@@ -780,7 +780,7 @@ Int strCountDigits(Int64 value) {
 void strAddInt(Char* target, Int64 value, Int count) {
     Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit;
+    Int at, _sm_expr4;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -796,20 +796,19 @@ void strAddInt(Char* target, Int64 value, Int count) {
     L3:;
     target[0] = '-';
     L4:;
-    _sm_expr3 = -10;
-    _sm_expr1 = rest <= _sm_expr3;
+    _sm_expr4 = -10;
+    _sm_expr1 = rest <= _sm_expr4;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr3 = Int(rest % 10);
-    digit = 0 - _sm_expr3;
+    _sm_expr4 = 0 - Int(rest % 10);
     at = at - 1;
-    ch = Char('0' + digit);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr3 = Int(0 - rest);
-    ch = Char('0' + _sm_expr3);
+    _sm_expr4 = Int(0 - rest);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {

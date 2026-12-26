@@ -1128,9 +1128,9 @@ T at(Span<T>* self, Int index) {
 }
 template <class T>
 Span<T> slice(Span<T>* self, Int start) {
-    Span<T> _sm_expr3;
-    _sm_expr3 = Span<T>{simse_addressOf(self->ptr[start]), self->len - start};
-    return _sm_expr3;
+    Span<T> _sm_expr1;
+    _sm_expr1 = Span<T>{simse_addressOf(self->ptr[start]), self->len - start};
+    return _sm_expr1;
 }
 template <class T>
 Span<T> slice(Span<T>* self, Int start, Int count) {
@@ -1173,23 +1173,23 @@ Int findView(Span<Char>* self, Span<Char> sub) {
     i = simse_mem_findByte(self->ptr, 0, len, sub.ptr[0]);
     L5:;
     _sm_expr1 = i >= 0;
-    if (_sm_expr1) goto L11;
+    if (_sm_expr1) goto L8;
     goto L6;
-    L11:;
+    L8:;
     _sm_expr3 = i + needle;
     _sm_expr1 = _sm_expr3 <= len;
-    if (_sm_expr1) goto L10;
-    goto L6;
-    L10:;
-    _sm_expr1 = needle == 1;
     if (_sm_expr1) goto L7;
+    goto L6;
+    L7:;
+    _sm_expr1 = needle == 1;
+    if (_sm_expr1) goto L9;
     _sm_expr3 = simse_mem_compare(self->ptr, i, sub.ptr, 0, needle);
     _sm_expr1 = _sm_expr3 == 0;
-    if (_sm_expr1) goto L7;
-    goto L8;
-    L7:;
+    if (_sm_expr1) goto L9;
+    goto L10;
+    L9:;
     return i;
-    L8:;
+    L10:;
     _sm_expr3 = len - i;
     i = simse_mem_findByte(self->ptr, i + 1, _sm_expr3 - 1, sub.ptr[0]);
     goto L5;
@@ -1200,6 +1200,7 @@ Int findView(Span<Char>* self, Span<Char> sub) {
 Str substr(Span<Char>* self, Int from, Int count) {
     Int len, begin, take;
     Bool _sm_expr1;
+    Str out;
     len = size(self);
     begin = from;
     _sm_expr1 = begin < 0;
@@ -1225,7 +1226,6 @@ Str substr(Span<Char>* self, Int from, Int count) {
     L5:;
     take = count;
     L6:;
-    Str out;
     _sm_expr1 = take > 0;
     if (_sm_expr1) goto L8;
     goto L9;
@@ -1235,40 +1235,40 @@ Str substr(Span<Char>* self, Int from, Int count) {
     return out;
 }
 Str toString(Span<Char>* self) {
-    Str _sm_expr2;
-    _sm_expr2 = substr(self, 0, size(self));
-    return _sm_expr2;
+    Str _sm_expr1;
+    _sm_expr1 = substr(self, 0, size(self));
+    return _sm_expr1;
 }
 Int compareTo(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2, _sm_diff_2, diff;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 <= _sm_expr2;
-    if (_sm_expr3) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2, _sm_expr3, _sm_diff_2, diff;
+    _sm_expr2 = self->len;
+    _sm_expr3 = other.len;
+    _sm_expr1 = _sm_expr2 <= _sm_expr3;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_diff_2 != 0;
-    if (_sm_expr3) goto L3;
+    _sm_expr1 = _sm_diff_2 != 0;
+    if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     return _sm_diff_2;
     L4:;
-    _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 == _sm_expr2;
-    if (_sm_expr3) goto L5;
+    _sm_expr2 = self->len;
+    _sm_expr3 = other.len;
+    _sm_expr1 = _sm_expr2 == _sm_expr3;
+    if (_sm_expr1) goto L5;
     goto L6;
     L5:;
     return 0;
     L6:;
-    _sm_expr1 = -1;
-    return _sm_expr1;
+    _sm_expr2 = -1;
+    return _sm_expr2;
     L2:;
     diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
-    _sm_expr3 = diff != 0;
-    if (_sm_expr3) goto L7;
+    _sm_expr1 = diff != 0;
+    if (_sm_expr1) goto L7;
     goto L8;
     L7:;
     return diff;
@@ -1276,33 +1276,33 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1;
-    Bool _sm_expr3;
-    _sm_expr1 = self->len;
-    _sm_expr3 = _sm_expr1 != other.len;
-    if (_sm_expr3) goto L1;
+    Bool _sm_expr1;
+    Int _sm_expr2;
+    _sm_expr2 = self->len;
+    _sm_expr1 = _sm_expr2 != other.len;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
     return false;
     L2:;
-    _sm_expr1 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr3 = _sm_expr1 == 0;
-    return _sm_expr3;
+    _sm_expr2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
+    _sm_expr1 = _sm_expr2 == 0;
+    return _sm_expr1;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at;
-    Char* _sm_expr5;
     Str result;
+    Int _sm_expr4, at;
+    Char* _sm_expr7;
     simse_str_setBytes(result, self->ptr, 0, self->len);
-    _sm_expr1 = other.len;
-    if (_sm_expr1 > 0) goto L1;
+    _sm_expr4 = other.len;
+    if (_sm_expr4 > 0) goto L1;
     goto L2;
     L1:;
     at = simse_lenOf(result);
-    _sm_expr1 = other.len;
-    simse_str_resize(result, at + _sm_expr1);
-    _sm_expr5 = simse_str_data(&result);
-    simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
+    _sm_expr4 = other.len;
+    simse_str_resize(result, at + _sm_expr4);
+    _sm_expr7 = simse_str_data(&result);
+    simse_mem_copy(_sm_expr7, at, other.ptr, 0, other.len);
     L2:;
     return result;
 }
@@ -1384,11 +1384,11 @@ toValues_yieldable<T, _SmIter> toValues(_SmIter* self) {
 }
 template <class T>
 void forEach(List<T>* self, Func<void(T)> f) {
-    Span<T> _sm_expr1;
     Span_iterValues_yieldable<T> _sm_for1;
-    _sm_expr1 = simse_spanOf(self);
-    _sm_for1 = iterValues(simse_addressOf(_sm_expr1));
+    Span<T> _sm_base1;
     T x;
+    _sm_base1 = simse_spanOf(self);
+    _sm_for1 = iterValues(simse_addressOf(_sm_base1));
     L1:;
     if (!(tryAdvance(&_sm_for1, &x))) goto L2;
     f(x);
@@ -1401,14 +1401,14 @@ void forEach(List<T>* self, _sm_cb1 f) {
 }
 template <class T>
 void forEach(Array<T>* self, Func<void(T)> f) {
-    T _sm_base1;
     Int i, len;
+    T _sm_expr2;
     i = 0;
     len = simse_array_count((*self));
     L1:;
     if (!(i < len)) goto L2;
-    _sm_base1 = (*self)[i];
-    f(_sm_base1);
+    _sm_expr2 = (*self)[i];
+    f(_sm_expr2);
     i = i + 1;
     goto L1;
     L2:;
@@ -1426,17 +1426,17 @@ toPtrs_yieldable<T, _SmIter> toPtrs(_SmIter* self) {
 }
 template <class T>
 List<T> toList(Array<T>* self) {
-    T _sm_base1;
     List<T> out;
     Int count, i;
+    T _sm_expr2;
     out = List<T>(0);
     count = simse_array_count((*self));
     simse_list_reserve(out, count);
     i = 0;
     L1:;
     if (!(i < count)) goto L2;
-    _sm_base1 = (*self)[i];
-    simse_list_append(out, _sm_base1);
+    _sm_expr2 = (*self)[i];
+    simse_list_append(out, _sm_expr2);
     i = i + 1;
     goto L1;
     L2:;
@@ -1445,19 +1445,19 @@ List<T> toList(Array<T>* self) {
 void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     Int bits, guess, i, digits;
     Int64 limit;
-    _sm_expr2 = value > -10;
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = value > -10;
+    if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr2 = value < 10;
-    if (_sm_expr2) goto L1;
+    _sm_expr1 = value < 10;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L4;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L4;
     goto L5;
     L4:;
     return 2;
@@ -1466,8 +1466,8 @@ Int strCountDigits(Int64 value) {
     L2:;
     bits = simse_bit_width64(value);
     guess = bits * 1233 / 4096;
-    _sm_expr2 = guess >= 19;
-    if (_sm_expr2) goto L6;
+    _sm_expr1 = guess >= 19;
+    if (_sm_expr1) goto L6;
     goto L7;
     L6:;
     return 20;
@@ -1475,23 +1475,23 @@ Int strCountDigits(Int64 value) {
     limit = 10;
     i = 1;
     L8:;
-    _sm_expr2 = i < guess;
-    if (!(_sm_expr2)) goto L9;
+    _sm_expr1 = i < guess;
+    if (!(_sm_expr1)) goto L9;
     limit = limit * 10;
     i = i + 1;
     goto L8;
     L9:;
     digits = guess;
-    _sm_expr2 = value >= limit;
-    if (_sm_expr2) goto L10;
-    _sm_expr2 = value <= 0 - limit;
-    if (_sm_expr2) goto L10;
+    _sm_expr1 = value >= limit;
+    if (_sm_expr1) goto L10;
+    _sm_expr1 = value <= 0 - limit;
+    if (_sm_expr1) goto L10;
     goto L11;
     L10:;
     digits = digits + 1;
     L11:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L13;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     digits = digits + 1;
@@ -1501,7 +1501,7 @@ Int strCountDigits(Int64 value) {
 void strAddInt(Char* target, Int64 value, Int count) {
     Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit;
+    Int at, _sm_expr4;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1517,20 +1517,19 @@ void strAddInt(Char* target, Int64 value, Int count) {
     L3:;
     target[0] = '-';
     L4:;
-    _sm_expr3 = -10;
-    _sm_expr1 = rest <= _sm_expr3;
+    _sm_expr4 = -10;
+    _sm_expr1 = rest <= _sm_expr4;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr3 = Int(rest % 10);
-    digit = 0 - _sm_expr3;
+    _sm_expr4 = 0 - Int(rest % 10);
     at = at - 1;
-    ch = Char('0' + digit);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr3 = Int(0 - rest);
-    ch = Char('0' + _sm_expr3);
+    _sm_expr4 = Int(0 - rest);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -1542,8 +1541,9 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[0];
 }
 Str substr(Str* self, Int start, Int len) {
-    Int begin, _sm_expr2, count;
+    Int begin, _sm_expr3, count;
     Bool _sm_expr1;
+    Str out;
     begin = start;
     _sm_expr1 = begin < 0;
     if (_sm_expr1) goto L1;
@@ -1551,15 +1551,15 @@ Str substr(Str* self, Int start, Int len) {
     L1:;
     begin = 0;
     L2:;
-    _sm_expr2 = simse_lenOf((*self));
-    _sm_expr1 = begin > _sm_expr2;
+    _sm_expr3 = simse_lenOf((*self));
+    _sm_expr1 = begin > _sm_expr3;
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     begin = simse_lenOf((*self));
     L4:;
-    _sm_expr2 = simse_lenOf((*self));
-    count = _sm_expr2 - begin;
+    _sm_expr3 = simse_lenOf((*self));
+    count = _sm_expr3 - begin;
     _sm_expr1 = len >= 0;
     if (_sm_expr1) goto L7;
     goto L6;
@@ -1570,7 +1570,6 @@ Str substr(Str* self, Int start, Int len) {
     L5:;
     count = len;
     L6:;
-    Str out;
     _sm_expr1 = count > 0;
     if (_sm_expr1) goto L8;
     goto L9;
@@ -1588,7 +1587,7 @@ Str intToStr(Int64 value) {
     Int64 rest;
     Bool _sm_expr1;
     Str reversed, out;
-    Int _sm_expr5, digit, i;
+    Int digit, i;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1606,24 +1605,23 @@ Str intToStr(Int64 value) {
     L4:;
     _sm_expr1 = rest < 0;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = Int(rest % 10);
-    digit = 0 - _sm_expr5;
+    digit = 0 - Int(rest % 10);
     ch = Char('0' + digit);
     simse_str_append(reversed, ch);
     rest = rest / 10;
     goto L4;
     L6:;
     out = __sm_stringTable[3];
-    _sm_expr5 = simse_lenOf(reversed);
-    simse_str_reserve(out, _sm_expr5 + 1);
+    digit = simse_lenOf(reversed);
+    simse_str_reserve(out, digit + 1);
     _sm_expr1 = value < 0;
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
     simse_str_append(out, '-');
     L8:;
-    _sm_expr5 = simse_lenOf(reversed);
-    i = _sm_expr5 - 1;
+    digit = simse_lenOf(reversed);
+    i = digit - 1;
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
@@ -1705,14 +1703,14 @@ ns2_skip_yieldable<T, _SmIter> ns2_skip(_SmIter* self, Int count) {
 // modules/linq/linq.kt
 template <class T, class _SmIter>
 List<T> ns2_toList(_SmIter* self) {
-    T _sm_base1;
-    List<T> out;
     T* item;
+    List<T> out;
+    T _sm_expr2;
     out = List<T>();
     L1:;
     if (!(tryAdvance(self, &item))) goto L2;
-    _sm_base1 = *item;
-    simse_list_append(out, _sm_base1);
+    _sm_expr2 = *item;
+    simse_list_append(out, _sm_expr2);
     goto L1;
     L2:;
     return out;
@@ -1758,40 +1756,39 @@ int main(int argc, char** argv) {
     Char* __sm_catP;
     Int __sm_catAt;
     Int __sm_catC0;
-    Int _sm_iw_2, _sm_iw_1, _sm_iw;
-    main_closure1 _sm_base1;
-    main_closure2 _sm_base2;
-    List<Int> _sm_base5, xs, evens, tail;
-    main_closure3 _sm_base6;
-    main_closure4 _sm_base7;
-    ns2_List_iter_yieldable<Int> _sm_expr1, _sm_expr9, _sm_expr17;
-    ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>> _sm_expr2, _sm_expr18;
-    ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>> _sm_expr3;
-    ns2_take_yieldable<Int, ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>> _sm_expr4;
+    Int _sm_iw_2, _sm_iw_1, _sm_iw, v;
+    List<Int> xs, evens, tail, _sm_expr7;
+    ns2_take_yieldable<Int, ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>> _sm_base1;
+    ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>> _sm_base2;
+    ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>> _sm_base3, _sm_base15;
+    ns2_List_iter_yieldable<Int> _sm_base4, _sm_base12, _sm_base16;
+    main_closure1 _sm_base5;
+    main_closure2 _sm_base6;
     Str text, text2, text3;
-    Span<Int> _sm_expr5, _sm_expr13, _sm_expr19;
-    Bool _sm_expr6;
-    ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>> _sm_expr10;
-    toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>> _sm_expr11;
-    toValues_yieldable<Int*, toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>> _sm_expr12;
+    Span<Int> _sm_base7, _sm_base13, _sm_base19;
+    Bool _sm_expr1;
+    toValues_yieldable<Int*, toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>> _sm_base9;
+    toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>> _sm_base10;
+    ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>> _sm_base11;
     Ref<List<Int>> sink;
+    main_closure3 _sm_base17;
+    main_closure4 _sm_base18;
     xs = List<Int>{1, 2, 3, 4, 5, 6};
-    _sm_expr1 = ns2_iter(simse_addressOf(xs));
-    _sm_base1 = main_closure1{};
-    _sm_expr2 = ns2_where<Int, ns2_List_iter_yieldable<Int>>(simse_addressOf(_sm_expr1), _sm_base1);
-    _sm_base2 = main_closure2{};
-    _sm_expr3 = ns2_select<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>(simse_addressOf(_sm_expr2), _sm_base2);
-    _sm_expr4 = ns2_take<Int, ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>>(simse_addressOf(_sm_expr3), 2);
-    evens = ns2_toList<Int, ns2_take_yieldable<Int, ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>>>(simse_addressOf(_sm_expr4));
+    _sm_base4 = ns2_iter(simse_addressOf(xs));
+    _sm_base5 = main_closure1{};
+    _sm_base3 = ns2_where<Int, ns2_List_iter_yieldable<Int>>(simse_addressOf(_sm_base4), _sm_base5);
+    _sm_base6 = main_closure2{};
+    _sm_base2 = ns2_select<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>(simse_addressOf(_sm_base3), _sm_base6);
+    _sm_base1 = ns2_take<Int, ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>>(simse_addressOf(_sm_base2), 2);
+    evens = ns2_toList<Int, ns2_take_yieldable<Int, ns2_select_yieldable<Int, Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>>>(simse_addressOf(_sm_base1));
     text = __sm_stringTable[3];
-    _sm_expr5 = simse_spanOf(&evens);
+    _sm_base7 = simse_spanOf(&evens);
     _sm_iw = -1;
-    Int v;
     L1:;
     _sm_iw = _sm_iw + 1;
-    _sm_expr6 = _sm_iw < _sm_expr5.len;
-    if (!(_sm_expr6)) goto L2;
-    v = (_sm_expr5.ptr[_sm_iw]);
+    _sm_expr1 = _sm_iw < _sm_base7.len;
+    if (!(_sm_expr1)) goto L2;
+    v = (_sm_base7.ptr[_sm_iw]);
     __sm_catC0 = strCountDigits(v);
     __sm_catAt = text.size();
     text.resize(__sm_catAt + 1 + __sm_catC0);
@@ -1802,19 +1799,19 @@ int main(int argc, char** argv) {
     goto L1;
     L2:;
     simse_println((text), stdout);
-    _sm_expr9 = ns2_iter(simse_addressOf(xs));
-    _sm_expr10 = ns2_skip<Int, ns2_List_iter_yieldable<Int>>(simse_addressOf(_sm_expr9), 4);
-    _sm_expr11 = toPtrs<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>(simse_addressOf(_sm_expr10));
-    _sm_expr12 = toValues<Int*, toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>>(simse_addressOf(_sm_expr11));
-    tail = ns2_toList<Int, toValues_yieldable<Int*, toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>>>(simse_addressOf(_sm_expr12));
+    _sm_base12 = ns2_iter(simse_addressOf(xs));
+    _sm_base11 = ns2_skip<Int, ns2_List_iter_yieldable<Int>>(simse_addressOf(_sm_base12), 4);
+    _sm_base10 = toPtrs<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>(simse_addressOf(_sm_base11));
+    _sm_base9 = toValues<Int*, toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>>(simse_addressOf(_sm_base10));
+    tail = ns2_toList<Int, toValues_yieldable<Int*, toPtrs_yieldable<Int*, ns2_skip_yieldable<Int, ns2_List_iter_yieldable<Int>>>>>(simse_addressOf(_sm_base9));
     text2 = __sm_stringTable[3];
-    _sm_expr13 = simse_spanOf(&tail);
+    _sm_base13 = simse_spanOf(&tail);
     _sm_iw_1 = -1;
     L3:;
     _sm_iw_1 = _sm_iw_1 + 1;
-    _sm_expr6 = _sm_iw_1 < _sm_expr13.len;
-    if (!(_sm_expr6)) goto L4;
-    v = (_sm_expr13.ptr[_sm_iw_1]);
+    _sm_expr1 = _sm_iw_1 < _sm_base13.len;
+    if (!(_sm_expr1)) goto L4;
+    v = (_sm_base13.ptr[_sm_iw_1]);
     __sm_catC0 = strCountDigits(v);
     __sm_catAt = text2.size();
     text2.resize(__sm_catAt + 1 + __sm_catC0);
@@ -1825,21 +1822,21 @@ int main(int argc, char** argv) {
     goto L3;
     L4:;
     simse_println((text2), stdout);
-    _sm_base5 = List<Int>();
-    sink = makeRef<std::remove_cvref_t<decltype((_sm_base5))>>(_sm_base5);
-    _sm_expr17 = ns2_iter(simse_addressOf(xs));
-    _sm_base6 = main_closure3{};
-    _sm_expr18 = ns2_where<Int, ns2_List_iter_yieldable<Int>>(simse_addressOf(_sm_expr17), _sm_base6);
-    _sm_base7 = main_closure4{sink};
-    ns2_forEach<Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>(simse_addressOf(_sm_expr18), _sm_base7);
+    _sm_expr7 = List<Int>();
+    sink = makeRef<std::remove_cvref_t<decltype((_sm_expr7))>>(_sm_expr7);
+    _sm_base16 = ns2_iter(simse_addressOf(xs));
+    _sm_base17 = main_closure3{};
+    _sm_base15 = ns2_where<Int, ns2_List_iter_yieldable<Int>>(simse_addressOf(_sm_base16), _sm_base17);
+    _sm_base18 = main_closure4{sink};
+    ns2_forEach<Int, ns2_where_yieldable<Int, ns2_List_iter_yieldable<Int>>>(simse_addressOf(_sm_base15), _sm_base18);
     text3 = __sm_stringTable[3];
-    _sm_expr19 = simse_spanOf((sink).get());
+    _sm_base19 = simse_spanOf((sink).get());
     _sm_iw_2 = -1;
     L5:;
     _sm_iw_2 = _sm_iw_2 + 1;
-    _sm_expr6 = _sm_iw_2 < _sm_expr19.len;
-    if (!(_sm_expr6)) goto L6;
-    v = (_sm_expr19.ptr[_sm_iw_2]);
+    _sm_expr1 = _sm_iw_2 < _sm_base19.len;
+    if (!(_sm_expr1)) goto L6;
+    v = (_sm_base19.ptr[_sm_iw_2]);
     __sm_catC0 = strCountDigits(v);
     __sm_catAt = text3.size();
     text3.resize(__sm_catAt + 1 + __sm_catC0);

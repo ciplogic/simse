@@ -129,8 +129,8 @@ fun Emitter.emitStaticInit(facts: *SemFacts): Unit {
 // The name of the init function, which is no package's: `qualify` leaves it as it stands.
 val cgStaticInitSymbol: Str = "simse_initStatics"
 
-// `name = initializer`: the statement a file-level variable's initializer is in the init body -
-// the shape the hoisting gives a local's (`linHoistSlots`).
+// `name = initializer`: the statement a file-level variable's initializer is in the init
+// body - a plain assignment, as the parser writes one for a local.
 fun cgStaticInitStmt(entry: *CgStatic, init: *AstXmlNode): AstXmlNode {
     val line: Int = xmlLine(init)
     val column: Int = xmlColumn(init)
@@ -141,12 +141,12 @@ fun cgStaticInitStmt(entry: *CgStatic, init: *AstXmlNode): AstXmlNode {
     return stmt
 }
 
-// One file's initializers, as a body: the stages every body goes through, in the order
-// `emitFunction` runs them, and their text spelled in a block of its own inside the function
-// above. The body has no declaration of its own, so one is made for it - no parameters, no
-// receiver, positioned at the file's first initializer - and the destructor's is the
-// precedent (`emitUninit`). The block is what keeps the bodies apart: each is extracted on
-// its own and numbers its temporaries from the first, so in one scope they would meet.
+// One file's initializers, as a body: lowered as every body is (`emitSyntaxAt`), and its
+// text spelled in a block of its own inside the function above. The body has no declaration
+// of its own, so one is made for it - no parameters, no receiver, positioned at the file's
+// first initializer - and the destructor's is the precedent (`emitUninit`). The block is
+// what keeps the bodies apart: each is lowered on its own and numbers its slots from the
+// first, so in one scope they would meet.
 fun Emitter.cgStaticInitBody(
     stmts: *List<AstXmlNode>, file: Str, at: *AstXmlNode, facts: *SemFacts, measure: Bool
 ): Unit {
@@ -167,19 +167,13 @@ fun Emitter.cgStaticInitBody(
     this.setActiveConstraints(*decl)
     this.machineIter = false
     this.beginScope(*fn, NameKind.Value, xmlEmptyNode())
-    val where: Str = `the file-level initializers in @file`
+    // The initializers are `name = value` statements, lowered as any body is.
     val reserved: List<Str> = this.cgReservedNames(*decl, false, false)
-    var lowered: List<AstXmlNode> = linLowerForEmission(stmts, where, *reserved)
-    val semantics: SemBody = SemBody(
-        decl, List<Str>(), xmlEmptyNode(), xmlEmptyNode(),
-        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
-    )
-    var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-    lowered = semInferTypes(lowered, facts, semantics, inferred)
-    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved)
-    this.dumpIl(*fn, *decl, *finalBody, facts, *inferred)
+    this.dumpIl(*fn, *decl, stmts, facts, *reserved)
     this.line(1, "{")
-    this.emitBodyAt(this.ilFunctionFor(*fn, *decl, facts, inferred), finalBody, file, 2, measure)
+    this.emitSyntaxAt(
+        this.ilFunctionFor(*fn, *decl, facts, *ilNoTypes), stmts, file, *reserved, 2, measure
+    )
     this.line(1, "}")
 }
 

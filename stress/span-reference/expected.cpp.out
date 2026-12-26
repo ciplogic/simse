@@ -582,16 +582,15 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/span-reference/src/main.kt
 Int ns1_totalOf(Ref<List<Int>> items) {
-    Int _sm_iw, total;
-    Span<Int> _sm_expr1;
+    Int _sm_iw, total, x;
+    Span<Int> _sm_base1;
     total = 0;
-    _sm_expr1 = simse_spanOf((items).get());
+    _sm_base1 = simse_spanOf((items).get());
     _sm_iw = -1;
-    Int x;
     L1:;
     _sm_iw = _sm_iw + 1;
-    if (!(_sm_iw < _sm_expr1.len)) goto L2;
-    x = (_sm_expr1.ptr[_sm_iw]);
+    if (!(_sm_iw < _sm_base1.len)) goto L2;
+    x = (_sm_base1.ptr[_sm_iw]);
     total = total + x;
     goto L1;
     L2:;
@@ -599,14 +598,16 @@ Int ns1_totalOf(Ref<List<Int>> items) {
 }
 // stress/span-reference/src/main.kt
 Int ns1_sumRows(Ref<List<Int>> c) {
-    Int total, i;
+    Int total, i, _sm_expr2;
     Span<Int> _sm_span1;
     total = 0;
     i = 0;
     _sm_span1 = simse_spanOf((c).get());
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
-    total = total + (_sm_span1.ptr[i]);
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = (_sm_span1.ptr[i]);
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -614,14 +615,14 @@ Int ns1_sumRows(Ref<List<Int>> c) {
 }
 // stress/span-reference/src/main.kt
 Int ns1_countBytes(Ref<Str> s) {
-    Int total, i, _sm_expr1;
+    Int total, i, _sm_expr2;
     total = 0;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*s));
-    if (!(i < _sm_expr1)) goto L2;
-    _sm_expr1 = Int((*s)[i]);
-    total = total + (_sm_expr1 & 1);
+    _sm_expr2 = simse_lenOf((*s));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_expr2 = Int((*s)[i]) & 1;
+    total = total + _sm_expr2;
     i = i + 1;
     goto L1;
     L2:;
@@ -629,14 +630,16 @@ Int ns1_countBytes(Ref<Str> s) {
 }
 // stress/span-reference/src/main.kt
 Int ns1_noisy(Ref<List<Int>> c, List<Int> out) {
-    Int total, i;
-    Span<Int> _sm_base2;
+    Int total, i, _sm_expr2;
+    Span<Int> _sm_base1;
     total = 0;
     i = 0;
     L1:;
-    if (!(i < simse_lenOf((*c)))) goto L2;
-    _sm_base2 = simse_spanOf((c).get());
-    total = total + (_sm_base2.ptr[i]);
+    _sm_expr2 = simse_lenOf((*c));
+    if (!(i < _sm_expr2)) goto L2;
+    _sm_base1 = simse_spanOf((c).get());
+    _sm_expr2 = (_sm_base1.ptr[i]);
+    total = total + _sm_expr2;
     simse_list_append(out, total);
     i = i + 1;
     goto L1;

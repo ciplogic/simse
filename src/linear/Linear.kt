@@ -25,6 +25,39 @@ fun linRole(child: *AstXmlNode, role: AstNodeKind): AstXmlNode {
     return renamed
 }
 
+// Whether an expression contains `&&` or `||` anywhere, including inside a call's
+// arguments, where no lowering of a condition can decompose it.
+fun linContainsShortCircuit(e: *AstXmlNode): Bool {
+    if (xmlKind(e) == AstNodeCategory.ExprBinary) {
+        val op: Str = xmlAttr(e, AstNodeAttributeKind.Op)
+        if (op == "&&" || op == "||") {
+            return true
+        }
+    }
+    for (*kid in e.Children) {
+        if (linContainsShortCircuit(kid)) {
+            return true
+        }
+    }
+    return false
+}
+
+// A condition that is nothing but `&&`/`||`/`!` over leaves with no short-circuit
+// inside them: what a lowering can decompose into jumps.
+fun linIsDecomposable(e: *AstXmlNode): Bool {
+    if (xmlKind(e) == AstNodeCategory.ExprBinary) {
+        val op: Str = xmlAttr(e, AstNodeAttributeKind.Op)
+        if (op == "&&" || op == "||") {
+            return linIsDecomposable(xmlChildPtr(e, AstNodeKind.Lhs))
+                && linIsDecomposable(xmlChildPtr(e, AstNodeKind.Rhs))
+        }
+    }
+    if (xmlKind(e) == AstNodeCategory.ExprUnary && xmlAttr(e, AstNodeAttributeKind.Op) == "!") {
+        return linIsDecomposable(xmlChildPtr(e, AstNodeKind.Operand))
+    }
+    return !linContainsShortCircuit(e)
+}
+
 fun linLabel(name: *Str, line: Int, column: Int): AstXmlNode {
     var node: AstXmlNode = linStmt(AstNodeCategory.StmtLabel, line, column)
     node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
@@ -201,40 +234,6 @@ data class LinLowerer(
         return false
     }
 
-    // Whether an expression contains `&&` or `||` anywhere, including inside a call's
-    // arguments, where nothing here can decompose it.
-    fun containsShortCircuit(e: *AstXmlNode): Bool {
-        if (xmlKind(e) == AstNodeCategory.ExprBinary) {
-            val op: Str = xmlAttr(e, AstNodeAttributeKind.Op)
-            if (op == "&&" || op == "||") {
-                return true
-            }
-        }
-        val kids: List<AstXmlNode> = e.Children.toList()
-        for (*kid in kids) {
-            if (this.containsShortCircuit(kid)) {
-                return true
-            }
-        }
-        return false
-    }
-
-    // A condition that is nothing but `&&`/`||`/`!` over leaves with no short-circuit
-    // inside them: what this pass can decompose into jumps.
-    fun isDecomposable(e: *AstXmlNode): Bool {
-        if (xmlKind(e) == AstNodeCategory.ExprBinary) {
-            val op: Str = xmlAttr(e, AstNodeAttributeKind.Op)
-            if (op == "&&" || op == "||") {
-                return this.isDecomposable(xmlChildPtr(e, AstNodeKind.Lhs))
-                        && this.isDecomposable(xmlChildPtr(e, AstNodeKind.Rhs))
-            }
-        }
-        if (xmlKind(e) == AstNodeCategory.ExprUnary && xmlAttr(e, AstNodeAttributeKind.Op) == "!") {
-            return this.isDecomposable(xmlChildPtr(e, AstNodeKind.Operand))
-        }
-        return !this.containsShortCircuit(e)
-    }
-
     // A boolean condition as conditional jumps, one per leaf, `&&`/`||` short-circuiting
     // as the `if`/`while` they came from (impl_specs/linear-lowering.md, "Short-circuit
     // operators"). A leaf is tested with whichever of `IfTrue`/`IfFalse` matches its value,
@@ -284,7 +283,7 @@ data class LinLowerer(
         val line: Int = xmlLine(stmt)
         val column: Int = xmlColumn(stmt)
         val cond: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Cond)
-        if (this.containsShortCircuit(cond) && this.isDecomposable(cond)) {
+        if (linContainsShortCircuit(cond) && linIsDecomposable(cond)) {
             this.lowerCondition(cond, thenLabel, elseLabel, line, column, out)
         } else {
             out.append(linCondJump(AstNodeCategory.StmtIfTrue, cond, thenLabel, line, column))
@@ -331,7 +330,7 @@ data class LinLowerer(
         )
         out.append(linLabel(condLabel, line, column))
         val cond: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Cond)
-        if (this.containsShortCircuit(cond) && this.isDecomposable(cond)) {
+        if (linContainsShortCircuit(cond) && linIsDecomposable(cond)) {
             // Where a holding operand lands; `linSimplifyBody` folds it away when one jump
             // remains.
             val bodyLabel: Str = this.freshLabel()

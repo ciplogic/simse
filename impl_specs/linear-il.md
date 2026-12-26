@@ -15,7 +15,9 @@ Status: **implemented, and the only codegen.** `src/linear/LinearForm.kt` holds 
 instruction list below are what the code does. `--showLinearRepresentation` dumps the IL; the
 statement emitter and its `--linearCodegen` / `--statementsCodegen` flags are deleted, so what
 the IL cannot spell is a hard error, not a fallback. "What the corpus says" is the measured
-state over the whole compiler.
+state over the whole compiler. Since 2026-12-26 a body the parser wrote is lowered straight
+to the form ("Lowering from the syntax", below); the label form this file opens with is a
+machine's alone.
 
 ## Body
 
@@ -56,7 +58,8 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
   before the IL, by the lowering's rename (`linRenameShadowed`, the first step of the
   lowering, `impl_specs/linear-lowering.md`): a declaration answers from where it
   stands, so a use before it is what the enclosing scopes bind; the dump may keep the
-  original name.
+  original name. In a body lowered from the syntax ("Lowering from the syntax") the
+  lowerer's frame name does it (`frameNameFor`), to the same spelling.
 - **Text is a pool index**: a string literal, a field name, an operator spelling
   (`"+"`), a native's symbol. A callee is **not** here - it has its own table (below) -
   so a call operand is never ambiguous with a string.
@@ -119,6 +122,91 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
 - **`lines` is not optional**: the emitter's `// file:line` comments, the goldens and
   every diagnostic come from it. One line per instruction is enough - a body is in one
   file.
+
+## Lowering from the syntax
+
+A body the parser wrote becomes the form in **one pass** (2026-12-26, step 1 of
+`linear-form-next-session.md`): `ilLowerUnit` (`src/linear/LinearForm.kt`) makes an
+extractor over the body's function record, and `loweredRun` (`src/linear/LinearFormLower.kt`)
+reads its statements to ops. No statement stage runs before it - no rounds, no peephole over
+statements, no hoisting pass, no type pass over statements: what those did is done here, once,
+as each statement is met, and what it leaves the form's passes take ("The optimizer on the
+form"). The callers are `emitSyntaxAt` (`src/codegen/IlMachine.kt`): a function, its
+fresh-handle twin, a destructor, a file's initializers, and the lambdas inside them. Two
+callers are left to the older way, where the body arrives in the label form and
+`ilExtractUnit` reads it (`emitBodyAt`, the stages in `impl_specs/linear-lowering.md`): a
+machine's methods and a task's `run`.
+
+**Scopes.** A stack of scopes, each a source name to its slot; `varIndex` answers through
+it, innermost first, and an argument is in scope from the first statement while a local is
+bound by the statement that declares it - *after* its initializer is read, so `val x = x + 1`
+names what `x` meant before. A compiler-made name (`_sm_`) answers from the flat frame in
+either form. The receiver is held by its index (`selfSlot`) and never looked up by the name
+`self`, which a local of the program's shadows wherever it is in scope; `this` is that slot.
+A captured variable is a field of the closure, read and written through the receiver's slot -
+only where no scope binds the name.
+
+**Names.** The frame is flat and the language lets two scopes reuse a name, so a
+declaration's slot takes a *frame name* (`frameNameFor`): the program's own unless the frame
+cannot hold it - a name the body's C++ scope already declares (a parameter, `self`), one an
+earlier slot has, one the body met free before this declaration (a use that stood for a
+file-level val or a function), one an enclosing list declares, or one its own initializer
+names - and then `_sm_<name>_<n>`, the spelling the rename before it made and the span
+binding reads the program's name back from (`ilSpanSourceName`). A name the body meets free
+*after* a local of it was declared (`noteFreeName`) gives that local way as it is met: its
+slot is renamed in the frame alone, since every op names a slot by its index
+(`stress/local-after-block`, where the old path read a stale local for a file-level name).
+
+**What the type rules see.** The lowerer asks the rules (`semTypeOfExpr`) what a value's type
+is, as the type pass did, and the frame it hands them (`frameTypes`) is rebuilt from the
+scopes by the *source* names - a local is in it from its declaration to the end of its block
+- and, by their own frame names, the compiler-named slots (a synthesized expression names its
+slot by that name; a spelled-over local, `_sm_x_2`, sits in no scope under it). So a local in
+scope shadows a parameter of the same name for the rules as it does in the source.
+
+**Statements.** The shapes are `linear-lowering.md`'s, as ops:
+
+- `if (c) T else E` - `lowerIf`: the condition chooses between two labels
+  (`lowerCondition`), the arms follow each behind its own, and the then-arm jumps past the
+  else-arm. A branch keeps the condition it was given: nothing inverts a jump.
+- `while (c) B` - `lowerWhile`: the condition's label, the test jumping past the loop, the
+  body, the jump back. `break` is a jump to the end label and `continue` to the condition's;
+  sema is the only place that checks they are legal.
+- A condition is one jump per leaf when it is `&&`/`||`/`!` over leaves that hold no
+  short-circuit of their own (`linIsDecomposable`), `!` swapping the two outcomes; a leaf is
+  `IfTrue` to its true target and a `goto` to the other, which the jump cleanup folds where
+  it can. Any other condition is one leaf.
+- A short-circuit in a *value* is the jump shape (`lowerShortCircuit`): one `_sm_expr<n>`
+  slot written from each operand of the chain and a guard jump after every operand but the
+  last.
+- A block is a scope of its own - unless it is the construction a parenthesized `return`
+  desugars to, which lowers to the `Return` (`lowerCtorBlock`).
+- Three shapes the parser makes are recognized before they lower: that block; a
+  destructuring bind (`val (a, b) = e`: one declaration per binder, `lowerDestructure`);
+  and a `for` template's element binding, `val x = _sm_item<n>` - the slot its machine's step
+  fills took the loop variable's name where the template declared it (`bindLoopElement`), so
+  the binding lowers to nothing and no copy is made per iteration (`isElementBinding`).
+
+**Values and declarations.** A value the body does not hold in one operation is read as deep
+as it was written (`lowerValue`): what is not one operation gets a typed `_sm_expr<n>` slot
+(`IlVarKind.Expression`), or the extractor's untyped temporary where the rules name none, and
+`into` writes the ops, one per operation, each at its expression's own position - which is
+what a report the spelling makes names. A declaration is typed as it is made (`lowerOneDecl`):
+by what is written, else by what the rules prove, else - a `for` template's out slot - by its
+machine's element type. A type the body can *spell* (every name in it a type parameter in
+scope, a declared type or an RTL type, `semSpellable`) is declared with the frame at the top
+of the body and assigned where the declaration stood, so evaluation order does not move; any
+other keeps an `auto` where it stands, the one place a value is inlined at its use.
+`var x = T(a)` is the construction convention: declared empty, set by `T.initByValue`.
+
+**What it costs.** The compiler's own roots, release, both compilers in one sitting: the
+emission 3,149 → 2,348 ms and its bodies 3,018 → 2,209. The three statement stages were 1,203
+ms and are 2 (the 19 machine bodies); the lowering from the syntax, timed under `extraction`,
+is 1,013 against 614 - it types every declaration it makes and resolves every name through
+the scopes - and the passes after it are as they were. The compiler's own C++ is 128,094
+lines against 128,006. The goldens moved (50 of the 54, re-pinned): a branch's position and
+label numbers, a temporary's family and number, the local merge's choices, a call folded into
+its consumer, declarations grouped and ordered by first use.
 
 ## Operand kinds
 
@@ -713,7 +801,7 @@ deferred). `&lambda` rides the existing `Box`, i.e. `std::make_shared<Class>(ins
 | # | Item | State | Blocks |
 | --- | --- | --- | --- |
 | 1 | Every slot has a spelled type | **done for the frame**: the extractor asks `sema::typeOfExpr` for the slots it synthesizes, so 1,611 of the compiler's 1,636 are declared with the frame and 25 stay `?` (a shape with no type of its own, such as a bare `null`), which a backend folds at its single use | - |
-| 2 | Shadowed source names become unique frame entries | the frame already keeps them apart (analysis is slot-keyed); a rename in the lowering is still wanted before a bytecode backend sees two `x` | codegen |
+| 2 | Shadowed source names become unique frame entries | **done**: the lowerer's frame name is unique in a body (`frameNameFor`, "Lowering from the syntax"); a machine's label form still goes through `linRenameShadowed` | - |
 | 3 | Borrow-of-temporary becomes an owned slot | work, small | codegen |
 | 4 | Paths become address instructions (`IndexAddr`/`FieldAddr`) | **done**: 949 `FieldAddr`, 216 `IndexAddr`, 9 `GetStaticAddr` - declared `*T` slots the instructions read by name | - |
 | 5 | Lambdas become closure classes + an `invoke` method | **done**: the closure is computed, the class carries it as fields, the method is the lambda's own `IlBody` | - |

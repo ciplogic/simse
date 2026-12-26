@@ -509,11 +509,11 @@ void set(Str* self, Int index, Char value);
 // File-level static storage (specs/statics.md): initialized before main's body.
 void simse_initStatics() {
     {
-        List<Int> _sm_base3;
+        List<Int> _sm_expr1;
         ns1_names = nullptr;
         ns1_origin = nullptr;
-        _sm_base3 = List<Int>(0);
-        ns1_plain = _sm_base3;
+        _sm_expr1 = List<Int>(0);
+        ns1_plain = _sm_expr1;
     }
 }
 
@@ -586,10 +586,10 @@ void set(Str* self, Int index, Char value) {
 // stress/global-ptr-list/src/main.kt
 int main() {
     simse_initStatics();
-    List<Int>* _sm_base10;
     List<Str> local;
     List<Str>* same;
     ns1_Point p;
+    List<Int>* _sm_base6;
     local = List<Str>{__sm_stringTable[0], __sm_stringTable[1]};
     ns1_names = &local;
     simse_println((simse_lenOf((*ns1_names))), stdout);
@@ -602,10 +602,10 @@ int main() {
     simse_println((ns1_origin->x), stdout);
     ns1_origin->y = 5;
     simse_println((p.y), stdout);
-    _sm_base10 = &ns1_plain;
-    simse_println((simse_lenOf((*_sm_base10))), stdout);
-    simse_list_append((*_sm_base10), 8);
-    simse_println((simse_lenOf((*_sm_base10))), stdout);
+    _sm_base6 = &ns1_plain;
+    simse_println((simse_lenOf((*_sm_base6))), stdout);
+    simse_list_append((*_sm_base6), 8);
+    simse_println((simse_lenOf((*_sm_base6))), stdout);
     return 0;
 }
 

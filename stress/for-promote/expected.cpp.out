@@ -594,19 +594,19 @@ Res<T> simse_resErr(Str* message) {
 void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     Int bits, guess, i, digits;
     Int64 limit;
-    _sm_expr2 = value > -10;
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = value > -10;
+    if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr2 = value < 10;
-    if (_sm_expr2) goto L1;
+    _sm_expr1 = value < 10;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L4;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L4;
     goto L5;
     L4:;
     return 2;
@@ -615,8 +615,8 @@ Int strCountDigits(Int64 value) {
     L2:;
     bits = simse_bit_width64(value);
     guess = bits * 1233 / 4096;
-    _sm_expr2 = guess >= 19;
-    if (_sm_expr2) goto L6;
+    _sm_expr1 = guess >= 19;
+    if (_sm_expr1) goto L6;
     goto L7;
     L6:;
     return 20;
@@ -624,23 +624,23 @@ Int strCountDigits(Int64 value) {
     limit = 10;
     i = 1;
     L8:;
-    _sm_expr2 = i < guess;
-    if (!(_sm_expr2)) goto L9;
+    _sm_expr1 = i < guess;
+    if (!(_sm_expr1)) goto L9;
     limit = limit * 10;
     i = i + 1;
     goto L8;
     L9:;
     digits = guess;
-    _sm_expr2 = value >= limit;
-    if (_sm_expr2) goto L10;
-    _sm_expr2 = value <= 0 - limit;
-    if (_sm_expr2) goto L10;
+    _sm_expr1 = value >= limit;
+    if (_sm_expr1) goto L10;
+    _sm_expr1 = value <= 0 - limit;
+    if (_sm_expr1) goto L10;
     goto L11;
     L10:;
     digits = digits + 1;
     L11:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L13;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     digits = digits + 1;
@@ -650,7 +650,7 @@ Int strCountDigits(Int64 value) {
 void strAddInt(Char* target, Int64 value, Int count) {
     Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit;
+    Int at, _sm_expr4;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -666,20 +666,19 @@ void strAddInt(Char* target, Int64 value, Int count) {
     L3:;
     target[0] = '-';
     L4:;
-    _sm_expr3 = -10;
-    _sm_expr1 = rest <= _sm_expr3;
+    _sm_expr4 = -10;
+    _sm_expr1 = rest <= _sm_expr4;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr3 = Int(rest % 10);
-    digit = 0 - _sm_expr3;
+    _sm_expr4 = 0 - Int(rest % 10);
     at = at - 1;
-    ch = Char('0' + digit);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr3 = Int(0 - rest);
-    ch = Char('0' + _sm_expr3);
+    _sm_expr4 = Int(0 - rest);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -698,20 +697,20 @@ void set(Str* self, Int index, Char value) {
 // stress/for-promote/src/main.kt
 Int64 ns1_partPromoted(List<Str>* words) {
     Int _sm_iw, _sm_expr6;
-    Int64 total, _sm_expr4, _sm_expr7;
-    Span<Str> _sm_expr1;
-    total = 0;
-    _sm_expr1 = simse_spanOf(words);
-    _sm_iw = -1;
+    Int64 total, _sm_expr3, _sm_expr5;
+    Span<Str> _sm_base1;
     Str* w;
+    total = 0;
+    _sm_base1 = simse_spanOf(words);
+    _sm_iw = -1;
     L1:;
     _sm_iw = _sm_iw + 1;
-    if (!(_sm_iw < _sm_expr1.len)) goto L2;
-    w = atPtr(simse_addressOf(_sm_expr1), _sm_iw);
-    _sm_expr4 = Int64(simse_lenOf((*w)));
+    if (!(_sm_iw < _sm_base1.len)) goto L2;
+    w = atPtr(simse_addressOf(_sm_base1), _sm_iw);
+    _sm_expr3 = Int64(simse_lenOf((*w)));
     _sm_expr6 = simse_lenOf((*w)) - 1;
-    _sm_expr7 = simse_cast_as<Int64>(_sm_expr6);
-    total = total + (_sm_expr4 + _sm_expr7);
+    _sm_expr5 = simse_cast_as<Int64>(_sm_expr6);
+    total = total + (_sm_expr3 + _sm_expr5);
     goto L1;
     L2:;
     return total;
@@ -719,15 +718,15 @@ Int64 ns1_partPromoted(List<Str>* words) {
 // stress/for-promote/src/main.kt
 Int ns1_partEscaped(List<Str>* words) {
     Int _sm_iw, total;
-    Span<Str> _sm_expr1;
-    total = 0;
-    _sm_expr1 = simse_spanOf(words);
-    _sm_iw = -1;
+    Span<Str> _sm_base1;
     Str w;
+    total = 0;
+    _sm_base1 = simse_spanOf(words);
+    _sm_iw = -1;
     L1:;
     _sm_iw = _sm_iw + 1;
-    if (!(_sm_iw < _sm_expr1.len)) goto L2;
-    w = (_sm_expr1.ptr[_sm_iw]);
+    if (!(_sm_iw < _sm_base1.len)) goto L2;
+    w = (_sm_base1.ptr[_sm_iw]);
     total = total + ns1_firstByte(&w);
     goto L1;
     L2:;
@@ -735,15 +734,15 @@ Int ns1_partEscaped(List<Str>* words) {
 }
 // stress/for-promote/src/main.kt
 Int ns1_firstByte(Str* w) {
-    Int _sm_expr1;
-    _sm_expr1 = simse_lenOf((*w));
-    if (_sm_expr1 == 0) goto L1;
+    Int _sm_expr2;
+    _sm_expr2 = simse_lenOf((*w));
+    if (_sm_expr2 == 0) goto L1;
     goto L2;
     L1:;
     return 0;
     L2:;
-    _sm_expr1 = Int((*w)[0]);
-    return _sm_expr1 & 255;
+    _sm_expr2 = Int((*w)[0]) & 255;
+    return _sm_expr2;
 }
 // stress/for-promote/src/main.kt
 int main() {
@@ -759,33 +758,33 @@ int main() {
 }
 // stress/for-promote/src/main.kt
 Int ns1_renderOffers(List<ns1_Offer> items, Str* out) {
-    Str _sm_base2;
-    Int i, _sm_expr1;
+    Int i, _sm_expr2;
     ns1_Offer* it;
+    Str _sm_expr3;
     i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf(items);
-    if (!(i < _sm_expr1)) goto L2;
+    _sm_expr2 = simse_lenOf(items);
+    if (!(i < _sm_expr2)) goto L2;
     it = simse_addressOf(items[i]);
     simse_str_append((*out), '[');
-    _sm_base2 = it->sku;
-    simse_str_appendStr((*out), _sm_base2);
+    _sm_expr3 = it->sku;
+    simse_str_appendStr((*out), _sm_expr3);
     simse_str_append((*out), ':');
-    _sm_expr1 = it->qty;
-    simse_str_append((*out), Char(48 + _sm_expr1));
+    _sm_expr2 = it->qty;
+    simse_str_append((*out), Char(48 + _sm_expr2));
     simse_str_append((*out), ']');
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr1 = simse_lenOf(items);
-    return _sm_expr1;
+    _sm_expr2 = simse_lenOf(items);
+    return _sm_expr2;
 }
 // stress/for-promote/src/main.kt
 Int ns1_main2() {
-    Str* _sm_base1;
     List<ns1_Offer> items;
     ns1_Offer _sm_expr1, _sm_expr2;
     Str out;
+    Str* _sm_base1;
     items = List<ns1_Offer>(0);
     _sm_expr1 = ns1_Offer{__sm_stringTable[5], 1};
     simse_list_append(items, _sm_expr1);

@@ -580,9 +580,9 @@ void ns1_createUser_v(ns1_User* _sm_out, Str name, Int age) {
 }
 // stress/escape-twin/src/main.kt
 int main() {
-    Str _sm_base1, _sm_base2;
     ns1_User _sm_stk0;
     ns1_User* user;
+    Str _sm_expr3, _sm_expr5;
     List<Ref<ns1_User>> users;
     Ref<ns1_User> kept;
     ns1_createUser_v(&_sm_stk0, __sm_stringTable[0], 100);
@@ -592,14 +592,14 @@ int main() {
     L1:;
     return 1;
     L2:;
-    _sm_base1 = user->name;
-    simse_println((_sm_base1), stdout);
+    _sm_expr3 = user->name;
+    simse_println((_sm_expr3), stdout);
     users = List<Ref<ns1_User>>();
     kept = ns1_createUser(__sm_stringTable[1], 36);
     simse_list_append(users, kept);
     simse_println((simse_lenOf(users)), stdout);
-    _sm_base2 = users[0]->name;
-    simse_println((_sm_base2), stdout);
+    _sm_expr5 = users[0]->name;
+    simse_println((_sm_expr5), stdout);
     return 0;
 }
 

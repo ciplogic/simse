@@ -582,52 +582,22 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
     } else {
         this.curSretOut = ""
     }
-    // Structured control flow is lowered to labels/gotos and expressions extracted into
-    // temporaries, in a loop because each stage leaves work for the others
-    // (impl_specs/linear-lowering.md); the emitter below knows the linear forms only.
+    // The body is lowered from the syntax straight to ops (`emitSyntaxAt`,
+    // src/linear/LinearFormLower.kt): the structured control flow to labels and jumps, every
+    // value that is not one operation to a typed slot, a declaration typed as it is made.
     val fnNameDiag: Str = fn.name
     diagTrace("codegen", `fn @fnNameDiag: emitting, body stages begin`)
-    // What the emitter declares in the body's scope; the rename at the lowering's front and
-    // the one in the finishing both keep a local off these names.
+    // What the emitter declares in the body's scope; a local's frame name keeps off these.
     val reserved: List<Str> = this.cgReservedNames(decl, !xmlIsEmpty(fn.receiver), mainArgs)
-    var lowered: List<AstXmlNode> =
-        linLowerForEmission(
-            xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag), *reserved
-        )
-    if (diagOn("lowering")) {
-        val headLowerDiag: Str = cgDiagStmts(lowered)
-        val roundsDiag: Str = linLowerLastRounds.toString()
-        var settledDiag: Str = ""
-        if (!linLowerLastSettled) {
-            settledDiag = ", which did not settle"
-        }
-        diagTrace("lowering", `fn @fnNameDiag after linLowerForEmission, @roundsDiag round(s)@settledDiag: @headLowerDiag`)
-    }
-    val semantics: SemBody = SemBody(
-        decl, fn.templateParams, selfTypePtr, xmlEmptyNode(),
-        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
-    )
-    // The proof of the pass: `inferred` tells the backend a slot holds a machine, which a
-    // declaration can never say (`..T` is not spellable).
-    var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-    lowered = semInferTypes(lowered, facts, semantics, inferred)
-    if (diagOn("lowering")) {
-        val headInferDiag: Str = cgDiagStmts(lowered)
-        diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
-    }
-    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved)
-    if (diagOn("lowering")) {
-        val headFinalDiag: Str = cgDiagStmts(finalBody)
-        diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)
-    }
+    val body: List<AstXmlNode> = xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt)
     if (diagOn("il")) {
-        val unit: IlUnit = ilExtractUnit(this.ilFunctionFor(fn, decl, facts, inferred), finalBody, fn.file)
+        val unit: IlUnit = ilLowerUnit(this.ilFunctionFor(fn, decl, facts, *ilNoTypes), *body, fn.file, *reserved)
         val opsDiag: Str = unit.body.ops.size().toString()
-        diagTrace("il", `fn @fnNameDiag @opsDiag op(s) extracted`)
+        diagTrace("il", `fn @fnNameDiag @opsDiag op(s) lowered`)
         eprintln(printIlUnit(unit))
     }
-    this.dumpIl(fn, decl, finalBody, facts, inferred)
-    this.emitBodyAt(this.ilFunctionFor(fn, decl, facts, inferred), finalBody, fn.file, 1, true)
+    this.dumpIl(fn, decl, *body, facts, *reserved)
+    this.emitSyntaxAt(this.ilFunctionFor(fn, decl, facts, *ilNoTypes), *body, fn.file, *reserved, 1, true)
     if (this.failed) {
         return
     }
@@ -688,18 +658,8 @@ fun Emitter.emitFreshTwin(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, protot
     this.curReturnType = *returnNode
     this.curTwinOut = "_sm_out"
     val reserved: List<Str> = this.cgReservedNames(decl, false, false)
-    var lowered: List<AstXmlNode> =
-        linLowerForEmission(
-            xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, twinName), *reserved
-        )
-    val semantics: SemBody = SemBody(
-        decl, fn.templateParams, xmlEmptyNode(), xmlEmptyNode(),
-        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
-    )
-    var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-    lowered = semInferTypes(lowered, facts, semantics, inferred)
-    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, *reserved)
-    this.emitBodyAt(this.ilFunctionFor(fn, decl, facts, inferred), finalBody, fn.file, 1, true)
+    val body: List<AstXmlNode> = xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt)
+    this.emitSyntaxAt(this.ilFunctionFor(fn, decl, facts, *ilNoTypes), *body, fn.file, *reserved, 1, true)
     this.curTwinOut = ""
     if (this.failed) {
         return
@@ -921,23 +881,11 @@ fun Emitter.emitUninit(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototype
 
     // `self` is reserved: the frame has a slot of that name for `this`.
     val reserved: List<Str> = this.cgReservedNames(decl, true, false)
-    var lowered: List<AstXmlNode> =
-        linLowerForEmission(
-            xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, "~" + className),
-            *reserved
-        )
-    val semantics: SemBody = SemBody(
-        decl, fn.templateParams, fn.receiver, xmlEmptyNode(),
-        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
-    )
-    var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-    lowered = semInferTypes(lowered, facts, semantics, inferred)
+    val body: List<AstXmlNode> = xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt)
     // The destructor's emitted symbol is the body's cache key.
-    val finalBody: List<AstXmlNode> =
-        linFinishForEmission(lowered, *reserved)
-    this.emitBodyAt(
-        this.ilDestructorFor(fn, decl, classDecl, dtorSignature, emittedName, facts, inferred),
-        finalBody, fn.file, 1, false
+    this.emitSyntaxAt(
+        this.ilDestructorFor(fn, decl, classDecl, dtorSignature, emittedName, facts, *ilNoTypes),
+        *body, fn.file, *reserved, 1, false
     )
     this.inClosureMethod = savedClosure
     this.selfKind = savedSelfKind

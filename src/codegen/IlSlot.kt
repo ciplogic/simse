@@ -39,7 +39,8 @@ fun Emitter.ilOpOperand(operands: *List<Int>, index: Int): Int {
 
 // The position attributes of the op being emitted: what every reconstructed node carries,
 // so `fail` reports the statement the spelling stood on instead of falling back to the
-// declaration (`impl_specs/linear-form-plan.md`, step 2). Empty between ops.
+// declaration (`impl_specs/linear-form-plan.md`, step 2) - and a slot inlined at its use
+// carries its own op's while it is rebuilt (`ilSlotNode`). Empty between ops.
 // The type nodes of the body being emitted (`IlBody.typeNodes`), for the `IlSlotType`
 // stamp an inlined expression carries: null between bodies.
 var ilStampTypes: *List<AstXmlNode> = null
@@ -909,7 +910,21 @@ fun Emitter.ilSlotNode(il: *IlBody, frame: *IlFrame, slot: Int, depth: Int): Ast
         }
     }
     if (this.ilFolded(il, frame, slot)) {
-        var built: AstXmlNode = this.ilOpValueNode(il, frame, this.ilIntAt(frame.defOp, slot, -1), depth + 1)
+        // The node stands for the op that wrote the slot, and carries *that* op's position:
+        // a report the spelling makes inside it names the expression the op was read from
+        // (`println(m.toList())`: the call, not the `println`), never the op that reads it.
+        val defAt: Int = this.ilIntAt(frame.defOp, slot, -1)
+        val readerLine: Int = this.ilAtLine
+        val readerCol: Int = this.ilAtCol
+        if (defAt >= 0 && defAt < il.lines.size() && il.lines[defAt] > 0) {
+            this.ilAtLine = il.lines[defAt]
+            if (defAt < il.cols.size()) {
+                this.ilAtCol = il.cols[defAt]
+            }
+        }
+        var built: AstXmlNode = this.ilOpValueNode(il, frame, defAt, depth + 1)
+        this.ilAtLine = readerLine
+        this.ilAtCol = readerCol
         if (!xmlIsEmpty(ilVarType(il, slot))) {
             // The expression stands for this slot, so it has the slot's declared type
             // (`IlSlotType`): what a member access, a view conversion or an address decides

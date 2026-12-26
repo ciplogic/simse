@@ -600,19 +600,19 @@ Res<T> simse_resErr(Str* message) {
 void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     Int bits, guess, i, digits;
     Int64 limit;
-    _sm_expr2 = value > -10;
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = value > -10;
+    if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr2 = value < 10;
-    if (_sm_expr2) goto L1;
+    _sm_expr1 = value < 10;
+    if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L4;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L4;
     goto L5;
     L4:;
     return 2;
@@ -621,8 +621,8 @@ Int strCountDigits(Int64 value) {
     L2:;
     bits = simse_bit_width64(value);
     guess = bits * 1233 / 4096;
-    _sm_expr2 = guess >= 19;
-    if (_sm_expr2) goto L6;
+    _sm_expr1 = guess >= 19;
+    if (_sm_expr1) goto L6;
     goto L7;
     L6:;
     return 20;
@@ -630,23 +630,23 @@ Int strCountDigits(Int64 value) {
     limit = 10;
     i = 1;
     L8:;
-    _sm_expr2 = i < guess;
-    if (!(_sm_expr2)) goto L9;
+    _sm_expr1 = i < guess;
+    if (!(_sm_expr1)) goto L9;
     limit = limit * 10;
     i = i + 1;
     goto L8;
     L9:;
     digits = guess;
-    _sm_expr2 = value >= limit;
-    if (_sm_expr2) goto L10;
-    _sm_expr2 = value <= 0 - limit;
-    if (_sm_expr2) goto L10;
+    _sm_expr1 = value >= limit;
+    if (_sm_expr1) goto L10;
+    _sm_expr1 = value <= 0 - limit;
+    if (_sm_expr1) goto L10;
     goto L11;
     L10:;
     digits = digits + 1;
     L11:;
-    _sm_expr2 = value < 0;
-    if (_sm_expr2) goto L13;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L13;
     goto L14;
     L13:;
     digits = digits + 1;
@@ -656,7 +656,7 @@ Int strCountDigits(Int64 value) {
 void strAddInt(Char* target, Int64 value, Int count) {
     Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit;
+    Int at, _sm_expr4;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -672,20 +672,19 @@ void strAddInt(Char* target, Int64 value, Int count) {
     L3:;
     target[0] = '-';
     L4:;
-    _sm_expr3 = -10;
-    _sm_expr1 = rest <= _sm_expr3;
+    _sm_expr4 = -10;
+    _sm_expr1 = rest <= _sm_expr4;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr3 = Int(rest % 10);
-    digit = 0 - _sm_expr3;
+    _sm_expr4 = 0 - Int(rest % 10);
     at = at - 1;
-    ch = Char('0' + digit);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr3 = Int(0 - rest);
-    ch = Char('0' + _sm_expr3);
+    _sm_expr4 = Int(0 - rest);
+    ch = Char('0' + _sm_expr4);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -705,7 +704,7 @@ Str intToStr(Int64 value) {
     Int64 rest;
     Bool _sm_expr1;
     Str reversed, out;
-    Int _sm_expr5, digit, i;
+    Int digit, i;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -723,24 +722,23 @@ Str intToStr(Int64 value) {
     L4:;
     _sm_expr1 = rest < 0;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = Int(rest % 10);
-    digit = 0 - _sm_expr5;
+    digit = 0 - Int(rest % 10);
     ch = Char('0' + digit);
     simse_str_append(reversed, ch);
     rest = rest / 10;
     goto L4;
     L6:;
     out = __sm_stringTable[13];
-    _sm_expr5 = simse_lenOf(reversed);
-    simse_str_reserve(out, _sm_expr5 + 1);
+    digit = simse_lenOf(reversed);
+    simse_str_reserve(out, digit + 1);
     _sm_expr1 = value < 0;
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
     simse_str_append(out, '-');
     L8:;
-    _sm_expr5 = simse_lenOf(reversed);
-    i = _sm_expr5 - 1;
+    digit = simse_lenOf(reversed);
+    i = digit - 1;
     L9:;
     _sm_expr1 = i >= 0;
     if (!(_sm_expr1)) goto L10;
@@ -790,51 +788,51 @@ int main() {
 void jsonQuoted(Str* _sm_out, Str* value) {
     Str out;
     Int i;
-    Bool _sm_expr2;
+    Bool _sm_expr1;
     Char ch;
     Span<Char> _sm_base1;
     out = Str();
     simse_str_append(out, '"');
     i = 0;
     L1:;
-    _sm_expr2 = i < simse_lenOf((*value));
-    if (!(_sm_expr2)) goto L2;
+    _sm_expr1 = i < simse_lenOf((*value));
+    if (!(_sm_expr1)) goto L2;
     _sm_base1 = simse_spanOfStr(value);
     ch = (_sm_base1.ptr[i]);
-    _sm_expr2 = ch == '"';
-    if (_sm_expr2) goto L3;
+    _sm_expr1 = ch == '"';
+    if (_sm_expr1) goto L3;
     goto L4;
     L3:;
     simse_str_append(out, '\\');
     simse_str_append(out, '"');
     goto L17;
     L4:;
-    _sm_expr2 = ch == '\\';
-    if (_sm_expr2) goto L6;
+    _sm_expr1 = ch == '\\';
+    if (_sm_expr1) goto L6;
     goto L7;
     L6:;
     simse_str_append(out, '\\');
     simse_str_append(out, '\\');
     goto L17;
     L7:;
-    _sm_expr2 = ch == '\n';
-    if (_sm_expr2) goto L9;
+    _sm_expr1 = ch == '\n';
+    if (_sm_expr1) goto L9;
     goto L10;
     L9:;
     simse_str_append(out, '\\');
     simse_str_append(out, 'n');
     goto L17;
     L10:;
-    _sm_expr2 = ch == '\r';
-    if (_sm_expr2) goto L12;
+    _sm_expr1 = ch == '\r';
+    if (_sm_expr1) goto L12;
     goto L13;
     L12:;
     simse_str_append(out, '\\');
     simse_str_append(out, 'r');
     goto L17;
     L13:;
-    _sm_expr2 = ch == '\t';
-    if (_sm_expr2) goto L15;
+    _sm_expr1 = ch == '\t';
+    if (_sm_expr1) goto L15;
     goto L16;
     L15:;
     simse_str_append(out, '\\');
@@ -852,8 +850,8 @@ void jsonQuoted(Str* _sm_out, Str* value) {
 }
 // <generated>/kt.kt
 void toJson(Str* _sm_out, ns1_Point* self) {
-    Int* _sm_base1, * _sm_base2;
     Str out, _sm_expr1, _sm_expr2;
+    Int* _sm_base1, * _sm_base2;
     out = __sm_stringTable[12];
     simse_str_append(out, '"');
     simse_str_appendStr(out, __sm_stringTable[10]);
@@ -883,9 +881,9 @@ void toJson(Str* _sm_out, Int* self) {
 }
 // <generated>/kt.kt
 void toJson(Str* _sm_out, ns1_Label* self) {
+    Str out, _sm_expr1, _sm_expr2;
     Str* _sm_base1;
     Bool* _sm_base2;
-    Str out, _sm_expr1, _sm_expr2;
     out = __sm_stringTable[12];
     simse_str_append(out, '"');
     simse_str_appendStr(out, __sm_stringTable[6]);
@@ -926,10 +924,10 @@ void toJson(Str* _sm_out, Bool* self) {
 }
 // <generated>/kt.kt
 void toJson(Str* _sm_out, ns1_Shape* self) {
+    Str out, _sm_expr1, _sm_expr2, _sm_expr3;
     Str* _sm_base1;
     ns1_Point* _sm_base2;
     ns1_Label* _sm_base3;
-    Str out, _sm_expr1, _sm_expr2, _sm_expr3;
     out = __sm_stringTable[12];
     simse_str_append(out, '"');
     simse_str_appendStr(out, __sm_stringTable[5]);

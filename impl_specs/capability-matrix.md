@@ -8783,3 +8783,60 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding, its emission the
   same as without it; the bootstrap fixed point holds.
+- **A body goes from the syntax to the ops** (2026-12-26; `ilLowerUnit`,
+  `src/linear/LinearFormLower.kt`; `emitSyntaxAt`, `src/codegen/IlMachine.kt`; the reading and
+  the record are `impl_specs/linear-form-next-session.md`, "Step 1's reading" and "Step 1's
+  record"). The first step of the owner's priority after the form was finished - the old code
+  that is not the form's goes - and its gate. A body the parser wrote went through three
+  statement stages before the form read it: the lowering and its rounds (control flow to
+  labels, every expression deeper than one operation to a temporary, a peephole over
+  statements), a type pass over the statements, and the finishing (the rename, the hoisting,
+  the peephole and the folding again). None runs for it now: one pass reads the statements to
+  ops. A stack of scopes resolves a name; a frame name is the program's own unless the flat
+  frame cannot hold it, and then `_sm_<name>_<n>`, the spelling the rename made and the span
+  binding reads back; the receiver is held by its slot; a captured variable is the closure's
+  field only where no scope binds the name; the frame the type rules read is rebuilt from the
+  scopes; a declaration is typed as it is made and placed as the hoisting placed it; `if`,
+  `while`, `break`, `continue` and the short-circuits keep their shapes. The stages stay for a
+  machine's bodies alone - 19 in the compiler, 57 lowering rounds where 6,055 ran over 2,141 -
+  until the machines are made from the ops. **What it closes:** a miscompile the old path had.
+  A local read after its block ended was handed to the block's local - stale, or never written
+  - where a file-level name was due; the compiler before prints `local` for `static`
+  (`stress/local-after-block`), and `local-shadows-parameter` and `local-named-self` pin the
+  two names beside it. **Found and closed on the way**, each latent in the tree before: the
+  type rules refused a one-element list literal its type (`listOf(1)` at a `*List<T>`
+  parameter, and the callee took no address - `for-walk-callee`); a call's method record read
+  as a slot by two passes when its index equalled a slot's number (`ilReadsByValue`,
+  `ilForOperandOf`: `protocols`' `n.toString()` stayed a call); a literal the constants pass
+  folded into the argument of a call no table placed, which the emitter may borrow
+  (`task-spawn-copy`); a destructor's record handing the type rules the class's *emitted* name
+  as the receiver's (`uninit`: its concatenation unfused); a copy of every `for`'s element
+  each iteration, the element binding lowered as a second declaration of its variable; and a
+  report inside a folded expression naming the reading op's line instead of the expression's
+  own. **Tried and put back:** a jump cleanup rule inverting a conditional jump over a `goto`
+  (`if (c) goto A; goto B; A:;` to `if (!(c)) goto B;`) - one jump fewer and 14,800 lines fewer
+  in the compiler's own C++, its goldens re-pinned - until `linear-lowering.md`, read for the
+  re-scoping, said the fold had been removed on purpose: a branch keeps the condition it was
+  given. **Measured,** both compilers release, in one sitting: the emission 3,149 → 2,348 ms
+  and its bodies 3,018 → 2,209 - the statement stages 1,203 → 2, the lowering from the syntax
+  (timed under `extraction`) 614 → 1,013, the passes after it as they were; the whole
+  transpile 4.38 → 3.58 s by the wall. The compiler's own C++ 128,006 → 128,094 lines (4.33 →
+  4.36 MB); the sixteen benchmarks 32,808 → 32,744. **50 of the 54 goldens re-pinned, read
+  first by classification** (a declaration read as a set and every compiler-made name numbered
+  by its use, then per hunk: the same lines in another order, a temporary's assignment folded
+  into its read or the reverse, a declaration lost or gained; and per function the ordered
+  calls, stores and returns): 2,042 hunks over 474 shapes - a branch's position and label
+  numbers, a temporary's family and number, the local merge sharing a source local's slot, a
+  call folded into its consumer or a temporary placed where it is read, declarations grouped
+  by type and ordered by first use, a list built by appending each element as it is made.
+  Twenty-five functions have their calls in another textual order, each read: the same calls
+  on the same values. **The bench:** every benchmark's output agrees between the two
+  compilers, and pinned to one logical processor (`pinab.mjs`) twelve interleaved runs put the
+  mins between -5.7% and +6.2% (their sum +0.3%) and the medians between -13.7% and +7.8%;
+  six rows asked again with forty runs on an idle machine - `sum` +2.5% and +3%, `push` +0.5%
+  and -2%, `scene` -0.6% and -2%, `sexp` +0.9% and -2%, `respond` +0.6% and +1.5%, `graph` -9%
+  and +1% (mins and medians) - where `graph`, asked once with other work running beside it,
+  read +21% and +8%: the row's own swing, for the same binaries.
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding, its emission the
+  same as without it; the bootstrap fixed point holds.

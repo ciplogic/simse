@@ -1080,17 +1080,22 @@ fun semTypeOfExpr(
         facts, ctx, List<Dictionary<Str, AstXmlNode>>(), Dictionary<Str, AstXmlNode>(), *semNoScope
     )
     infer.pushScope()
+    // A parameter the frame already names is a local's: the lowerer's frame is the body's
+    // scopes as it stands (`IlExtractor.frameTypes`), so a local in scope that shares a
+    // parameter's name shadows it here as it does in the source - the frame's answer wins.
+    // A flat frame (a machine's method, a lowered body) never names a parameter: the rename
+    // kept every local off those.
     val params: List<AstXmlNode> = xmlChildren(ctx.decl, AstNodeKind.Param)
     var i: Int = 0
     for (*param in params) {
         val paramType: *AstXmlNode = xmlChildPtr(param, AstNodeKind.Type)
-        if (!xmlIsEmpty(paramType)) {
+        if (!xmlIsEmpty(paramType) && !names.has(xmlAttr(param, AstNodeAttributeKind.Name))) {
             infer.mark(xmlAttr(param, AstNodeAttributeKind.Name), paramType)
         }
     }
     i = 0
     while (i < ctx.paramNames.size()) {
-        if (i < ctx.paramTypes.size() && !xmlIsEmpty(ctx.paramTypes[i])) {
+        if (i < ctx.paramTypes.size() && !xmlIsEmpty(ctx.paramTypes[i]) && !names.has(ctx.paramNames[i])) {
             infer.mark(ctx.paramNames[i], ctx.paramTypes[i])
         }
         i++

@@ -13,6 +13,11 @@ import sema
 fun IlExtractor.addVar(name: *Str, typeText: *Str, kind: IlVarKind, typeNode: *AstXmlNode): Int {
     this.out.vars.append(IlVar(name, this.typeIndex(typeText, typeNode), kind))
     this.varAt.insert(name, this.out.vars.size() - 1)
+    // An argument is in scope from the body's first statement; a local is bound by the
+    // statement that declares it (`lowerDecl`), after its initializer is read.
+    if (kind == IlVarKind.Argument) {
+        this.bindName(name, this.out.vars.size() - 1)
+    }
     // The frame the type questions read is kept in place: it is only ever appended to.
     this.frameAdd(name, typeNode)
     return this.out.vars.size() - 1
@@ -120,15 +125,66 @@ fun IlExtractor.methodIndex(
 }
 
 fun IlExtractor.hasVar(name: *Str): Bool {
-    return this.varAt.has(name)
+    return this.varIndex(name) >= 0
 }
 
-fun IlExtractor.varIndex(name: *Str): Int {
-    val found: *Int = this.varAt.getPtr(name)
-    if (found != null) {
-        return * found
+// The slot a scope binds `name` to, innermost first - and nothing else: no compiler-made
+// name from the flat frame, no free name noted. -1 when no scope of the body binds it.
+// What asks whether a name is a local's *before* deciding it is a capture's.
+fun IlExtractor.scopeSlot(name: *Str): Int {
+    var depth: Int = this.scopes.size() - 1
+    while (depth >= 0) {
+        val scope: *Dictionary<Str, Int> = *this.scopes[depth]
+        val found: *Int = scope.getPtr(name)
+        if (found != null) {
+            return * found
+        }
+        depth--
     }
     return -1
+}
+
+// The slot a name means, where the extraction stands: the innermost scope that binds it
+// (`LinearFormLower.kt`). A body in the label form is flat - every declaration is one the
+// frame already holds, so its frame names answer too. A compiler-made name (`_sm_`) answers
+// from the frame in either form: a slot's own spelling reaches a synthesized node through
+// it. Any other name no scope binds is one the body met free - a file-level val, a function -
+// and is remembered as that (`frameNameFor`).
+fun IlExtractor.varIndex(name: *Str): Int {
+    val scoped: Int = this.scopeSlot(name)
+    if (scoped >= 0) {
+        return scoped
+    }
+    val wanted: Str = name
+    if (!this.structured || wanted.startsWith("_sm_")) {
+        val flat: *Int = this.varAt.getPtr(name)
+        if (flat != null) {
+            return * flat
+        }
+    }
+    // The receiver's own frame name is never one the body met free: a `self` no scope
+    // binds is a local of another block's, gone, or a file-level name, and the receiver's
+    // slot keeps its name for either. A body with no receiver has no such slot, and its
+    // `self` is a name like any other.
+    if (this.structured && wanted != "this" && (wanted != "self" || this.selfSlot < 0)) {
+        this.noteFreeName(wanted)
+    }
+    return -1
+}
+
+// The lowerer's expression slot: a value the body does not hold in one operation, bound as
+// the lowering's `_sm_expr<n>` was (`IlVarKind.Expression`: declared at the top with the
+// frame, and a declaration the local merge shares). Typed, since an untyped one is the
+// extractor's temporary, which folds at its use (`freshSlot` with no type).
+fun IlExtractor.freshExprSlot(typeNode: *AstXmlNode): Int {
+    val slot: Int = this.addVar(
+        "_sm_expr" + ilIntText(this.nextExpr), ilTypeText(typeNode),
+        IlVarKind.Expression, typeNode
+    )
+    this.nextExpr++
+    this.hoisted.append(slot)
+    this.hoistedLines.append(this.line)
+    return slot
 }
 
 fun IlExtractor.freshSlot(typeText: *Str, typeNode: *AstXmlNode): Int {
@@ -158,9 +214,17 @@ fun IlExtractor.frameChanged(): Unit {
 }
 
 // One new (or newly typed) binding. An unbuilt frame stays unbuilt; a built one takes the
-// single entry (`addVar`/`setSlotType` only ever add).
+// single entry (`addVar`/`setSlotType` only ever add). A body lowered from the syntax keeps
+// no flat frame: its frame is the scopes' answer, rebuilt from them when next asked.
 fun IlExtractor.frameAdd(name: *Str, typeNode: *AstXmlNode): Unit {
-    if (this.frameNamesStale || xmlIsEmpty(typeNode)) {
+    if (xmlIsEmpty(typeNode)) {
+        return
+    }
+    if (this.structured) {
+        this.frameNamesStale = true
+        return
+    }
+    if (this.frameNamesStale) {
         return
     }
     this.frameNames.insert(name, typeNode)
@@ -188,17 +252,50 @@ fun IlExtractor.bodyContext(): *SemBody {
 }
 
 // The frame as a scope: every slot's name and type, the shape `semTypeOfExpr` takes. A slot
-// without one cannot be declared, so its reader inlines the expression it stands for.
+// without one cannot be declared, so its reader inlines the expression it stands for. A body
+// lowered from the syntax answers by its scopes and by the names the program wrote - a local
+// is in the frame from its declaration to the end of its block, and under the name the
+// source uses it by - and, under each slot's own frame name, by the slots the compiler
+// names: a synthesized expression names a slot by it (`ilInitByValueStmt`'s receiver is the
+// fresh slot a boxed construction builds its value in, an item bound for its `toString`), and
+// a local spelled over (`_sm_x_2`, `frameNameFor`) sits in no scope under that name. Those
+// names begin with `_sm_`, which no source writes, so they shadow nothing a scope answers.
 fun IlExtractor.frameTypes(): *Dictionary<Str, AstXmlNode> {
     if (this.frameNamesStale) {
         this.frameNames.clear()
-        var i: Int = 0
-        while (i < this.out.vars.size()) {
-            val typeNode: AstXmlNode = ilVarType(this.out, i)
-            if (!xmlIsEmpty(typeNode)) {
-                this.frameNames.insert(this.out.vars[i].name, typeNode)
+        if (this.structured) {
+            var s: Int = 0
+            while (s < this.out.vars.size()) {
+                if (this.out.vars[s].name.startsWith("_sm_")) {
+                    val own: AstXmlNode = ilVarType(this.out, s)
+                    if (!xmlIsEmpty(own)) {
+                        this.frameNames.insert(this.out.vars[s].name, own)
+                    }
+                }
+                s++
             }
-            i++
+            var depth: Int = 0
+            while (depth < this.scopes.size()) {
+                val scope: *Dictionary<Str, Int> = *this.scopes[depth]
+                val names: List<Str> = scope.keys()
+                for (sourceName in names) {
+                    val at: *Int = scope.getPtr(sourceName)
+                    val typeNode: AstXmlNode = ilVarType(this.out, *at)
+                    if (!xmlIsEmpty(typeNode)) {
+                        this.frameNames.insert(sourceName, typeNode)
+                    }
+                }
+                depth++
+            }
+        } else {
+            var i: Int = 0
+            while (i < this.out.vars.size()) {
+                val typeNode: AstXmlNode = ilVarType(this.out, i)
+                if (!xmlIsEmpty(typeNode)) {
+                    this.frameNames.insert(this.out.vars[i].name, typeNode)
+                }
+                i++
+            }
         }
         this.frameNamesStale = false
     }
@@ -309,12 +406,12 @@ fun IlExtractor.buildFrame(): Unit {
         // or a destructor's) is a C++ member function, so its `self` is a pointer and the
         // body's fields are reached through C++'s `this`.
         if (xmlIsEmpty(this.fn.selfDecl)) {
-            this.addVar(
+            this.selfSlot = this.addVar(
                 "self", this.fn.closureSymbol, IlVarKind.Argument,
                 ilNamedTypeNode(this.fn.closureSymbol)
             )
         } else {
-            this.addVar(
+            this.selfSlot = this.addVar(
                 "self", "*" + this.fn.closureSymbol, IlVarKind.Argument,
                 ilPointerNode(ilNamedTypeNode(this.fn.closureSymbol))
             )
@@ -336,7 +433,7 @@ fun IlExtractor.buildFrame(): Unit {
     }
     var hasSelf: Bool = false
     if (!xmlIsEmpty(this.fn.receiver)) {
-        this.addVar(
+        this.selfSlot = this.addVar(
             "self", ilReceiverTypeText(this.fn.receiver), IlVarKind.Argument,
             ilReceiverTypeNode(this.fn.receiver)
         )
@@ -353,7 +450,7 @@ fun IlExtractor.buildFrame(): Unit {
             if (!xmlIsEmpty(typeNode)) {
                 selfText = ilReceiverTypeText(typeNode)
             }
-            this.addVar("self", selfText, IlVarKind.Argument, ilReceiverTypeNode(typeNode))
+            this.selfSlot = this.addVar("self", selfText, IlVarKind.Argument, ilReceiverTypeNode(typeNode))
             hasSelf = true
             i++
             continue

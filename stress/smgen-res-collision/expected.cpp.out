@@ -556,15 +556,15 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/smgen-res-collision/src/main.kt
 int main() {
-    List<Int>* _sm_base1, * _sm_base2;
     List<Int> items;
     Span<Int> real, empty;
+    List<Int>* _sm_expr1, * _sm_expr2;
     items = List<Int>();
     simse_list_append(items, 3);
-    _sm_base1 = &items;
-    real = simse_spanOf(_sm_base1);
-    _sm_base2 = &items;
-    empty = simse_spanOf(_sm_base2);
+    _sm_expr1 = &items;
+    real = simse_spanOf(_sm_expr1);
+    _sm_expr2 = &items;
+    empty = simse_spanOf(_sm_expr2);
     simse_println((size(simse_addressOf(real))), stdout);
     simse_println((size(simse_addressOf(empty))), stdout);
     return 0;

@@ -746,13 +746,15 @@ fun IlExtractor.plainExtOffset(fact: *SemFnFact, member: Bool): Int {
 }
 
 // The type of an *argument*, which the pack and the handle conversions both ask for: a name
-// already carries one, so the common argument costs a lookup; anything else asks the rules.
+// already carries one, so the common argument costs a lookup - by the scope it is read in
+// (`varIndex`), never by the frame's flat index, where a block's local of a name another
+// local holds would answer for it. Anything else asks the rules.
 fun IlExtractor.argumentType(e: AstXmlNode): AstXmlNode {
     if (xmlKind(e) == AstNodeCategory.ExprName) {
         val name: Str = xmlAttr(e, AstNodeAttributeKind.Name)
-        val found: *Int = this.varAt.getPtr(name)
-        if (found != null) {
-            return ilVarType(this.out, *found)
+        val found: Int = this.varIndex(name)
+        if (found >= 0) {
+            return ilVarType(this.out, found)
         }
     }
     return this.exprType(e)

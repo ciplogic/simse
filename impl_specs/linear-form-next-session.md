@@ -35,13 +35,15 @@ Only then does `ilExtractUnit` read them; the form's passes run (`emitBodyAt`,
 lambda, a closure body), `CgEmitType.kt:172`, `CgTask.kt:422`, `IlMachine.kt:125`. And a
 yielding or suspending body is a machine before any of that: `Yield.kt` and `Task.kt`
 rewrite its statements - the form has no yield or suspend op (its 37 kinds end at `Addr` and
-`SpanOf`).
+`SpanOf`). *Since step 1* ("Step 1's record" below) a body the parser wrote skips the trio:
+`ilLowerUnit` lowers it to the ops directly, and only a machine's bodies - and a lambda
+inside one - still go through the stages above.
 
 **Where the old code is**, by what it costs to replace it, smallest first:
 
 | still on statements or on nodes | lines | the replacement, on the form |
 | --- | --- | --- |
-| the statement lowering: `Linear.kt` 495, `Simplify.kt` 405, `SimplifyNames.kt` 602, `ExpressionLowering.kt` 470; `impl_specs/linear-lowering.md` 582; `--diagnostics lowering` | 2,070 | the extractor lowers a body from the syntax straight to ops, in one pass; the form's own jump cleanup (`JumpsIl.kt`), constants (`ConstIl.kt`), dead stores and the local merge do what the peephole and the hoisting did |
+| the statement lowering: `Linear.kt` 495, `Simplify.kt` 405, `SimplifyNames.kt` 602, `ExpressionLowering.kt` 470; `impl_specs/linear-lowering.md` 582; `--diagnostics lowering` | 2,070 | the extractor lowers a body from the syntax straight to ops, in one pass; the form's own jump cleanup (`JumpsIl.kt`), constants (`ConstIl.kt`), dead stores and the local merge do what the peephole and the hoisting did. **Done for every plain body (step 1)**; what is left is the two machine callers, step 3 |
 | the type pass over statements (`semInferTypes`, at the six callers) | its statement walk | the lowerer types the slots it makes - the extractor already keeps a body's types (`IlBody.types`) |
 | the spelling through rebuilt nodes, and the old expression printers it calls: `CgExpr.kt` 435, `CgCall.kt` 968, `CgResolve.kt` 602 | 2,000 and the node rebuilding | the ops spelled to C++ directly: a value printer over slots, literals and ops, a call spelled from its record |
 | yield and suspend as statement rewrites: `Yield.kt` 1,522, `Task.kt` 1,482, the statement side of `CgTask.kt` 944 | 3,000 | a `Yield` op on the form, and the machine made from the ops after the lowering - a slot live across a yield becomes a field, the dispatcher is labels - as the for-walk's rewrite already works (`ForWalkRewrite.kt`) |
@@ -116,6 +118,146 @@ C++ 128,006 to 124,499 lines, 22 goldens move and their 218 hunks are all classi
 print nothing; `./build.bat --release`; the compiler's own emission must `cmp` equal with
 the published bootstrap (128,006 lines, `builds/simse_bootstrap.cpp`). Then step 1's reading,
 its counts written under this heading.
+
+**Step 1's reading (2026-12-26).** The first moves held: the worktree clean, the release
+build green, the emission `cmp`-equal with the published file. What was read:
+
+- *What the trio costs, today, on this machine* (`--diagnostics time`, the compiler's own
+  roots, once): a body's stages are lowering 622 ms, type inference 104, finishing 360
+  (hoisting 71, peephole 97, flattening 59), extraction 538, the optimizer 169, the fusion
+  20, the promotion 11, the reuse 28, the spelling 631 - the body pass 2,486, the compile
+  3,871. So the trio is 1,086 ms, 28% of the compile and 44% of the body pass. The
+  lowering's rounds: 6,055 over 2,141 bodies, 1,913 of them after the block folding; the
+  finishing's loop, 3,609 rounds.
+- *What `Linear.kt` lowers besides the obvious.* `for` and `when` never reach it (desugared
+  at parse); it lowers `if` to a branch to the then-label and a jump to the else-label,
+  `while` to a condition label and an exit label, `break`/`continue` to jumps. A condition
+  that is `&&`/`||`/`!` over leaves holding no short-circuit of their own
+  (`isDecomposable`) is one jump per leaf; any other is one jump on the operator. A
+  short-circuit in a *value* is the expression lowering's (`lowerShortCircuit`): one slot
+  per chain, a guard jump after every operand but the last. A region is wrapped in a block
+  when it declares a variable at its own level - the one thing C++ forces, and the
+  emitter's `IlCrossing` answers it from a `Declare` op alone.
+- *What the extractor keys on by name.* One site: `linIsSlotName` (`_sm_expr<n>`) makes a
+  slot `IlVarKind.Expression` (`LinearFormStmt.kt:53`). The kind is read four times: the
+  typed fold takes `Temp` and `Expression` alike; `ilFolded` folds an `Expression` slot
+  only on that answer, an untyped `Temp` as an untyped temporary; the local merge shares
+  `Local` and `Expression` declarations and never a `Temp`'s; `ilSpanDeclareAt` places a
+  binding's declaration ahead of the first hoisted `Expression` declare from the loop's
+  line on. `Yield.kt` and `Task.kt` key on the prefix in six more places (step 3's).
+- *What the finishing gives.* The rename's spelling, `_sm_<name>_<n>`, is a contract: the
+  span binding decodes it to the name the program wrote (`ilSpanSourceName`). Then
+  `linMergeForElements` (a `for`'s `val x = _sm_item<n>` becomes the slot itself), and the
+  hoisting - a declaration whose type is spellable and that is not `InitByValue` is
+  `Declare` at the top and an assignment where it stood; any other keeps its initializer.
+  The peephole is on the form (`JumpsIl.kt`).
+- *What the type pass leaves that is read.* `inferred` becomes `IlBody.inferredTypes`,
+  which seeds the emitter's frame by name (`ilSeedFrameTypes`): a `..T` machine slot, which
+  a declaration cannot spell, and which `PromoteRefs.kt:307` writes and
+  `ForWalkRewrite.kt:504` reads. On the statements it does four things more: the `_sm_ctor`
+  fallback (`return (e)` is three statements from the parser, collapsed to `return e` when
+  the type declares no `initByValue`, `markCtorFallback`); the destructuring bind's fan-out
+  (one typed declaration per binder, the fields' types as written); the `for` template's
+  out slot typed by its machine's element (`ForTemplate = "slot"`); and the `InitByValue`
+  mark, on `var x = T(a)` and on a `union class`'s explicit-typed form.
+- *The lowerer's shape, from that.* The extractor's `operandOf`/`into` already read an
+  expression of any depth by making a typed slot for what is not one operation, so the
+  lowerer is the four structured arms in `statement()` (labels, as `Linear.kt` numbers
+  them), the scope stack a name resolves through (`varIndex`, and the oracle's frame rebuilt
+  from it), the declarations typed and placed as the type pass and the hoisting placed them,
+  and the three statement shapes above (the `_sm_ctor` block, a destructuring, a `for`'s
+  element binding) recognized before they lower. No rename over the tree: a name that would
+  collide in the frame - a reserved one, or one a slot already has - is spelled
+  `_sm_<name>_<n>` in the frame only. The machines (`IlMachine.kt:125`, `CgTask.kt:422`)
+  keep the trio until step 3: `Yield.kt` and `Task.kt` read the label form.
+- *Found on the way, a miscompile:* a local read **after its block ended**, where a
+  file-level name answers for it. The checker accepts the program (`moduleAnswers`), the
+  rename gives the block's local the plain name, and the flat frame hands the later read to
+  that local - stale, or never written: `32762` for `10`, `2` for `10`, `local` for
+  `static` (`build/direct/p1`; the case `local-after-block`, held in `build/flip/hold/`
+  until the lowerer lands). A scope-aware lowerer answers it by construction.
+
+**Step 1's record (2026-12-26).** Landed: *a body goes from the syntax to the ops*. The
+lowerer is `ilLowerUnit` (`src/linear/LinearFormLower.kt`), and the four plain-body callers
+enter by it (`emitSyntaxAt`, `src/codegen/IlMachine.kt`): a function (`emitFunction`), its
+fresh-handle twin, a destructor (`emitUninit`), a file's initializers (`cgStaticInitBody`),
+and a lambda's body inside any of them (`lambdaOf`). The trio stays for the two machine
+callers (`IlMachine.kt:125`, `CgTask.kt:422`) and for a lambda in the label form
+(`ilLambdaLower`) until step 3, so `linear-lowering.md` stays too, re-scoped to that path.
+The design is in `impl_specs/linear-il.md`, "Lowering from the syntax".
+
+- *What it is.* A stack of scopes (a source name to its slot), and `varIndex` answering
+  through it; a frame name that is the program's own unless the frame cannot hold it - a
+  reserved name, a parameter, an earlier slot, a use that stood for a file-level name before
+  the declaration, a declaration of an enclosing list, the declaration's own initializer -
+  and then `_sm_<name>_<n>`, the spelling the old rename made and the span binding reads
+  (`ilSpanSourceName`). A name met free *after* a local of it renames that local
+  (`noteFreeName`). The receiver is held by slot (`selfSlot`: a local the program calls
+  `self` shadows the name), a capture is read through the closure's field only where no
+  scope binds the name, and the frame the type rules read is rebuilt from the scopes, by
+  the source names, plus the compiler-named slots by their frame names (`frameTypes`). A
+  declaration is typed as it is made and placed as the hoisting placed it: a spellable type
+  is `Declare` at the top and an assignment where it stood, any other an `auto` in place.
+  `if`, `while`, `break` and `continue` are labels and jumps as `Linear.kt` numbered them,
+  a condition decomposes into one jump per leaf, and a value's `&&`/`||` is the jump shape
+  (`lowerShortCircuit`). The three statement shapes the parser makes are recognized before
+  they lower: a parenthesized `return`'s construction block, a destructuring bind, and a
+  `for`'s element binding, which is the machine's out slot itself.
+- *Held to behaviour.* The corpus 237/237 on both passes under `--verify-il`, the goldens
+  compared; the self-compile under the verifier clean; the fixed point at stage 2 = stage 3,
+  128,094 lines (128,006 before: the lowerer is added, and the trio's code stays).
+- *The numbers* (release, both compilers in one sitting, three runs apiece; the first pair
+  quoted). The emission 3,149 → 2,348 ms, its bodies 3,018 → 2,209. A body's stages: the
+  trio 1,203 → 2 ms - it runs on the 19 machine bodies alone now (57 lowering rounds over
+  them, where 6,055 ran over 2,141) - against the lowering from the syntax, timed under
+  `extraction`, 614 → 1,013: it now types every declaration it makes and resolves every
+  name through the scopes. The passes after it are as they were (the optimizer 188 → 207,
+  the spelling 691 → 701). The whole transpile 4.38 → 3.58 s by the wall.
+- *The bench.* Every benchmark's output agrees between the two compilers. Pinned
+  (`pinab.mjs`, mask `0x2`, twelve interleaved runs): mins -5.7% to +6.2%, their sum +0.3%;
+  medians -13.7% to +7.8%. Six rows again with forty runs on an idle machine - `sum` +2.5%
+  and +3%, `push` +0.5% and -2%, `scene` -0.6% and -2%, `sexp` +0.9% and -2%, `respond`
+  +0.6% and +1.5%, `graph` -9% and +1% (min and median). `graph` read +21% and +8% in a
+  forty-run taken with other work running beside it: the row's own swing, the same binaries.
+- *The goldens.* Fifty of the 54 re-pinned, from the stage-1 emission (what the commit loop
+  compares: the new sources transpiled by the compiler that was there), and read first by
+  classification (`build/direct/goldnorm2.py`, `goldnorm4.py`, `goldeffects.py`: per
+  function, the ordered calls, stores and returns). What moved, by family: a branch's
+  position and label numbers (a `then` reached by its own label, the `goto` after it kept
+  - a branch keeps the condition it was given, `linear-lowering.md`); a temporary's family
+  and number; the local merge sharing a source local's slot with one; a call folded into
+  its consumer, or a temporary's assignment placed where it is read; declarations grouped
+  by type and ordered by first use; a list built by appending each element as it is made.
+  Twenty-five functions have their calls in another textual order; each was read: the same
+  calls on the same values (the `startsWith` family, `minui-layout`'s paint calls), a
+  destructor's `toString` fused into its concatenation (`uninit`), a box elided where the
+  promotion now sees the slot (`span-shapes`), two list literals stored where they are
+  first used (`span-shapes`' task).
+- *Three cases added.* `local-after-block` - the miscompile above, which main's compiler
+  still makes (`local` where `static` is due) and the lowerer closes by construction;
+  `local-shadows-parameter` (`var out: Str` in a function of an `out: *Str`: while the
+  local is in scope every `out` is the local's, and the buffer handed in prints `keep`);
+  `local-named-self` (a local `self` beside the receiver's and a file-level `self`: each
+  answers where it stands).
+- *Found and closed on the way*, each latent in the tree before and met by a scope-aware
+  lowering or a new slot numbering: the type rules refused a one-element list literal its
+  type (`listOf(1)` at a `*List<T>` parameter, and the callee took no address:
+  `for-walk-callee`); a call's method record read as a slot by two passes when its index
+  equalled a slot's number (`ilReadsByValue`, `ilForOperandOf`: `protocols`' `n.toString()`
+  stayed a call); the constants pass folding a literal into the argument of a call no table
+  placed, which the emitter may borrow (`IlMethod.unplaced`: `task-spawn-copy`); a
+  destructor's record handing the type rules the class's *emitted* name as the receiver's
+  type (`uninit`: the concatenation unfused); a `for`'s element binding lowered as a second
+  declaration of its variable, a copy every iteration (`isElementBinding` read the merge at
+  the body's level instead of the enclosing list's); a report inside a folded expression
+  naming the reading op's line instead of the expression's own (`ilSlotNode`: the folded op
+  carries its position).
+- *Tried and put back.* A jump cleanup rule inverting a conditional jump over a `goto`
+  (`if (c) goto A; goto B; A:;` to `if (!(c)) goto B;`): one jump fewer, 14,800 lines fewer
+  in the compiler's own C++, and goldens re-pinned for it - until `linear-lowering.md` was
+  read for the re-scoping and said the fold was removed on purpose (the emitted text tested
+  the negation of what the program wrote). It is out again, the goldens with it. The shape
+  stays, and that is the decision.
 
 ## Where the work stands
 

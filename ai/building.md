@@ -109,19 +109,18 @@ comma-separated topic list - `driver`, `parse`, `gen`, `borrow`, `escape`, `sema
 `time` prints one line at the end, in milliseconds: the compile's stages (reading and
 parsing, generators, the rewrites before the analysis, analysis, emission), the
 emission's steps (collection, tables, types, statics, prototypes, initializers, bodies,
-generators), a body's stages (lowering, type inference, finishing, then the IL's
-extraction, its optimizer, concat fusion, reference promotion, pure-call reuse,
-spelling), what the
-body pass spends outside them, how many rounds the lowering's stages took over how
-many bodies, and the finishing's loop (its rounds over its bodies, the most one body
-took, each stage's runs and the runs that changed something, and the four stages' time).
-It is the way to time a compile-time change, since the whole
+generators), a body's stages (the lowering from the syntax - timed under `extraction` - then
+the IL's optimizer, concat fusion, reference promotion, pure-call reuse and spelling), what the
+body pass spends outside them, and the statement stages a *machine's* bodies still go through
+(lowering, type inference, finishing: their rounds over their bodies, and the finishing's
+loop - near zero on a program without a machine). It is the way to time a compile-time change, since the whole
 build's wall time moves by a few per cent between two layouts of the same source. The
 `sema` topic names every rewrite (which `for` was span-converted, promoted,
 place-promoted or refused and why); `borrow`/`escape` bridge to
-what `--showBorrow`/`--showEscape` report; `lowering` prints each body's statement head
-after every linear stage, and how many rounds the stages took over that body; `il`
-counts and dumps the extracted IL, and with its counts says why a typed temporary does not
+what `--showBorrow`/`--showEscape` report; `lowering` prints, for a body in the label form (a
+machine's), its statement head after every linear stage, and how many rounds the stages took
+over that body; `il`
+counts and dumps the lowered IL, and with its counts says why a typed temporary does not
 fold - one line per reason, most of a program's slots under a handful (`not folded, <n>:
 <reason>`), the reading a new fold rule is ranked by; `walk` prints, for every `for` a body
 holds, the walk's decision read off the IL's ops - walked, another machine, or refused and by

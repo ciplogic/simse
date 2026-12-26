@@ -330,10 +330,66 @@ data class IlExtractor(
     var typeContextReady: Bool,
     var frameNames: Dictionary<Str, AstXmlNode>,
     var frameNamesStale: Bool,
-    var lastArgWasPlace: Bool
+    var lastArgWasPlace: Bool,
+
+// The lowerer's (LinearFormLower.kt). `structured` says the body is the parser's own -
+// statements read straight to ops, a name resolved through the scopes - and not the label
+// form a machine's rewrite hands over. `scopes` is a stack of a source name to its slot,
+// innermost last; `declaredIn` the names each list declares at its own level (the rename's
+// rule: a list nested in another gives way); `elements`, per list, a `for` template's out
+// slot by the loop variable its binding merges into; `freeNames` the names met where no
+// scope binds them; `reserved` what the body's C++ scope already declares. The counters
+// number the lowerer's expression slots and its labels, per body.
+    var structured: Bool,
+    var scopes: List<Dictionary<Str, Int>>,
+    var declaredIn: List<Dictionary<Str, Bool>>,
+    var elements: List<Dictionary<Str, Str>>,
+    var freeNames: Dictionary<Str, Bool>,
+    var reserved: Dictionary<Str, Bool>,
+    var nextExpr: Int,
+    var nextLabel: Int,
+    var breakTo: Str,
+    var continueTo: Str,
+// The receiver's slot, by index: its frame name is `self` in either form, and in a body
+// lowered from the syntax a local the program calls `self` shadows that name wherever it
+// is in scope - so the receiver is never looked up by it (`nameOf`'s `this`, a capture's
+// field, a call through the closure's field). -1 in a body that has none.
+    var selfSlot: Int
 ) {
 
 }
+
+// A fresh extractor over `fn`: the tables empty, the type context borrowed from the caller
+// (`context`), one scope open for the frame's arguments. `reserved` is what the body's C++
+// scope declares and a local may not collide with.
+fun ilNewExtractor(
+    fn: *IlFunction, unit: *IlUnit, closureCounter: *Int, context: *SemBody,
+    structured: Bool, reserved: *List<Str>
+): IlExtractor {
+    var taken: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    for (word in reserved) {
+        taken.insert(word, true)
+    }
+    var scopes: List<Dictionary<Str, Int>> = List<Dictionary<Str, Int>>()
+    scopes.append(Dictionary<Str, Int>())
+    var declared: List<Dictionary<Str, Bool>> = List<Dictionary<Str, Bool>>()
+    declared.append(Dictionary<Str, Bool>())
+    var elements: List<Dictionary<Str, Str>> = List<Dictionary<Str, Str>>()
+    elements.append(Dictionary<Str, Str>())
+    return IlExtractor(
+        fn, *unit, *closureCounter, ilEmptyBody(),
+        Dictionary<Str, Int>(), Dictionary<Str, Int>(),
+        Dictionary<Str, Int>(), Dictionary<Str, Int>(),
+        Dictionary<Str, Int>(), 1, 0, 0, List<Int>(), List<Int>(),
+        *context, false, Dictionary<Str, AstXmlNode>(), true, false,
+        structured, scopes, declared, elements, Dictionary<Str, Bool>(), taken, 1, 1, "", "", -1
+    )
+}
+
+// No types proved ahead of the extraction: what a body lowered from the syntax is given
+// (`IlFunction.inferredTypes` is a pointer, and the lowerer fills the body's own record as
+// it declares). A shared, never written dictionary.
+val ilNoTypes: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
 
 
 // A lambda's parameter names, from the comma-separated `Params` attribute.
@@ -358,18 +414,14 @@ fun ilSplitParams(text: Str): List<Str> {
     return out
 }
 
-// A lambda's body, lowered the way the emitter lowers it (impl_specs/linear-lowering.md),
-// with a trailing expression rewritten to the `return` it stands for - the single-expression
-// body, and the last statement of a multi-statement one (Kotlin's `{ ...; result }` tail; a
-// bare name or an operation is not a statement the extractor could keep, and a call the
-// extractor could keep would leave the closure without its result). A lambda the expected
-// callable types as answering `Unit` keeps its single expression as a *statement*: a
-// `return <void call>` is not a value the emitter can declare (`isUnitValue` sees the
-// print/println shape, not an arbitrary void member call). `where` names the lambda for the
-// report of a body that does not settle (`linUnsettled`).
-fun ilLambdaLower(
-    body: *List<AstXmlNode>, unitResult: Bool, where: *Str, reserved: *List<Str>
-): List<AstXmlNode> {
+// A lambda's body with a trailing expression rewritten to the `return` it stands for - the
+// single-expression body, and the last statement of a multi-statement one (Kotlin's `{ ...;
+// result }` tail; a bare name or an operation is not a statement the extractor could keep,
+// and a call the extractor could keep would leave the closure without its result). A lambda
+// the expected callable types as answering `Unit` keeps its single expression as a
+// *statement*: a `return <void call>` is not a value the emitter can declare (`isUnitValue`
+// sees the print/println shape, not an arbitrary void member call).
+fun ilLambdaStatements(body: *List<AstXmlNode>, unitResult: Bool): List<AstXmlNode> {
     var out: List<AstXmlNode> = List<AstXmlNode>()
     var tail: Int = -1
     if (!unitResult && body.size() > 0) {
@@ -381,28 +433,37 @@ fun ilLambdaLower(
             }
         }
     }
-    if (tail >= 0) {
-        val last: AstXmlNode = body[tail]
-        val expr: *AstXmlNode = xmlChildPtr(last, AstNodeKind.Expr)
-        var ret: AstXmlNode = linStmt(
-            AstNodeCategory.StmtReturn, xmlLine(last),
-            xmlColumn(last)
-        )
-        var value: AstXmlNode = expr
-        value.name = AstNodeKind.Value
-        xmlAddChild(ret, value)
-        var i: Int = 0
-        while (i < tail) {
-            out.append(body[i])
-            i++
+    if (tail < 0) {
+        for (stmt in body) {
+            out.append(stmt)
         }
-        out.append(ret)
-        return linLowerForEmission(out, where, reserved)
+        return out
     }
-    for (stmt in body) {
-        out.append(stmt)
+    val last: AstXmlNode = body[tail]
+    val expr: *AstXmlNode = xmlChildPtr(last, AstNodeKind.Expr)
+    var ret: AstXmlNode = linStmt(
+        AstNodeCategory.StmtReturn, xmlLine(last),
+        xmlColumn(last)
+    )
+    var value: AstXmlNode = expr
+    value.name = AstNodeKind.Value
+    xmlAddChild(ret, value)
+    var i: Int = 0
+    while (i < tail) {
+        out.append(body[i])
+        i++
     }
-    return linLowerForEmission(out, where, reserved)
+    out.append(ret)
+    return out
+}
+
+// A lambda's body in the label form: `ilLambdaStatements`, then the statement stages an
+// authored body went through (`linLowerForEmission`). `where` names the lambda for the report
+// of a body that does not settle (`linUnsettled`).
+fun ilLambdaLower(
+    body: *List<AstXmlNode>, unitResult: Bool, where: *Str, reserved: *List<Str>
+): List<AstXmlNode> {
+    return linLowerForEmission(ilLambdaStatements(body, unitResult), where, reserved)
 }
 
 // The type node of a frame slot, or empty when the extractor could not name it.
@@ -442,23 +503,36 @@ fun ilCategoryName(kind: AstNodeCategory): IlOpKind {
     return IlOpKind.IfFalse
 }
 
-// The IL of one body: the body plus the lambdas it constructs. Closure symbols are numbered
-// per *unit*, so a lambda inside a lambda still gets its own name.
+// The IL of one body in the label form - what a machine's rewrite hands over
+// (`src/linear/Yield.kt`, `Task.kt`): the body plus the lambdas it constructs. Closure
+// symbols are numbered per *unit*, so a lambda inside a lambda still gets its own name.
 fun ilExtractUnit(fn: *IlFunction, body: *List<AstXmlNode>, file: *Str): IlUnit {
     var unit: IlUnit = IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>())
     var counter: Int = 1
     // Type context the extractor fills in on first use, borrowed as `unit` and `counter` are.
     var context: SemBody = ilEmptySemantics()
-    var extractor: IlExtractor = IlExtractor(
-        fn, *unit, *counter, ilEmptyBody(),
-        Dictionary<Str, Int>(), Dictionary<Str, Int>(),
-        Dictionary<Str, Int>(), Dictionary<Str, Int>(),
-        Dictionary<Str, Int>(), 1, 0, 0, List<Int>(), List<Int>(),
-        *context, false, Dictionary<Str, AstXmlNode>(), true, false
-    )
+    var extractor: IlExtractor = ilNewExtractor(fn, *unit, *counter, *context, false, List<Str>())
     extractor.begin(file)
     val extracted: IlBody = extractor.run(body)
     unit.body = extracted
+    return unit
+}
+
+// The IL of one body the parser wrote: lowered from the syntax straight to ops, in one pass
+// (LinearFormLower.kt) - the structured statements to labels, every value that is not one
+// operation to a slot, a declaration typed as it is made, a name resolved through the body's
+// scopes. `reserved` is what the emitter declares in the body's scope (its parameters,
+// `self`).
+fun ilLowerUnit(
+    fn: *IlFunction, body: *List<AstXmlNode>, file: *Str, reserved: *List<Str>
+): IlUnit {
+    var unit: IlUnit = IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>())
+    var counter: Int = 1
+    var context: SemBody = ilEmptySemantics()
+    var extractor: IlExtractor = ilNewExtractor(fn, *unit, *counter, *context, true, reserved)
+    extractor.begin(file)
+    val lowered: IlBody = extractor.loweredRun(body)
+    unit.body = lowered
     return unit
 }
 

@@ -112,7 +112,9 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         if (xmlKind(callee) == AstNodeCategory.ExprLambda) {
             val instance: Int = this.lambdaOf(callee, -1, xmlEmptyNode(), xmlEmptyNode())
             callName = this.out.vars[instance].name
-        } else if (!calleeName.isEmpty() && this.fn.captures.has(calleeName)) {
+        } else if (!calleeName.isEmpty() && this.fn.captures.has(calleeName)
+            && this.scopeSlot(calleeName) < 0
+        ) {
             var captureType: AstXmlNode = xmlEmptyNode()
             val found: *AstXmlNode = this.fn.captureTypes.getPtr(calleeName)
             if (found != null) {
@@ -125,7 +127,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             val field: Int = this.freshSlot(typeText, captureType)
             this.emit(
                 IlOpKind.GetField,
-                ilOps3(field, this.varIndex("self"), this.poolIndex(calleeName))
+                ilOps3(field, this.selfSlot, this.poolIndex(calleeName))
             )
             callName = this.out.vars[field].name
         } else if (this.ilCalleeIsCallableStatic(calleeName)) {
@@ -1182,21 +1184,27 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         }
     }
 
-    // The lambda's body has a frame of its own, so it is lowered and *typed* here, with that
-    // frame: parameters and captures. Without this pass its declarations stay untyped, and a
-    // slot the frame cannot name sends every spelling decision the wrong way. A `Unit`
-    // result keeps a single expression a statement instead of making it the return value.
+    // The lambda's body has a frame of its own, so it is lowered here, with that frame:
+    // parameters and captures. Without a type per slot, every spelling decision goes the
+    // wrong way. A `Unit` result keeps a single expression a statement instead of making it
+    // the return value. A lambda the lowerer meets is lowered as its enclosing body is,
+    // straight from the syntax; in the label form it goes through the statement stages an
+    // authored body used to, and the type pass's record is its frame's.
     val unitResult: Bool = !xmlIsEmpty(callable)
         && semReturnsNothing(xmlChildPtr(callable, AstNodeKind.ReturnType))
     // The lambda's name for a lowering report: its closure class, and the body it sits in.
     val ownerText: Str = this.fn.symbol
-    var lowered: List<AstXmlNode> =
-        ilLambdaLower(bodyList, unitResult, `the lambda @symbol in @ownerText`, *paramNames)
+    var lowered: List<AstXmlNode> = ilLambdaStatements(bodyList, unitResult)
     val lambdaSemantics: SemBody = SemBody(
         xmlEmptyNode(), this.fn.typeParams, ilNamedTypeNode(symbol), xmlEmptyNode(),
         paramNames, paramTypes, info.captureTypes
     )
-    lowered = semInferTypes(lowered, this.fn.facts, lambdaSemantics, lambdaTypes)
+    if (!this.structured) {
+        val where: Str = `the lambda @symbol in @ownerText`
+        lowered = linLowerForEmission(lowered, where, *paramNames)
+        lowered = semInferTypes(lowered, this.fn.facts, lambdaSemantics, lambdaTypes)
+        lowered = linFinishForEmission(lowered, paramNames)
+    }
 
     // The lambda's result: the callable type's when it names one that stands where the
     // lambda does.
@@ -1208,26 +1216,24 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         }
     }
 
-    // The closure's emitted symbol is the body's cache key.
-    lowered = linFinishForEmission(lowered, paramNames)
-
     // Type context for the inner extractor, borrowed as `unit` and `closureCounter` are.
     var innerContext: SemBody = ilEmptySemantics()
-    var inner: IlExtractor = IlExtractor(
-        info, this.unit, this.closureCounter,
-        ilEmptyBody(), Dictionary<Str, Int>(),
-        Dictionary<Str, Int>(), Dictionary<Str, Int>(),
-        Dictionary<Str, Int>(), Dictionary<Str, Int>(), 1, 0, 0,
-        List<Int>(), List<Int>(),
-        *innerContext, false, Dictionary<Str, AstXmlNode>(), true, false
+    var inner: IlExtractor = ilNewExtractor(
+        info, this.unit, this.closureCounter, *innerContext, this.structured, *paramNames
     )
     inner.begin(this.out.file)
-    val innerBody: IlBody = inner.run(lowered)
+    val innerBody: IlBody = inner.loweredRun(lowered)
+    // What the lambda's frame proves a `return`'s value: the type pass's record, or - lowered
+    // from the syntax - the frame as the lowerer left it, the body's own names in scope.
+    var provedFrame: *Dictionary<Str, AstXmlNode> = *lambdaTypes
+    if (this.structured) {
+        provedFrame = inner.frameTypes()
+    }
 
     // The type pass could not name every return a plain expression spells is one thing; what
     // the extractor proved (`null`, a nested lambda) is the last word.
     if (xmlIsEmpty(returnType)) {
-        returnType = this.lambdaReturnOf(lowered, *lambdaSemantics, *lambdaTypes, *innerBody)
+        returnType = this.lambdaReturnOf(lowered, *lambdaSemantics, provedFrame, *innerBody)
     }
 
     // The contract check: a lambda used against a callable type must agree with it, and the
@@ -1258,7 +1264,7 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
             at++
         }
         if (contractError.isEmpty() && !xmlIsEmpty(returnType)) {
-            val bodyReturn: AstXmlNode = this.lambdaReturnOf(lowered, *lambdaSemantics, *lambdaTypes, *innerBody)
+            val bodyReturn: AstXmlNode = this.lambdaReturnOf(lowered, *lambdaSemantics, provedFrame, *innerBody)
             if (!xmlIsEmpty(bodyReturn)
                 && ilTypeText(returnType) != "Unit"
                 && ilTypeText(bodyReturn) != "Unit"

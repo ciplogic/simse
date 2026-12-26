@@ -452,6 +452,14 @@ fun ilCollectStmtNames(
             if (!declaredName.isEmpty()) {
                 declared.insert(declaredName, true)
             }
+            // `val (a, b) = e`: the binders are the body's own locals, each a declaration
+            // the lowering fans out - not a capture of an enclosing `a`.
+            val binders: Str = xmlAttr(stmt, AstNodeAttributeKind.Destructures)
+            if (!binders.isEmpty()) {
+                for (binder in binders.split(",")) {
+                    declared.insert(binder, true)
+                }
+            }
         }
         ilCollectStmtExprs(stmt, AstNodeKind.Cond, order, seen)
         ilCollectStmtExprs(stmt, AstNodeKind.Target, order, seen)
