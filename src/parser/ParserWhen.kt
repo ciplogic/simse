@@ -72,8 +72,7 @@ fun Parser.receiverIndexAt(receiver: *ExprNode, index: *ExprNode, pos: SourcePos
 
 // One condition for an arm's labels, so their body is emitted once. With `dispatch` (the
 // `when`-lowering optimization) each label's `==` is *guarded*: by the subject's length
-// first, and - for a one-byte literal, or for a longer one when `--when-first-char` asks -
-// by its first byte. Both guards are necessary conditions, so the predicate is unchanged
+// first, and - for a one-byte literal - by its first byte. Both guards are necessary conditions, so the predicate is unchanged
 // and the whole string compare runs only for a label that can still match, which is what
 // turns a `when` over N string labels from N `memcmp` calls into a few integer compares.
 fun Parser.whenCondition(
@@ -130,7 +129,7 @@ fun Parser.whenLabelCondition(
     if (ch == "") {
         return this.binaryExprAt("&&", test, same, pos)
     }
-    if (length == 1 || whenFirstChar()) {
+    if (length == 1) {
         test = this.binaryExprAt(
             "&&", test,
             this.binaryExprAt(
@@ -253,7 +252,7 @@ fun Parser.parseWhenSubjectless(out: *List<AstXmlNode>, pos: SourcePos): Bool {
 // enclosing loop's. A **place** subject skips the template entirely (`whenSubjectIsPlace`):
 // reading it again per test is free and cannot change.
 //
-// When *every* arm's labels are string literals - and `--when-dispatch` is on, by default -
+// When *every* arm's labels are string literals -
 // the chain also binds a **view** of the subject (`_sm_when1_v`, `spanOfStr`,
 // src/rtl/StrView.kt) and its length (`_sm_when1_n`), and each label's test compares the
 // view, guarded by the length (`whenLabelCondition`). The view keeps the subject from being
@@ -292,7 +291,7 @@ fun Parser.parseWhen(out: *List<AstXmlNode>): Bool {
     this.nextTemplateId = whenId + 1
 
     // The subject's own value: itself when it is a place, the template otherwise.
-    val place: Bool = this.whenSubjectIsPlace(subject.node) && !whenCopySubject()
+    val place: Bool = this.whenSubjectIsPlace(subject.node)
     var base: ExprNode = subject
     if (!place) {
         base = this.nameExprAt(subjectName, pos)
@@ -369,7 +368,7 @@ fun Parser.parseWhen(out: *List<AstXmlNode>): Bool {
     if (!this.expectText("}")) {
         return false
     }
-    val dispatch: Bool = whenDispatch() && literals && armLabels.size() > 0
+    val dispatch: Bool = literals && armLabels.size() > 0
     if (dispatch) {
         // The tests compare a *view* over the subject, not the subject (see the header).
         subjectExpr = this.nameExprAt(viewName, pos)

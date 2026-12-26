@@ -394,20 +394,6 @@ fun main(args: List<Str>): Int {
                 epSetShow(true)
             }
 
-            // The `when`-over-strings lowering (src/parser/Parser.kt): off for the A/B,
-            // and `--when-first-char` to add the first-byte guard to a longer literal.
-            "--no-when-dispatch" -> {
-                setWhenDispatch(false)
-            }
-
-            "--when-first-char" -> {
-                setWhenFirstChar(true)
-            }
-
-            "--when-copy-subject" -> {
-                setWhenCopySubject(true)
-            }
-
             "--showAsync" -> {
                 showAsync = true
             }
@@ -446,7 +432,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-borrow] [--no-check-types] [--no-for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-borrow] [--no-check-types] [--no-for-walk] [--verify-il] [--no-escape] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 

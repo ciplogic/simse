@@ -103,45 +103,6 @@ fun stepAssignOp(op: *Str): Str {
     return "-="
 }
 
-// `--no-when-dispatch`: the `when`-over-strings lowering above (a label's test guarded by the
-// subject's length, and by its first byte when that one is printable). **On by default**: the
-// rewrite only makes a test cheaper, so it cannot change which arm matches, and the switch is
-// for the A/B and for an escape hatch. Off also turns off `--when-first-char`.
-var whenDispatchFlag: Bool = true
-
-// `--when-first-char`: guard a label of two or more bytes by the subject's first byte as well.
-// The assumption this exists to validate: the extra `Char` load pays for itself by rejecting a
-// same-length label before the `memcmp`. Off by default - the length guard alone is the one
-// that cannot lose.
-var whenFirstCharFlag: Bool = false
-
-// `--when-copy-subject`: force the template even for a place subject, so the copy it costs can
-// be measured against reading the place again. The A/B for the copy, not a mode to ship.
-var whenCopySubjectFlag: Bool = false
-
-fun whenDispatch(): Bool {
-    return whenDispatchFlag
-}
-
-fun whenCopySubject(): Bool {
-    return whenCopySubjectFlag
-}
-
-fun setWhenCopySubject(value: Bool): Unit {
-    whenCopySubjectFlag = value
-}
-
-fun whenFirstChar(): Bool {
-    return whenFirstCharFlag
-}
-
-fun setWhenDispatch(value: Bool): Unit {
-    whenDispatchFlag = value
-}
-
-fun setWhenFirstChar(value: Bool): Unit {
-    whenFirstCharFlag = value
-}
 // A C++ keyword cannot be a Simse name: the amalgamation is C++, so the emitted identifier
 // would not compile. The parser rejects one when it reads a name (`expectName`), which is
 // where the position is known, rather than leaving it to a C++ error (agents.md, "Gotchas").

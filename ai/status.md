@@ -1188,6 +1188,13 @@ under `--verify-il`, the second with the walk off).
   (`stress/interp-separator`, fused now), and had met one hole - a separator chosen on the
   source's bytes where the template's text held it through an escape - that is closed and
   stays pinned. No golden moves.
+- **The `when`-lowering's experiment switches go** (2026-12-27; `--no-when-dispatch`,
+  `--when-first-char`, `--when-copy-subject`). The owner's word: what a switch is for is to
+  make the executed code faster, and a slower alternative behind one can go.
+  `--no-when-dispatch` turned the length-and-byte guard off, `--when-copy-subject` forced
+  the subject's copy so its cost could be measured, and `--when-first-char` was the one
+  opt-in - measured, it did not pay. None moves an emission: 237/237 with the goldens. The
+  `--show*` flags stay: they show, and choose nothing.
 - The single amalgamated translation unit is 4.36 MB of C++ (128,094 lines, measured
   December 2026 after a body goes from the syntax to the ops; 4.33 MB, 128,006 lines,
   measured December 2026 after a call's result folds beside a variable no call can

@@ -57,9 +57,10 @@ using the template, which the flag below already does - trades N copies for 1 on
 yet makes every `Str`-local subject pay a copy it does not pay today. Two sides, so it is a
 measurement before it is a change.
 
-**And that measurement already exists:** `--when-copy-subject` *is* this A/B - `src/compiler/Driver.kt`
-takes it and `whenCopySubject()` is read by the one predicate that decides - and it is documented at
-its flag as "the A/B for the copy, not a mode to ship". Running the corpus and the self-transpile with
+**And that measurement already exists:** `--when-copy-subject` *was* this A/B - the driver took
+it and `whenCopySubject()` was read by the one predicate that decides - documented at its flag as
+"the A/B for the copy, not a mode to ship", until the switch went (2026-12-27) and the default
+stands: a place subject is read in place. Running the corpus and the self-transpile with
 and without it prices both sides before any of this is written.
 
 **B. Global simple expression elimination** (the `usedef/` passes of the statement optimizer,
@@ -125,7 +126,7 @@ collapse to one, whatever the desugaring was able to bind. So the order is **mea
 then B, then C**:
 
 - **A first, as a measurement only**: run the corpus and the self-transpile with and without
-  `--when-copy-subject`. That is the number that decides whether the type-aware version of A is
+  the copy (the `--when-copy-subject` switch it was taken by is gone). That is the number that decides whether the type-aware version of A is
   worth writing, and it costs an afternoon rather than a compiler change.
 - **B** is the general fix and subsumes this instance. Count the `_sm_baseN = *(name)` sites in the
   amalgamation before and after - the copies are the countable symptom - and profile the

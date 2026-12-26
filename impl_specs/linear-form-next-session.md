@@ -258,6 +258,14 @@ The design is in `impl_specs/linear-il.md`, "Lowering from the syntax".
   read for the re-scoping and said the fold was removed on purpose (the emitted text tested
   the negation of what the program wrote). It is out again, the goldens with it. The shape
   stays, and that is the decision.
+- *The owner's word after it (2026-12-27):* the point of the IL is a compiler that is
+  simpler to change and to optimize, and a switch is for making the executed code faster -
+  a slower alternative behind one goes. Gone: the unfused concatenation (`--no-concat` only
+  skipped the fusion pass, and the path it kept could not build `Str + Char`) and the
+  `when`-lowering's three experiment switches. Kept, by the same word: the `--show*` flags -
+  they show, they choose no slower path - and the escape hatches around a proof
+  (`--no-borrow`, `--no-escape`, `--no-for-walk`, `--no-check-types`), each the way to tell a
+  wrong analysis from a wrong program. And: push at a milestone that works.
 
 ## Where the work stands
 

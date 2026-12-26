@@ -476,9 +476,9 @@ while a view of it is a pointer and a length. A subject that already is a `StrVi
 itself (the `StrView` overload of `spanOfStr` is the identity), so the desugar never has to know
 which of the two it got. A one-byte label's test *is* the byte (`view[0] == '|'`, no string
 compare left) and an empty label's is the bare length test, since `""` is the only text of
-length zero. `--when-first-char` adds the first-byte guard to a label of two or more bytes as
-well (off by default: measured, it did not pay), and `--no-when-dispatch` turns the whole guard
-off (the plain comparisons on the subject, as before). Every guard is a *necessary* condition of
+length zero. A first-byte guard on a label of two or more bytes was measured and did not pay,
+and the guard has no off switch (the switches both were tried behind are gone); every guard is a
+*necessary* condition of
 `==`, and the arms, their order, their bodies and the `else` are untouched - so what matches
 cannot change.
 

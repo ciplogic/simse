@@ -8849,3 +8849,15 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   its shapes are the parser's choice either way. No golden moves.
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+- **The `when`-lowering's experiment switches go** (2026-12-27; `whenDispatchFlag`,
+  `whenFirstCharFlag`, `whenCopySubjectFlag`, `src/parser/ParserOps.kt`). The owner's word
+  after the concatenation's: a switch is for making the executed code faster, and a slower
+  alternative behind one goes. Of the `when` over string literals (`specs/functions.md`),
+  `--no-when-dispatch` turned the guard off - a label's test guarded by the subject's length,
+  and for one byte by that byte - so the chain compared every label; `--when-copy-subject`
+  forced the template for a place subject, the A/B the copy was measured by ("not a mode to
+  ship"); and `--when-first-char` was the one opt-in, a first-byte guard on a longer label,
+  measured and not paying. The lowering as it ships is unchanged, and no golden moves. The
+  `--show*` flags stay, by the same word: they show, they choose nothing.
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.
