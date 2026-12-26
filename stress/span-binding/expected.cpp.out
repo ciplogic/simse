@@ -507,15 +507,11 @@ void ns1_rebindy(ns1_Cell* box);
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -525,9 +521,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -574,8 +568,8 @@ void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -593,8 +587,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -613,8 +606,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -629,9 +621,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -650,21 +642,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -682,18 +670,12 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/span-binding/src/main.kt
 void ns1_fill(Str* dst) {
-    Char _sm_base1;
-    Int w, x, _sm_expr1, _sm_expr3;
-    Bool _sm_expr2;
+    Int w, x;
     w = 64;
     x = 1;
     L1:;
-    _sm_expr1 = w - 1;
-    _sm_expr2 = x < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
-    _sm_expr3 = x & 127;
-    _sm_base1 = Char(_sm_expr3);
-    set(dst, x, _sm_base1);
+    if (!(x < w - 1)) goto L2;
+    set(dst, x, Char(x & 127));
     x = x + 1;
     goto L1;
     L2:;
@@ -701,13 +683,11 @@ void ns1_fill(Str* dst) {
 // stress/span-binding/src/main.kt
 Int ns1_drain(Str* src) {
     Int total, k, _sm_expr1;
-    Bool _sm_expr2;
     total = 0;
     k = 0;
     L1:;
     _sm_expr1 = simse_lenOf((*src));
-    _sm_expr2 = k < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
+    if (!(k < _sm_expr1)) goto L2;
     _sm_expr1 = Int((*src)[k]);
     total = total + _sm_expr1;
     k = k + 1;
@@ -717,34 +697,27 @@ Int ns1_drain(Str* src) {
 }
 // stress/span-binding/src/main.kt
 Int ns1_growy(Str* dst) {
-    Char _sm_base1;
-    Int w, x, _sm_expr2;
+    Int w, x;
     List<Int> junk;
-    Bool _sm_expr1;
     w = 3;
     junk = List<Int>();
     x = 0;
     L1:;
-    _sm_expr1 = x < w;
-    if (!(_sm_expr1)) goto L2;
-    _sm_base1 = Char(1);
-    set(dst, x, _sm_base1);
+    if (!(x < w)) goto L2;
+    set(dst, x, Char(1));
     simse_list_append(junk, x);
     x = x + 1;
     goto L1;
     L2:;
-    _sm_expr2 = simse_lenOf(junk);
-    return _sm_expr2;
+    return simse_lenOf(junk);
 }
 // stress/span-binding/src/main.kt
 void ns1_rebindy(ns1_Cell* box) {
     Int w, x;
-    Bool _sm_expr1;
     w = 2;
     x = 0;
     L1:;
-    _sm_expr1 = x < w;
-    if (!(_sm_expr1)) goto L2;
+    if (!(x < w)) goto L2;
     box->text = __sm_stringTable[1];
     x = x + 1;
     goto L1;
@@ -755,29 +728,22 @@ int main() {
     Str* _sm_base1, * _sm_base3;
     ns1_Cell* _sm_base4;
     Str _sm_base5, a, b;
-    Int i, _sm_expr2, _sm_expr4, _sm_expr5;
-    Bool _sm_expr1;
-    Char _sm_expr3;
+    Int i;
     ns1_Cell cell;
     a = Str();
     i = 0;
     L1:;
-    _sm_expr1 = i < 64;
-    if (!(_sm_expr1)) goto L2;
-    _sm_expr2 = i & 127;
-    _sm_expr3 = Char(_sm_expr2);
-    simse_str_append(a, _sm_expr3);
+    if (!(i < 64)) goto L2;
+    simse_str_append(a, Char(i & 127));
     i = i + 1;
     goto L1;
     L2:;
     _sm_base1 = &a;
     ns1_fill(_sm_base1);
-    _sm_expr4 = ns1_drain(&a);
-    simse_println((_sm_expr4), stdout);
+    simse_println((ns1_drain(&a)), stdout);
     b = Str(__sm_stringTable[2]);
     _sm_base3 = &b;
-    _sm_expr5 = ns1_growy(_sm_base3);
-    simse_println((_sm_expr5), stdout);
+    simse_println((ns1_growy(_sm_base3)), stdout);
     cell = ns1_Cell{__sm_stringTable[2]};
     _sm_base4 = &cell;
     ns1_rebindy(_sm_base4);

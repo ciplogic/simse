@@ -520,15 +520,11 @@ Int ns1_main2();
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 T* atPtr(Span<T>* self, Int index) {
-    T* _sm_expr1;
-    _sm_expr1 = simse_addressOf(self->ptr[index]);
-    return _sm_expr1;
+    return simse_addressOf(self->ptr[index]);
 }
 template <class T>
 T get(Span<T>* self, Int index) {
@@ -542,9 +538,7 @@ void set(Span<T>* self, Int index, T value) {
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -554,9 +548,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -603,8 +595,8 @@ void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -622,8 +614,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -642,8 +633,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -658,9 +648,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -679,21 +669,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -711,23 +697,19 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/for-promote/src/main.kt
 Int64 ns1_partPromoted(List<Str>* words) {
-    Int _sm_iw, _sm_expr3, _sm_expr5, _sm_expr6;
+    Int _sm_iw, _sm_expr6;
     Int64 total, _sm_expr4, _sm_expr7;
     Span<Str> _sm_expr1;
-    Bool _sm_expr2;
     total = 0;
     _sm_expr1 = simse_spanOf(words);
     _sm_iw = -1;
     Str* w;
     L1:;
     _sm_iw = _sm_iw + 1;
-    _sm_expr2 = _sm_iw < _sm_expr1.len;
-    if (!(_sm_expr2)) goto L2;
+    if (!(_sm_iw < _sm_expr1.len)) goto L2;
     w = atPtr(simse_addressOf(_sm_expr1), _sm_iw);
-    _sm_expr3 = simse_lenOf((*w));
-    _sm_expr4 = Int64(_sm_expr3);
-    _sm_expr5 = simse_lenOf((*w));
-    _sm_expr6 = _sm_expr5 - 1;
+    _sm_expr4 = Int64(simse_lenOf((*w)));
+    _sm_expr6 = simse_lenOf((*w)) - 1;
     _sm_expr7 = simse_cast_as<Int64>(_sm_expr6);
     total = total + (_sm_expr4 + _sm_expr7);
     goto L1;
@@ -738,15 +720,13 @@ Int64 ns1_partPromoted(List<Str>* words) {
 Int ns1_partEscaped(List<Str>* words) {
     Int _sm_iw, _sm_base1, total;
     Span<Str> _sm_expr1;
-    Bool _sm_expr2;
     total = 0;
     _sm_expr1 = simse_spanOf(words);
     _sm_iw = -1;
     Str w;
     L1:;
     _sm_iw = _sm_iw + 1;
-    _sm_expr2 = _sm_iw < _sm_expr1.len;
-    if (!(_sm_expr2)) goto L2;
+    if (!(_sm_iw < _sm_expr1.len)) goto L2;
     w = (_sm_expr1.ptr[_sm_iw]);
     _sm_base1 = ns1_firstByte(&w);
     total = total + _sm_base1;
@@ -756,56 +736,44 @@ Int ns1_partEscaped(List<Str>* words) {
 }
 // stress/for-promote/src/main.kt
 Int ns1_firstByte(Str* w) {
-    Int _sm_expr1, _sm_expr4;
-    Bool _sm_expr2;
+    Int _sm_expr1;
     _sm_expr1 = simse_lenOf((*w));
-    _sm_expr2 = _sm_expr1 == 0;
-    if (_sm_expr2) goto L1;
+    if (_sm_expr1 == 0) goto L1;
     goto L2;
     L1:;
     return 0;
     L2:;
     _sm_expr1 = Int((*w)[0]);
-    _sm_expr4 = _sm_expr1 & 255;
-    return _sm_expr4;
+    return _sm_expr1 & 255;
 }
 // stress/for-promote/src/main.kt
 int main() {
     List<Str> words;
-    Int64 _sm_expr1;
-    Int _sm_expr2;
     words = List<Str>(0);
     simse_list_append(words, __sm_stringTable[1]);
     simse_list_append(words, __sm_stringTable[6]);
     simse_list_append(words, __sm_stringTable[0]);
-    _sm_expr1 = ns1_partPromoted(&words);
-    simse_println((_sm_expr1), stdout);
-    _sm_expr2 = ns1_partEscaped(&words);
-    simse_println((_sm_expr2), stdout);
+    simse_println((ns1_partPromoted(&words)), stdout);
+    simse_println((ns1_partEscaped(&words)), stdout);
     ns1_main2();
     return 0;
 }
 // stress/for-promote/src/main.kt
 Int ns1_renderOffers(List<ns1_Offer> items, Str* out) {
     Str _sm_base2;
-    Int i, _sm_expr1, _sm_expr4;
-    Bool _sm_expr2;
+    Int i, _sm_expr1;
     ns1_Offer* it;
-    Char _sm_expr5;
     i = 0;
     L1:;
     _sm_expr1 = simse_lenOf(items);
-    _sm_expr2 = i < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
+    if (!(i < _sm_expr1)) goto L2;
     it = simse_addressOf(items[i]);
     simse_str_append((*out), '[');
     _sm_base2 = it->sku;
     simse_str_appendStr((*out), _sm_base2);
     simse_str_append((*out), ':');
     _sm_expr1 = it->qty;
-    _sm_expr4 = 48 + _sm_expr1;
-    _sm_expr5 = Char(_sm_expr4);
-    simse_str_append((*out), _sm_expr5);
+    simse_str_append((*out), Char(48 + _sm_expr1));
     simse_str_append((*out), ']');
     i = i + 1;
     goto L1;

@@ -583,6 +583,25 @@ self-transpile is at parity (4,218 ms at best and 4,428 at median against the fl
 and 4,333, five alternating pairs). Verified: `bun tools/stress.js` - **220/220** with the emission
 goldens under `--verify-il`, **220/220** with the walk off; the self-compile under the verifier, no
 finding; the bootstrap fixed point holds.
+
+*The rest of the step (2026-12-25) - an expression slot folds at its read, and a call's result
+where C++ sequences it.* The first question above was asked of every compiler-made slot, but
+`ilFolded` let only kind `Temp` take the answer, so the lowering's own expression slots - the
+many - never folded; and "a call's result stays declared" was the whole rule. Three changes,
+each a value's kind on the form: an `Expression` slot folds on the answer taken for it; a call
+between the built-in scalar types (`Int64(x)`, `Char(n)`, `ilScalarConversionOp`) is a pure value
+- named like a scalar is not enough, `UInt64(12345)` under `import unsafe` builds that module's
+class; and any other call's result folds into the very op that follows it, and only where
+C++17 sequences the call first (`ilCallBearingFolds`): a `return`, a branch, a unary operator,
+the right-hand side of a store, a call's one argument or its receiver, an operand of a binary
+operator beside a literal. Everywhere else C++ leaves the order of two operands to the
+compiler, where the form's is explicit, so a loop's `i < c.size()` stays two lines. A chain that
+carries a call - its definition is one, or it reads a slot that does - is asked the same at its
+own read, in a pass between the first question and the depth (`ilDecideTypedFolds`). The
+compiler's own C++ 130,553 to 128,217 lines; the corpus's emission 3.0% fewer; 53 goldens
+re-pinned, read by classification; the bench rows do not move, every checksum the same. The
+record is `impl_specs/capability-matrix.md`.
+
 ### 6. The element lands in the loop variable (S, after 3 and 5)
 
 The `for` binding (`val v = _sm_item<n>`) becomes the step's own out argument: `v` is

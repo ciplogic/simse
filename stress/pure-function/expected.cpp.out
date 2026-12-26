@@ -534,15 +534,11 @@ void simse_initStatics() {
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -552,9 +548,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -601,8 +595,8 @@ void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -620,8 +614,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -640,8 +633,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -656,9 +648,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -677,21 +669,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -708,10 +696,10 @@ void set(Str* self, Int index, Char value) {
     bytes[index] = value;
 }
 Str intToStr(Int64 value) {
-    Int64 rest, _sm_expr4;
+    Int64 rest;
     Bool _sm_expr1;
     Str reversed, out;
-    Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
+    Int _sm_expr5, digit, i;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -729,19 +717,16 @@ Str intToStr(Int64 value) {
     L4:;
     _sm_expr1 = rest < 0;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr4 = rest % 10;
-    _sm_expr5 = Int(_sm_expr4);
+    _sm_expr5 = Int(rest % 10);
     digit = 0 - _sm_expr5;
-    _sm_expr6 = '0' + digit;
-    ch = Char(_sm_expr6);
+    ch = Char('0' + digit);
     simse_str_append(reversed, ch);
     rest = rest / 10;
     goto L4;
     L6:;
     out = __sm_stringTable[5];
     _sm_expr5 = simse_lenOf(reversed);
-    _sm_expr8 = _sm_expr5 + 1;
-    simse_str_reserve(out, _sm_expr8);
+    simse_str_reserve(out, _sm_expr5 + 1);
     _sm_expr1 = value < 0;
     if (_sm_expr1) goto L7;
     goto L8;
@@ -778,39 +763,31 @@ Str toString(Char* self) {
 }
 // stress/pure-function/src/main.kt
 Int ns1_toLen(Str* self) {
-    Int _sm_expr1;
-    _sm_expr1 = simse_lenOf((*self));
-    return _sm_expr1;
+    return simse_lenOf((*self));
 }
 // stress/pure-function/src/main.kt
 Int ns1_bump(Str* self) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     ns1_bumps = ns1_bumps + 1;
     _sm_expr1 = simse_lenOf((*self));
-    _sm_expr2 = _sm_expr1 + ns1_bumps;
-    return _sm_expr2;
+    return _sm_expr1 + ns1_bumps;
 }
 // stress/pure-function/src/main.kt
 Int ns1_pureTwice(Str* s) {
-    Int _sm_expr1, _sm_expr3;
+    Int _sm_expr1;
     _sm_expr1 = ns1_toLen(s);
-    _sm_expr3 = _sm_expr1 + _sm_expr1;
-    return _sm_expr3;
+    return _sm_expr1 + _sm_expr1;
 }
 // stress/pure-function/src/main.kt
 Int ns1_impureTwice(Str s) {
-    Int _sm_expr1, _sm_expr2, _sm_expr3;
+    Int _sm_expr1, _sm_expr2;
     _sm_expr1 = ns1_bump(simse_addressOf(s));
     _sm_expr2 = ns1_bump(simse_addressOf(s));
-    _sm_expr3 = _sm_expr1 + _sm_expr2;
-    return _sm_expr3;
+    return _sm_expr1 + _sm_expr2;
 }
 // stress/pure-function/src/main.kt
 Int ns1_viaSum(ns1_Point* p) {
-    Int _sm_expr1, _sm_expr2;
-    _sm_expr1 = ns1_sum(p);
-    _sm_expr2 = _sm_expr1 + 1;
-    return _sm_expr2;
+    return ns1_sum(p) + 1;
 }
 // stress/pure-function/src/main.kt
 void ns1_label(Str* _sm_out, ns1_Point* p) {
@@ -830,35 +807,24 @@ void ns1_viaLabel(Str* _sm_out, ns1_Point* p) {
 }
 // stress/pure-function/src/main.kt
 Int ns1_lenTwice(Str* s, List<Int>* xs) {
-    Int _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr7;
+    Int _sm_expr1, _sm_expr3, _sm_expr4;
     _sm_expr1 = simse_lenOf((*s));
     _sm_expr3 = _sm_expr1 + _sm_expr1;
     _sm_expr4 = simse_lenOf((*xs));
-    _sm_expr5 = _sm_expr3 + _sm_expr4;
-    _sm_expr7 = _sm_expr5 + _sm_expr4;
-    return _sm_expr7;
+    return _sm_expr3 + _sm_expr4 + _sm_expr4;
 }
 // stress/pure-function/src/main.kt
 Int ns1_sum(ns1_Point* p) {
-    Int _sm_expr1, _sm_expr2, _sm_expr3;
-    _sm_expr1 = p->x;
-    _sm_expr2 = p->y;
-    _sm_expr3 = _sm_expr1 + _sm_expr2;
-    return _sm_expr3;
+    return p->x + p->y;
 }
 // stress/pure-function/src/main.kt
 Int ns1_width(Str* s) {
-    Int _sm_expr1;
-    _sm_expr1 = simse_lenOf((*s));
-    return _sm_expr1;
+    return simse_lenOf((*s));
 }
 // stress/pure-function/src/main.kt
 Int ns1_bumpPoint(ns1_Point p) {
-    Int _sm_expr1, _sm_expr2;
-    _sm_expr1 = p.x;
-    p.x = _sm_expr1 + 1;
-    _sm_expr2 = p.x;
-    return _sm_expr2;
+    p.x = p.x + 1;
+    return p.x;
 }
 // stress/pure-function/src/main.kt
 int main(int argc, char** argv) {
@@ -870,37 +836,26 @@ int main(int argc, char** argv) {
         simse_argIndex = simse_argIndex + 1;
     }
     Str s, _sm_expr8, w;
-    Int _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7, _sm_expr9, _sm_expr10;
-    Bool _sm_expr2;
     List<Int> xs;
     ns1_Point p;
     s = __sm_stringTable[1];
-    _sm_expr1 = simse_lenOf(args);
-    _sm_expr2 = _sm_expr1 > 1;
-    if (_sm_expr2) goto L1;
+    if (simse_lenOf(args) > 1) goto L1;
     goto L2;
     L1:;
     s = args[1];
     L2:;
-    _sm_expr3 = ns1_pureTwice(&s);
-    simse_println((_sm_expr3), stdout);
-    _sm_expr4 = ns1_impureTwice(s);
-    simse_println((_sm_expr4), stdout);
+    simse_println((ns1_pureTwice(&s)), stdout);
+    simse_println((ns1_impureTwice(s)), stdout);
     xs = List<Int>{1, 2};
-    _sm_expr5 = ns1_lenTwice(&s, &xs);
-    simse_println((_sm_expr5), stdout);
+    simse_println((ns1_lenTwice(&s, &xs)), stdout);
     p = ns1_Point{1, 2};
-    _sm_expr6 = ns1_sum(&p);
-    simse_println((_sm_expr6), stdout);
-    _sm_expr7 = ns1_viaSum(&p);
-    simse_println((_sm_expr7), stdout);
+    simse_println((ns1_sum(&p)), stdout);
+    simse_println((ns1_viaSum(&p)), stdout);
     ns1_viaLabel(&_sm_expr8, &p);
     simse_println((_sm_expr8), stdout);
     w = __sm_stringTable[2];
-    _sm_expr9 = ns1_width(&w);
-    simse_println((_sm_expr9), stdout);
-    _sm_expr10 = ns1_bumpPoint(p);
-    simse_println((_sm_expr10), stdout);
+    simse_println((ns1_width(&w)), stdout);
+    simse_println((ns1_bumpPoint(p)), stdout);
     simse_println((p.x), stdout);
     return 0;
 }

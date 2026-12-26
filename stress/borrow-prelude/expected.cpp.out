@@ -511,9 +511,7 @@ Bool endsWith(Str* self, Str* suffix);
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 T at(Span<T>* self, Int index) {
@@ -585,11 +583,10 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 != _sm_expr2;
+    _sm_expr3 = _sm_expr1 != other.len;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
@@ -600,20 +597,17 @@ Bool equals(Span<Char>* self, Span<Char> other) {
     return _sm_expr3;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at, _sm_expr4;
-    Bool _sm_expr2;
+    Int _sm_expr1, at;
     Char* _sm_expr5;
     Str result;
     simse_str_setBytes(result, self->ptr, 0, self->len);
     _sm_expr1 = other.len;
-    _sm_expr2 = _sm_expr1 > 0;
-    if (_sm_expr2) goto L1;
+    if (_sm_expr1 > 0) goto L1;
     goto L2;
     L1:;
     at = simse_lenOf(result);
     _sm_expr1 = other.len;
-    _sm_expr4 = at + _sm_expr1;
-    simse_str_resize(result, _sm_expr4);
+    simse_str_resize(result, at + _sm_expr1);
     _sm_expr5 = simse_str_data(&result);
     simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
     L2:;
@@ -621,9 +615,7 @@ Str plus(Span<Char>* self, Span<Char> other) {
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -633,9 +625,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -682,8 +672,8 @@ void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -701,8 +691,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -721,8 +710,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -737,9 +725,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -758,21 +746,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -792,7 +776,6 @@ Bool startsWith(Str* self, Str* prefix) {
     Int count, _sm_expr1, i;
     Bool _sm_expr2;
     Span<Char> _sm_span1;
-    Char _sm_expr4, _sm_expr5;
     count = simse_lenOf((*prefix));
     _sm_expr1 = simse_lenOf((*self));
     _sm_expr2 = count > _sm_expr1;
@@ -806,9 +789,7 @@ Bool startsWith(Str* self, Str* prefix) {
     L3:;
     _sm_expr2 = i < count;
     if (!(_sm_expr2)) goto L4;
-    _sm_expr4 = (*self)[i];
-    _sm_expr5 = (_sm_span1.ptr[i]);
-    _sm_expr2 = _sm_expr4 != _sm_expr5;
+    _sm_expr2 = (*self)[i] != (_sm_span1.ptr[i]);
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
@@ -820,10 +801,9 @@ Bool startsWith(Str* self, Str* prefix) {
     return true;
 }
 Bool endsWith(Str* self, Str* suffix) {
-    Int count, len, i, _sm_expr3, _sm_expr4;
+    Int count, len, i;
     Bool _sm_expr1;
     Span<Char> _sm_span2;
-    Char _sm_expr5, _sm_expr6;
     count = simse_lenOf((*suffix));
     len = simse_lenOf((*self));
     _sm_expr1 = count > len;
@@ -837,11 +817,7 @@ Bool endsWith(Str* self, Str* suffix) {
     L3:;
     _sm_expr1 = i < count;
     if (!(_sm_expr1)) goto L4;
-    _sm_expr3 = len - count;
-    _sm_expr4 = _sm_expr3 + i;
-    _sm_expr5 = (*self)[_sm_expr4];
-    _sm_expr6 = (_sm_span2.ptr[i]);
-    _sm_expr1 = _sm_expr5 != _sm_expr6;
+    _sm_expr1 = (*self)[len - count + i] != (_sm_span2.ptr[i]);
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;

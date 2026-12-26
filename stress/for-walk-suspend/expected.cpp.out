@@ -665,17 +665,13 @@ struct Span_iterValues_yieldable {
 
 template <class T>
 Bool advance(Span_iterValues_yieldable<T>* self) {
-    Int _sm_base5;
-    Bool _sm_expr1;
     T _sm_expr2;
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     self->i = 0;
-    _sm_base5 = size(self->_sm_self);
-    self->len = _sm_base5;
+    self->len = size(self->_sm_self);
     L1:;
-    _sm_expr1 = self->i < self->len;
-    if (!(_sm_expr1)) goto L2;
+    if (!(self->i < self->len)) goto L2;
     _sm_expr2 = get(self->_sm_self, self->i);
     self->current = _sm_expr2;
     self->branch = 1;
@@ -943,9 +939,7 @@ RawPtr ns1_mainTask();
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 T at(Span<T>* self, Int index) {
@@ -1044,11 +1038,10 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 != _sm_expr2;
+    _sm_expr3 = _sm_expr1 != other.len;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
@@ -1059,20 +1052,17 @@ Bool equals(Span<Char>* self, Span<Char> other) {
     return _sm_expr3;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at, _sm_expr4;
-    Bool _sm_expr2;
+    Int _sm_expr1, at;
     Char* _sm_expr5;
     Str result;
     simse_str_setBytes(result, self->ptr, 0, self->len);
     _sm_expr1 = other.len;
-    _sm_expr2 = _sm_expr1 > 0;
-    if (_sm_expr2) goto L1;
+    if (_sm_expr1 > 0) goto L1;
     goto L2;
     L1:;
     at = simse_lenOf(result);
     _sm_expr1 = other.len;
-    _sm_expr4 = at + _sm_expr1;
-    simse_str_resize(result, _sm_expr4);
+    simse_str_resize(result, at + _sm_expr1);
     _sm_expr5 = simse_str_data(&result);
     simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
     L2:;
@@ -1080,9 +1070,7 @@ Str plus(Span<Char>* self, Span<Char> other) {
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -1092,9 +1080,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -1148,8 +1134,8 @@ void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -1167,8 +1153,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -1187,8 +1172,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -1203,9 +1187,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1224,21 +1208,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -1295,10 +1275,10 @@ void set(Str* self, Int index, Char value) {
     bytes[index] = value;
 }
 Str intToStr(Int64 value) {
-    Int64 rest, _sm_expr4;
+    Int64 rest;
     Bool _sm_expr1;
     Str reversed, out;
-    Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
+    Int _sm_expr5, digit, i;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1316,19 +1296,16 @@ Str intToStr(Int64 value) {
     L4:;
     _sm_expr1 = rest < 0;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr4 = rest % 10;
-    _sm_expr5 = Int(_sm_expr4);
+    _sm_expr5 = Int(rest % 10);
     digit = 0 - _sm_expr5;
-    _sm_expr6 = '0' + digit;
-    ch = Char(_sm_expr6);
+    ch = Char('0' + digit);
     simse_str_append(reversed, ch);
     rest = rest / 10;
     goto L4;
     L6:;
     out = __sm_stringTable[12];
     _sm_expr5 = simse_lenOf(reversed);
-    _sm_expr8 = _sm_expr5 + 1;
-    simse_str_reserve(out, _sm_expr8);
+    simse_str_reserve(out, _sm_expr5 + 1);
     _sm_expr1 = value < 0;
     if (_sm_expr1) goto L7;
     goto L8;
@@ -1383,10 +1360,8 @@ Int ns1_one_smResult(RawPtr _sm_h) {
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_peek_task::run() {
-    Int _sm_expr1;
     if (this->branch == -1) goto LTend;
-    _sm_expr1 = (*this->_sm_f1)[0];
-    this->_sm_f0 = _sm_expr1;
+    this->_sm_f0 = (*this->_sm_f1)[0];
     simse_tasksFinish();
     return;
     LTend:;
@@ -1418,10 +1393,8 @@ RawPtr ns1_setFirstTask(List<Int>* xs) {
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_twiceOf_task::run() {
-    Int _sm_expr1;
     if (this->branch == -1) goto LTend;
-    _sm_expr1 = this->_sm_f1 * 2;
-    this->_sm_f0 = _sm_expr1;
+    this->_sm_f0 = this->_sm_f1 * 2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1440,9 +1413,8 @@ Int ns1_twiceOf_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_indexed_task::run() {
     Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11, _sm_expr3, _sm_expr4;
+    Int _sm_base11;
     RawPtr _sm_base15, _sm_base18;
-    Bool _sm_expr2;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
@@ -1453,8 +1425,7 @@ void ns1_indexed_task::run() {
     _sm_sw = this->_sm_f8;
     _sm_base11 = this->_sm_f4 + 1;
     this->_sm_f4 = _sm_base11;
-    _sm_expr2 = _sm_base11 < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
+    if (!(_sm_base11 < _sm_sw.len)) goto L2;
     this->_sm_f5 = this->_sm_f4;
     this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
     this->_sm_f9 = ns1_oneTask();
@@ -1466,9 +1437,7 @@ void ns1_indexed_task::run() {
     _sm_base18 = this->_sm_f9;
     simse_tasksReleaseHandle(_sm_base18);
     this->_sm_f9 = nullptr;
-    _sm_expr3 = this->_sm_f7 * this->_sm_f6;
-    _sm_expr4 = this->_sm_f2 + _sm_expr3;
-    this->_sm_f2 = _sm_expr4 + this->_sm_f5;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6 + this->_sm_f5;
     goto L1;
     L2:;
     this->_sm_f0 = this->_sm_f2;
@@ -1490,10 +1459,9 @@ Int ns1_indexed_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_peeking_task::run() {
     Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11, _sm_expr3;
+    Int _sm_base11;
     List<Int>* _sm_base15;
     RawPtr _sm_base16, _sm_base19;
-    Bool _sm_expr2;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
@@ -1504,8 +1472,7 @@ void ns1_peeking_task::run() {
     _sm_sw = this->_sm_f8;
     _sm_base11 = this->_sm_f4 + 1;
     this->_sm_f4 = _sm_base11;
-    _sm_expr2 = _sm_base11 < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
+    if (!(_sm_base11 < _sm_sw.len)) goto L2;
     this->_sm_f5 = this->_sm_f4;
     this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
     _sm_base15 = this->_sm_f1;
@@ -1518,8 +1485,7 @@ void ns1_peeking_task::run() {
     _sm_base19 = this->_sm_f9;
     simse_tasksReleaseHandle(_sm_base19);
     this->_sm_f9 = nullptr;
-    _sm_expr3 = this->_sm_f7 * this->_sm_f6;
-    this->_sm_f2 = this->_sm_f2 + _sm_expr3;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6;
     goto L1;
     L2:;
     this->_sm_f0 = this->_sm_f2;
@@ -1594,7 +1560,7 @@ Int ns1_innerWhile_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_breakAfter_task::run() {
     Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11, _sm_expr3;
+    Int _sm_base11;
     RawPtr _sm_base15, _sm_base18;
     Bool _sm_expr2;
     if (this->branch == -1) goto LTend;
@@ -1620,8 +1586,7 @@ void ns1_breakAfter_task::run() {
     _sm_base18 = this->_sm_f9;
     simse_tasksReleaseHandle(_sm_base18);
     this->_sm_f9 = nullptr;
-    _sm_expr3 = this->_sm_f7 * this->_sm_f6;
-    this->_sm_f2 = this->_sm_f2 + _sm_expr3;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6;
     _sm_expr2 = this->_sm_f5 == 1;
     if (_sm_expr2) goto L2;
     goto L1;
@@ -1645,7 +1610,7 @@ Int ns1_breakAfter_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_continueAfter_task::run() {
     Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11, _sm_expr4, _sm_expr5;
+    Int _sm_base11;
     RawPtr _sm_base15, _sm_base18;
     Bool _sm_expr2;
     if (this->branch == -1) goto LTend;
@@ -1673,9 +1638,7 @@ void ns1_continueAfter_task::run() {
     this->_sm_f9 = nullptr;
     _sm_expr2 = this->_sm_f5 == 1;
     if (_sm_expr2) goto L1;
-    _sm_expr4 = this->_sm_f7 * this->_sm_f6;
-    _sm_expr5 = this->_sm_f2 + _sm_expr4;
-    this->_sm_f2 = _sm_expr5 + this->_sm_f5;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6 + this->_sm_f5;
     goto L1;
     L2:;
     this->_sm_f0 = this->_sm_f2;
@@ -1697,7 +1660,7 @@ Int ns1_continueAfter_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_earlyReturn_task::run() {
     Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11, _sm_expr3;
+    Int _sm_base11;
     RawPtr _sm_base15, _sm_base18;
     Bool _sm_expr2;
     if (this->branch == -1) goto LTend;
@@ -1723,8 +1686,7 @@ void ns1_earlyReturn_task::run() {
     _sm_base18 = this->_sm_f9;
     simse_tasksReleaseHandle(_sm_base18);
     this->_sm_f9 = nullptr;
-    _sm_expr3 = this->_sm_f7 * this->_sm_f6;
-    this->_sm_f2 = this->_sm_f2 + _sm_expr3;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6;
     _sm_expr2 = this->_sm_f5 == 1;
     if (_sm_expr2) goto L3;
     goto L1;
@@ -1752,9 +1714,8 @@ Int ns1_earlyReturn_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_twice_task::run() {
     Span<Int> _sm_sw, _sm_base7;
-    Int _sm_base13, _sm_expr3;
+    Int _sm_base13;
     RawPtr _sm_base17, _sm_base20, _sm_base24, _sm_base27;
-    Bool _sm_expr2;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     if (this->branch == 2) goto LT2;
@@ -1766,8 +1727,7 @@ void ns1_twice_task::run() {
     _sm_sw = this->_sm_f9;
     _sm_base13 = this->_sm_f4 + 1;
     this->_sm_f4 = _sm_base13;
-    _sm_expr2 = _sm_base13 < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
+    if (!(_sm_base13 < _sm_sw.len)) goto L2;
     this->_sm_f5 = this->_sm_f4;
     this->_sm_f8 = (_sm_sw.ptr[_sm_base13]);
     this->_sm_f10 = ns1_oneTask();
@@ -1788,8 +1748,7 @@ void ns1_twice_task::run() {
     _sm_base27 = this->_sm_f11;
     simse_tasksReleaseHandle(_sm_base27);
     this->_sm_f11 = nullptr;
-    _sm_expr3 = this->_sm_f2 + this->_sm_f6;
-    this->_sm_f2 = _sm_expr3 + this->_sm_f7;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f6 + this->_sm_f7;
     goto L1;
     L2:;
     this->_sm_f0 = this->_sm_f2;
@@ -1814,8 +1773,6 @@ void ns1_setting_task::run() {
     Span_iterValues_yieldable<Int> _sm_base7;
     List<Int>* _sm_base15;
     RawPtr _sm_base16, _sm_base17;
-    Bool _sm_expr2;
-    Int _sm_expr3;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
@@ -1825,8 +1782,7 @@ void ns1_setting_task::run() {
     this->_sm_f3 = _sm_base7;
     this->_sm_f4 = -1;
     L1:;
-    _sm_expr2 = tryAdvance((simse_addressOf(this->_sm_f3)), &this->_sm_f6);
-    if (!(_sm_expr2)) goto L2;
+    if (!(tryAdvance((simse_addressOf(this->_sm_f3)), &this->_sm_f6))) goto L2;
     this->_sm_f4 = this->_sm_f4 + 1;
     this->_sm_f5 = this->_sm_f4;
     _sm_base15 = this->_sm_f1;
@@ -1838,8 +1794,7 @@ void ns1_setting_task::run() {
     _sm_base17 = this->_sm_f8;
     simse_tasksReleaseHandle(_sm_base17);
     this->_sm_f8 = nullptr;
-    _sm_expr3 = this->_sm_f2 + this->_sm_f6;
-    this->_sm_f2 = _sm_expr3 + this->_sm_f5;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f6 + this->_sm_f5;
     goto L1;
     L2:;
     this->_sm_f0 = this->_sm_f2;
@@ -1861,9 +1816,8 @@ Int ns1_setting_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_valued_task::run() {
     Span<Int> _sm_sw, _sm_base5;
-    Int _sm_iw, _sm_expr3;
+    Int _sm_iw;
     RawPtr _sm_base12, _sm_base15;
-    Bool _sm_expr2;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
@@ -1876,8 +1830,7 @@ void ns1_valued_task::run() {
     _sm_iw = this->_sm_f3;
     _sm_iw = _sm_iw + 1;
     this->_sm_f3 = _sm_iw;
-    _sm_expr2 = _sm_iw < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
+    if (!(_sm_iw < _sm_sw.len)) goto L2;
     this->_sm_f5 = (_sm_sw.ptr[_sm_iw]);
     this->_sm_f7 = ns1_oneTask();
     _sm_base12 = this->_sm_f7;
@@ -1888,8 +1841,7 @@ void ns1_valued_task::run() {
     _sm_base15 = this->_sm_f7;
     simse_tasksReleaseHandle(_sm_base15);
     this->_sm_f7 = nullptr;
-    _sm_expr3 = this->_sm_f5 * this->_sm_f4;
-    this->_sm_f2 = this->_sm_f2 + _sm_expr3;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 * this->_sm_f4;
     goto L1;
     L2:;
     this->_sm_f0 = this->_sm_f2;
@@ -1911,9 +1863,8 @@ Int ns1_valued_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_afterLoop_task::run() {
     Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11, _sm_expr3;
+    Int _sm_base11;
     RawPtr _sm_base18, _sm_base21;
-    Bool _sm_expr2;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
@@ -1924,8 +1875,7 @@ void ns1_afterLoop_task::run() {
     _sm_sw = this->_sm_f8;
     _sm_base11 = this->_sm_f4 + 1;
     this->_sm_f4 = _sm_base11;
-    _sm_expr2 = _sm_base11 < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
+    if (!(_sm_base11 < _sm_sw.len)) goto L2;
     this->_sm_f5 = this->_sm_f4;
     this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
     this->_sm_f2 = this->_sm_f2 + this->_sm_f7;
@@ -1940,8 +1890,7 @@ void ns1_afterLoop_task::run() {
     _sm_base21 = this->_sm_f9;
     simse_tasksReleaseHandle(_sm_base21);
     this->_sm_f9 = nullptr;
-    _sm_expr3 = this->_sm_f2 + this->_sm_f6;
-    this->_sm_f0 = _sm_expr3;
+    this->_sm_f0 = this->_sm_f2 + this->_sm_f6;
     simse_tasksFinish();
     return;
     LTend:;

@@ -422,9 +422,7 @@ void set(Str* self, Int index, Char value);
 
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -434,9 +432,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -489,17 +485,12 @@ void set(Str* self, Int index, Char value) {
 // stress/smgen-cpp/src/main.kt
 int main() {
     Opt<Float64> _sm_expr1, _sm_expr3, _sm_expr5;
-    Bool _sm_expr2, _sm_expr4;
-    Float64 _sm_expr6;
     _sm_expr1 = simse_str_toFloat(__sm_stringTable[1]);
-    _sm_expr2 = simse_optHasValue(simse_addressOf(_sm_expr1));
-    simse_println((_sm_expr2), stdout);
+    simse_println((simse_optHasValue(simse_addressOf(_sm_expr1))), stdout);
     _sm_expr3 = simse_str_toFloat(__sm_stringTable[0]);
-    _sm_expr4 = simse_optHasValue(simse_addressOf(_sm_expr3));
-    simse_println((_sm_expr4), stdout);
+    simse_println((simse_optHasValue(simse_addressOf(_sm_expr3))), stdout);
     _sm_expr5 = simse_str_toFloat(__sm_stringTable[1]);
-    _sm_expr6 = simse_optValue(simse_addressOf(_sm_expr5));
-    simse_println((_sm_expr6), stdout);
+    simse_println((simse_optValue(simse_addressOf(_sm_expr5))), stdout);
     return 0;
 }
 

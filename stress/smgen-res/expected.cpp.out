@@ -482,9 +482,7 @@ void set(Str* self, Int index, Char value);
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 T at(Span<T>* self, Int index) {
@@ -504,9 +502,7 @@ void set(Span<T>* self, Int index, T value) {
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -516,9 +512,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -573,17 +567,14 @@ int main() {
     List<Int>* _sm_base1;
     List<Int> items;
     Span<Int> view;
-    Int _sm_expr1, _sm_expr2;
     items = List<Int>();
     simse_list_append(items, 11);
     simse_list_append(items, 22);
     simse_list_append(items, 33);
     _sm_base1 = &items;
     view = simse_spanOf(_sm_base1);
-    _sm_expr1 = size(simse_addressOf(view));
-    simse_println((_sm_expr1), stdout);
-    _sm_expr2 = at(simse_addressOf(view), 2);
-    simse_println((_sm_expr2), stdout);
+    simse_println((size(simse_addressOf(view))), stdout);
+    simse_println((at(simse_addressOf(view), 2)), stdout);
     return 0;
 }
 

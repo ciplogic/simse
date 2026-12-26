@@ -456,9 +456,7 @@ void simse_initStatics() {
 
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -468,9 +466,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -517,8 +513,8 @@ void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -536,8 +532,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -556,8 +551,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -572,9 +566,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -593,21 +587,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -637,33 +627,26 @@ void ns1_leak(ns1_Cell* self) {
 Int ns1_escaped() {
     ns1_Cell* _sm_base1;
     Ref<ns1_Cell> c;
-    Int _sm_expr1;
     c = makeRef<ns1_Cell>(1);
     _sm_base1 = (c).get();
     ns1_stash(_sm_base1);
-    _sm_expr1 = c->value;
-    return _sm_expr1;
+    return c->value;
 }
 // stress/escape-params/src/main.kt
 Int ns1_propagated() {
     Ref<ns1_Cell> c;
-    Int _sm_expr1;
     c = makeRef<ns1_Cell>(2);
     ns1_leak((c).get());
-    _sm_expr1 = c->value;
-    return _sm_expr1;
+    return c->value;
 }
 // stress/escape-params/src/main.kt
 Int ns1_kept() {
     ns1_Cell _sm_stk0;
     ns1_Cell* c;
-    Int _sm_expr1, _sm_expr2;
     _sm_stk0 = ns1_Cell{3};
     c = &_sm_stk0;
-    _sm_expr1 = c->value;
-    c->value = _sm_expr1 + 1;
-    _sm_expr2 = c->value;
-    return _sm_expr2;
+    c->value = c->value + 1;
+    return c->value;
 }
 // stress/escape-params/src/main.kt
 void ns1_printed() {
@@ -677,13 +660,10 @@ void ns1_printed() {
 Int ns1_opt() {
     Opt<Int> _sm_base1;
     Opt<Int>* o;
-    Bool _sm_expr1, _sm_expr2;
     Int _sm_expr3;
     initByValue(simse_addressOf(_sm_base1), 7);
     o = &_sm_base1;
-    _sm_expr1 = simse_optHasValue(o);
-    _sm_expr2 = !_sm_expr1;
-    if (_sm_expr2) goto L1;
+    if (!simse_optHasValue(o)) goto L1;
     goto L2;
     L1:;
     _sm_expr3 = -1;
@@ -696,28 +676,20 @@ Int ns1_opt() {
 Int ns1_generic() {
     ns1_Gen<Int> _sm_stk0;
     ns1_Gen<Int>* g;
-    Int _sm_expr1;
     _sm_stk0 = ns1_Gen<Int>{9};
     g = &_sm_stk0;
-    _sm_expr1 = g->value;
-    return _sm_expr1;
+    return g->value;
 }
 // stress/escape-params/src/main.kt
 int main() {
     simse_initStatics();
-    Int _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5;
-    _sm_expr1 = ns1_escaped();
-    simse_println((_sm_expr1), stdout);
-    _sm_expr2 = ns1_propagated();
-    simse_println((_sm_expr2), stdout);
-    _sm_expr3 = ns1_kept();
-    simse_println((_sm_expr3), stdout);
+    simse_println((ns1_escaped()), stdout);
+    simse_println((ns1_propagated()), stdout);
+    simse_println((ns1_kept()), stdout);
     ns1_printed();
     simse_print((__sm_stringTable[3]), stdout);
-    _sm_expr4 = ns1_opt();
-    simse_println((_sm_expr4), stdout);
-    _sm_expr5 = ns1_generic();
-    simse_println((_sm_expr5), stdout);
+    simse_println((ns1_opt()), stdout);
+    simse_println((ns1_generic()), stdout);
     return 0;
 }
 

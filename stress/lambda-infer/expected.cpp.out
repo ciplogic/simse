@@ -557,31 +557,22 @@ struct main_closure3 {
 };
 
 Int main_closure1_invoke(main_closure1 self, Str n) {
-    Int _sm_expr1;
-    _sm_expr1 = ns1_width(&n);
-    return _sm_expr1;
+    return ns1_width(&n);
 }
 
 Int main_closure2_invoke(main_closure2 self, ns1_Point p) {
-    Int _sm_expr1, _sm_expr2;
-    _sm_expr1 = p.x;
-    _sm_expr2 = _sm_expr1 + 1;
-    return _sm_expr2;
+    return p.x + 1;
 }
 
 Bool main_closure3_invoke(main_closure3 self, Int seed) {
     List<Int> _sm_base1;
-    Bool _sm_expr1;
     _sm_base1 = self.xs;
-    _sm_expr1 = simse_list_contains(_sm_base1, seed);
-    return _sm_expr1;
+    return simse_list_contains(_sm_base1, seed);
 }
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 T get(Span<T>* self, Int index) {
@@ -595,9 +586,7 @@ void set(Span<T>* self, Int index, T value) {
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -607,9 +596,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -655,14 +642,12 @@ Res<T> simse_resErr(Str* message) {
 Bool contains(Str* self, Char value) {
     Int i, len;
     Bool _sm_expr1;
-    Char _sm_expr2;
     i = 0;
     len = simse_lenOf((*self));
     L1:;
     _sm_expr1 = i < len;
     if (!(_sm_expr1)) goto L2;
-    _sm_expr2 = (*self)[i];
-    _sm_expr1 = _sm_expr2 == value;
+    _sm_expr1 = (*self)[i] == value;
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
@@ -674,12 +659,9 @@ Bool contains(Str* self, Char value) {
     return false;
 }
 Bool contains(Str* self, Str value) {
-    Int _sm_expr1, _sm_expr2;
-    Bool _sm_expr3;
+    Int _sm_expr1;
     _sm_expr1 = indexOf(self, &value);
-    _sm_expr2 = -1;
-    _sm_expr3 = _sm_expr1 != _sm_expr2;
-    return _sm_expr3;
+    return _sm_expr1 != -1;
 }
 template <class T>
 Bool contains(Span<T>* self, T value) {
@@ -706,23 +688,19 @@ Bool contains(Span<T>* self, T value) {
 template <class T>
 Bool contains(Array<T>* self, T value) {
     Span<T> _sm_expr1;
-    Bool _sm_expr2;
     _sm_expr1 = simse_spanOf(self);
-    _sm_expr2 = contains(simse_addressOf(_sm_expr1), value);
-    return _sm_expr2;
+    return contains(simse_addressOf(_sm_expr1), value);
 }
 template <class K, class V>
 Bool contains(Dictionary<K, V>* self, K key) {
-    Bool _sm_expr1;
-    _sm_expr1 = simse_dict_has((*self), key);
-    return _sm_expr1;
+    return simse_dict_has((*self), key);
 }
 void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -740,8 +718,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -760,8 +737,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -776,9 +752,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -797,21 +773,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -823,7 +795,7 @@ Span<Char> strBoolView(Bool value) {
     return __sm_stringTable[0];
 }
 Int findFrom(Str* self, Str* sub, Int from) {
-    Int len, needle, _sm_expr5, _sm_expr8, i, _sm_expr15, _sm_expr17;
+    Int len, needle, _sm_expr5, i;
     Bool _sm_expr1;
     Char* bytes, * subBytes;
     len = simse_lenOf((*self));
@@ -851,8 +823,7 @@ Int findFrom(Str* self, Str* sub, Int from) {
     L6:;
     bytes = simse_str_data(self);
     subBytes = simse_str_data(sub);
-    _sm_expr8 = len - from;
-    i = simse_mem_findByte(bytes, from, _sm_expr8, subBytes[0]);
+    i = simse_mem_findByte(bytes, from, len - from, subBytes[0]);
     L8:;
     _sm_expr1 = i >= 0;
     if (_sm_expr1) goto L14;
@@ -872,18 +843,14 @@ Int findFrom(Str* self, Str* sub, Int from) {
     L10:;
     return i;
     L11:;
-    _sm_expr15 = i + 1;
     _sm_expr5 = len - i;
-    _sm_expr17 = _sm_expr5 - 1;
-    i = simse_mem_findByte(bytes, _sm_expr15, _sm_expr17, subBytes[0]);
+    i = simse_mem_findByte(bytes, i + 1, _sm_expr5 - 1, subBytes[0]);
     goto L8;
     L9:;
     return -1;
 }
 Int indexOf(Str* self, Str* sub) {
-    Int _sm_expr1;
-    _sm_expr1 = findFrom(self, sub, 0);
-    return _sm_expr1;
+    return findFrom(self, sub, 0);
 }
 void set(Str* self, Int index, Char value) {
     Char* bytes;
@@ -891,10 +858,10 @@ void set(Str* self, Int index, Char value) {
     bytes[index] = value;
 }
 Str intToStr(Int64 value) {
-    Int64 rest, _sm_expr4;
+    Int64 rest;
     Bool _sm_expr1;
     Str reversed, out;
-    Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
+    Int _sm_expr5, digit, i;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -912,19 +879,16 @@ Str intToStr(Int64 value) {
     L4:;
     _sm_expr1 = rest < 0;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr4 = rest % 10;
-    _sm_expr5 = Int(_sm_expr4);
+    _sm_expr5 = Int(rest % 10);
     digit = 0 - _sm_expr5;
-    _sm_expr6 = '0' + digit;
-    ch = Char(_sm_expr6);
+    ch = Char('0' + digit);
     simse_str_append(reversed, ch);
     rest = rest / 10;
     goto L4;
     L6:;
     out = __sm_stringTable[3];
     _sm_expr5 = simse_lenOf(reversed);
-    _sm_expr8 = _sm_expr5 + 1;
-    simse_str_reserve(out, _sm_expr8);
+    simse_str_reserve(out, _sm_expr5 + 1);
     _sm_expr1 = value < 0;
     if (_sm_expr1) goto L7;
     goto L8;
@@ -961,21 +925,16 @@ Str toString(Char* self) {
 }
 // stress/lambda-infer/src/main.kt
 Int ns1_width(Str* s) {
-    Int _sm_expr1;
-    _sm_expr1 = simse_lenOf((*s));
-    return _sm_expr1;
+    return simse_lenOf((*s));
 }
 // stress/lambda-infer/src/main.kt
 int main() {
-    Int _sm_expr1;
     Str _sm_expr2, _sm_expr7;
     ns1_Point _sm_expr3;
     List<Int> xs;
-    Bool _sm_expr6;
     main_closure1 w;
     w = main_closure1{};
-    _sm_expr1 = main_closure1_invoke(w, __sm_stringTable[2]);
-    _sm_expr2 = toString(simse_addressOf(_sm_expr1));
+    _sm_expr2 = toString(simse_addressOf(main_closure1_invoke(w, __sm_stringTable[2])));
     simse_println((_sm_expr2), stdout);
     main_closure2 px;
     px = main_closure2{};
@@ -990,8 +949,7 @@ int main() {
     simse_list_append(xs, 2);
     main_closure3 has;
     has = main_closure3{xs};
-    _sm_expr6 = main_closure3_invoke(has, 2);
-    _sm_expr7 = simse_bool_toString(_sm_expr6);
+    _sm_expr7 = simse_bool_toString(main_closure3_invoke(has, 2));
     simse_println((_sm_expr7), stdout);
     return 0;
 }

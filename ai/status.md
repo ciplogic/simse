@@ -128,7 +128,11 @@ under `--verify-il`, the second with the walk off).
   (`ilTypedTempFolds`) - for a scalar or a handle; a record's copy stays a named object,
   because folding it moved bench `graph` by 15% on this machine's fast cores and nothing
   on its slow ones. The compiler's own emission lost 9,909 lines and 7,886 temporary
-  assignments; 39 goldens were re-pinned after a three-level mechanical audit. Step 6 is in:
+  assignments; 39 goldens were re-pinned after a three-level mechanical audit. Since
+  2026-12-25 the lowering's own expression slot folds on the same answer, a conversion
+  between the built-in scalars is a pure value, and a call's result folds into the next op
+  where C++ sequences the call first - the compiler's own emission 2,336 lines fewer.
+  Step 6 is in:
   `linMergeForElements` folds every machine-form `for` binding (`val v = _sm_item<n>`) into
   its out slot after shadowing resolution (`0` `_sm_item<n>` slots and `0` copies remain in
   the compiler's IL dump), and out-place tracking moved from slot-indexed `IlBody.outPlaces`
@@ -1106,7 +1110,24 @@ under `--verify-il`, the second with the walk off).
   `for-walk-plan`), the counter field the walk leaves and its store; the other 151 cases
   that emit are byte-identical, and the compiler's own emission does not move. One golden is
   re-pinned, `for-walk-plan`, its two lines read. The compiler's own C++ is 130,553 lines.
-- The single amalgamated translation unit is 4.41 MB of C++ (130,553 lines, measured
+- **An expression slot folds at its read, and a call's result where C++ sequences it**
+  (2026-12-25; `ilScalarConversionOp`, `ilCallBearingFolds`, `src/codegen/IlSlot.kt`; the
+  first optimization decided on the finished form). Step 5's question was asked of every
+  compiler-made slot, but only kind `Temp` could take the answer: the lowering's own
+  expression slots never folded, nor a call's result. Now an `Expression` slot folds on the
+  answer taken for it; a conversion between the built-in scalar types (`Int64(x)`) is a
+  value like any pure one; and any other call's result folds into the very op that follows
+  it, only where C++17 sequences the call first - a `return`, a branch, a unary operator, a
+  store's right-hand side, a call's one argument or receiver, a binary operand beside a
+  literal - so `i < c.size()` stays two lines. Measured: the compiler's own C++ 130,553 to
+  128,217 lines (4.41 to 4.33 MB); the corpus's emission 3.0% fewer lines. 53 goldens are
+  re-pinned, read by classification first: 396 declaration hunks, 1,138 fold hunks rebuilt
+  from the lost lines, two read by eye. The bench rows do not move: every checksum agrees,
+  and pinned to one core every row is within the machine's own swing (the harness's own
+  `interp` +57% and `scene` +19% are the noise of a process spawn it times at 19 to 70 ms).
+- The single amalgamated translation unit is 4.33 MB of C++ (128,217 lines, measured
+  December 2026 after an expression slot folds at its read and a call's result where C++
+  sequences it; 4.41 MB, 130,553 lines, measured
   December 2026 after a machine's dead field stores are gone; 4.40 MB, 130,147 lines,
   measured
   December 2026 after an interpolation's separator is chosen against the decoded text; 4.39

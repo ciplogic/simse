@@ -8704,3 +8704,42 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
   holds.
+- **An expression slot folds at its read, and a call's result where C++ sequences it**
+  (2026-12-25; `ilScalarConversionOp`, `ilCallBearingFolds`, `src/codegen/IlSlot.kt`). The
+  first optimization decided on the finished form, and it closes what step 5 left: the first
+  question was asked of every compiler-made slot, but `ilFolded` let only kind `Temp` take the
+  answer, so the lowering's own expression slots (`_sm_exprN`) - the many - never folded, and a
+  call's result never did either. Now an `Expression` slot folds on the answer taken for it
+  (one definition, one read, pure, a scalar or a handle, the gates of step 5); a call between
+  the built-in scalar types (`Int64(x)`, `Char(n)`) is a value like any pure one - named like
+  a scalar is not enough, `UInt64(12345)` under `import unsafe` builds that module's class;
+  and any other call's result folds into the very op that follows it, only where C++17
+  sequences the call first: a `return`, a branch, a unary operator, the right-hand side of a
+  store, a call's one argument or its receiver, an operand of a binary operator beside a
+  literal. Everywhere else C++ leaves the order of two operands to the compiler, where the
+  form's is explicit, so `i < c.size()` stays two lines. A chain that carries a call - its
+  definition is one, or it reads a slot that does - is asked the same at its own read
+  (`ilDecideTypedFolds`, the pass between the first question and the depth). **Measured:** the
+  compiler's own C++ 130,553 to 128,217 lines (4.41 to 4.33 MB); the corpus's emission 250,393
+  to 242,884 lines, 3.0%. **53 goldens re-pinned, read by classification first** (the
+  classifier under `build/pack/`, not in the tree): 396 declaration hunks - the same names less
+  a few `_sm_` ones, a declaration gone whole or re-wrapped; 1,138 fold hunks - every gained
+  line rebuilt from the lost ones by substituting each folded temporary's right-hand side
+  where it was read, parentheses and spaces ignored; and two read by eye: a re-wrapped
+  declaration the differenter split across two hunks, and the concat fusion spelling a folded
+  chain twice, once for the count and once for the add. Two things the classifier taught:
+  a replacement string in Python's `re.sub` takes `'\n'` in a right-hand side for an escape;
+  and a search that compares only at the end of a hunk is exponential in its folds - a kept
+  line checked against the next gained line as it is emitted makes it linear. **The bench:**
+  every checksum agrees, in four harness runs. Two rows read slower in the harness's two
+  "after" runs (`interp` +57%, `scene` +19%) and are not: the harness times process spawn,
+  19 to 70 ms for one binary. Pinned to one logical processor (`pinab.mjs`, under
+  `build/pack/`), twelve interleaved runs each, every row is within the machine's own swing
+  (mins -10% to +11%, medians -6% to +14%), and the four rows that stood out were asked again
+  with forty runs - `graph`, `lru`, `tree`, `push`: mins -4%, -5%, -3% and +3%, medians -1%,
+  +5%, -5% and -3%. `interp` is 23.1 against 23.3 ms on thirty, `scene` 41.4 against 42.3 on
+  twenty, and `scene` with the old `compose` put back into the new emission 42.6. The
+  compiler's own C++ is 128,217 lines, 2,336 fewer.
+  Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
+  and with the walk off; the self-compile under the verifier, no finding; the bootstrap fixed point
+  holds.

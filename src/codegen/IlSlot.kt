@@ -207,7 +207,14 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     if (defOp.kind == IlOpKind.SetVar_Null || defOp.kind == IlOpKind.GetStatic) {
         return true
     }
-    if (!ilFoldPureKind(defOp.kind)) {
+    // A call defines a value here in two cases. A conversion between the built-in scalar
+    // types (`Int64(x)`, `Char(n)`) is a value like any pure one. Any other call folds only
+    // into the very op that follows it, and only where C++ sequences the call first
+    // (`ilCallBearingFolds`): in a larger expression C++ leaves the order of two operands to
+    // the compiler, where the form's is explicit.
+    val conversion: Bool = ilScalarConversionOp(il, defOp)
+    val call: Bool = defOp.kind == IlOpKind.Call && !conversion
+    if (!ilFoldPureKind(defOp.kind) && !conversion && !call) {
         return false
     }
     if (!ilIsScalarOrHandle(*ilVarType(il, slot))) {
@@ -219,6 +226,9 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     var i: Int = def + 1
     while (i < il.ops.size()) {
         val op: *IlOp = *il.ops[i]
+        if (call && i != def + 1) {
+            return false // a call's result folds into the next op or stays a named slot
+        }
         if (ilOpReadsSlot(il, op, slot)) {
             use = i
             break
@@ -227,7 +237,9 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
             i++
             continue
         }
-        if (!ilWritesDestination(op.kind) || !ilFoldPureKind(op.kind)) {
+        if (!ilWritesDestination(op.kind)
+            || !(ilFoldPureKind(op.kind) || ilScalarConversionOp(il, op))
+        ) {
             return false
         }
         val other: Int = ilOperandAt(op.operands, 0)
@@ -261,6 +273,69 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     return true
 }
 
+// Whether the op is a call that only converts between the built-in scalar types: its result
+// is one (`Int64`), the callee is that type's own name, and it takes the one value. Named
+// like a scalar is not enough - `UInt64(12345)` with `import unsafe` builds that module's
+// class (`ns3_UInt64{12345}`), a copy that stays a named object.
+fun ilScalarConversionOp(il: *IlBody, op: *IlOp): Bool {
+    if (op.kind != IlOpKind.Call || op.operands.size() != 3) {
+        return false
+    }
+    val dst: Int = ilOperandAt(op.operands, 0)
+    val methodAt: Int = ilOperandAt(op.operands, 1)
+    if (dst < 0 || dst >= il.vars.size() || methodAt < 0 || methodAt >= il.methods.size()) {
+        return false
+    }
+    val typeIndex: Int = il.vars[dst].typeIndex
+    if (typeIndex < 0 || typeIndex >= il.types.size()) {
+        return false
+    }
+    val name: *Str = *il.types[typeIndex]
+    if (!tcIsScalarName(name)) {
+        return false
+    }
+    return il.methods[methodAt].name == name
+}
+
+// Whether a slot whose expression carries a call (defined at `def`) keeps the form's order
+// where it is read. C++17 sequences a `return`'s and a branch's one operand, a unary
+// operator's operand, a store's right-hand side before its left (`x = f()`), and a call's
+// one argument; everywhere else - an operand of a binary operator beside anything but a
+// literal, a call's receiver beside an argument of its own, a packed element - it leaves the
+// order to the C++ compiler, where the form's is explicit. The read is the first op after
+// the definition that reads the slot, a value read (`ilTypedTempFolds` refused the rest).
+fun ilCallBearingFolds(il: *IlBody, slot: Int, def: Int): Bool {
+    var use: Int = def + 1
+    while (use < il.ops.size() && !ilOpReadsSlot(il, *il.ops[use], slot)) {
+        use++
+    }
+    if (use >= il.ops.size()) {
+        return false
+    }
+    val op: *IlOp = *il.ops[use]
+    when (op.kind) {
+        IlOpKind.Return, IlOpKind.IfTrue, IlOpKind.IfFalse, IlOpKind.SetVar, IlOpKind.UnaryOp,
+        IlOpKind.SetField, IlOpKind.Store, IlOpKind.SetIndex -> {
+            return true
+        }
+        IlOpKind.Call -> {
+            return op.operands.size() == 3
+        }
+        IlOpKind.CallVoid -> {
+            return op.operands.size() == 2
+        }
+        IlOpKind.BinaryOp -> {
+            // The call is one operand; the other is a literal, which observes nothing.
+            var other: Int = 3
+            if (op.operands.size() > 2 && op.operands[2] != slot) {
+                other = 2
+            }
+            return ilOperandAt(op.operands, other) < 0
+        }
+    }
+    return false
+}
+
 // After the counts, three questions. First, with the ops alone: is the temporary a pure
 // definition nothing comes between (`ilTypedTempFolds`)? Every slot a writing op defines
 // is asked once.
@@ -272,6 +347,37 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
             val slot: Int = ilOperandAt(op.operands, 0)
             if (slot >= 0 && slot < il.vars.size() && !frame.typedFold.has(slot)) {
                 frame.typedFold.insert(slot, this.ilTypedTempFolds(il, frame, slot, i))
+            }
+        }
+        i++
+    }
+    // And a half, with the first answers in: a slot whose expression carries a call - its
+    // definition is one, or it reads a slot that carries one - folds only where C++ sequences
+    // the call first (`ilCallBearingFolds`). Asked here and not in the first pass because
+    // what a slot reads was decided there; a slot kept named carries nothing, so what reads
+    // it carries a call only from elsewhere. Read in definition order: a link reads only
+    // links defined before it.
+    var callOf: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
+    i = 0
+    while (i < il.ops.size()) {
+        val op: *IlOp = *il.ops[i]
+        if (ilWritesDestination(op.kind)) {
+            val slot: Int = ilOperandAt(op.operands, 0)
+            if (slot >= 0 && slot < il.vars.size() && this.ilFolded(il, frame, slot)) {
+                var reads: List<Int> = List<Int>()
+                ilVerifyReads(il, op, *reads)
+                var bearing: Bool = op.kind == IlOpKind.Call && !ilScalarConversionOp(il, op)
+                for (read in reads) {
+                    val carried: *Bool = callOf.getPtr(read)
+                    if (carried != null && *carried) {
+                        bearing = true
+                    }
+                }
+                if (bearing && !ilCallBearingFolds(il, slot, i)) {
+                    frame.typedFold.insert(slot, false)
+                    bearing = false
+                }
+                callOf.insert(slot, bearing)
             }
         }
         i++
@@ -385,7 +491,15 @@ fun Emitter.ilFolded(il: *IlBody, frame: *IlFrame, slot: Int): Bool {
     if (slot < 0 || slot >= il.vars.size()) {
         return false
     }
-    if (il.vars[slot].kind != IlVarKind.Temp) {
+    val kind: IlVarKind = il.vars[slot].kind
+    if (kind == IlVarKind.Expression) {
+        // The lowering's own expression slot (`_sm_expr9 = Int64(x)`) folds only on the
+        // answer taken for it (`ilTypedTempFolds` asks it of every kind but `Local`), never
+        // as an untyped temporary must: its declaration is written either way.
+        val decided: *Bool = frame.typedFold.getPtr(slot)
+        return !frame.deepNamed.has(slot) && decided != null && *decided
+    }
+    if (kind != IlVarKind.Temp) {
         return false
     }
     if (frame.deepNamed.has(slot)) {

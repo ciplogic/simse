@@ -506,9 +506,7 @@ Int ns1_noisy(Ref<List<Int>> c, List<Int> out);
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 T get(Span<T>* self, Int index) {
@@ -522,9 +520,7 @@ void set(Span<T>* self, Int index, T value) {
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -534,9 +530,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -590,15 +584,13 @@ void set(Str* self, Int index, Char value) {
 Int ns1_totalOf(Ref<List<Int>> items) {
     Int _sm_iw, total;
     Span<Int> _sm_expr1;
-    Bool _sm_expr2;
     total = 0;
     _sm_expr1 = simse_spanOf((items).get());
     _sm_iw = -1;
     Int x;
     L1:;
     _sm_iw = _sm_iw + 1;
-    _sm_expr2 = _sm_iw < _sm_expr1.len;
-    if (!(_sm_expr2)) goto L2;
+    if (!(_sm_iw < _sm_expr1.len)) goto L2;
     x = (_sm_expr1.ptr[_sm_iw]);
     total = total + x;
     goto L1;
@@ -609,14 +601,12 @@ Int ns1_totalOf(Ref<List<Int>> items) {
 Int ns1_sumRows(Ref<List<Int>> c) {
     Int total, i, _sm_expr1;
     Span<Int> _sm_span1;
-    Bool _sm_expr2;
     total = 0;
     i = 0;
     _sm_span1 = simse_spanOf((c).get());
     L1:;
     _sm_expr1 = simse_lenOf((*c));
-    _sm_expr2 = i < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
+    if (!(i < _sm_expr1)) goto L2;
     total = total + (_sm_span1.ptr[i]);
     i = i + 1;
     goto L1;
@@ -626,13 +616,11 @@ Int ns1_sumRows(Ref<List<Int>> c) {
 // stress/span-reference/src/main.kt
 Int ns1_countBytes(Ref<Str> s) {
     Int total, i, _sm_expr1;
-    Bool _sm_expr2;
     total = 0;
     i = 0;
     L1:;
     _sm_expr1 = simse_lenOf((*s));
-    _sm_expr2 = i < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
+    if (!(i < _sm_expr1)) goto L2;
     _sm_expr1 = Int((*s)[i]);
     total = total + (_sm_expr1 & 1);
     i = i + 1;
@@ -643,14 +631,12 @@ Int ns1_countBytes(Ref<Str> s) {
 // stress/span-reference/src/main.kt
 Int ns1_noisy(Ref<List<Int>> c, List<Int> out) {
     Int total, i, _sm_expr1;
-    Bool _sm_expr2;
     Span<Int> _sm_base2;
     total = 0;
     i = 0;
     L1:;
     _sm_expr1 = simse_lenOf((*c));
-    _sm_expr2 = i < _sm_expr1;
-    if (!(_sm_expr2)) goto L2;
+    if (!(i < _sm_expr1)) goto L2;
     _sm_base2 = simse_spanOf((c).get());
     total = total + (_sm_base2.ptr[i]);
     simse_list_append(out, total);
@@ -662,23 +648,17 @@ Int ns1_noisy(Ref<List<Int>> c, List<Int> out) {
 // stress/span-reference/src/main.kt
 int main() {
     List<Int> xs, out;
-    Int _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5;
     Str text;
     xs = List<Int>();
     simse_list_append(xs, 3);
     simse_list_append(xs, 4);
-    _sm_expr1 = ns1_totalOf(makeRef<std::remove_cvref_t<decltype((xs))>>(xs));
-    simse_println((_sm_expr1), stdout);
-    _sm_expr2 = ns1_sumRows(makeRef<std::remove_cvref_t<decltype((xs))>>(xs));
-    simse_println((_sm_expr2), stdout);
+    simse_println((ns1_totalOf(makeRef<std::remove_cvref_t<decltype((xs))>>(xs))), stdout);
+    simse_println((ns1_sumRows(makeRef<std::remove_cvref_t<decltype((xs))>>(xs))), stdout);
     text = __sm_stringTable[0];
-    _sm_expr3 = ns1_countBytes(makeRef<std::remove_cvref_t<decltype((text))>>(text));
-    simse_println((_sm_expr3), stdout);
+    simse_println((ns1_countBytes(makeRef<std::remove_cvref_t<decltype((text))>>(text))), stdout);
     out = List<Int>();
-    _sm_expr4 = ns1_noisy(makeRef<std::remove_cvref_t<decltype((xs))>>(xs), out);
-    simse_println((_sm_expr4), stdout);
-    _sm_expr5 = simse_lenOf(out);
-    simse_println((_sm_expr5), stdout);
+    simse_println((ns1_noisy(makeRef<std::remove_cvref_t<decltype((xs))>>(xs), out)), stdout);
+    simse_println((simse_lenOf(out)), stdout);
     return 0;
 }
 

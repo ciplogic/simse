@@ -88,9 +88,7 @@ inline void simse_println(const T& value, FILE* out) {
 
 // stress/smgen-res-program/src/main.kt
 int main() {
-    Int _sm_expr1;
-    _sm_expr1 = fixtures_triple(14);
-    simse_println((_sm_expr1), stdout);
+    simse_println((fixtures_triple(14)), stdout);
     return 0;
 }
 

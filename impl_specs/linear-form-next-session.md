@@ -107,6 +107,20 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   `GetField`, a `FieldAddr` or a call as a method of `self` - the first cut missed the last,
   and the emission compare caught it. Today's measure was 6 lines over two cases, the rest of
   the 32 having gone with later work; one golden re-pinned.
+- **Optimizations decided on the form** - the owner's ask once the form was finished
+  (2026-12-25). Each is its own validated commit, measured by the emission's size and the
+  bench, and the reading comes first. *The first is in:* an expression slot folds at its read,
+  a conversion between the built-in scalars is a pure value, and a call's result folds into
+  the next op where C++ sequences the call first (`ilScalarConversionOp`,
+  `ilCallBearingFolds`, `src/codegen/IlSlot.kt`) - the compiler's own C++ 130,553 to 128,217
+  lines, the corpus's emission 3.0% fewer, 53 goldens re-pinned after a classification, the
+  bench rows unmoved; the record is `impl_specs/capability-matrix.md`. *What it left, for the
+  next reading:* a record's copy stays a named object on purpose (bench `graph`, step 5), and
+  that rule also keeps a record-typed call result named (`_sm_expr2 = toString(...);` then
+  `println(_sm_expr2)`), which is a by-value result and not a copy - to be counted before it
+  is tried, on the dump. *And how a bench row is read here:* the harness times a process
+  spawn, 19 to 70 ms for one binary, so a row that moves is asked of a pinned run first
+  (`pinab.mjs`); `interp` +57% and `scene` +19% in the harness were nothing pinned.
 - **`Str + Char` without the fusion** - left open, on purpose. On the flag's path (`--no-concat`)
   `"a" + c` has no call: the prelude's `plus` takes two `StrView`s (`src/rtl/StrView.kt`) and
   a `Char` converts to none, so cl.exe refuses it (`C2664`, on `strings`); fused, the concat
@@ -198,7 +212,14 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   what the compiler let through; `runargs.mjs <compiler> <label> <caseDir> [<compiler
   args>...]`, a case folder run with the compiler's own arguments - the flag's path, for one -
   and a line-by-line report of what differs; `fnlines.py <old cpp> <new cpp>`, the emitted
-  definitions whose line count moved between two emissions) and, of the session
+  definitions whose line count moved between two emissions; `goldclass2.py <tree> <ec dir>`
+  and `goldwhy.py <tree> <ec dir> <case>`, every golden's difference from an emission sorted
+  by shape - declarations, folds rebuilt from the lost lines, the rest printed to be read,
+  the second naming the hunks the first does not reach; `bench/pinab.mjs <mask> <runs>
+  <name=cpp>...` with `pinrun.py`, emissions compiled as the bench harness compiles them and
+  timed interleaved on one logical processor; `bench/harnessab.mjs <runs> <name=exe>...`, the
+  same timed through `Bun.spawnSync` as the harness times; `bench/fnswap.py`, one function's
+  definition copied out of one emission over another's) and, of the session
   before, `build/probe13/`. Nothing there is recovered once cleaned.
 
 ## How a step is worked here

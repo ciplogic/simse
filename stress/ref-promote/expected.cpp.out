@@ -150,8 +150,8 @@ Int ns1_point();
 
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -169,8 +169,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -189,8 +188,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -205,9 +203,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -226,21 +224,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -258,21 +252,16 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/ref-promote/src/main.kt
 void ns1_add(ns1_Cell* self, Int n) {
-    Int _sm_expr1;
-    _sm_expr1 = self->value;
-    self->value = _sm_expr1 + n;
+    self->value = self->value + n;
 }
 // stress/ref-promote/src/main.kt
 Int ns1_bump() {
     ns1_Cell _sm_stk0;
     ns1_Cell* c;
-    Int _sm_expr1, _sm_expr2;
     _sm_stk0 = ns1_Cell{7};
     c = &_sm_stk0;
-    _sm_expr1 = c->value;
-    c->value = _sm_expr1 + 1;
-    _sm_expr2 = c->value;
-    return _sm_expr2;
+    c->value = c->value + 1;
+    return c->value;
 }
 // stress/ref-promote/src/main.kt
 Ref<ns1_Cell> ns1_make() {
@@ -284,28 +273,22 @@ Ref<ns1_Cell> ns1_make() {
 Int ns1_point() {
     ns1_Cell _sm_stk0;
     ns1_Cell* c, * p;
-    Int _sm_expr1, _sm_expr2;
     _sm_stk0 = ns1_Cell{3};
     c = &_sm_stk0;
     p = c;
-    _sm_expr1 = p->value;
-    p->value = _sm_expr1 + 1;
-    _sm_expr2 = c->value;
-    return _sm_expr2;
+    p->value = p->value + 1;
+    return c->value;
 }
 // stress/ref-promote/src/main.kt
 int main() {
     List<Int> _sm_base4;
-    Int _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6;
     Ref<ns1_Cell> p;
     ns1_Cell _sm_stk3;
     ns1_Cell* c;
     List<Int>* xs;
-    _sm_expr1 = ns1_bump();
-    simse_println((_sm_expr1), stdout);
+    simse_println((ns1_bump()), stdout);
     p = ns1_make();
-    _sm_expr2 = p->value;
-    p->value = _sm_expr2 + 5;
+    p->value = p->value + 5;
     simse_println((p->value), stdout);
     _sm_stk3 = ns1_Cell{1};
     c = &_sm_stk3;
@@ -315,12 +298,8 @@ int main() {
     xs = &_sm_base4;
     simse_list_append((*xs), 3);
     simse_list_append((*xs), 4);
-    _sm_expr3 = (*xs)[0];
-    _sm_expr4 = (*xs)[1];
-    _sm_expr5 = _sm_expr3 + _sm_expr4;
-    simse_println((_sm_expr5), stdout);
-    _sm_expr6 = ns1_point();
-    simse_println((_sm_expr6), stdout);
+    simse_println(((*xs)[0] + (*xs)[1]), stdout);
+    simse_println((ns1_point()), stdout);
     return 0;
 }
 

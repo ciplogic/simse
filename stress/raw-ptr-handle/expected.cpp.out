@@ -519,9 +519,7 @@ Str toString(Char* self);
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 T at(Span<T>* self, Int index) {
@@ -620,11 +618,10 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 != _sm_expr2;
+    _sm_expr3 = _sm_expr1 != other.len;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
@@ -635,20 +632,17 @@ Bool equals(Span<Char>* self, Span<Char> other) {
     return _sm_expr3;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at, _sm_expr4;
-    Bool _sm_expr2;
+    Int _sm_expr1, at;
     Char* _sm_expr5;
     Str result;
     simse_str_setBytes(result, self->ptr, 0, self->len);
     _sm_expr1 = other.len;
-    _sm_expr2 = _sm_expr1 > 0;
-    if (_sm_expr2) goto L1;
+    if (_sm_expr1 > 0) goto L1;
     goto L2;
     L1:;
     at = simse_lenOf(result);
     _sm_expr1 = other.len;
-    _sm_expr4 = at + _sm_expr1;
-    simse_str_resize(result, _sm_expr4);
+    simse_str_resize(result, at + _sm_expr1);
     _sm_expr5 = simse_str_data(&result);
     simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
     L2:;
@@ -656,9 +650,7 @@ Str plus(Span<Char>* self, Span<Char> other) {
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -668,9 +660,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -717,8 +707,8 @@ void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -736,8 +726,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -756,8 +745,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -772,9 +760,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -793,21 +781,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -864,10 +848,10 @@ void set(Str* self, Int index, Char value) {
     bytes[index] = value;
 }
 Str intToStr(Int64 value) {
-    Int64 rest, _sm_expr4;
+    Int64 rest;
     Bool _sm_expr1;
     Str reversed, out;
-    Int _sm_expr5, digit, _sm_expr6, _sm_expr8, i;
+    Int _sm_expr5, digit, i;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -885,19 +869,16 @@ Str intToStr(Int64 value) {
     L4:;
     _sm_expr1 = rest < 0;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr4 = rest % 10;
-    _sm_expr5 = Int(_sm_expr4);
+    _sm_expr5 = Int(rest % 10);
     digit = 0 - _sm_expr5;
-    _sm_expr6 = '0' + digit;
-    ch = Char(_sm_expr6);
+    ch = Char('0' + digit);
     simse_str_append(reversed, ch);
     rest = rest / 10;
     goto L4;
     L6:;
     out = __sm_stringTable[5];
     _sm_expr5 = simse_lenOf(reversed);
-    _sm_expr8 = _sm_expr5 + 1;
-    simse_str_reserve(out, _sm_expr8);
+    simse_str_reserve(out, _sm_expr5 + 1);
     _sm_expr1 = value < 0;
     if (_sm_expr1) goto L7;
     goto L8;
@@ -935,38 +916,28 @@ Str toString(Char* self) {
 // stress/raw-ptr-handle/src/main.kt
 int main() {
     Char* __sm_catP;
-    Int64 _sm_expr1, _sm_expr3, _sm_expr10;
     RawPtr nullHandle, transient, _sm_expr11;
-    Int _sm_expr2;
-    Bool _sm_expr4, _sm_expr7, _sm_expr12;
     Str _sm_expr6, _sm_expr9, _sm_expr14;
-    _sm_expr1 = Int64(0);
-    nullHandle = simse_rawPtr(_sm_expr1);
-    _sm_expr2 = -1;
-    _sm_expr3 = Int64(_sm_expr2);
-    transient = simse_rawPtr(_sm_expr3);
-    _sm_expr4 = nullHandle == nullptr;
-    _sm_expr6.resize(14 + strBoolView(_sm_expr4).len);
+    nullHandle = simse_rawPtr(Int64(0));
+    transient = simse_rawPtr(Int64(-1));
+    _sm_expr6.resize(14 + strBoolView((nullHandle == nullptr)).len);
     __sm_catP = simse_str_data(&_sm_expr6);
     std::memcpy(__sm_catP, "zero is null: ", 14);
     __sm_catP = __sm_catP + 14;
-    std::memcpy(__sm_catP, strBoolView(_sm_expr4).ptr, strBoolView(_sm_expr4).len);
+    std::memcpy(__sm_catP, strBoolView((nullHandle == nullptr)).ptr, strBoolView((nullHandle == nullptr)).len);
     simse_println((_sm_expr6), stdout);
-    _sm_expr7 = transient != nullptr;
-    _sm_expr9.resize(18 + strBoolView(_sm_expr7).len);
+    _sm_expr9.resize(18 + strBoolView((transient != nullptr)).len);
     __sm_catP = simse_str_data(&_sm_expr9);
     std::memcpy(__sm_catP, "minus one is not: ", 18);
     __sm_catP = __sm_catP + 18;
-    std::memcpy(__sm_catP, strBoolView(_sm_expr7).ptr, strBoolView(_sm_expr7).len);
+    std::memcpy(__sm_catP, strBoolView((transient != nullptr)).ptr, strBoolView((transient != nullptr)).len);
     simse_println((_sm_expr9), stdout);
-    _sm_expr10 = Int64(0);
-    _sm_expr11 = simse_rawPtr(_sm_expr10);
-    _sm_expr12 = transient != _sm_expr11;
-    _sm_expr14.resize(12 + strBoolView(_sm_expr12).len);
+    _sm_expr11 = simse_rawPtr(Int64(0));
+    _sm_expr14.resize(12 + strBoolView((transient != _sm_expr11)).len);
     __sm_catP = simse_str_data(&_sm_expr14);
     std::memcpy(__sm_catP, "round trip: ", 12);
     __sm_catP = __sm_catP + 12;
-    std::memcpy(__sm_catP, strBoolView(_sm_expr12).ptr, strBoolView(_sm_expr12).len);
+    std::memcpy(__sm_catP, strBoolView((transient != _sm_expr11)).ptr, strBoolView((transient != _sm_expr11)).len);
     simse_println((_sm_expr14), stdout);
     return 0;
 }

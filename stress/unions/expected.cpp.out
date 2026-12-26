@@ -1376,9 +1376,7 @@ Int ns1_partUnionGenerics();
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 T at(Span<T>* self, Int index) {
@@ -1433,11 +1431,10 @@ Int compareTo(Span<Char>* self, Span<Char> other) {
     return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, _sm_expr2;
+    Int _sm_expr1;
     Bool _sm_expr3;
     _sm_expr1 = self->len;
-    _sm_expr2 = other.len;
-    _sm_expr3 = _sm_expr1 != _sm_expr2;
+    _sm_expr3 = _sm_expr1 != other.len;
     if (_sm_expr3) goto L1;
     goto L2;
     L1:;
@@ -1448,20 +1445,17 @@ Bool equals(Span<Char>* self, Span<Char> other) {
     return _sm_expr3;
 }
 Str plus(Span<Char>* self, Span<Char> other) {
-    Int _sm_expr1, at, _sm_expr4;
-    Bool _sm_expr2;
+    Int _sm_expr1, at;
     Char* _sm_expr5;
     Str result;
     simse_str_setBytes(result, self->ptr, 0, self->len);
     _sm_expr1 = other.len;
-    _sm_expr2 = _sm_expr1 > 0;
-    if (_sm_expr2) goto L1;
+    if (_sm_expr1 > 0) goto L1;
     goto L2;
     L1:;
     at = simse_lenOf(result);
     _sm_expr1 = other.len;
-    _sm_expr4 = at + _sm_expr1;
-    simse_str_resize(result, _sm_expr4);
+    simse_str_resize(result, at + _sm_expr1);
     _sm_expr5 = simse_str_data(&result);
     simse_mem_copy(_sm_expr5, at, other.ptr, 0, other.len);
     L2:;
@@ -1469,9 +1463,7 @@ Str plus(Span<Char>* self, Span<Char> other) {
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -1481,9 +1473,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -1530,8 +1520,8 @@ void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr2;
-    Int bits, _sm_expr5, guess, i, digits;
-    Int64 limit, _sm_expr9;
+    Int bits, guess, i, digits;
+    Int64 limit;
     _sm_expr2 = value > -10;
     if (_sm_expr2) goto L3;
     goto L2;
@@ -1549,8 +1539,7 @@ Int strCountDigits(Int64 value) {
     return 1;
     L2:;
     bits = simse_bit_width64(value);
-    _sm_expr5 = bits * 1233;
-    guess = _sm_expr5 / 4096;
+    guess = bits * 1233 / 4096;
     _sm_expr2 = guess >= 19;
     if (_sm_expr2) goto L6;
     goto L7;
@@ -1569,8 +1558,7 @@ Int strCountDigits(Int64 value) {
     digits = guess;
     _sm_expr2 = value >= limit;
     if (_sm_expr2) goto L10;
-    _sm_expr9 = 0 - limit;
-    _sm_expr2 = value <= _sm_expr9;
+    _sm_expr2 = value <= 0 - limit;
     if (_sm_expr2) goto L10;
     goto L11;
     L10:;
@@ -1585,9 +1573,9 @@ Int strCountDigits(Int64 value) {
     return digits;
 }
 void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest, _sm_expr5, _sm_expr8;
+    Int64 rest;
     Bool _sm_expr1;
-    Int at, _sm_expr3, digit, _sm_expr7, _sm_expr10;
+    Int at, _sm_expr3, digit;
     Char ch;
     rest = value;
     _sm_expr1 = rest > 0;
@@ -1606,21 +1594,17 @@ void strAddInt(Char* target, Int64 value, Int count) {
     _sm_expr3 = -10;
     _sm_expr1 = rest <= _sm_expr3;
     if (!(_sm_expr1)) goto L6;
-    _sm_expr5 = rest % 10;
-    _sm_expr3 = Int(_sm_expr5);
+    _sm_expr3 = Int(rest % 10);
     digit = 0 - _sm_expr3;
     at = at - 1;
-    _sm_expr7 = '0' + digit;
-    ch = Char(_sm_expr7);
+    ch = Char('0' + digit);
     target[at] = ch;
     rest = rest / 10;
     goto L4;
     L6:;
     at = at - 1;
-    _sm_expr8 = 0 - rest;
-    _sm_expr3 = Int(_sm_expr8);
-    _sm_expr10 = '0' + _sm_expr3;
-    ch = Char(_sm_expr10);
+    _sm_expr3 = Int(0 - rest);
+    ch = Char('0' + _sm_expr3);
     target[at] = ch;
 }
 Span<Char> strBoolView(Bool value) {
@@ -1638,10 +1622,7 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/unions/src/main.kt
 Int ns1_doubled(ns1_WithMethod* self) {
-    Int _sm_expr1, _sm_expr2;
-    _sm_expr1 = self->I;
-    _sm_expr2 = _sm_expr1 * 2;
-    return _sm_expr2;
+    return self->I * 2;
 }
 // stress/unions/src/main.kt
 void ns1_label(Str* _sm_out, ns1_DoubleOrFloat* u) {
@@ -1746,11 +1727,9 @@ void ns1_describe(Str* _sm_out, ns1_DoubleOrFloat* self) {
 // stress/unions/src/main.kt
 Int ns1_strLen(ns1_IntOrStr* u) {
     Str* s;
-    Bool _sm_expr1;
     Int _sm_expr2;
     s = ns1_getS(u);
-    _sm_expr1 = s != nullptr;
-    if (_sm_expr1) goto L1;
+    if (s != nullptr) goto L1;
     goto L2;
     L1:;
     _sm_expr2 = simse_lenOf((*s));
@@ -1823,57 +1802,38 @@ void ns1_okStr2(ns1_Res2<Str>* _sm_out) {
 // stress/unions/src/main.kt
 template <class T>
 Bool ns1_isOk2(ns1_Res2<T>* r) {
-    Bool _sm_expr1;
-    _sm_expr1 = ns1_isOfType(r, ns1_SmRes2Types::Value);
-    return _sm_expr1;
+    return ns1_isOfType(r, ns1_SmRes2Types::Value);
 }
 // stress/unions/src/main.kt
 template <class T>
 T* ns1_optValue2(ns1_Opt2<T>* o) {
-    T* _sm_expr1;
-    _sm_expr1 = ns1_getValue(o);
-    return _sm_expr1;
+    return ns1_getValue(o);
 }
 // stress/unions/src/main.kt
 Int ns1_partUnionClass() {
-    Bool _sm_expr1, _sm_expr4, _sm_expr6, _sm_expr9, _sm_expr10, _sm_expr12, _sm_expr14, _sm_expr16,
-        _sm_expr20, _sm_expr26, _sm_expr28;
-    ns1_SmDoubleOrFloatTypes _sm_expr2, _sm_expr3, _sm_expr11, _sm_expr13, _sm_expr15;
+    ns1_SmDoubleOrFloatTypes _sm_expr2;
     Int* _sm_expr5, * i;
     Str _sm_expr7, _sm_expr17, _sm_expr18, _sm_expr19, _sm_expr21, _sm_expr22, _sm_expr23, _sm_expr24,
         _sm_expr25, _sm_expr27;
     Float64* _sm_expr8, * d;
-    Int _sm_expr29, _sm_expr30;
     ns1_DoubleOrFloat a;
     ns1_initByValue(simse_addressOf(a));
-    _sm_expr1 = ns1_isOfType(simse_addressOf(a), ns1_SmDoubleOrFloatTypes::None);
-    simse_println((_sm_expr1), stdout);
+    simse_println((ns1_isOfType(simse_addressOf(a), ns1_SmDoubleOrFloatTypes::None)), stdout);
     _sm_expr2 = ns1_getTypeOf(simse_addressOf(a));
-    _sm_expr3 = ns1_SmDoubleOrFloatTypes::None;
-    _sm_expr4 = _sm_expr2 == _sm_expr3;
-    simse_println((_sm_expr4), stdout);
+    simse_println((_sm_expr2 == ns1_SmDoubleOrFloatTypes::None), stdout);
     _sm_expr5 = ns1_getIntValue(simse_addressOf(a));
-    _sm_expr6 = _sm_expr5 != nullptr;
-    simse_println((_sm_expr6), stdout);
+    simse_println((_sm_expr5 != nullptr), stdout);
     ns1_tagged(&_sm_expr7, &a);
     simse_println((_sm_expr7), stdout);
     ns1_setIntValue(simse_addressOf(a), 5);
     i = ns1_getIntValue(simse_addressOf(a));
     simse_println((*i), stdout);
     _sm_expr8 = ns1_getDoubleValue(simse_addressOf(a));
-    _sm_expr9 = _sm_expr8 != nullptr;
-    simse_println((_sm_expr9), stdout);
-    _sm_expr10 = ns1_isOfType(simse_addressOf(a), ns1_SmDoubleOrFloatTypes::IntValue);
-    simse_println((_sm_expr10), stdout);
-    _sm_expr11 = ns1_SmDoubleOrFloatTypes::IntValue;
-    _sm_expr12 = a == _sm_expr11;
-    simse_println((_sm_expr12), stdout);
-    _sm_expr13 = ns1_SmDoubleOrFloatTypes::DoubleValue;
-    _sm_expr14 = a != _sm_expr13;
-    simse_println((_sm_expr14), stdout);
-    _sm_expr15 = ns1_SmDoubleOrFloatTypes::IntValue;
-    _sm_expr16 = a == _sm_expr15;
-    simse_println((_sm_expr16), stdout);
+    simse_println((_sm_expr8 != nullptr), stdout);
+    simse_println((ns1_isOfType(simse_addressOf(a), ns1_SmDoubleOrFloatTypes::IntValue)), stdout);
+    simse_println((a == ns1_SmDoubleOrFloatTypes::IntValue), stdout);
+    simse_println((a != ns1_SmDoubleOrFloatTypes::DoubleValue), stdout);
+    simse_println((a == ns1_SmDoubleOrFloatTypes::IntValue), stdout);
     ns1_label(&_sm_expr17, &a);
     simse_println((_sm_expr17), stdout);
     ns1_tagged(&_sm_expr18, &a);
@@ -1883,8 +1843,7 @@ Int ns1_partUnionClass() {
     ns1_DoubleOrFloat b;
     ns1_initByValue(simse_addressOf(b), 2.5);
     d = ns1_getDoubleValue(simse_addressOf(b));
-    _sm_expr20 = d != nullptr;
-    simse_println((_sm_expr20), stdout);
+    simse_println((d != nullptr), stdout);
     simse_println((*d), stdout);
     ns1_label(&_sm_expr21, &b);
     simse_println((_sm_expr21), stdout);
@@ -1904,115 +1863,86 @@ Int ns1_partUnionClass() {
     simse_println((_sm_expr25), stdout);
     ns1_SideOrSide s;
     ns1_initByValue(simse_addressOf(s), ns1_Left::L);
-    _sm_expr26 = ns1_isOfType(simse_addressOf(s), ns1_SmSideOrSideTypes::L);
-    simse_println((_sm_expr26), stdout);
+    simse_println((ns1_isOfType(simse_addressOf(s), ns1_SmSideOrSideTypes::L)), stdout);
     ns1_setR(simse_addressOf(s), ns1_Right::R);
     ns1_labelSide(&_sm_expr27, &s);
     simse_println((_sm_expr27), stdout);
     ns1_Marker m;
     ns1_initByValue(simse_addressOf(m));
-    _sm_expr28 = ns1_isOfType(simse_addressOf(m), ns1_SmMarkerTypes::None);
-    simse_println((_sm_expr28), stdout);
+    simse_println((ns1_isOfType(simse_addressOf(m), ns1_SmMarkerTypes::None)), stdout);
     ns1_WithMethod w;
     ns1_initByValue(simse_addressOf(w), 4);
-    _sm_expr29 = ns1_doubled(simse_addressOf(w));
-    simse_println((_sm_expr29), stdout);
+    simse_println((ns1_doubled(simse_addressOf(w))), stdout);
     w.I = 6;
-    _sm_expr30 = ns1_doubled(simse_addressOf(w));
-    simse_println((_sm_expr30), stdout);
+    simse_println((ns1_doubled(simse_addressOf(w))), stdout);
     return 0;
 }
 // stress/unions/src/main.kt
 Int ns1_partSameType() {
-    Bool _sm_expr1, _sm_expr2, _sm_expr6, _sm_expr7, _sm_expr9, _sm_expr12, _sm_expr16;
-    Str* _sm_expr3, * _sm_expr5, * _sm_expr8, * _sm_expr10, * _sm_expr13, * _sm_expr15;
-    Int _sm_expr4, _sm_expr11, _sm_expr14;
+    Str* _sm_expr5, * _sm_expr8, * _sm_expr15;
     ns1_UserOrEmail u;
     ns1_initByValue(simse_addressOf(u));
-    _sm_expr1 = ns1_isOfType(simse_addressOf(u), ns1_SmUserOrEmailTypes::None);
-    simse_println((_sm_expr1), stdout);
+    simse_println((ns1_isOfType(simse_addressOf(u), ns1_SmUserOrEmailTypes::None)), stdout);
     ns1_setUser(simse_addressOf(u), __sm_stringTable[15]);
-    _sm_expr2 = ns1_isOfType(simse_addressOf(u), ns1_SmUserOrEmailTypes::User);
-    simse_println((_sm_expr2), stdout);
-    _sm_expr3 = ns1_getUser(simse_addressOf(u));
-    _sm_expr4 = simse_lenOf((*_sm_expr3));
-    simse_println((_sm_expr4), stdout);
+    simse_println((ns1_isOfType(simse_addressOf(u), ns1_SmUserOrEmailTypes::User)), stdout);
+    simse_println((simse_lenOf((*ns1_getUser(simse_addressOf(u))))), stdout);
     _sm_expr5 = ns1_getEmail(simse_addressOf(u));
-    _sm_expr6 = _sm_expr5 != nullptr;
-    simse_println((_sm_expr6), stdout);
+    simse_println((_sm_expr5 != nullptr), stdout);
     ns1_setEmail(simse_addressOf(u), __sm_stringTable[3]);
-    _sm_expr7 = ns1_isOfType(simse_addressOf(u), ns1_SmUserOrEmailTypes::Email);
-    simse_println((_sm_expr7), stdout);
+    simse_println((ns1_isOfType(simse_addressOf(u), ns1_SmUserOrEmailTypes::Email)), stdout);
     _sm_expr8 = ns1_getUser(simse_addressOf(u));
-    _sm_expr9 = _sm_expr8 != nullptr;
-    simse_println((_sm_expr9), stdout);
-    _sm_expr10 = ns1_getEmail(simse_addressOf(u));
-    _sm_expr11 = simse_lenOf((*_sm_expr10));
-    simse_println((_sm_expr11), stdout);
+    simse_println((_sm_expr8 != nullptr), stdout);
+    simse_println((simse_lenOf((*ns1_getEmail(simse_addressOf(u))))), stdout);
     ns1_UserOrEmail v;
     ns1_initByValue(simse_addressOf(v), __sm_stringTable[8]);
-    _sm_expr12 = ns1_isOfType(simse_addressOf(v), ns1_SmUserOrEmailTypes::User);
-    simse_println((_sm_expr12), stdout);
-    _sm_expr13 = ns1_getUser(simse_addressOf(v));
-    _sm_expr14 = simse_lenOf((*_sm_expr13));
-    simse_println((_sm_expr14), stdout);
+    simse_println((ns1_isOfType(simse_addressOf(v), ns1_SmUserOrEmailTypes::User)), stdout);
+    simse_println((simse_lenOf((*ns1_getUser(simse_addressOf(v))))), stdout);
     _sm_expr15 = ns1_getEmail(simse_addressOf(v));
-    _sm_expr16 = _sm_expr15 != nullptr;
-    simse_println((_sm_expr16), stdout);
+    simse_println((_sm_expr15 != nullptr), stdout);
     return 0;
 }
 // stress/unions/src/main.kt
 Int ns1_partManaged() {
     Str _sm_base7, _sm_expr2, _sm_expr12;
-    Int _sm_expr1, _sm_expr3, _sm_expr5, _sm_expr9, _sm_expr13;
     ns1_IntOrStr v, _sm_expr4;
     Int* _sm_expr6, * _sm_expr16;
     Str* _sm_expr7, * s2, * _sm_expr10;
-    Bool _sm_expr8, _sm_expr11, _sm_expr15;
     List<Int> numbers;
     List<Int>* l, * _sm_expr14;
     ns1_IntOrList x;
     ns1_IntOrStr u;
     ns1_initByValue(simse_addressOf(u), __sm_stringTable[0]);
-    _sm_expr1 = ns1_strLen(&u);
-    simse_println((_sm_expr1), stdout);
+    simse_println((ns1_strLen(&u)), stdout);
     ns1_strKind(&_sm_expr2, &u);
     simse_println((_sm_expr2), stdout);
     v = u;
-    _sm_expr3 = ns1_strLen(&v);
-    simse_println((_sm_expr3), stdout);
+    simse_println((ns1_strLen(&v)), stdout);
     ns1_mkStr(&_sm_expr4);
-    _sm_expr5 = ns1_strLen(&_sm_expr4);
-    simse_println((_sm_expr5), stdout);
+    simse_println((ns1_strLen(&_sm_expr4)), stdout);
     ns1_setI(simse_addressOf(u), 7);
     _sm_expr6 = ns1_getI(simse_addressOf(u));
     simse_println((*_sm_expr6), stdout);
     _sm_expr7 = ns1_getS(simse_addressOf(u));
-    _sm_expr8 = _sm_expr7 != nullptr;
-    simse_println((_sm_expr8), stdout);
+    simse_println((_sm_expr7 != nullptr), stdout);
     ns1_setS(simse_addressOf(u), __sm_stringTable[5]);
     s2 = ns1_getS(simse_addressOf(u));
     _sm_base7 = *s2;
     simse_println((_sm_base7), stdout);
     v = u;
-    _sm_expr9 = ns1_strLen(&v);
-    simse_println((_sm_expr9), stdout);
+    simse_println((ns1_strLen(&v)), stdout);
     ns1_setNone(simse_addressOf(u));
     _sm_expr10 = ns1_getS(simse_addressOf(u));
-    _sm_expr11 = _sm_expr10 != nullptr;
-    simse_println((_sm_expr11), stdout);
+    simse_println((_sm_expr10 != nullptr), stdout);
     ns1_strKind(&_sm_expr12, &u);
     simse_println((_sm_expr12), stdout);
     numbers = List<Int>{1, 2, 3};
     ns1_IntOrList w;
     ns1_initByValue(simse_addressOf(w), numbers);
     l = ns1_getL(simse_addressOf(w));
-    _sm_expr13 = simse_lenOf((*l));
-    simse_println((_sm_expr13), stdout);
+    simse_println((simse_lenOf((*l))), stdout);
     ns1_setI(simse_addressOf(w), 2);
     _sm_expr14 = ns1_getL(simse_addressOf(w));
-    _sm_expr15 = _sm_expr14 != nullptr;
-    simse_println((_sm_expr15), stdout);
+    simse_println((_sm_expr14 != nullptr), stdout);
     x = w;
     _sm_expr16 = ns1_getI(simse_addressOf(x));
     simse_println((*_sm_expr16), stdout);
@@ -2053,23 +1983,19 @@ Int ns1_partUnionGenerics() {
     Str _sm_base5, _sm_base7, _sm_base9, _sm_base10, _sm_base12, _sm_base19, _sm_base21, out;
     Res<Int> a, e;
     ns1_Res2<Int> b, e2;
-    Bool _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr6, _sm_expr9, _sm_expr10, _sm_expr13,
-        _sm_expr15, _sm_expr17, _sm_expr20, _sm_expr22;
     Int* bv, * _sm_expr12, * o2v, * _sm_expr16;
     Str* e2e, * later, * sv, * _sm_expr21, * _sm_expr23;
     ns1_SmRes2Types _sm_expr5;
+    Bool _sm_expr6;
     Opt<Int> o, empty;
-    Int _sm_expr14, _sm_expr18, _sm_expr19;
     List<Int> numbers;
     ns1_Res2<List<Int>> l;
     List<Int>* lv;
     ns1_Res2<Str> collided;
     a = simse_resOk<Int>(7);
     b = ns1_ok2(7);
-    _sm_expr1 = simse_resHasValue(simse_addressOf(a));
-    simse_println((_sm_expr1), stdout);
-    _sm_expr2 = ns1_isOk2(&b);
-    simse_println((_sm_expr2), stdout);
+    simse_println((simse_resHasValue(simse_addressOf(a))), stdout);
+    simse_println((ns1_isOk2(&b)), stdout);
     simse_println((a.Value), stdout);
     bv = ns1_getValue(simse_addressOf(b));
     simse_println((*bv), stdout);
@@ -2077,10 +2003,8 @@ Int ns1_partUnionGenerics() {
     e = simse_resErr<Int>(&_sm_base5);
     _sm_base7 = __sm_stringTable[19];
     e2 = ns1_err2<Int>(&_sm_base7);
-    _sm_expr3 = simse_resHasValue(simse_addressOf(e));
-    simse_println((_sm_expr3), stdout);
-    _sm_expr4 = ns1_isOk2(&e2);
-    simse_println((_sm_expr4), stdout);
+    simse_println((simse_resHasValue(simse_addressOf(e))), stdout);
+    simse_println((ns1_isOk2(&e2)), stdout);
     _sm_base9 = e.Error;
     simse_println((_sm_base9), stdout);
     e2e = ns1_getError(simse_addressOf(e2));
@@ -2107,54 +2031,44 @@ Int ns1_partUnionGenerics() {
     L6:;
     simse_println((out), stdout);
     ns1_setError(simse_addressOf(b), __sm_stringTable[10]);
-    _sm_expr9 = ns1_isOk2(&b);
-    simse_println((_sm_expr9), stdout);
+    simse_println((ns1_isOk2(&b)), stdout);
     later = ns1_getError(simse_addressOf(b));
     _sm_base12 = *later;
     simse_println((_sm_base12), stdout);
     ns1_Res2<Int> none2;
     ns1_initByValue(simse_addressOf(none2));
-    _sm_expr10 = ns1_isOk2(&none2);
-    simse_println((_sm_expr10), stdout);
+    simse_println((ns1_isOk2(&none2)), stdout);
     ns1_Opt2<Int> _sm_expr11;
     ns1_initByValue(simse_addressOf(_sm_expr11));
     _sm_expr12 = ns1_optValue2(&_sm_expr11);
-    _sm_expr13 = _sm_expr12 != nullptr;
-    simse_println((_sm_expr13), stdout);
+    simse_println((_sm_expr12 != nullptr), stdout);
     o = simse_optSome<Int>(9);
     ns1_Opt2<Int> o2;
     ns1_initByValue(simse_addressOf(o2), 9);
-    _sm_expr14 = simse_optValue(simse_addressOf(o));
-    simse_println((_sm_expr14), stdout);
+    simse_println((simse_optValue(simse_addressOf(o))), stdout);
     o2v = ns1_getValue(simse_addressOf(o2));
     simse_println((*o2v), stdout);
     empty = simse_optNone<Int>();
     ns1_Opt2<Int> empty2;
     ns1_initByValue(simse_addressOf(empty2));
-    _sm_expr15 = simse_optHasValue(simse_addressOf(empty));
-    simse_println((_sm_expr15), stdout);
+    simse_println((simse_optHasValue(simse_addressOf(empty))), stdout);
     _sm_expr16 = ns1_getValue(simse_addressOf(empty2));
-    _sm_expr17 = _sm_expr16 != nullptr;
-    simse_println((_sm_expr17), stdout);
+    simse_println((_sm_expr16 != nullptr), stdout);
     ns1_Opt2<Str> s;
     ns1_initByValue(simse_addressOf(s), Str(__sm_stringTable[1]));
     sv = ns1_getValue(simse_addressOf(s));
-    _sm_expr18 = simse_lenOf((*sv));
-    simse_println((_sm_expr18), stdout);
+    simse_println((simse_lenOf((*sv))), stdout);
     numbers = List<Int>{4, 5};
     l = ns1_ok2(numbers);
     lv = ns1_getValue(simse_addressOf(l));
-    _sm_expr19 = simse_lenOf((*lv));
-    simse_println((_sm_expr19), stdout);
+    simse_println((simse_lenOf((*lv))), stdout);
     ns1_okStr2(&collided);
-    _sm_expr20 = ns1_isOk2(&collided);
-    simse_println((_sm_expr20), stdout);
+    simse_println((ns1_isOk2(&collided)), stdout);
     _sm_expr21 = ns1_getValue(simse_addressOf(collided));
     _sm_base19 = *_sm_expr21;
     simse_println((_sm_base19), stdout);
     ns1_setError(simse_addressOf(collided), __sm_stringTable[12]);
-    _sm_expr22 = ns1_isOk2(&collided);
-    simse_println((_sm_expr22), stdout);
+    simse_println((ns1_isOk2(&collided)), stdout);
     _sm_expr23 = ns1_getError(simse_addressOf(collided));
     _sm_base21 = *_sm_expr23;
     simse_println((_sm_base21), stdout);

@@ -519,15 +519,11 @@ void simse_initStatics() {
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -537,9 +533,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -599,12 +593,10 @@ List<Str> ns1_view(ns1_Tray* self) {
 Int ns1_restock(ns1_Tray* self, Str* label) {
     Str _sm_base1;
     List<Str> held;
-    Int _sm_expr1;
     held = ns1_view(self);
     _sm_base1 = *(label);
     simse_list_append(held, _sm_base1);
-    _sm_expr1 = simse_lenOf(held);
-    return _sm_expr1;
+    return simse_lenOf(held);
 }
 // stress/borrow-provenance/src/main.kt
 void ns1_buildTags(List<Str>* _sm_out, Str* seed) {
@@ -620,12 +612,10 @@ void ns1_buildTags(List<Str>* _sm_out, Str* seed) {
 Int ns1_tally(Str* label) {
     Str _sm_base1;
     List<Str> made;
-    Int _sm_expr1;
     ns1_buildTags(&made, label);
     _sm_base1 = *(label);
     simse_list_append(made, _sm_base1);
-    _sm_expr1 = simse_lenOf(made);
-    return _sm_expr1;
+    return simse_lenOf(made);
 }
 // stress/borrow-provenance/src/main.kt
 void ns1_leakPool(List<Str>* _sm_out) {
@@ -635,11 +625,9 @@ void ns1_leakPool(List<Str>* _sm_out) {
 // stress/borrow-provenance/src/main.kt
 Int ns1_stain(Str label) {
     List<Str> leaked;
-    Int _sm_expr1;
     ns1_leakPool(&leaked);
     simse_list_append(leaked, label);
-    _sm_expr1 = simse_lenOf(leaked);
-    return _sm_expr1;
+    return simse_lenOf(leaked);
 }
 // stress/borrow-provenance/src/main.kt
 int main() {
@@ -647,21 +635,15 @@ int main() {
     Str _sm_base2, mark;
     List<Str> _sm_expr1;
     ns1_Tray tray;
-    Int _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6;
     _sm_expr1 = List<Str>();
     tray = ns1_Tray{__sm_stringTable[3], _sm_expr1};
     _sm_base2 = __sm_stringTable[0];
-    _sm_expr2 = ns1_restock(simse_addressOf(tray), &_sm_base2);
-    simse_println((_sm_expr2), stdout);
-    _sm_expr3 = simse_lenOf((*(simse_addressOf(tray.items))));
-    simse_println((_sm_expr3), stdout);
+    simse_println((ns1_restock(simse_addressOf(tray), &_sm_base2)), stdout);
+    simse_println((simse_lenOf((*(simse_addressOf(tray.items))))), stdout);
     mark = __sm_stringTable[1];
-    _sm_expr4 = ns1_tally(&mark);
-    simse_println((_sm_expr4), stdout);
-    _sm_expr5 = ns1_stain(__sm_stringTable[2]);
-    simse_println((_sm_expr5), stdout);
-    _sm_expr6 = simse_lenOf((*(&ns1_pool)));
-    simse_println((_sm_expr6), stdout);
+    simse_println((ns1_tally(&mark)), stdout);
+    simse_println((ns1_stain(__sm_stringTable[2])), stdout);
+    simse_println((simse_lenOf((*(&ns1_pool)))), stdout);
     return 0;
 }
 

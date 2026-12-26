@@ -495,15 +495,11 @@ void ns1_mutList(List<Int>* _sm_out, List<Int> xs);
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -513,9 +509,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -581,17 +575,14 @@ void ns1_mutList(List<Int>* _sm_out, List<Int> xs) {
 int main() {
     Str a, b;
     List<Int> xs, ys;
-    Int _sm_expr1, _sm_expr2;
     a = __sm_stringTable[1];
     ns1_mut(&b, a);
     simse_println((a), stdout);
     simse_println((b), stdout);
     xs = List<Int>{1, 2};
     ns1_mutList(&ys, xs);
-    _sm_expr1 = simse_lenOf(xs);
-    simse_println((_sm_expr1), stdout);
-    _sm_expr2 = simse_lenOf(ys);
-    simse_println((_sm_expr2), stdout);
+    simse_println((simse_lenOf(xs)), stdout);
+    simse_println((simse_lenOf(ys)), stdout);
     return 0;
 }
 

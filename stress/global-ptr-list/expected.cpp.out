@@ -519,15 +519,11 @@ void simse_initStatics() {
 
 template <class T>
 Int size(Span<T>* self) {
-    Int _sm_expr1;
-    _sm_expr1 = self->len;
-    return _sm_expr1;
+    return self->len;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmOptTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmOptTypes::Value);
 }
 template <class T>
 T simse_optValue(Opt<T>* self) {
@@ -537,9 +533,7 @@ T simse_optValue(Opt<T>* self) {
 }
 template <class T>
 Bool simse_resHasValue(Res<T>* self) {
-    Bool _sm_expr1;
-    _sm_expr1 = isOfType(self, SmResTypes::Value);
-    return _sm_expr1;
+    return isOfType(self, SmResTypes::Value);
 }
 template <class T>
 T simse_resValue(Res<T>* self) {
@@ -594,30 +588,24 @@ int main() {
     simse_initStatics();
     List<Int>* _sm_base10;
     List<Str> local;
-    Int _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4, _sm_expr5;
     List<Str>* same;
     ns1_Point p;
     local = List<Str>{__sm_stringTable[0], __sm_stringTable[1]};
     ns1_names = &local;
-    _sm_expr1 = simse_lenOf((*ns1_names));
-    simse_println((_sm_expr1), stdout);
+    simse_println((simse_lenOf((*ns1_names))), stdout);
     simse_list_append((*ns1_names), __sm_stringTable[2]);
-    _sm_expr2 = simse_lenOf(local);
-    simse_println((_sm_expr2), stdout);
+    simse_println((simse_lenOf(local)), stdout);
     same = ns1_names;
-    _sm_expr3 = simse_lenOf((*same));
-    simse_println((_sm_expr3), stdout);
+    simse_println((simse_lenOf((*same))), stdout);
     p = ns1_Point{1, 2};
     ns1_origin = &p;
     simse_println((ns1_origin->x), stdout);
     ns1_origin->y = 5;
     simse_println((p.y), stdout);
     _sm_base10 = &ns1_plain;
-    _sm_expr4 = simse_lenOf((*_sm_base10));
-    simse_println((_sm_expr4), stdout);
+    simse_println((simse_lenOf((*_sm_base10))), stdout);
     simse_list_append((*_sm_base10), 8);
-    _sm_expr5 = simse_lenOf((*_sm_base10));
-    simse_println((_sm_expr5), stdout);
+    simse_println((simse_lenOf((*_sm_base10))), stdout);
     return 0;
 }
 
