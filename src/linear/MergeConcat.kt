@@ -762,23 +762,12 @@ fun ilPackItemsText(il: *IlBody, fuser: *IlConcatFuser): Bool {
 // pack the runtime reads made its text. Answers whether the body changed; a body with
 // nothing to fuse is left exactly as it was.
 fun ilFuseConcat(il: *IlBody): Bool {
-    // `--no-concat`: the pass's own switch, so one binary produces both shapes and the two
-    // can be measured against each other - the same program, the same compiler, one flag.
-    // No chain is fused. The items of a pack the runtime reads are their text all the same:
-    // that is no fusion but the list's own type, and without it such a program answers
-    // wrong. Under the flag the walk below reads the body as it stands.
     var fuser: IlConcatFuser = IlConcatFuser(
         il, ilConcatUseCounts(il), List<IlOp>(), List<Int>(), List<Int>(),
         Dictionary<Int, Bool>(), false,
         List<IlOp>(), List<Int>(), List<Int>()
     )
-    if (ilNoConcat()) {
-        fuser.ops = il.ops
-        fuser.lines = il.lines
-        fuser.cols = il.cols
-    } else {
-        fuser.run()
-    }
+    fuser.run()
     val texted: Bool = ilPackItemsText(il, *fuser)
     if (!fuser.changed && !texted) {
         return false
@@ -808,16 +797,4 @@ fun ilFuseConcat(il: *IlBody): Bool {
     il.lines = lines
     il.cols = cols
     return true
-}
-
-// `--no-concat`: skip the fusion, keeping the shape the lowering gave (see `ilFuseConcat`).
-// Off by default: the fusion is a pure optimization and this only removes it.
-var ilNoConcatFlag: Bool = false
-
-fun ilNoConcat(): Bool {
-    return ilNoConcatFlag
-}
-
-fun ilSetNoConcat(value: Bool): Unit {
-    ilNoConcatFlag = value
 }

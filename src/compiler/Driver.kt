@@ -340,12 +340,6 @@ fun main(args: List<Str>): Int {
                 ilSetShow(true)
             }
 
-            // The `MergeConcat` pass off (src/linear/MergeConcat.kt): the A/B switch
-            // that shows what the fused concatenation costs and what it buys.
-            "--no-concat" -> {
-                ilSetNoConcat(true)
-            }
-
             // Auto-borrow off (src/parser/BorrowParams.kt, impl_specs/escape-analysis.md):
             // the analysis still runs, the declaration rewrite does not, so the emitted C++ is
             // exactly what the author wrote. The escape hatch if a borrow is ever wrong.
@@ -452,7 +446,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-concat] [--no-borrow] [--no-check-types] [--no-for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-borrow] [--no-check-types] [--no-for-walk] [--verify-il] [--no-escape] [--no-when-dispatch] [--when-first-char] [--when-copy-subject] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 

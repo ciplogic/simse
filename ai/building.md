@@ -147,8 +147,7 @@ nothing.
 ./simse.exe --root examples/async/src --module modules/io --showAsync   # suspension coloring
 ./simse.exe --root src --root modules -o a.cpp --showBorrow 2> borrow.txt             # per-candidate borrow decisions (prelude first)
 ./simse.exe --root src --root modules -o a.cpp --showEscape 2> escape.txt             # per-name escape-parameter kinds (prelude + modules)
-./simse.exe --root stress/concat-pieces/src -o fused.cpp              # the concat fusion (on)
-./simse.exe --root stress/concat-pieces/src -o unfused.cpp --no-concat  # ... and its A/B off
+./simse.exe --root stress/concat-pieces/src -o fused.cpp              # the concat fusion (always on; it has no off)
 ./simse.exe --root my/src -o a.cpp --no-check-types                  # the assignability check off
                                                                       # (TypeCheck.kt; on by default)
 ./simse.exe --root my/src -o a.cpp --verify-il                        # after every op-level pass, the

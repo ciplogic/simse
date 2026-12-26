@@ -462,10 +462,8 @@ body whose dump has neither is fully covered by the IL.
   literal, a separator that is not, a `+`-count that does not match the packed items, a
   destination the chain reads somewhere but first - and leaves the call as it was for the
   runtime's own `fmtStr`/`fmtStrWith` to answer, its items made `Str`s first (the `Pack`
-  bullet above). `--no-concat` turns the fusion off (a `+`
-  chain and a literal `fmtStr`/`fmtStrWith` keep the lowering's shape; the items of a pack
-  are their text all the same): the A/B switch for what the fusion costs and what it buys,
-  off by default.
+  bullet above). The fusion has no off switch (2026-12-27): `--no-concat`, the A/B it was
+  measured by, is gone with the unfused path, which could not build `Str + Char`.
 - **A repeated pure call of an unchanged slot is merged into the first one**
   (`src/linear/ReusePure.kt`). A `Str` tested against literals lowers to a view of it per
 test - `spanOfStr(name) == "Int" || spanOfStr(name) == "Int8" || ...` (`Parser.kt`'s
@@ -722,10 +720,9 @@ expression.
   Either way the *value* is assigned where the instruction stands, and where a jump
   crosses such a declaration the backend opens the one block C++ requires
   ([stmt.dcl]/3, and that is the only reason a body has braces).
-- **The flags**: `--showLinearRepresentation` (dump only) and `--no-concat` (the fusion
-  off, `MergeConcat.kt`) are the two left;
-  `--statementsCodegen` and `--linearCodegen` are gone, and a body the IL cannot spell fails
-  with the reason instead of falling back.
+- **The flags**: `--showLinearRepresentation` (dump only) is the one left;
+  `--statementsCodegen`, `--linearCodegen` and `--no-concat` (the fusion off) are gone, and a
+  body the IL cannot spell fails with the reason instead of falling back.
 - **The one block the flat form keeps**: where a jump crosses a declaration, C++
   wants a scope (a `goto` may not skip an initialization, MSVC C2362). The backend
   opens exactly that block and closes it at the label the jump lands on. So "linear"

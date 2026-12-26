@@ -387,8 +387,8 @@ run through their twins in the self-transpile.
    not be folded, but a caller may still borrow into it.
 5. **Two switches, not a mode.** `--no-borrow` disables the rewrite (the escape hatch, and what one
    corpus case builds with so the off side is pinned); `--showBorrow` prints the per-candidate
-   decision. Both are the shape the other passes already use (`--no-concat`,
-   `--showLinearRepresentation`). The escape-parameter pass follows with `--showEscape` and
+   decision. Both are the shape the other passes already use
+   (`--showLinearRepresentation`). The escape-parameter pass follows with `--showEscape` and
    `--no-escape`.
 6. **Escape parameters are their own whole-program pass, not a flag on the borrow fixpoint.**
    Retention and read-only-ness are different properties - `xs.append(1)` writes through its

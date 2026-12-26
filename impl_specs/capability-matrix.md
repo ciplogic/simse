@@ -8840,3 +8840,12 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding, its emission the
   same as without it; the bootstrap fixed point holds.
+- **The unfused concatenation goes** (2026-12-27; `--no-concat` and `ilNoConcat`,
+  `src/linear/MergeConcat.kt`). The owner's word after step 1: delete the code a good
+  default covers, the non-optimized concatenation among it. The flag skipped the fusion
+  pass and nothing more - the emitter spells a `Concat` op one way, fused or not - so what
+  it kept was the lowering's own shape for a chain, which could not build `Str + Char` and
+  was run by one case. `stress/interp-separator` loses its `compiler-args` and runs fused;
+  its shapes are the parser's choice either way. No golden moves.
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

@@ -386,6 +386,9 @@ Nothing is owed to the plan's order of work. What stands open, none of it this t
   reaches its whole family: nearly every program would carry that body for a hole only the
   flag has, in an operator the spec does not define for a `Char` ("`+` concatenates `Str`").
   If the flag is ever run by the loop, this is the first thing it will ask for.
+  **Closed (2026-12-27):** the flag is gone, and the unfused path with it - the fusion has
+  no off switch - so the hole has no way to be met; `stress/interp-separator`, the one case
+  that ran unfused, runs fused.
 - **The out-parameter set counts a local's read as a held function** - found 2026-12-25, at
   the separator's fix. `sretMarkValueUses` (`src/codegen/CgCore.kt`) marks every bare
   `ExprName` that is not a call's callee, a local's read included, and a function whose

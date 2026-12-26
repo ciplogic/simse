@@ -138,7 +138,7 @@ one module.
 The compiler's own CLI is:
 
 ```
-simse.exe --root <dir> -o <out.cpp> [--prelude <dir>] [--profile] [--profile-file <path>] [--profile-nanos] [--no-concat] [--when-first-char] [--showLinearRepresentation]
+simse.exe --root <dir> -o <out.cpp> [--prelude <dir>] [--profile] [--profile-file <path>] [--profile-nanos] [--showLinearRepresentation]
 ```
 
 - `--root <dir>` scans a directory tree for `.kt` files (the compiler's own

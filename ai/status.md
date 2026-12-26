@@ -31,7 +31,7 @@ string library, modules/packages and `simse.md` manifests, `main(args)`, resourc
 `@SmGen("native", ...)` on Windows), diagnostics with positions.
 
 Toolchain: `--showLinearRepresentation`, `--showAsync`, `--showBorrow`, `--showEscape`,
-`--no-concat`, `--no-borrow`, `--no-escape`, `--no-check-types`, `--no-for-walk`, `--verify-il`,
+`--no-borrow`, `--no-escape`, `--no-check-types`, `--no-for-walk`, `--verify-il`,
 `--profile`, `--version`, the stress corpus, the bootstrap fixed point, and the iterate loop
 that runs them (`bun tools/iterate.js`, `--full` before committing - its corpus passes run
 under `--verify-il`, the second with the walk off).
@@ -1182,6 +1182,12 @@ under `--verify-il`, the second with the walk off).
   is `impl_specs/linear-il.md`, "Lowering from the syntax"; the record and what was tried and
   put back (a jump cleanup rule that inverts a branch) are in
   `impl_specs/linear-form-next-session.md`, "Step 1's record".
+- **The unfused concatenation goes** (2026-12-27; `--no-concat`, `ilNoConcat`). The fusion
+  has no off switch: the flag only skipped the pass, and the path it kept could not build
+  `Str + Char` (`C2664`, left open on purpose), was run by one corpus case
+  (`stress/interp-separator`, fused now), and had met one hole - a separator chosen on the
+  source's bytes where the template's text held it through an escape - that is closed and
+  stays pinned. No golden moves.
 - The single amalgamated translation unit is 4.36 MB of C++ (128,094 lines, measured
   December 2026 after a body goes from the syntax to the ops; 4.33 MB, 128,006 lines,
   measured December 2026 after a call's result folds beside a variable no call can

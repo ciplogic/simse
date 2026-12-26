@@ -2,11 +2,12 @@ package interpseparator
 
 // The separator of a quoted interpolation is chosen against the template's *text*, escapes
 // decoded (`litTextDenotes`, ParserInterp.kt): the string pool decodes the template before
-// the runtime counts its separators, so an escape that denotes a candidate byte is that
-// byte there. The case runs with the fusion off (`compiler-args`), where that count is the
-// runtime's own: the compiler before chose `@` for `"A \x40 tail ${n}"` - no `@` among the
-// source's bytes - and the decoded template then held two separators for one item, which the
-// count rule answers with the template itself, unfilled (`A @ tail @`).
+// its separators are counted - the compiler's count when it fuses the chain, the runtime's
+// when it leaves the call - so an escape that denotes a candidate byte is that byte there.
+// The compiler before chose `@` for `"A \x40 tail ${n}"` - no `@` among the source's bytes -
+// and the decoded template then held two separators for one item, which the count rule
+// answers with the template itself, unfilled (`A @ tail @`). The hole was met on the unfused
+// path, which is gone; the shapes stay, the choice being the parser's either way.
 
 fun main(): Int {
     val n: Int = 7
