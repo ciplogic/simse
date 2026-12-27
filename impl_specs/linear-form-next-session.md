@@ -426,6 +426,77 @@ lines), `semInferTypes`'s statement walk, the unstructured extraction (`structur
 through `LinearForm*.kt`), `cgLowerWhere`/`cgDiagStmts`, `--diagnostics lowering`, and
 `linear-lowering.md`.
 
+**Step 3's plan (2026-12-27).** The first moves held on this tree: the worktree clean, the
+release build green, the emission `cmp`-equal with the published bootstrap (128,400 lines,
+clean under `--verify-il`). *What there is.* The compiler's own emission holds nine machines -
+`iter`, `select`, `where`, `take`, `skip`, `splitIter`, `elements`, `iterValues`, `iterOf` -
+of five or six fields, 287 lines of `advance` in all; the 19 bodies the `lowering` trace
+counts are the functions the two passes reach, the planning stage's dry run lowering each
+once more. The compiler has no task. Tasks live in the corpus alone: 23 cases that emit with
+a `yield`, a `suspend` or a `tasks*` call, and 6 refusals; eight of the 23 pin their emission.
+
+*The design, and where it leaves the sketch above.* Not a `Yield` op that a pass expands. A
+suspension is made of calls by name - `<f>Task`, `tasksSuspendAt`, `<f>_smResult` - and a
+call's record is made by the lowerer's own call path; a `Yield` op would also be gone before
+any pass but its own saw it. So the work is cut the other way, in two parts:
+
+- *The lowerer lowers a machine's body straight to the method's ops* - a kit of its own
+  (`LinearFormMachine.kt`), entered by hooks of a few lines where `statement()` meets a
+  `yield` or a `return`, and where `run()` ends. A `yield v` is `SetField current = v`,
+  `SetField branch = k`, `Return true`, and the label `LYk`; a task's suspending call is the
+  sequence the old rewrite built (`h = fTask(args)`, `tasksSuspendAt(h, k)`, the return, the
+  label, the result read, the release), and every value that must outlive the step is a named
+  local of the body (the handle, an argument's copy, a pack's list) - a local, so the pass
+  below makes it a field with no rule of its own. A `return` is the completion; the
+  dispatcher is written at the top once the count of suspensions is known, the epilogue at the
+  end. The instance is the frame's `self` (`closureSymbol` the class, `selfDecl` the machine),
+  and the receiver a parameter.
+- *One pass makes the fields* (`MachineIl.kt`): which slots are the instance's - every
+  parameter, every local the program wrote, and a lowering temporary that is live at a resume
+  or whose address a field's definition holds (the two rules of `yldLiveSlots` and
+  `yldHeldSlots`, read off the ops: `ilOperandKind` says read and write per operand, the
+  labels make the flow, a `places` position or an `Addr` says whose address is taken) - and it
+  rewrites their uses: an op that defines one is followed by a store to the field; a receiver
+  or an object becomes the field's address (`FieldAddr`); any other read an untyped
+  `GetField`, which the printer inlines (`&self->x` where the call's record says `places`).
+  These are the three shapes the label-form extractor already makes for `this->x` - the loop
+  step of `stress/yield-for` is spelled `tryAdvance((simse_addressOf(self->_sm_for4)),
+  &self->x)` today - so nothing in the printer moves.
+
+*The order, each slice deleting something.*
+
+1. *The yield machine from the ops.* `emitYieldable` enters by the lowerer and the pass, and
+   `emitMachine` takes the unit. `Yield.kt`'s rewrite goes - the record, the machinery, the
+   closure stamper, the marker and its expansion, the statement builders; the walkers
+   `Task.kt` still calls stay for the next slice.
+2. *The task machine from the ops.* The kit's task arm; the returned view refused on the form
+   (a `Return` whose value views the instance's storage, read off the ops and their types: a
+   span of a field, a call handed a field's address or a view of one, a view stored into a
+   field and read back); `CgTask.kt` enters by the lowerer and the pass. `Task.kt` and the
+   rest of `Yield.kt` go.
+3. *The statement stages go.* `Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`,
+   `ExpressionLowering.kt`, `semInferTypes`'s statement walk, `ilExtractUnit` and the
+   unstructured arms (`structured = false` through `LinearForm*.kt`), `cgLowerWhere`,
+   `cgDiagStmts`, `--diagnostics lowering`, `linear-lowering.md` (what in it is still true of
+   the form moves to `linear-il.md`).
+
+*Held to behaviour.* Every corpus case's stdout, `--verify-il` on both corpus passes (the
+verifier's field analysis takes the new bodies as it takes the old: a dispatcher of two or
+more tests, every return preceded by its branch number), the self-compile under the verifier,
+the fixed point. *How old and new are compared before each flip:* a switch that lasts the
+slice (`--machine-old`) keeps the statement path beside the new one, the 23 cases run under
+both, and the fields each path chose are dumped name for name; the switch goes with the path
+it kept. *Not held:* the emission - the eight goldens move, read by classification and
+re-pinned; a field's name (the frame's own rename instead of `_sm_f_<name>`); which
+temporary is a field, where both keep the program's values. The count of fields is held for
+now: every local the program wrote is a field, as today; a local no resume reads staying a
+local of the step is a later decision, on its own measure.
+
+*First moves of slice 1.* The body `ilLowerUnit` already makes for a plain function, with the
+kit's `yield` arm: a three-line machine (`build/flip/s3/mach1`), `stress/machines`,
+`stress/yield-for` under `--no-for-walk` (the loop step the walk refuses is the shape above),
+then the compiler's own nine.
+
 ## Where the work stands
 
 The plan's order of work is in. The last commit before this file's own is `aebc972`; this file's
