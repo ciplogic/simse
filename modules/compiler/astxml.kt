@@ -160,24 +160,6 @@ enum class AstNodeAttributeKind {
     // diagnostics to quote. Appended last, so the values already in use do not move.
     MachineProtocol,
 
-    // An expression the IL emitter rebuilt for a *typed* slot that is inlined at its use
-    // (`ilFolded`, impl_specs/linear-form-plan.md step 5): the value is the slot's index
-    // into the body's type table. The slot's declared type is what every spelling decides
-    // by - `.` or `->`, a view conversion, an address - where the emitter's own inference
-    // over the rebuilt expression can answer nothing (a closure's captured field), or
-    // something else. Read only by `Emitter.inferType` (`src/codegen/CgExpr.kt`).
-    // Appended last, so the values already in use do not move.
-    IlSlotType,
-
-    // A call the IL emitter rebuilt from a `Call` instruction (`ilCallNode`,
-    // impl_specs/linear-form-plan.md step 8): the value is the callee's index into the
-    // body's method records (`IlBody.methods`), so the emitter reads what the extraction
-    // resolved instead of resolving the call again from the name. A call node the
-    // emitter builds itself for a spelling - a construction's, a `Res` arm's - carries
-    // none.
-    // Appended last, so the values already in use do not move.
-    IlCallRecord,
-
     // The `for` desugar's own parts (ParserStmt.parseFor), stamped where they are made
     // and read where a decision used to be made from the `_sm_for`/`_sm_item` prefixes:
     // `machine` on the declaration of the machine, `slot` on the out slot its step

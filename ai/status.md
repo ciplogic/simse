@@ -99,12 +99,14 @@ under `--verify-il`, the second with the walk off).
   result fold; `--diagnostics il` says why any other does not): *reasonable replacements, not
   one-to-one optimizations*. What still runs on statements or on syntax nodes: the statement
   lowering (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070
-  lines), the type pass over statements, the spelling through rebuilt nodes and the old
-  expression printers it calls, yield and suspend as statement rewrites (3,000 lines). The
+  lines), the type pass over statements, yield and suspend as statement rewrites (3,000
+  lines). The
   plan, its order and its rules of the game are in `impl_specs/linear-form-next-session.md`,
   "The next session". The finishing of the lowered syntax alone is a third of the compile
   (below, under `--diagnostics time`). Step 1 is in: a body goes from the syntax to the ops
-  (below), and the statement stages run for a machine's bodies alone.
+  (below), and the statement stages run for a machine's bodies alone. Step 2 is in: the
+  spelling is a value printer over the ops (below), and the node builders, the old
+  expression printers and the oracle bridge at emission are gone.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from
@@ -1195,7 +1197,32 @@ under `--verify-il`, the second with the walk off).
   the subject's copy so its cost could be measured, and `--when-first-char` was the one
   opt-in - measured, it did not pay. None moves an emission: 237/237 with the goldens. The
   `--show*` flags stay: they show, and choose nothing.
-- The single amalgamated translation unit is 4.36 MB of C++ (128,094 lines, measured
+- **The spelling writes the ops** (2026-12-27; `IlPrint.kt`, `IlPrintCall.kt`; the reading
+  and the record are `impl_specs/linear-form-next-session.md`, "Step 2's reading" and "Step
+  2's record"). The second step of "the old code that is not the form's goes". The emitter
+  used to rebuild a syntax node for every operand it spelled and print it with the
+  expression printers, which resolved each call again by name and asked the type oracle for
+  every type a rebuilt node did not carry - 61,019 questions over the compiler's own
+  sources. A value being spelled is an `IlVal` now - a slot by name, a constant, a member,
+  an index, a dereference, a borrow, an operation or a call over operands - and its text and
+  its type are both read off the form; a call is spelled from its record. Deleted: the node
+  builders and the stamp globals (`IlSlot.kt`), `CgCall.kt`, the expression printers of
+  `CgExpr.kt` and `CgResolve.kt`, `cgPrecedence`, the `IlSlotType`/`IlCallRecord` stamps and
+  `Emitter.inferType` - the oracle's bridge at emission. What the form did not carry and the
+  spelling needed, it carries now: `IlMethod.valueType`, the type a call answers where that
+  is not the destination's; and the oracle's member, index and dereference rules are free
+  functions over a type, asked by the oracle and the printer alike. **Held to the emission:**
+  nothing moved - the 156 corpus cases that emit byte-identical (plain and under
+  `--verify-il`), and main's whole tree under the compiler before and under this one
+  (127,837 lines). A second agent's adversarial review found one divergence outside both,
+  closed before the commit: an index value the extraction had not asked about (a store's
+  span-direct target) answered the element's type where the oracle asks a declared
+  `operator get` first. **Measured,** both compilers release, in one sitting: the spelling
+  596 -> 514 ms, the extraction 886 -> 902 (one question per call into a declared slot), the
+  emission 2,024 -> 1,949; the whole transpile 3,099 -> 3,045 by the wall. The compiler's
+  own C++ 127,837 -> 128,400 lines (4.37 MB). No golden moves.
+- The single amalgamated translation unit is 4.37 MB of C++ (128,400 lines, measured
+  December 2026 after the spelling writes the ops; 4.36 MB, 128,094 lines, measured
   December 2026 after a body goes from the syntax to the ops; 4.33 MB, 128,006 lines,
   measured December 2026 after a call's result folds beside a variable no call can
   write; 4.33 MB, 128,217 lines, measured

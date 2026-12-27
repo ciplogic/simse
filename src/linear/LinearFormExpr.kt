@@ -659,7 +659,7 @@ fun IlExtractor.operatorMethod(
     }
     val writes: Str = ilWritesOf(name, argTypes, this.out, target)
     return this.methodIndex(
-        name, IlMethodKind.Method, -1, returnType, argTypes, recvIsValue, "", "", writes,
+        name, IlMethodKind.Method, -1, returnType, returnType, argTypes, recvIsValue, "", "", writes,
         ilCallGrows(name, target), "", IlCallSurface.Declared, at, -1,
         ilCallUnplaced(*name, AstNodeCategory.ExprMember, IlCallSurface.Declared)
     )
@@ -1124,7 +1124,7 @@ fun IlExtractor.convertArgument(
         }
         // The address. A plain value name is one `Addr` operation - the address said
         // (`impl_specs/linear-form-plan.md`, step 3b), where a `Deref` over the value
-        // spelled it and the rebuild was the same node; a member/index chain *is* its own
+        // spelled it and the spelling was the same value; a member/index chain *is* its own
         // address (`&a.f`, never the address of a copy), and a static name its
         // `GetStaticAddr`, both through `into`'s arms as before. An *index read* is no
         // chain: the getter's value is what gets addressed - a temporary the callee's

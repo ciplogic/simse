@@ -1,7 +1,7 @@
 // precedence.kt
 //
 // The one table of binary-operator precedence. The parser's Pratt binding power
-// (`binaryBindingPower`) and the emitter's parenthesisation (`cgPrecedence`) both read it,
+// (`binaryBindingPower`) and the printer's parenthesisation (`ilValPrecedence`) both read it,
 // so the two cannot drift - they used to be two copies of the same order.
 
 package common

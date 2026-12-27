@@ -956,6 +956,26 @@ not read (`impl_specs/profiling.md`). *The numbers are one build on a machine th
 loaded, and are ratios rather than times:* a second run of the same binary read the
 finishing 1,307 against 1,391.
 
+*Landed (2026-12-27, part 5) - the rebuilt node goes; emission byte-identical.* The
+spelling no longer rebuilds a syntax node for an operand to print it with the expression
+printers: a value printer spells the ops (`src/codegen/IlPrint.kt`, `IlPrintCall.kt` - a
+call from its record, the indexers and the operators from theirs), its text and its type
+both read off the form. Gone with the node: the sixteen builders and the two stamp globals
+(`IlSlot.kt`), `CgCall.kt`, the expression printers of `CgExpr.kt` and `CgResolve.kt`,
+`cgPrecedence`, the `IlSlotType` and `IlCallRecord` stamps, and `Emitter.inferType` - so
+the oracle is not asked at emission for anything the form spells (step 7's bridge is gone
+with it; `cgOracleTypeIn` stays for what is still a node, reachability and a static
+initializer's expressions). The record grew one field for it: `IlMethod.valueType`, the
+type the call *answers* where that is not the destination's (`returnType` was the
+destination's all along). The lookups the node printers made by name it makes by name -
+`findFunction`, `nativeSymbols`, `functionPackage`, `dataClassNames`, the receiver and
+native lanes - so nothing moved; the check was the corpus (156 cases that emit) and main's
+whole tree under the compiler before and under this one, byte for byte, and a second
+agent's probes, one of which moved and was closed: an index value the extraction had not
+asked about (a store's span-direct target) answers a declared `operator get` first, as the
+oracle does. The reading, the numbers and an open find (a span write into what a by-value
+`get` returns) are in `impl_specs/linear-form-next-session.md`, "Step 2's record".
+
 *Sized (2026-12-04, after part 3; operators landed in part 4) - what is left, by what it
 costs.* The compiler's own IL has 19,141 calls, 1,389 constructions, 7,701 binary
 operators and 772 index reads.

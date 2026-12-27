@@ -8872,3 +8872,44 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   with the goldens; the compiler's own C++ 127,971 to 127,837 lines.
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+- **The spelling writes the ops** (2026-12-27; `IlPrint.kt`, `IlPrintCall.kt`,
+  `src/codegen/`; `callValueType`, `src/linear/LinearFormCall.kt`; the reading and the record
+  are `impl_specs/linear-form-next-session.md`, "Step 2's reading" and "Step 2's record"). The
+  second step of the owner's priority after the form was finished - the old code that is not
+  the form's goes. The emitter rebuilt a syntax node for every operand it spelled and printed
+  it with the expression printers, which resolved each call again by name and asked the type
+  oracle for every type a rebuilt node did not carry: 61,019 questions over the compiler's own
+  sources, 12,515 of them answered empty. A value being spelled is an `IlVal` now - a slot by
+  name, a constant, a member, an index, a dereference, a borrow, an operation or a call over
+  operands - and its text and its type are both read off the form; a call is spelled from its
+  record, an index and a binary from their operator's. **The reading** (the oracle's answer
+  muted one node shape at a time, the emission compared): `this` moves 1,327 lines of the
+  compiler's own C++ and 88 corpus cases; a call's natural return type 357 lines; a member's
+  type 11 lines in 3 cases; a dereference's pointee 6 lines in 13; an index's type one line;
+  any other name 3 cases; a binary, a unary, a copy, a box, a generic name and every literal
+  kind move nothing. So five answers come off the form: the receiver's class; a call's value
+  type - `IlMethod.valueType`, new, `returnType` being the destination's type all along - and
+  a member's, an index's and a dereference's types, the oracle's own arms made free functions
+  over a type (`semMemberType`, `semIndexElementType`, `semDerefType`, `semOperatorGetReturn`)
+  and asked by the oracle and the printer alike. **Deleted:** the sixteen node builders and the
+  stamp globals (`IlSlot.kt`, 591 lines), `CgCall.kt` (968), the expression printers of
+  `CgExpr.kt` and `CgResolve.kt` (223 and 370), `cgPrecedence`, the node `protocolCall`, the
+  `IlSlotType` and `IlCallRecord` attribute kinds, and `Emitter.inferType` - the oracle's
+  bridge at emission. What stays of the two printer files is what other passes ask. **Held to
+  the emission:** nothing moves - the 156 corpus cases that emit byte-identical, plain and
+  under `--verify-il`; main's whole tree under the compiler before and under this one (127,837
+  lines); the fixed point at 128,400 lines. **An adversarial review** - a second agent, the
+  first cut frozen beside the compiler before, its own probes - moved one program outside the
+  corpus and the tree, closed before the commit: an index value the extraction had not asked
+  about (a store's span-direct target, no record and no destination) answered the element's
+  type where the oracle asks a declared `operator get` first; it asks the oracle's question
+  now. **Found, open:** a span write whose element declares `operator get` and no `operator
+  set` is spelled as a store into what the by-value getter returns - C++ that did not build
+  before either; the refusal the non-span path makes is skipped when the write went
+  span-direct. **Measured,** both compilers release, in one sitting: the spelling 596 -> 514
+  ms, the extraction 886 -> 902 (one question per call into a declared slot), the emission
+  2,024 -> 1,949; the whole transpile 3,099 -> 3,045 by the wall. The compiler's own C++
+  127,837 -> 128,400 lines (4.37 MB); the printer is 2,293 lines of Simse beside the 2,152 of
+  builders and printers it replaces. No golden moves.
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

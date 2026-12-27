@@ -832,7 +832,7 @@ fun semaClosestName(name: *Str, candidates: *List<Str>): Str {
 }
 
 // Whether ANY package declares a function of the bare name. A bare call resolves
-// program-wide at emission (`CgCall`'s `findFunction`), not against the file's visible
+// program-wide at emission (`IlPrintCall.kt`'s `findFunction`), not against the file's visible
 // scope - `src/linear` calls `xmlKind` bare without importing `common` - so the visible
 // table alone cannot say a name is unknown. The global table keys by `pkg|name`
 // (`collectGlobal`); the bare name is after the last `|`.

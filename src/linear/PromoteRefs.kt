@@ -105,7 +105,7 @@ fun ilPromoteUseSafe(il: *IlBody, op: *IlOp, j: Int, argEscape: *List<Bool>): Bo
             return false
         }
         val method: IlMethod = il.methods[at]
-        // `print`/`println` are the emitter's own builtins (`CgCall.kt`): the value is written
+        // `print`/`println` are the emitter's own builtins (`IlPrintCall.kt`): the value is written
         // where it stands (`simse_print` takes it by `const T&`), and the analysis maps them as
         // borrows (`epBuiltinBorrow`) - exactly the allowance a marked native gets.
         if (method.kind == IlMethodKind.Function && epBuiltinBorrow(method.name)) {
@@ -350,7 +350,7 @@ fun ilPromoteApply(il: *IlBody, c: Int, at: Int): Unit {
                 il.methods.append(
                     IlMethod(
                         method.name + "_v", method.kind, method.argCount, method.staticBase,
-                        method.returnType, method.argTypes, method.packageName, method.recvIsValue,
+                        method.returnType, method.valueType, method.argTypes, method.packageName, method.recvIsValue,
                         method.symbol, method.writes, method.grows, method.places, method.surface,
                         method.declAt, method.nativeAt, method.unplaced
                     )

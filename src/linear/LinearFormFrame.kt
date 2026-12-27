@@ -81,7 +81,7 @@ fun IlExtractor.labelIndex(name: *Str): Int {
 // surface and resolved declaration ride the key: two calls answering the same shape under
 // different facts must not share a record.
 fun IlExtractor.methodIndex(
-    name: *Str, kind: IlMethodKind, staticBase: Int, returnType: Int,
+    name: *Str, kind: IlMethodKind, staticBase: Int, returnType: Int, valueType: Int,
     argTypes: *List<Int>, recvIsValue: Bool, packageName: Str, symbol: Str, writes: Str,
     grows: Bool, places: Str, surface: IlCallSurface, declAt: Int, nativeAt: Int,
     unplaced: Bool
@@ -110,13 +110,16 @@ fun IlExtractor.methodIndex(
     if (unplaced) {
         key = key + "|u"
     }
+    if (valueType >= 0 && valueType != returnType) {
+        key = key + "|v:" + ilIntText(valueType)
+    }
     val found: *Int = this.methodAt.getPtr(key)
     if (found != null) {
         return * found
     }
     this.out.methods.append(
         IlMethod(
-            name, kind, argTypes.size(), staticBase, returnType, argTypes, packageName,
+            name, kind, argTypes.size(), staticBase, returnType, valueType, argTypes, packageName,
             recvIsValue, symbol, writes, grows, places, surface, declAt, nativeAt, unplaced
         )
     )

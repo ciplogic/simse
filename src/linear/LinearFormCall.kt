@@ -37,6 +37,29 @@ fun IlExtractor.ilCalleeIsCallableStatic(name: Str): Bool {
     return !xmlIsEmpty(this.ilCallableOf(declared))
 }
 
+// The type of the value a call answers, for its record (`IlMethod.valueType`). The
+// destination's own type is that answer wherever the rules typed the destination from this
+// call - an expression slot, a temporary, a fresh destination the call itself typed
+// (`callType`). A destination a *declaration* typed may differ from it: a `Str` slot written
+// by a call answering `*Str` (read through where it is spelled), a base-typed slot written by
+// a derived value. There, and only there, the rules are asked once for the call as written.
+// -1 when they name none.
+fun IlExtractor.callValueType(dst: Int, e: *AstXmlNode, returnType: Int, callType: AstXmlNode): Int {
+    if (!xmlIsEmpty(callType)) {
+        return this.typeIndex(ilTypeText(callType), callType)
+    }
+    if (dst >= 0 && dst < this.out.vars.size()) {
+        val kind: IlVarKind = this.out.vars[dst].kind
+        if (kind == IlVarKind.Local || kind == IlVarKind.Argument) {
+            val natural: AstXmlNode = this.exprType(e)
+            if (!xmlIsEmpty(natural)) {
+                return this.typeIndex(ilTypeText(natural), natural)
+            }
+        }
+    }
+    return returnType
+}
+
 fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
     val hasDst: Bool = dst >= 0
@@ -476,7 +499,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         surfaceSlot = recvSlot
     }
     val surface: IlCallSurface = this.callSurface(lhs, surfaceSlot, calleeName, staticCall)
-    // The receiver's type as the emitter spells by it (`IlSlotType`): the slot's, else the
+    // The receiver's type as the printer spells by it (`IlVal.typed`): the slot's, else the
     // rules' answer for the expression - what the spelling target is looked up against.
     var spellingType: AstXmlNode = xmlEmptyNode()
     if (receiverCall) {
@@ -610,9 +633,19 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         if (writesMask.isEmpty()) {
             writesMask = ilWritesOf(calleeName, fullTypes, this.out, target)
         }
+        // A fresh destination carries no type, and the method entry's return type is the
+        // first caller's - the call node's own answer is the one that stays with the slot
+        // (`x.trim().size()`: the size call reads the trim result's slot, whose type
+        // decides every resolution downstream of it; impl_specs/typed-il.md).
+        var callType: AstXmlNode = xmlEmptyNode()
+        if (hasDst && xmlIsEmpty(ilVarTypeNode(this.out, dst))) {
+            callType = this.exprType(e)
+        }
         operands.append(
             this.methodIndex(
-                calleeName, IlMethodKind.Method, -1, returnType, fullTypes, recvIsValue, "", "",
+                calleeName, IlMethodKind.Method, -1, returnType,
+                this.callValueType(dst, e, returnType, callType),
+                fullTypes, recvIsValue, "", "",
                 writesMask, ilCallGrows(calleeName, target), placesMask, surface,
                 spellingAt, spellingNativeAt,
                 ilCallUnplaced(calleeName, AstNodeCategory.ExprMember, surface) && !machineStep
@@ -624,15 +657,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             operands.append(args[i])
             i++
         }
-        // A fresh destination carries no type, and the method entry's return type is the
-        // first caller's - the call node's own answer is the one that stays with the slot
-        // (`x.trim().size()`: the size call reads the trim result's slot, whose type
-        // decides every resolution downstream of it; impl_specs/typed-il.md).
-        if (hasDst && xmlIsEmpty(ilVarTypeNode(this.out, dst))) {
-            val callType: AstXmlNode = this.exprType(e)
-            if (!xmlIsEmpty(callType)) {
-                this.setSlotType(dst, callType)
-            }
+        if (!xmlIsEmpty(callType)) {
+            this.setSlotType(dst, callType)
         }
         this.emitCall(hasDst, operands)
         return
@@ -643,7 +669,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             this.methodIndex(
                 calleeName, IlMethodKind.Function,
                 this.typeIndex(this.baseText(lhs), this.calleeToType(lhs)),
-                returnType, argTypes, true, "", "",
+                returnType, this.callValueType(dst, e, returnType, xmlEmptyNode()), argTypes, true, "", "",
                 ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target), placesMask,
                 surface, -1, -1, ilCallUnplaced(calleeName, xmlKind(callee), surface)
             )
@@ -712,7 +738,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     }
     operands.append(
         this.methodIndex(
-            callName, IlMethodKind.Function, -1, returnType, argTypes, true, targetPackage, nativeSymbol,
+            callName, IlMethodKind.Function, -1, returnType,
+            this.callValueType(dst, e, returnType, xmlEmptyNode()), argTypes, true, targetPackage, nativeSymbol,
             ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask,
             surface, -1, -1, ilCallUnplaced(callName, xmlKind(callee), surface)
         )

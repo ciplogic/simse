@@ -37,7 +37,10 @@ yielding or suspending body is a machine before any of that: `Yield.kt` and `Tas
 rewrite its statements - the form has no yield or suspend op (its 37 kinds end at `Addr` and
 `SpanOf`). *Since step 1* ("Step 1's record" below) a body the parser wrote skips the trio:
 `ilLowerUnit` lowers it to the ops directly, and only a machine's bodies - and a lambda
-inside one - still go through the stages above.
+inside one - still go through the stages above. *Since step 2* ("Step 2's record" below)
+the spelling rebuilds none of it: a value printer reads the ops (`src/codegen/IlPrint.kt`),
+and the node builders, the old expression printers and the emitter's bridge to the type
+oracle are gone.
 
 **Where the old code is**, by what it costs to replace it, smallest first:
 
@@ -45,7 +48,7 @@ inside one - still go through the stages above.
 | --- | --- | --- |
 | the statement lowering: `Linear.kt` 495, `Simplify.kt` 405, `SimplifyNames.kt` 602, `ExpressionLowering.kt` 470; `impl_specs/linear-lowering.md` 582; `--diagnostics lowering` | 2,070 | the extractor lowers a body from the syntax straight to ops, in one pass; the form's own jump cleanup (`JumpsIl.kt`), constants (`ConstIl.kt`), dead stores and the local merge do what the peephole and the hoisting did. **Done for every plain body (step 1)**; what is left is the two machine callers, step 3 |
 | the type pass over statements (`semInferTypes`, at the six callers) | its statement walk | the lowerer types the slots it makes - the extractor already keeps a body's types (`IlBody.types`) |
-| the spelling through rebuilt nodes, and the old expression printers it calls: `CgExpr.kt` 435, `CgCall.kt` 968, `CgResolve.kt` 602 | 2,000 and the node rebuilding | the ops spelled to C++ directly: a value printer over slots, literals and ops, a call spelled from its record |
+| the spelling through rebuilt nodes, and the old expression printers it calls: `CgExpr.kt` 435, `CgCall.kt` 968, `CgResolve.kt` 602 | 2,000 and the node rebuilding | the ops spelled to C++ directly: a value printer over slots, literals and ops, a call spelled from its record. **Done (step 2)** |
 | yield and suspend as statement rewrites: `Yield.kt` 1,522, `Task.kt` 1,482, the statement side of `CgTask.kt` 944 | 3,000 | a `Yield` op on the form, and the machine made from the ops after the lowering - a slot live across a yield becomes a field, the dispatcher is labels - as the for-walk's rewrite already works (`ForWalkRewrite.kt`) |
 | `ConstGlobals.kt`'s walk of the syntax for a constant global | 263 | `SetStatic`, `GetStaticAddr` and the callee records say who writes or takes a global |
 
@@ -317,6 +320,79 @@ then the printers, then `IlSlotType`, `ilStampTypes` and `inferType`'s bridge to
 *The check:* the emission byte-identical over the corpus (`emitcmp.py`: 156 cases that emit)
 and over the compiler's own C++ (`cmp` against the compiler before) - a printer that decides
 as `expr` decides moves nothing; only once it does may it decide better.
+
+**Step 2's record (2026-12-27).** Landed: *the spelling writes the ops*. The value printer
+is `src/codegen/IlPrint.kt` - a value being spelled is an `IlVal` (a slot by name, a
+constant, a member, an index, a dereference, a borrow, an operation or a call over
+operands), and its text and its type are both read off the form (`ilValText`, `ilValType`) -
+with `IlPrintCall.kt`, a call spelled from its record. Every spelling site asks them
+(`IlEmit.kt`, `IlConcat.kt`, `ilFoldTypeAgrees`). No syntax node is built on the way, and
+the type oracle is not asked at emission for anything the form spells.
+
+- *What went.* The node builders and the two stamp globals (`IlSlot.kt`: 16 definitions,
+  591 lines), `CgCall.kt` (968 lines), the expression printers of `CgExpr.kt` and
+  `CgResolve.kt` (223 and 370 lines), `cgPrecedence`, the node `protocolCall` and
+  `bareTypeParamReceiver` (`CgProtocol.kt`), the `IlSlotType` and `IlCallRecord` attribute
+  kinds, the `inferType[...]` counters under `--diagnostics codegen`, and `Emitter.inferType`
+  itself - the bridge to the oracle. What stays in the two printer files is what other
+  passes ask: `pointee`, `isHandleType`, `isIndexableContainer`, `unifyType` and
+  `cgOracleTypeIn` (reachability and a static initializer's expressions are still nodes);
+  `renameRole`, the machine-receiver lookups, `selfPointer`, `findReceiverFnByName`,
+  `isCharSpanType`, `nullTo`, `resolveAlias` and `findFunction`.
+- *What the count saw, and then the sweep.* Over the compiler's own sources the spelling
+  asked the oracle 61,019 times (61,259 stamped reads beside them), 12,515 answers empty -
+  mostly a function name standing as a callee. Muting the oracle's answer one node shape at
+  a time and comparing the emission: `this` moves 1,327 lines of the compiler's own C++ and
+  88 of the 156 corpus cases that emit; a call's natural return type 357 lines
+  (`pkg = *(ns2_xmlAttr(...))`, a handle read through into a value slot); a member's type 11
+  lines in 3 cases; a dereference's pointee 6 lines in 13 cases (a machine behind a pointer,
+  `tryAdvance(self->_sm_self, &self->item)`); an index's type one line; any other name 3
+  cases (a local callable `count()` against `simse_array_count()`); a binary, a unary, a
+  copy, a box, a generic name and every literal kind move nothing. So five answers had to
+  come off the form, and did: the receiver's class (`ilSelfDecl`, the machine's declaration
+  where the receiver is one), a call's value type, and a member's, an index's and a
+  dereference's types - the oracle's own arms, made free functions over a type
+  (`semMemberType`, `semIndexElementType`, `semDerefType`, `TypeInferExpr.kt`) and asked by
+  the oracle and the printer alike.
+- *Found on the way:* `IlMethod.returnType` is the *destination's* type index, not the
+  call's - a call answering `*Str` into a `Str` slot records `Str`. `IlMethod.valueType` is
+  the type the call answers by the rules, computed once at extraction (`callValueType`): a
+  fresh destination's `callType`, else - for a declared local or argument, where the two can
+  differ - the rules' answer for the call as written, else the destination's. The record's
+  key carries it where the two differ.
+- *Held to behaviour.* The first cut, after each deletion, and after the review's fix: the
+  156 corpus cases that emit are identical byte for byte, plain and under `--verify-il` (81
+  refused by both); main's tree at `319f3b1` transpiled by the compiler before and by the
+  tree's compiler is identical, 127,837 lines; the fixed point holds (the tree's compiler
+  reproduces its own amalgamation, 128,400 lines); the self-compile under `--verify-il` is
+  clean, and `--no-for-walk`, `--no-escape --no-borrow` and `--diagnostics codegen` spell as
+  the compiler before does under the same flag. No golden moved.
+- *The adversarial review* - a second agent, the first cut frozen beside the compiler before,
+  probes of its own - found one divergence outside the corpus and the tree, closed before the
+  commit. An index value the extraction had not asked about - a store's span-direct target,
+  which carries neither an operator record nor a destination - answered the element's type
+  where the oracle asks a declared `operator get` first: with `Derived : Base` declaring
+  `get` and `s: Span<Derived>`, `s[0] = d` spelled `= d` where `= Base{d.a}` was spelled.
+  `semOperatorGetReturn` is the oracle's loop made free, and the printer's rule is the
+  oracle's: asked at the extraction, the destination's type is the answer; not asked, a
+  declared `get` over the receiver's type first, the element then. Also from it: a
+  construction's value carried a record index of 0 by luck (it carries -1 now, and the call
+  reads none), and its first timing set a release compiler against a fast one - the numbers
+  below are release against release.
+- *The numbers* (release, both compilers in one sitting, five alternating pairs over main's
+  tree; the medians). The extraction 886 -> 902 ms - the one question per call into a
+  declared slot; the spelling 596 -> 514 ms; the emission 2,024 -> 1,949; the whole
+  transpile 3,099 -> 3,045 by the wall. The compiler's own C++ 127,837 -> 128,400 lines: the
+  printer is 2,293 lines of Simse beside the 2,152 of builders and printers it replaces.
+- *What it decides by name still:* every lookup the node printers made by name -
+  `findFunction`, `nativeSymbols`, `functionPackage`, `dataClassNames`,
+  `findReceiverFnByName`, `nativeExtensions`, `staticCallSymbol` - kept so the emission would
+  not move. What the record carries beyond a name (`declAt`, `nativeAt`, `argTypes`,
+  `valueType`) is there for the next decision, to be made on its own measure.
+- *Found, open:* a span write whose element declares `operator get` and no `operator set` is
+  spelled span-direct, as a store into what the by-value getter returns. The refusal the
+  non-span path makes (*this index has no 'operator set(index, value)'*) is skipped when the
+  write went span-direct. Not moved here: behaviour was held.
 
 **Step 3's reading (2026-12-27).** The three statement stages run for two callers
 (`IlMachine.kt:125`, a yielding function; `CgTask.kt:422`, a task's `run`), and what they

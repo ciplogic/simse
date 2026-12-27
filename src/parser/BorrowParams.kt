@@ -298,7 +298,7 @@ fun bpBuiltinType(name: *Str): Bool {
 // does not know the receiver's type) and no declaration in the program shadows the name
 // (a shadowing declaration's own proof governs, whichever way it went).
 // The emitter-spelled builtins the borrow fixpoint trusts by seed (`print`/`println`;
-// `CgCall.kt` spells them as borrows, `EscapeParams.epBuiltinBorrow` is the retention
+// `IlPrintCall.kt` spells them as borrows, `EscapeParams.epBuiltinBorrow` is the retention
 // twin of this list).
 fun bpBorrowBuiltins(): List<Str> {
     var out: List<Str> = List<Str>()
@@ -2208,7 +2208,7 @@ fun bpBorrowParams(
     var authorSigs: Dictionary<Str, Str> = Dictionary<Str, Str>()
     bpResultTrusted = Dictionary<Str, Bool>()
     // The emitter-spelled builtins (`print`/`println`) take their argument by `const T&`
-    // and write it where it stands (`CgCall.kt`) - a borrow, the same shape
+    // and write it where it stands (`IlPrintCall.kt`) - a borrow, the same shape
     // `EscapeParams.epBuiltinBorrow` maps for the retention pass. Trusted by seed, so a
     // body that only prints is not borrow-dirty through them.
     for (builtin in bpBorrowBuiltins()) {

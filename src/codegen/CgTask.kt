@@ -931,14 +931,6 @@ fun Emitter.run(): Res<Str> {
     if (diagOn("codegen")) {
         val linesDiag: Str = rendered.size().toString()
         diagTrace("codegen", `amalgamation: @linesDiag bytes`)
-        val arms: List<Str> = cgInferHits.keys()
-        for (arm in arms) {
-            val countPtr: *Int = cgInferHits.getPtr(arm)
-            if (countPtr != null) {
-                val countText: Str = (*countPtr).toString()
-                diagTrace("codegen", `inferType[@arm] = @countText`)
-            }
-        }
     }
     return Res<Str>.ok(rendered)
 }

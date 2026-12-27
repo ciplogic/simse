@@ -72,8 +72,8 @@ fun IlExtractor.receiverIsValue(calleeName: Str, lhs: *AstXmlNode): Bool {
 }
 
 // The surface of the call being extracted, from the facts the emitter would have spelled it
-// by: the receiver slot's type (what `Emitter.inferType` reads first - the `IlSlotType`
-// stamp), else the rules' answer for the expression. A machine behind a lowered body's
+// by: the receiver slot's type (what the printer reads first - `IlVal.typed`), else the
+// rules' answer for the expression. A machine behind a lowered body's
 // `this` is *not* the identity's receiver: the emitter reads that receiver as the machine's
 // class, and so does this.
 fun IlExtractor.callSurface(

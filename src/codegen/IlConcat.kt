@@ -332,17 +332,17 @@ fun Emitter.ilConcatStatements(il: *IlBody, frame: *IlFrame, op: *IlOp, level: I
     return true
 }
 
-// One part's value, spelled the way its operand is (`ilOperandNode`/`expr`): a pooled literal
+// One part's value, spelled the way its operand is (`ilOperandVal`/`ilValText`): a pooled literal
 // becomes its table entry, a lowering-invented piece the literal itself, and a slot its name.
 // A *handle* slot is dereferenced: a `toString` the fusion folded away reads its receiver
 // through `*T`/`&T` (a field's address, MergeConcat's `ilConcatValueText`), and what the part
 // writes is that value, never the pointer.
 fun Emitter.ilConcatPartText(il: *IlBody, frame: *IlFrame, part: Int): Str {
-    val node: AstXmlNode = this.ilOperandNode(il, frame, part, 0)
-    if (xmlIsEmpty(node)) {
+    val v: IlVal = this.ilOperandVal(il, frame, part, 0)
+    if (v.kind == IlValKind.Empty) {
         return ""
     }
-    var text: Str = this.expr(node, 0, xmlEmptyNode())
+    var text: Str = this.ilValText(il, frame, v, 0, xmlEmptyNode())
     if (part >= 0) {
         var typeNode: AstXmlNode = ilVarType(il, part)
         if (this.isHandleType(*typeNode)) {
@@ -378,7 +378,7 @@ fun cgIsBareName(text: Str): Bool {
 }
 
 // The right-hand side of one instruction, as C++: the computed expression, or - for an
-// aggregate construction - the brace form, which has no expression node.
+// aggregate construction - the brace form, which the printer spells as a call's callee.
 fun Emitter.ilValueText(il: *IlBody, frame: *IlFrame, opIndex: Int, expected: *AstXmlNode): Opt<Str> {
     if (opIndex < 0 || opIndex >= il.ops.size()) {
         return ()
@@ -406,13 +406,13 @@ fun Emitter.ilValueText(il: *IlBody, frame: *IlFrame, opIndex: Int, expected: *A
             this.ilWhy = "a cast with no target type"
             return ()
         }
-        val operand: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 1), 0)
-        if (xmlIsEmpty(operand)) {
+        val operand: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 1), 0)
+        if (operand.kind == IlValKind.Empty) {
             this.ilWhy = "a cast with no operand"
             return ()
         }
         val typeText: Str = this.type(dstType)
-        val exprText: Str = this.expr(operand, 0, xmlEmptyNode())
+        val exprText: Str = this.ilValText(il, frame, operand, 0, xmlEmptyNode())
         return (
                 `reinterpret_cast<@typeText>(@exprText)`
                 )
@@ -428,11 +428,11 @@ fun Emitter.ilValueText(il: *IlBody, frame: *IlFrame, opIndex: Int, expected: *A
         var values: List<Str> = List<Str>()
         var j: Int = 1
         while (j < op.operands.size()) {
-            val value: AstXmlNode = this.ilOperandNode(il, frame, op.operands[j], 0)
-            if (xmlIsEmpty(value)) {
+            val value: IlVal = this.ilOperandVal(il, frame, op.operands[j], 0)
+            if (value.kind == IlValKind.Empty) {
                 return ()
             }
-            values.append(this.expr(value, 0, xmlEmptyNode()))
+            values.append(this.ilValText(il, frame, value, 0, xmlEmptyNode()))
             j++
         }
         val typeText2: Str = this.type(slotType)
@@ -448,11 +448,11 @@ fun Emitter.ilValueText(il: *IlBody, frame: *IlFrame, opIndex: Int, expected: *A
                 var captured: List<Str> = List<Str>()
                 var j: Int = 2
                 while (j < op.operands.size()) {
-                    val arg: AstXmlNode = this.ilOperandNode(il, frame, op.operands[j], 0)
-                    if (xmlIsEmpty(arg)) {
+                    val arg: IlVal = this.ilOperandVal(il, frame, op.operands[j], 0)
+                    if (arg.kind == IlValKind.Empty) {
                         return ()
                     }
-                    captured.append(this.expr(arg, 0, xmlEmptyNode()))
+                    captured.append(this.ilValText(il, frame, arg, 0, xmlEmptyNode()))
                     j++
                 }
                 val cgJoinText3: Str = cgJoin(captured, ", ")
@@ -460,11 +460,11 @@ fun Emitter.ilValueText(il: *IlBody, frame: *IlFrame, opIndex: Int, expected: *A
             }
         }
     }
-    val node: AstXmlNode = this.ilOpValueNode(il, frame, opIndex, 0)
-    if (xmlIsEmpty(node)) {
+    val v: IlVal = this.ilOpVal(il, frame, opIndex, 0)
+    if (v.kind == IlValKind.Empty) {
         return ()
     }
-    return (this.expr(node, 0, expected))
+    return (this.ilValText(il, frame, v, 0, expected))
 }
 
 // `&Ctor(args)`: the box built in place, `makeRef<C>(args...)` - the extractor gives the
@@ -486,11 +486,11 @@ fun Emitter.ilBoxedCtorText(il: *IlBody, frame: *IlFrame, op: *IlOp): Opt<Str> {
     var args: List<Str> = List<Str>()
     var i: Int = 2
     while (i < op.operands.size()) {
-        val arg: AstXmlNode = this.ilOperandNode(il, frame, op.operands[i], 0)
-        if (xmlIsEmpty(arg)) {
+        val arg: IlVal = this.ilOperandVal(il, frame, op.operands[i], 0)
+        if (arg.kind == IlValKind.Empty) {
             return ()
         }
-        args.append(this.expr(arg, 0, xmlEmptyNode()))
+        args.append(this.ilValText(il, frame, arg, 0, xmlEmptyNode()))
         i++
     }
     val typeText3: Str = this.type(inner)

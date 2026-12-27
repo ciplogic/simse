@@ -58,7 +58,7 @@
 //   read or place alone, dropped with its declaration once nothing reads it.
 //
 // The conversion's reach - its name and, for a native, the symbol its declaration spells -
-// is recorded where it is spelled (`ilCallNode`), as an index operator's is: a call the
+// is recorded where it is spelled (`ilCallVal`), as an index operator's is: a call the
 // syntax never wrote has no node for the first collection. The `Span` type is not marked
 // for it - the tree's binding named it in the syntax, and by that name every operator of the
 // span was reached - but the rules of a prelude body's reach read it as named for a machine
@@ -1679,7 +1679,8 @@ fun ilSpanMethod(il: *IlBody, facts: *SemFacts, conversion: Str, returnType: Int
     }
     il.methods.append(
         IlMethod(
-            conversion, IlMethodKind.Function, 1, -1, returnType, argTypes, packageName, true, symbol, writes,
+            conversion, IlMethodKind.Function, 1, -1, returnType, returnType, argTypes, packageName, true, symbol,
+            writes,
             grows, "", IlCallSurface.Declared, declAt, -1, false
         )
     )
@@ -1709,7 +1710,8 @@ fun ilSpanGetRecord(il: *IlBody, facts: *SemFacts, span: Int, at: Int, indexType
     argTypes.append(indexType)
     il.methods.append(
         IlMethod(
-            "get", IlMethodKind.Method, 2, -1, il.vars[op.operands[0]].typeIndex, argTypes, fact.packageName,
+            "get", IlMethodKind.Method, 2, -1, il.vars[op.operands[0]].typeIndex, il.vars[op.operands[0]].typeIndex,
+            argTypes, fact.packageName,
             recvIsValue, "", ilWritesOf("get", *argTypes, il, fact.decl),
             bpGrowsMark(fact.decl), "", IlCallSurface.Declared, atDecl, -1,
             ilCallUnplaced("get", AstNodeCategory.ExprMember, IlCallSurface.Declared)

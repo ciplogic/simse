@@ -376,42 +376,10 @@ fun SemInfer.resolveAlias(typeNode: *AstXmlNode): AstXmlNode {
 // operator matches - a built-in index shape decides then.
 fun SemInfer.operatorGetReturn(recvExpr: *AstXmlNode, indexNode: *AstXmlNode): AstXmlNode {
     val recv: AstXmlNode = this.resolveAlias(semPointee(this.infer(recvExpr)))
-    if (xmlIsEmpty(recv)) {
+    if (xmlIsEmpty(recv) || this.facts.functionsByName.getPtr("get") == null) {
         return xmlEmptyNode()
     }
-    val named: *List<Int> = this.facts.functionsByName.getPtr("get")
-    if (named == null) {
-        return xmlEmptyNode()
-    }
-    for (i in named) {
-        val fn: *SemFnFact = *this.facts.functions[i]
-        if (fn.isNative || xmlIsEmpty(fn.receiver)) {
-            continue
-        }
-        if (fn.paramCount != 1
-            || xmlAttr(fn.decl, AstNodeAttributeKind.IsOperator) != "true"
-        ) {
-            continue
-        }
-        val ret: *AstXmlNode = xmlChildPtr(fn.decl, AstNodeKind.ReturnType)
-        if (xmlIsEmpty(ret)) {
-            continue
-        }
-        var bindings: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-        if (!semBindTypes(this.resolveAlias(fn.receiver), recv, fn.templateParams, bindings)) {
-            continue
-        }
-        if (fn.templateParams.size() > 0) {
-            var argTypes: List<AstXmlNode> = List<AstXmlNode>()
-            argTypes.append(this.infer(indexNode))
-            semBindCallArgs(fn.decl, xmlEmptyNode(), *argTypes, *fn.templateParams, *bindings)
-        }
-        val result: AstXmlNode = semSubstitute(ret, bindings, fn.templateParams)
-        if (!xmlIsEmpty(result)) {
-            return semMachineType(result, fn, bindings, recv)
-        }
-    }
-    return xmlEmptyNode()
+    return semOperatorGetReturn(*this.facts, recv, this.infer(indexNode))
 }
 
 // `a < b`/`a == b`/`a + b` for a left operand whose type declares the operator
@@ -929,57 +897,8 @@ fun SemInfer.infer(e: *AstXmlNode): AstXmlNode {
                 return semNamedType(xmlAttr(lhs, AstNodeAttributeKind.Name))
             }
             val baseType: AstXmlNode = this.infer(lhs)
-            val base: AstXmlNode = semPointee(baseType)
-            if (xmlIsEmpty(base)) {
-                return xmlEmptyNode()
-            }
             val memberText: Str = xmlAttr(e, AstNodeAttributeKind.Name)
-            if (xmlKind(base) == AstNodeCategory.TypeYield) {
-                // A machine's `current` field (`impl_specs/for.md`): what it last yielded.
-                // For `iter` the element type *is* `*T`, a place rather than a copy.
-                if (memberText == "current") {
-                    return semReRole(xmlChild(base, AstNodeKind.Inner), AstNodeKind.Type)
-                }
-            }
-            if (xmlKind(base) == AstNodeCategory.TypeGeneric && xmlAttr(
-                    base,
-                    AstNodeAttributeKind.Name
-                ) == "Res"
-            ) {
-                val typeArgs: List<AstXmlNode> = xmlChildren(base, AstNodeKind.TypeArg)
-                // The spec spells these `value`/`error`, the RTL's fields `Value`/`Error`;
-                // an unremapped name is emitted as written, so both reach C++ (core-types.md).
-                if ((memberText == "value" || memberText == "Value") && typeArgs.size() > 0) {
-                    return semReRole(typeArgs[0], AstNodeKind.Type)
-                }
-                if (memberText == "error" || memberText == "Error") {
-                    return semNamedType("Str")
-                }
-            }
-            // A `typealias` receiver (`StrView.startsWith`'s `this.len`) reads the class the
-            // alias names: the same walk the destructuring bind makes (`resolveTypeAliases`).
-            val resolved: AstXmlNode = this.resolveTypeAliases(base)
-            val baseKind: AstNodeCategory = xmlKind(resolved)
-            if (baseKind == AstNodeCategory.TypeNamed || baseKind == AstNodeCategory.TypeGeneric) {
-                val baseName: Str = xmlAttr(resolved, AstNodeAttributeKind.Name)
-                var decl: *AstXmlNode = this.facts.types.getPtr(baseName)
-                if (decl == null) {
-                    if (!xmlIsEmpty(this.body.selfDecl)
-                        && xmlAttr(this.body.selfDecl, AstNodeAttributeKind.Name) == baseName
-                    ) {
-                        // A class the lowering built (a state machine): its fields are reached
-                        // through the body's own context, not a written declaration.
-                        decl = *this.body.selfDecl
-                    }
-                }
-                if (decl != null && decl.name == AstNodeKind.DataClass) {
-                    val field: AstXmlNode = semFindField(*this.facts.types, *decl, memberText)
-                    if (!xmlIsEmpty(field)) {
-                        return this.instantiate(decl, resolved, xmlChild(field, AstNodeKind.Type))
-                    }
-                }
-            }
-            return xmlEmptyNode()
+            return semMemberType(*this.facts, this.body.selfDecl, baseType, memberText)
         }
 
         AstNodeCategory.ExprLambda -> {
@@ -1037,67 +956,25 @@ fun SemInfer.infer(e: *AstXmlNode): AstXmlNode {
             if (!xmlIsEmpty(operatorType)) {
                 return operatorType
             }
-            // The receiver through a `typealias`: `StrView` is `Span<Char>`, so a view's
-            // index is the span's element (`Char`) where the bare alias would leave it `?`.
+            // The receiver through a `typealias` (`StrView` is `Span<Char>`): the element is
+            // the type's own answer (`semIndexElementType`).
             val baseType: AstXmlNode =
                 this.resolveAlias(this.infer(xmlChildPtr(e, AstNodeKind.Receiver)))
-            val base: AstXmlNode = this.resolveAlias(semPointee(baseType))
-            if (xmlIsEmpty(base)) {
-                return xmlEmptyNode()
-            }
-            if (xmlKind(base) == AstNodeCategory.TypeNamed && xmlAttr(base, AstNodeAttributeKind.Name) == "Str") {
-                return semNamedType("Char")
-            }
-            if (xmlKind(base) != AstNodeCategory.TypeGeneric) {
-                val pointee: *AstXmlNode = xmlChildPtr(baseType, AstNodeKind.Inner)
-                // A raw pointer indexed with no container underneath is C pointer
-                // arithmetic: the element is the pointee, one handle layer off - `ps[i]`
-                // over a `ps: *Cell` is a `Cell`, over a `**Cell` it is the `*Cell`. A
-                // pointer to a container never reaches this arm: its element is the
-                // container's (the generic arms above answered). The typed-IL step-2 rule
-                // (impl_specs/typed-il.md): the element's type comes from the pointee, so
-                // a place over it (`ps[i].v = ...`) is typed all the way down, and the
-                // emitter spells the member access through the address (`->`, not `.`).
-                if (xmlKind(baseType) == AstNodeCategory.TypePointer && !xmlIsEmpty(pointee)) {
-                    return semReRole(*pointee, AstNodeKind.Type)
-                }
-                return xmlEmptyNode()
-            }
-            val typeArgs: List<AstXmlNode> = xmlChildren(base, AstNodeKind.TypeArg)
-            if (typeArgs.size() == 0) {
-                return xmlEmptyNode()
-            }
-            val baseName: Str = xmlAttr(base, AstNodeAttributeKind.Name)
-            if (baseName == "SmallVector" && typeArgs.size() == 2) {
-                return semReRole(typeArgs[1], AstNodeKind.Type) // <N, T>
-            }
-            if (baseName == "Dictionary" && typeArgs.size() == 2) {
-                return semReRole(typeArgs[1], AstNodeKind.Type)
-            }
-            return semReRole(typeArgs[0], AstNodeKind.Type)
+            return semIndexElementType(*this.facts.types, baseType)
         }
 
         AstNodeCategory.ExprRef -> {
             // `&x` boxes a copy for the call (`std::make_shared<T>(x)`), so the C++
             // type is a counted reference to whatever `x` is.
-            return this.handle(AstNodeCategory.TypeReference, this.infer(xmlChildPtr(e, AstNodeKind.Operand)))
+            return semHandleType(
+                AstNodeCategory.TypeReference, this.infer(xmlChildPtr(e, AstNodeKind.Operand))
+            )
         }
 
         AstNodeCategory.ExprDeref -> {
             // `*x` is the *address* of what `x` denotes: a value's own storage (`&x`), a
             // counted reference's pointee (`x.get()`), or a pointer (read through).
-            val operand: AstXmlNode = this.infer(xmlChildPtr(e, AstNodeKind.Operand))
-            if (xmlIsEmpty(operand)) {
-                return xmlEmptyNode()
-            }
-            val operandKind: AstNodeCategory = xmlKind(operand)
-            if (operandKind == AstNodeCategory.TypePointer) {
-                return semReRole(xmlChild(operand, AstNodeKind.Inner), AstNodeKind.Type)
-            }
-            if (operandKind == AstNodeCategory.TypeReference) {
-                return this.handle(AstNodeCategory.TypePointer, xmlChildPtr(operand, AstNodeKind.Inner))
-            }
-            return this.handle(AstNodeCategory.TypePointer, operand)
+            return semDerefType(this.infer(xmlChildPtr(e, AstNodeKind.Operand)))
         }
 
         AstNodeCategory.ExprCopy -> {

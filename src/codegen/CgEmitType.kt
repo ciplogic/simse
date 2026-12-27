@@ -1076,7 +1076,7 @@ fun Emitter.staticCallSymbol(receiverName: *Str, calleeName: *Str): Str {
 // emitted only when its section is reached).
 // Whether a reach-walk operand may be a `Str`: a literal is, a local is what its
 // declaration said (`reachLocalTypes`, the walk's own map), and anything else answers
-// `inferType`, which reads no frame. Over-approximating is the safe direction here - the
+// the oracle (`cgOracleTypeIn`), which reads no frame. Over-approximating is the safe direction here - the
 // answer only decides whether a prelude operator body is emitted.
 fun Emitter.reachOperandStringy(expr: *AstXmlNode): Bool {
     if (xmlKind(expr) == AstNodeCategory.ExprStrLit) {
@@ -1180,7 +1180,7 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
     if (xmlKind(node) == AstNodeCategory.StmtVarDecl) {
         // The walk's own local types: a comparison's operands are typed from here, since
         // `localTypes` is seeded per body at emission - after this pass has run. An
-        // inferred initializer answers `inferType`, which reads no frame.
+        // inferred initializer answers the oracle (`cgOracleTypeIn`), which reads no frame.
         val declName: Str = xmlAttr(node, AstNodeAttributeKind.Name)
         if (declName != "") {
             var declType: AstXmlNode = xmlChild(node, AstNodeKind.Type)

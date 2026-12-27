@@ -99,7 +99,6 @@ data class CgStatic(
     var prelude: Bool
 )
 
-
 // How a name's storage is reached, for `.` vs `->`, `*x` vs `x.get()`, `copy`.
 enum class NameKind { Value, Shared, Pointer }
 
@@ -180,31 +179,6 @@ fun cgGeneratorArg(args: *Str, index: Int): Str {
     return parts[index]
 }
 
-// Binary operator precedence for wrapping. The levels are the shared table
-// (`common.opPrecedenceRank`), and `11`/`12` are the unary and postfix positions (at or
-// above one needs no parentheses); the parser's `binaryBindingPower` reads the same table.
-fun cgPrecedence(e: *AstXmlNode): Int {
-    if (xmlKind(e) == AstNodeCategory.ExprBinary) {
-        val rank: Int = opPrecedenceRank(xmlAttr(e, AstNodeAttributeKind.Op))
-        if (rank < 0) {
-            return 1
-        }
-        return rank
-    }
-    val kind: AstNodeCategory = xmlKind(e)
-    when (kind) {
-        AstNodeCategory.ExprUnary, AstNodeCategory.ExprDeref, AstNodeCategory.ExprCopy -> {
-            return 11
-        }
-
-        AstNodeCategory.ExprRef, AstNodeCategory.ExprCall, AstNodeCategory.ExprIndex,
-        AstNodeCategory.ExprMember -> {
-            return 12
-        }
-    }
-    return 13
-}
-
 // Whether a top-level `main` takes the argv form: a single `List<Str>` parameter.
 fun cgIsMainArgs(decl: *AstXmlNode): Bool {
     val params: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Param)
@@ -277,7 +251,7 @@ data class Emitter(
 
 // The names of functions whose receiver is a machine *pattern* (`fun ..*T.select<T, U>`):
 // their calls spell explicit template arguments, so the call site tests this before any
-// binding walk (`attachMachineCallArgs`).
+// binding walk (`ilMachineCallArgs`).
     var machineReceiverFnNames: Dictionary<Str, Bool>,
     var nativeDecls: List<CgNativeDecl>,
 
@@ -393,9 +367,9 @@ data class Emitter(
 // field list and decides the value/pointer conversions a subtype needs.
     var typeBases: Dictionary<Str, Str>,
 
-// The position of the op being emitted: the reconstructors stamp it on every node they
-// build, so a failure inside the spelling names the statement, not the declaration being
-// emitted (`impl_specs/linear-form-plan.md`, step 2). Zero between bodies.
+// The position of the op being spelled: the printer gives it to every value it builds, so
+// a failure inside the spelling names the statement, not the declaration being emitted
+// (`impl_specs/linear-form-plan.md`, step 2). Zero between bodies.
     var ilAtLine: Int,
     var ilAtCol: Int,
 

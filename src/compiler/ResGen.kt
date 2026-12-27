@@ -80,7 +80,7 @@ fun resGenAlways(ctx: *SourceGenContext): SourceGenTransform {
         }
     }
     // `print` has no declaration to reach it - the emitter writes `simse_println` itself
-    // (CgCall.kt's println special case), and the checker is permissive about plain calls,
+    // (IlPrintCall.kt's println special case), and the checker is permissive about plain calls,
     // so an anchor declaration would be a spelling the language does not have. The section
     // rides the program's own calls instead: placed when the reached names say the program
     // prints, skipped for one that does not (src/rtl/_res.md, `print`).

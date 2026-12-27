@@ -170,7 +170,7 @@ clean, and a name that was Clean and later turns Escapes reads as Escapes. Trust
 - a body-less declaration is trusted only by a mark: `borrow`/`data` (read-only, so it cannot
   store), or a `union class`'s generated accessors (the compiler's own shapes);
 - `print`/`println` are mapped as borrows (`epBuiltinBorrow`): the emitter spells them with no
-  declaration, and `simse_print` takes the value by `const T&` (`CgCall.kt`);
+  declaration, and `simse_print` takes the value by `const T&` (`IlPrintCall.kt`);
 - a body-less `@SmGen` native without a mark stays Unknown - the structural rules are the fallback,
   which is what keeps `xs.append(3)` promoting.
 
@@ -341,7 +341,7 @@ What is still out of reach, in the order a histogram of the `borrow-` lines puts
   (`src/rtl/optres.kt`), so each carries a declaration the proof reads, and `value()`'s `T`
   comes from the declared method with the receiver's type argument substituted at the call.
 - and the cascade behind them - `eprintln`, and the emitter's own helpers (`line`, `emit`,
-  `inferType`, `operandOf`, ...), each blocked by one of the above. Nothing is inferred from a
+  `ilValType`, `operandOf`, ...), each blocked by one of the above. Nothing is inferred from a
   whole-program call graph beyond the name-keyed fixpoint, no size model exists, and only a type it
   can name as heavy (`Str`, a `data class`, a container) is borrowed - never a scalar, a handle, or
   `Span`/`Array`.

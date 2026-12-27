@@ -49,7 +49,7 @@ header is a C++ member, never a prelude function).
 
 ### Emitter-written text — the known warts, and their fixes
 
-- **`print`/`println`** (`CgCall`'s special case, the `print` section's conditional
+- **`print`/`println`** (`IlPrintCall.kt`'s special case, the `print` section's conditional
   placement in `resGenAlways`): no declaration exists because the checker is
   permissive about plain calls, so an anchor would be a spelling the language does
   not have. *Fix when*: the checker grows strict call checking, or a `println<T>`

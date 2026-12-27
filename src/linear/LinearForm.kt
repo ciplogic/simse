@@ -126,6 +126,13 @@ data class IlMethod(
     var argCount: Int,
     var staticBase: Int,
     var returnType: Int,
+
+// The type of the value the call *answers*, by the rules for the call as written - where that
+// is not the destination's own type (`returnType`, a declaration's). The spelling reads it
+// where it reads the destination's: a call answering a handle into a value slot is read
+// through (`s = *(f())`, `s: Str` and `f(): *Str`), and the typed fold asks whether the
+// expression is of the slot's type. -1 where the rules name none.
+    var valueType: Int,
     var argTypes: List<Int>,
 
 // The package the resolved declaration lives in, for a plain function whose name

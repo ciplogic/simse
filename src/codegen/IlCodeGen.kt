@@ -25,7 +25,7 @@ data class IlFrame(
 // looks at the ops between the definition and the use.
     var typedFold: Dictionary<Int, Bool>,
 // Keyed by slot: a single-use temporary that stays a named slot because, inlined, it would
-// stand deeper in one expression than the spelling rebuilds (`ilDecideTypedFolds`).
+// stand deeper in one expression than the printer spells (`ilDecideTypedFolds`).
     var deepNamed: Dictionary<Int, Bool>
 )
 

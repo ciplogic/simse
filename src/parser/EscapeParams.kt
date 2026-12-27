@@ -69,7 +69,7 @@ fun epKindAt(name: *Str, index: Int): EpKind {
 }
 
 // The builtins the emitter spells with no declaration: `print`/`println` take the value by
-// `const T&` and write it where it stands (`CgCall.kt`), so the argument is a borrow. This is
+// `const T&` and write it where it stands (`IlPrintCall.kt`), so the argument is a borrow. This is
 // the mapping the analysis applies where a declared function would carry a `borrow` mark.
 // `--no-escape` turns it off with the rest of the optimization.
 fun epBuiltinBorrow(name: *Str): Bool {

@@ -721,7 +721,7 @@ fun ilForRewrite(
             atPtr = il.methods.size()
             il.methods.append(
                 IlMethod(
-                    "atPtr", IlMethodKind.Method, 2, wrap.staticBase, elemTyped, argTypes,
+                    "atPtr", IlMethodKind.Method, 2, wrap.staticBase, elemTyped, elemTyped, argTypes,
                     wrap.packageName, wrap.recvIsValue, "", "", false, "", IlCallSurface.Declared,
                     -1, -1, false
                 )
@@ -759,7 +759,7 @@ fun ilForRewrite(
             get = il.methods.size()
             il.methods.append(
                 IlMethod(
-                    "get", IlMethodKind.Method, 2, -1, elemTyped, argTypes, fact.packageName,
+                    "get", IlMethodKind.Method, 2, -1, elemTyped, elemTyped, argTypes, fact.packageName,
                     recvIsValue, "", ilWritesOf("get", *argTypes, il, fact.decl),
                     bpGrowsMark(fact.decl), "", IlCallSurface.Declared, at, -1,
                     ilCallUnplaced("get", AstNodeCategory.ExprMember, IlCallSurface.Declared)

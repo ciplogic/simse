@@ -1,7 +1,7 @@
 // IlSlot.kt
 //
-// The frame and slot walk: seeding types, folding, declared/closure classification, the
-// declaration groups and the node an operand becomes. `Emitter` extension functions;
+// The frame and slot walk: seeding types, folding, declared/closure classification and the
+// declaration groups. The values themselves are spelled by the printer (IlPrint.kt). `Emitter` extension functions;
 // IlCodeGen.kt holds the IL model (IlFrame/IlText/...).
 
 package codegen
@@ -37,19 +37,6 @@ fun Emitter.ilOpOperand(operands: *List<Int>, index: Int): Int {
     return -1
 }
 
-// The position attributes of the op being emitted: what every reconstructed node carries,
-// so `fail` reports the statement the spelling stood on instead of falling back to the
-// declaration (`impl_specs/linear-form-plan.md`, step 2) - and a slot inlined at its use
-// carries its own op's while it is rebuilt (`ilSlotNode`). Empty between ops.
-// The type nodes of the body being emitted (`IlBody.typeNodes`), for the `IlSlotType`
-// stamp an inlined expression carries: null between bodies.
-var ilStampTypes: *List<AstXmlNode> = null
-
-// The method records of the body being emitted (`IlBody.methods`), for the `IlCallRecord`
-// stamp a rebuilt call carries: what the extraction resolved, read by the spelling instead
-// of a second resolution from the name. Null between bodies.
-var ilCallMethods: *List<IlMethod> = null
-
 fun Emitter.ilPosAttrs(): List<AstNodeAttribute> {
     var attrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
     if (this.ilAtLine > 0) {
@@ -57,13 +44,6 @@ fun Emitter.ilPosAttrs(): List<AstNodeAttribute> {
         attrs.append(AstNodeAttribute(AstNodeAttributeKind.Column, this.ilAtCol.toString()))
     }
     return attrs
-}
-
-fun Emitter.ilNameNode(text: *Str): AstXmlNode {
-    var node: AstXmlNode =
-        AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprName, ilPosAttrs(), Array<AstXmlNode>())
-    node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, text))
-    return node
 }
 
 // The destination slot of an instruction, or -1 when it writes memory or jumps instead
@@ -133,7 +113,7 @@ fun Emitter.ilAnalyze(il: *IlBody, frame: *IlFrame): Unit {
 
 // The op kinds whose result is a value with no effect of its own: a read, a copy, an
 // address, an arithmetic operation. A call is not one - its result stays declared - and
-// neither is a `Cast`, which rebuilds as no expression.
+// neither is a `Cast`, which spells as no value.
 fun ilFoldPureKind(kind: IlOpKind): Bool {
     when (kind) {
         IlOpKind.GetField, IlOpKind.GetIndex, IlOpKind.GetStatic, IlOpKind.GetStaticAddr,
@@ -173,8 +153,8 @@ fun ilNoteFoldRefusal(why: Str): Unit {
     }
 }
 
-// How deep a run of inlined temporaries may nest in one expression. The spelling rebuilds an
-// inlined slot's value by recursion (`ilSlotNode`, `ilOpValueNode`), one level per link, and
+// How deep a run of inlined temporaries may nest in one expression. The printer spells an
+// inlined slot's value by recursion (`ilSlotVal`, `ilOpVal`), one level per link, and
 // a link asked deeper than this is spelled as nothing - so a link that would stand there is
 // kept a named slot (`ilDecideTypedFolds`): the links that read it start again from its
 // name, and a member chain of any length is spelled.
@@ -553,7 +533,7 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
     }
 }
 
-// The second question: the expression a slot's definition rebuilds to must *be* the slot.
+// The second question: the expression a slot's definition spells must *be* the slot.
 // A slot is declared with a type, and everything downstream of it - the spellings that
 // decide `.` or `->` and `.get()` or `*`, the conversions the definition applied, the C++
 // overload set a call resolves against - read that type. Inlined, the expression is spelled
@@ -562,10 +542,10 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
 // - a `SetVar` from a **literal** never folds. A literal has a type of its own - a pool
 //   entry is a view, an integer literal is 32-bit - and a call would resolve against that
 //   one: `f(t)` with `t: Int64` and `f(5)` are different overloads.
-// - where the emitter's own inference over the rebuilt expression answers a type, it must
-//   be the slot's: the temp declared `*Base` over a derived value keeps the `reinterpret_cast`
-//   its definition applied. Where it answers nothing, the slot's type travels with the
-//   expression instead (`IlSlotType`).
+// - where the type the printer reads off the definition (`ilValType`) is one, it must be
+//   the slot's: the temp declared `*Base` over a derived value keeps the `reinterpret_cast`
+//   its definition applied. Where it is none, the slot's type travels with the value instead
+//   (`IlVal.typed`).
 fun Emitter.ilFoldTypeAgrees(il: *IlBody, frame: *IlFrame, slot: Int, def: Int): Bool {
     if (def < 0 || def >= il.ops.size()) {
         return false
@@ -577,15 +557,16 @@ fun Emitter.ilFoldTypeAgrees(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     if (defOp.kind == IlOpKind.SetVar_Null || defOp.kind == IlOpKind.GetStatic) {
         return true // the two that always folded
     }
-    var built: AstXmlNode = this.ilOpValueNode(il, frame, def, 0)
-    if (xmlIsEmpty(built)) {
+    // The expression the definition spells, without the slot's own type: its natural type
+    // is the printer's answer for the value (`ilValType`).
+    val built: IlVal = this.ilOpVal(il, frame, def, 0)
+    if (built.kind == IlValKind.Empty) {
         return false
     }
-    val builtAt: *AstXmlNode = *built
-    val natural: AstXmlNode = this.inferType(builtAt)
+    val natural: AstXmlNode = this.ilValType(il, frame, built)
     val want: AstXmlNode = ilVarType(il, slot)
     if (xmlIsEmpty(natural) || xmlIsEmpty(want)) {
-        return true // nothing to compare: the stamp speaks for the expression
+        return true // nothing to compare: the slot's type travels with the value
     }
     val naturalAt: *AstXmlNode = *natural
     val wantAt: *AstXmlNode = *want
@@ -832,173 +813,6 @@ fun Emitter.ilDeclGroups(
     return lines
 }
 
-// A constant operand: the pool already holds the text the C++ prints, so only the node
-// kind is left (`true` a BoolLit, `"abc"` a StrLit, a digit run an IntLit or FloatLit).
-fun Emitter.ilLiteralNode(text: *Str): AstXmlNode {
-    var node: AstXmlNode =
-        AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprIntLit, ilPosAttrs(), Array<AstXmlNode>())
-    node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Text, text))
-    var dot: Bool = false
-    var i: Int = 0
-    while (i < text.size()) {
-        if (text[i] == '.') {
-            dot = true
-        }
-        i++
-    }
-    if (text.isEmpty() || text[0] == '\"') {
-        node.kind = AstNodeCategory.ExprStrLit
-    } else if (text[0] == '\'') {
-        node.kind = AstNodeCategory.ExprCharLit
-    } else if (text == "true" || text == "false") {
-        node.kind = AstNodeCategory.ExprBoolLit
-        node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Value, text))
-    } else if (dot) {
-        node.kind = AstNodeCategory.ExprFloatLit
-    }
-    return node
-}
-
-// Stamps an IL type index onto a reconstructed expression node (`IlSlotType`), replacing
-// any earlier stamp so the outermost op's own destination type wins.
-fun ilStampAttr(node: *AstXmlNode, typeIndex: Int): Unit {
-    if (typeIndex < 0 || xmlIsEmpty(node)) {
-        return
-    }
-    var replaced: Bool = false
-    var i: Int = 0
-    while (i < node.attributes.size()) {
-        if (node.attributes[i].name == AstNodeAttributeKind.IlSlotType) {
-            node.attributes[i] = AstNodeAttribute(AstNodeAttributeKind.IlSlotType, typeIndex.toString())
-            replaced = true
-            break
-        }
-        i++
-    }
-    if (!replaced) {
-        node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.IlSlotType, typeIndex.toString()))
-    }
-}
-
-// Stamps an explicit type node onto a reconstructed inner node (such as the field or index
-// inside `FieldAddr`/`IndexAddr`), storing it in `il.typeNodes` so `Emitter.inferType`
-// reads it straight from `ilStampTypes`.
-fun ilStampTypeNode(il: *IlBody, node: *AstXmlNode, typeNode: AstXmlNode): Unit {
-    if (xmlIsEmpty(node) || xmlIsEmpty(typeNode)) {
-        return
-    }
-    val idx: Int = il.typeNodes.size()
-    il.typeNodes.append(typeNode)
-    ilStampAttr(node, idx)
-}
-
-fun Emitter.ilSlotNode(il: *IlBody, frame: *IlFrame, slot: Int, depth: Int): AstXmlNode {
-    if (slot < 0 || slot >= il.vars.size() || depth > ilFoldDepth) {
-        return xmlEmptyNode()
-    }
-    val name: Str = il.vars[slot].name
-    val typeIdx: Int = il.vars[slot].typeIndex
-    // A receiver slot is the language's `this`, which the emitter spells `(*self)` /
-    // `this->`. A lambda's free invoke is the one body whose `self` is a real value (its
-    // class passed by copy), so there the name stands as it is (`emitClosureBodyText`).
-    if (name == "self") {
-        val selfType: AstXmlNode = ilVarType(il, slot)
-        // A machine receiver (`this` in `fun ..*T.f()`): `(*self)` reads the machine, and a
-        // step's `&` then addresses it rather than the slot holding the pointer to it.
-        if (xmlIsEmpty(selfType) || this.isHandleType(selfType) || this.machineIter) {
-            return this.ilNameNode("this")
-        }
-    }
-    if (this.ilFolded(il, frame, slot)) {
-        // The node stands for the op that wrote the slot, and carries *that* op's position:
-        // a report the spelling makes inside it names the expression the op was read from
-        // (`println(m.toList())`: the call, not the `println`), never the op that reads it.
-        val defAt: Int = this.ilIntAt(frame.defOp, slot, -1)
-        val readerLine: Int = this.ilAtLine
-        val readerCol: Int = this.ilAtCol
-        if (defAt >= 0 && defAt < il.lines.size() && il.lines[defAt] > 0) {
-            this.ilAtLine = il.lines[defAt]
-            if (defAt < il.cols.size()) {
-                this.ilAtCol = il.cols[defAt]
-            }
-        }
-        var built: AstXmlNode = this.ilOpValueNode(il, frame, defAt, depth + 1)
-        this.ilAtLine = readerLine
-        this.ilAtCol = readerCol
-        if (!xmlIsEmpty(ilVarType(il, slot))) {
-            // The expression stands for this slot, so it has the slot's declared type
-            // (`IlSlotType`): what a member access, a view conversion or an address decides
-            // by, where the emitter's own inference over the rebuilt expression may know
-            // nothing - a closure's captured field - or something else.
-            ilStampAttr(*built, typeIdx)
-        }
-        return built
-    }
-    var named: AstXmlNode = this.ilNameNode(name)
-    if (!xmlIsEmpty(ilVarType(il, slot))) {
-        ilStampAttr(*named, typeIdx)
-    }
-    return named
-}
-
-fun Emitter.ilOperandNode(il: *IlBody, frame: *IlFrame, operand: Int, depth: Int): AstXmlNode {
-    if (operand < 0) {
-        val index: Int = -1 - operand
-        if (index >= il.pool.size()) {
-            return xmlEmptyNode()
-        }
-        return this.ilLiteralNode(il.pool[index])
-    }
-    return this.ilSlotNode(il, frame, operand, depth)
-}
-
-fun Emitter.ilMemberNode(base: *AstXmlNode, name: *Str): AstXmlNode {
-    if (xmlIsEmpty(base)) {
-        return xmlEmptyNode()
-    }
-    var node: AstXmlNode =
-        AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprMember, ilPosAttrs(), Array<AstXmlNode>())
-    node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
-    xmlAddChild(node, this.renameRole(base, AstNodeKind.Receiver))
-    return node
-}
-
-// The *address* of a place, as the emitter spells a borrow: `&name` for a plain name,
-// `simse_addressOf(...)` otherwise (`impl_specs/linear-il.md`). A place is the one value
-// an instruction may not copy.
-fun Emitter.ilBorrowNode(place: *AstXmlNode, depth: Int): AstXmlNode {
-    if (xmlIsEmpty(place) || depth > ilFoldDepth) {
-        return xmlEmptyNode()
-    }
-    var node: AstXmlNode =
-        AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprDeref, ilPosAttrs(), Array<AstXmlNode>())
-    xmlAddChild(node, this.renameRole(place, AstNodeKind.Operand))
-    return node
-}
-
-// `recordAt` is the operation's operator record (`BinaryOp`'s last operand): the record
-// of the operator function the syntax spells, -1 for the built-in spelling, and below -1
-// for a node built where the question was not asked (the compound fold, which the emitter
-// resolves as it always did).
-fun Emitter.ilBinaryNode(
-    lhs: *AstXmlNode, op: *Str, rhs: *AstXmlNode, recordAt: Int
-): AstXmlNode {
-    if (xmlIsEmpty(lhs) || xmlIsEmpty(rhs)) {
-        return xmlEmptyNode()
-    }
-    var node: AstXmlNode =
-        AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprBinary, ilPosAttrs(), Array<AstXmlNode>())
-    node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Op, op))
-    if (recordAt >= -1) {
-        node.attributes.append(
-            AstNodeAttribute(AstNodeAttributeKind.IlCallRecord, ilIntText(recordAt))
-        )
-    }
-    xmlAddChild(node, this.renameRole(lhs, AstNodeKind.Lhs))
-    xmlAddChild(node, this.renameRole(rhs, AstNodeKind.Rhs))
-    return node
-}
-
 fun Emitter.ilLastDot(text: *Str): Int {
     var dot: Int = -1
     var i: Int = 0
@@ -1011,176 +825,6 @@ fun Emitter.ilLastDot(text: *Str): Int {
     return dot
 }
 
-// A non-local name in a value position: an enum member (`Color.Red`) or a file-level `var`.
-fun Emitter.ilGetStaticNode(il: *IlBody, op: *IlOp): AstXmlNode {
-    val textIndex: Int = this.ilOpOperand(op.operands, 1)
-    if (textIndex < 0 || textIndex >= il.pool.size()) {
-        return xmlEmptyNode()
-    }
-    val text: Str = il.pool[textIndex]
-    val dot: Int = this.ilLastDot(text)
-    if (dot <= 0) {
-        return this.ilNameNode(text)
-    }
-    val base: AstXmlNode = this.ilNameNode(text.substr(0, dot))
-    return this.ilMemberNode(base, text.substr(dot + 1, text.size() - dot - 1))
-}
-
-// The node for the type a *static* call is reached through. `asGenericName` is for a
-// construction, whose callee the parser always produces as `Name<T>` (what makes it a
-// `CallCtor`); a static call's base is generic only when the source wrote one.
-fun Emitter.ilTypeBaseNode(il: *IlBody, typeIndex: Int, asGenericName: Bool): AstXmlNode {
-    val baseType: AstXmlNode = ilTypeNode(il, typeIndex)
-    if (xmlIsEmpty(baseType)) {
-        return xmlEmptyNode()
-    }
-    val args: List<AstXmlNode> = xmlChildren(baseType, AstNodeKind.TypeArg)
-    if (xmlKind(baseType) == AstNodeCategory.TypeGeneric && (asGenericName || args.size() > 0)) {
-        var node: AstXmlNode = AstXmlNode(
-            AstNodeKind.Expr,
-            AstNodeCategory.ExprGenericName,
-            List<AstNodeAttribute>(),
-            Array<AstXmlNode>()
-        )
-        node.attributes.append(
-            AstNodeAttribute(
-                AstNodeAttributeKind.Name,
-                xmlAttr(baseType, AstNodeAttributeKind.Name)
-            )
-        )
-        for (*arg in args) {
-            xmlAddChild(node, this.renameRole(arg, AstNodeKind.TypeArg))
-        }
-        return node
-    }
-    return this.ilNameNode(xmlAttr(baseType, AstNodeAttributeKind.Name))
-}
-
-// A call instruction as the expression the emitter spells.
-fun Emitter.ilCallNode(il: *IlBody, frame: *IlFrame, op: *IlOp): AstXmlNode {
-    val hasDst: Bool = this.ilDst(op) >= 0
-    var methodAt: Int = 0
-    if (hasDst) {
-        methodAt = 1
-    }
-    val methodIndex: Int = this.ilOpOperand(op.operands, methodAt)
-    if (methodIndex < 0 || methodIndex >= il.methods.size()) {
-        this.ilWhy = "a call with no callee"
-        return xmlEmptyNode()
-    }
-    val method: *IlMethod = *il.methods[methodIndex]
-    // A span conversion has no call node in the syntax when the binding made it on the form
-    // (SpanHoistIl.kt), and the reach is recorded where it is spelled - the
-    // rule the indexers follow (`operatorIndexGetText`): by its name and, for a native, by
-    // the symbol its declaration spells. A conversion the syntax wrote is reached already.
-    if (op.kind == IlOpKind.SpanOf && method.declAt >= 0) {
-        this.referencedNames.insert(method.name, true)
-        if (method.symbol != "") {
-            this.referencedNames.insert(method.symbol, true)
-        }
-    }
-    var call: AstXmlNode =
-        AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprCall, ilPosAttrs(), Array<AstXmlNode>())
-    var first: Int = methodAt + 1
-    var callee: AstXmlNode = xmlEmptyNode()
-    var closureCall: Str = ""
-    var recvSlot: Int = -1
-    if (method.kind == IlMethodKind.Method) {
-        recvSlot = this.ilOpOperand(op.operands, first)
-        var recv: AstXmlNode = this.ilSlotNode(il, frame, recvSlot, 0)
-        if (xmlIsEmpty(recv)) {
-            val methodNameText: Str = method.name
-            this.ilWhy = `the receiver of '@methodNameText'`
-            return xmlEmptyNode()
-        }
-        // A machine behind a pointer (`this` in a machine-receiver function): the call
-        // wants the machine itself, so the pointer is read through - the step's `&` then
-        // addresses the machine, not the slot that holds the pointer to it.
-        val recvType: AstXmlNode = this.ilSlotTypeNode(il, recvSlot)
-        if (xmlKind(recvType) == AstNodeCategory.TypePointer
-            && xmlKind(xmlChildPtr(recvType, AstNodeKind.Inner)) == AstNodeCategory.TypeYield
-        ) {
-            var deref: AstXmlNode = AstXmlNode(
-                AstNodeKind.Expr, AstNodeCategory.ExprDeref, List<AstNodeAttribute>(), Array<AstXmlNode>()
-            )
-            xmlAddChild(deref, this.renameRole(recv, AstNodeKind.Operand))
-            recv = deref
-        }
-        callee = this.ilMemberNode(recv, method.name)
-        first++
-    } else if (method.staticBase >= 0) {
-        val base: AstXmlNode = this.ilTypeBaseNode(il, method.staticBase, false)
-        if (xmlIsEmpty(base)) {
-            val methodNameText2: Str = method.name
-            this.ilWhy = `the type '@methodNameText2' is reached through`
-            return xmlEmptyNode()
-        }
-        callee = this.ilMemberNode(base, method.name)
-    } else {
-        // A call through a closure-typed value reaches the free method its class carries:
-        // `<symbol>_invoke(x, args)`, the instance passed by copy. A `Func<...>` value is
-        // not one - it calls as it stands.
-        closureCall = this.ilClosureNameOf(method.name)
-        if (closureCall != "") {
-            callee = this.ilNameNode(closureCall + "_invoke")
-        } else if (method.symbol != "") {
-            // A resolved native spells its declaration's own symbol: the name-keyed native
-            // table cannot tell two natives that share one (`append` on `Str` and `List`).
-            callee = this.ilNameNode(method.symbol)
-        } else {
-            callee = this.ilNameNode(method.name)
-        }
-    }
-    if (xmlIsEmpty(callee)) {
-        return xmlEmptyNode()
-    }
-    // The resolution's own package, for a name several packages declare: the printer
-    // spells it instead of the first-collected declaration's. A symbol-spelled native is
-    // global already - qualifying it would name a function that does not exist.
-    if (method.kind == IlMethodKind.Function && method.packageName != "" && method.symbol == "") {
-        call.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Package, method.packageName))
-    }
-    if (recvSlot >= 0) {
-        this.attachMachineCallArgs(il, op, recvSlot, callee, method.name, op.operands.size() - first)
-    }
-    // The record the node was built from, beside it (`IlCallRecord`): the spelling reads
-    // what the extraction resolved.
-    call.attributes.append(AstNodeAttribute(AstNodeAttributeKind.IlCallRecord, ilIntText(methodIndex)))
-    xmlAddChild(call, this.renameRole(callee, AstNodeKind.Callee))
-    if (closureCall != "") {
-        val selfNode: AstXmlNode = this.ilNameNode(method.name)
-        xmlAddChild(call, this.renameRole(selfNode, AstNodeKind.Arg))
-    }
-    var i: Int = first
-    while (i < op.operands.size()) {
-        var arg: AstXmlNode = this.ilOperandNode(il, frame, op.operands[i], 0)
-        if (xmlIsEmpty(arg)) {
-            val methodNameText3: Str = method.name
-            this.ilWhy = `an argument of '@methodNameText3'`
-            return xmlEmptyNode()
-        }
-        // An argument the extractor handed over as the *place* (`IlMethod.places` - an `Out`
-        // argument the callee fills) is spelled `&`: wrapped in the reference node the call
-        // spelling takes the address through (impl_specs/linear-form-plan.md, step 3b). Keyed
-        // on the call's method record and position so a slot written by an out call
-        // (`tryAdvance(&m, &x)`) and later passed as a pointer (`f(x)`) wraps only at the out
-        // call.
-        var placeOffset: Int = 0
-        if (method.kind == IlMethodKind.Method) {
-            placeOffset = 1
-        }
-        if (ilWritesHas(method.places, i - first + placeOffset)) {
-            var ref: AstXmlNode =
-                AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprRef, ilPosAttrs(), Array<AstXmlNode>())
-            xmlAddChild(ref, this.renameRole(arg, AstNodeKind.Operand))
-            arg = ref
-        }
-        xmlAddChild(call, this.renameRole(arg, AstNodeKind.Arg))
-        i++
-    }
-    return call
-}
-
 // The type node behind a slot's type index, when the extractor recorded one (`IlBody.typeNodes`).
 fun Emitter.ilSlotTypeNode(il: *IlBody, slot: Int): AstXmlNode {
     if (slot < 0 || slot >= il.vars.size()) {
@@ -1191,225 +835,6 @@ fun Emitter.ilSlotTypeNode(il: *IlBody, slot: Int): AstXmlNode {
         return xmlEmptyNode()
     }
     return il.typeNodes[typeIndex]
-}
-
-// A member call to a machine-receiver function (`fun ..*T.select<T, U>(...)`) carries the
-// callee's explicit C++ template arguments as `TypeArg` children: C++ deduces neither the
-// function's own parameters (they live in the machine's class, or in a callable argument)
-// nor the machine's class itself. The bindings are the result type's arguments - what the
-// type pass substituted (`semMachineType`) - and last the receiver's machine type, the
-// parameter the class template adds (`_SmIter`).
-fun Emitter.attachMachineCallArgs(
-    il: *IlBody, op: *IlOp, recvSlot: Int, callee: *AstXmlNode, name: *Str, argCount: Int
-): Unit {
-    var recvType: AstXmlNode = this.ilSlotTypeNode(il, recvSlot)
-    if (xmlIsEmpty(recvType) || !this.machineReceiverFnNames.has(*name)) {
-        return
-    }
-    // A machine behind a pointer - a field reached through `this` (a task's), or `this` in a
-    // machine-receiver function: the slot is typed the machine's address, and `ilCallNode`
-    // reads it through to address the machine for the call. The class is what the template
-    // takes, not the pointer to it.
-    if (xmlKind(recvType) == AstNodeCategory.TypePointer
-        && xmlKind(xmlChildPtr(recvType, AstNodeKind.Inner)) == AstNodeCategory.TypeYield
-    ) {
-        recvType = xmlChild(recvType, AstNodeKind.Inner)
-    }
-    val fnIndex: Int = this.findExtensionFnByType(name, recvType, argCount)
-    if (fnIndex < 0) {
-        return
-    }
-    val fn: *CgFn = *this.functions[fnIndex]
-    if (!semMachineReceiver(fn.receiver)) {
-        return
-    }
-    val dstArgs: List<AstXmlNode> = xmlChildren(this.ilSlotTypeNode(il, this.ilDst(op)), AstNodeKind.TypeArg)
-    var wanted: List<AstXmlNode> = List<AstXmlNode>()
-    if (dstArgs.size() >= fn.templateParams.size()) {
-        var i: Int = 0
-        while (i < fn.templateParams.size()) {
-            wanted.append(dstArgs[i])
-            i++
-        }
-    } else if (!this.machineCallArgsFromReceiver(fn, recvType, wanted)) {
-        // The result names no parameter (a `Unit` terminal) and the receiver does not yield
-        // the element: leave the call as C++ sees it, the way it was before.
-        return
-    }
-    for (typeArg in wanted) {
-        xmlAddChild(callee, this.renameRole(typeArg, AstNodeKind.TypeArg))
-    }
-    xmlAddChild(callee, this.renameRole(recvType, AstNodeKind.TypeArg))
-}
-
-// The expression a value-producing instruction computes, as a node. Both the
-// instruction's right-hand side and what a *folded* slot stands for wherever it is read.
-fun Emitter.ilOpValueNode(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int): AstXmlNode {
-    if (opIndex < 0 || opIndex >= il.ops.size() || depth > ilFoldDepth) {
-        return xmlEmptyNode()
-    }
-    val op: *IlOp = *il.ops[opIndex]
-    val kind: IlOpKind = op.kind
-    when (kind) {
-        IlOpKind.SetVar -> {
-            return this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 1), depth)
-        }
-
-        IlOpKind.SetVar_Null -> {
-            return AstXmlNode(
-                AstNodeKind.Expr,
-                AstNodeCategory.ExprNullLit,
-                List<AstNodeAttribute>(),
-                Array<AstXmlNode>()
-            )
-        }
-
-        IlOpKind.BinaryOp -> {
-            val opIndex2: Int = this.ilOpOperand(op.operands, 1)
-            if (opIndex2 < 0 || opIndex2 >= il.pool.size()) {
-                return xmlEmptyNode()
-            }
-            val lhs: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), depth)
-            val rhs: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 3), depth)
-            // Not asked (a body from before the operand existed): the lookup decides.
-            var recordAt: Int = -2
-            if (op.operands.size() > 4) {
-                recordAt = this.ilOpOperand(op.operands, 4)
-            }
-            return this.ilBinaryNode(lhs, il.pool[opIndex2], rhs, recordAt)
-        }
-
-        IlOpKind.UnaryOp -> {
-            val opIndex2: Int = this.ilOpOperand(op.operands, 1)
-            val operand: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), depth)
-            if (opIndex2 < 0 || opIndex2 >= il.pool.size() || xmlIsEmpty(operand)) {
-                return xmlEmptyNode()
-            }
-            var node: AstXmlNode =
-                AstXmlNode(
-                    AstNodeKind.Expr,
-                    AstNodeCategory.ExprUnary,
-                    List<AstNodeAttribute>(),
-                    Array<AstXmlNode>()
-                )
-            node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Op, il.pool[opIndex2]))
-            xmlAddChild(node, this.renameRole(operand, AstNodeKind.Operand))
-            return node
-        }
-
-        IlOpKind.GetField, IlOpKind.FieldAddr -> {
-            val textIndex: Int = this.ilOpOperand(op.operands, 2)
-            if (textIndex < 0 || textIndex >= il.pool.size()) {
-                return xmlEmptyNode()
-            }
-            val base: AstXmlNode = this.ilSlotNode(il, frame, this.ilOpOperand(op.operands, 1), depth)
-            var member: AstXmlNode = this.ilMemberNode(base, il.pool[textIndex])
-            if (kind == IlOpKind.GetField) {
-                return member
-            }
-            val dstSlot: Int = this.ilDst(op)
-            if (dstSlot >= 0) {
-                ilStampTypeNode(il, *member, semPointee(ilVarType(il, dstSlot)))
-            }
-            return this.ilBorrowNode(member, depth)
-        }
-
-        IlOpKind.IndexAddr, IlOpKind.GetIndex -> {
-            val base: AstXmlNode = this.ilSlotNode(il, frame, this.ilOpOperand(op.operands, 1), depth)
-            val index: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), depth)
-            if (xmlIsEmpty(base) || xmlIsEmpty(index)) {
-                return xmlEmptyNode()
-            }
-            var node: AstXmlNode =
-                AstXmlNode(
-                    AstNodeKind.Expr,
-                    AstNodeCategory.ExprIndex,
-                    List<AstNodeAttribute>(),
-                    Array<AstXmlNode>()
-                )
-            // The operation's operator record (`GetIndex`'s last operand): asked once at
-            // the extraction, read by the spelling. Not asked: the lookup decides.
-            if (op.operands.size() > 3) {
-                node.attributes.append(
-                    AstNodeAttribute(
-                        AstNodeAttributeKind.IlCallRecord, ilIntText(this.ilOpOperand(op.operands, 3))
-                    )
-                )
-            }
-            xmlAddChild(node, this.renameRole(base, AstNodeKind.Receiver))
-            xmlAddChild(node, this.renameRole(index, AstNodeKind.Index))
-            if (kind == IlOpKind.GetIndex) {
-                return node
-            }
-            val dstSlot: Int = this.ilDst(op)
-            if (dstSlot >= 0) {
-                ilStampTypeNode(il, *node, semPointee(ilVarType(il, dstSlot)))
-            }
-            return this.ilBorrowNode(node, depth)
-        }
-
-        IlOpKind.Deref, IlOpKind.CopyValue, IlOpKind.Box, IlOpKind.Addr -> {
-            val operand: AstXmlNode = this.ilSlotNode(il, frame, this.ilOpOperand(op.operands, 1), depth)
-            if (xmlIsEmpty(operand)) {
-                return xmlEmptyNode()
-            }
-            var category: AstNodeCategory = AstNodeCategory.ExprDeref
-            if (kind == IlOpKind.CopyValue) {
-                category = AstNodeCategory.ExprCopy
-            } else if (kind == IlOpKind.Box) {
-                category = AstNodeCategory.ExprRef
-            }
-            // An `Addr` is the address the conversion takes (`impl_specs/linear-form-plan.md`,
-            // step 3b): said, where a `Deref` over a value operand spelled it. The `ExprDeref`
-            // node is the same node, and the operand is a value - the spelling is `&x`.
-            var node: AstXmlNode =
-                AstXmlNode(AstNodeKind.Expr, category, ilPosAttrs(), Array<AstXmlNode>())
-            xmlAddChild(node, this.renameRole(operand, AstNodeKind.Operand))
-            return node
-        }
-
-        IlOpKind.GetStatic -> {
-            return this.ilGetStaticNode(il, op)
-        }
-
-        IlOpKind.GetStaticAddr -> {
-            // The address of a file-level static: `&name`, never of a copy of it.
-            val place: AstXmlNode = this.ilGetStaticNode(il, op)
-            return this.ilBorrowNode(place, depth)
-        }
-
-        IlOpKind.Call, IlOpKind.CallVoid, IlOpKind.SpanOf -> {
-            return this.ilCallNode(il, frame, op)
-        }
-
-        IlOpKind.CallCtor -> {
-            val callee: AstXmlNode = this.ilTypeBaseNode(il, this.ilOpOperand(op.operands, 1), true)
-            if (xmlIsEmpty(callee)) {
-                return xmlEmptyNode()
-            }
-            var call: AstXmlNode =
-                AstXmlNode(
-                    AstNodeKind.Expr,
-                    AstNodeCategory.ExprCall,
-                    List<AstNodeAttribute>(),
-                    Array<AstXmlNode>()
-                )
-            xmlAddChild(call, this.renameRole(callee, AstNodeKind.Callee))
-            var i: Int = 2
-            while (i < op.operands.size()) {
-                val arg: AstXmlNode = this.ilOperandNode(il, frame, op.operands[i], 0)
-                if (xmlIsEmpty(arg)) {
-                    return xmlEmptyNode()
-                }
-                xmlAddChild(call, this.renameRole(arg, AstNodeKind.Arg))
-                i++
-            }
-            return call
-        }
-    }
-    // `Cast`, `CallIndirect`, a lambda body, and anything the extractor marked: not
-    // expressible yet.
-    return xmlEmptyNode()
 }
 
 // Where each of the body's labels sits, or -1 when it has no `Label` instruction. One

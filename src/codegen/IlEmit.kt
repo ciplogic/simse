@@ -28,7 +28,8 @@ fun Emitter.ilLine(out: *Str, level: Int, text: Str): Unit {
 // names it - the member callee carries the receiver, whose type is inferred here (the
 // same inference the by-value rendering runs). Closures and indirect calls keep their
 // own ABI and answer "".
-fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, op: *IlOp): Str {
+fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
+    val op: *IlOp = *il.ops[opIndex]
     val hasDst: Bool = this.ilDst(op) >= 0
     var methodAt: Int = 0
     if (hasDst) {
@@ -45,13 +46,13 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, op: *IlOp): Str {
     if (this.ilClosureNameOf(method.name) != "") {
         return ""
     }
-    val call: AstXmlNode = this.ilCallNode(il, frame, op)
-    val callee: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
+    val call: IlVal = this.ilCallVal(il, frame, opIndex)
+    val callee: IlVal = call.kids[0]
     // The key the definition side used: `qualify(package, name)` of the declaration.
     // A member call is decided by the same resolution the by-value rendering runs
-    // (`CgCall.kt`'s member arm), so the ABI the call spells and the head the renderer
+    // (`IlPrintCall.kt`'s member arm), so the ABI the call spells and the head the renderer
     // emits can never name two declarations: an extension or a class method resolves
-    // through the receiver (`findExtensionFn`, the renderer's own lookup) and answers
+    // through the receiver (`ilFindExtensionFn`, the renderer's own lookup) and answers
     // that declaration's key or "" - and a call it does not resolve is a native
     // extension (a symbol whose ABI is as declared) or a protocol/member-access shape,
     // neither of which the out-parameter rewrite covers. The package-table lanes below
@@ -60,15 +61,14 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, op: *IlOp): Str {
     // symbol than the one a receiver-based rendering spells, so guessing by name alone
     // rewrote calls into the wrong ABI.
     if (method.kind == IlMethodKind.Method) {
-        if (xmlKind(callee) == AstNodeCategory.ExprMember) {
-            val recv: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
-            if (!xmlIsEmpty(recv)) {
+        if (callee.kind == IlValKind.Member) {
+            val recv: IlVal = callee.kids[0]
+            if (recv.kind != IlValKind.Empty) {
                 // The declaration the extraction chose for the spelling (`IlMethod.declAt`),
-                // else the lookup - the same rule `CgCall.memberDeclaration` reads.
+                // else the lookup - the same rule `ilMemberDeclaration` reads.
                 var fnIndex: Int = method.declAt
                 if (fnIndex < 0) {
-                    val argCount: Int = xmlChildren(call, AstNodeKind.Arg).size()
-                    fnIndex = this.findExtensionFn(method.name, recv, argCount)
+                    fnIndex = this.ilFindExtensionFn(method.name, il, frame, recv, ilCallArgs(call).size())
                 }
                 if (fnIndex >= 0) {
                     val fn: *CgFn = *this.functions[fnIndex]
@@ -79,10 +79,9 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, op: *IlOp): Str {
                     return ""
                 }
                 // The renderer's own fallback when the receiver's type is unknown
-                // (`CgCall.kt`'s `receiverFnNames` lane): a receiver function spelled
-                // by name, its head the same `functionPackage` qualification the
-                // emitted call carries.
-                if (xmlIsEmpty(this.pointee(this.inferType(recv)))
+                // (`receiverFnNames`): a receiver function spelled by name, its head the
+                // same `functionPackage` qualification the emitted call carries.
+                if (xmlIsEmpty(this.pointee(this.ilValType(il, frame, recv)))
                     && this.receiverFnNames.has(method.name)
                 ) {
                     val byNameKey: Str = this.qualify(this.functionPackage(method.name), method.name)
@@ -108,7 +107,7 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, op: *IlOp): Str {
     if (this.sretFns.has(fnKey)) {
         return fnKey
     }
-    val calleeText: Str = this.expr(callee, 0, xmlEmptyNode())
+    val calleeText: Str = this.ilValText(il, frame, callee, 0, xmlEmptyNode())
     if (calleeText != "" && this.sretFns.has(calleeText)) {
         return calleeText
     }
@@ -117,12 +116,11 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, op: *IlOp): Str {
 
 // The call's by-value text, split at its own parenthesis - the callee head
 // (`ns1_printName`, `Str::fromBytes`) and the argument text - so the sret spelling is
-// `head(&dst, args)`. The split mirrors the by-value rendering (`expr` on the call
-// node), which is where every callee shape is already resolved: a free name, an
+// `head(&dst, args)`. The printer spells every callee shape: a free name, an
 // extension's free function with its receiver conversion, a static base.
-fun Emitter.ilSretCallText(il: *IlBody, frame: *IlFrame, op: *IlOp): Str {
-    val call: AstXmlNode = this.ilCallNode(il, frame, op)
-    return this.expr(call, 0, xmlEmptyNode())
+fun Emitter.ilSretCallText(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
+    val call: IlVal = this.ilCallVal(il, frame, opIndex)
+    return this.ilValText(il, frame, call, 0, xmlEmptyNode())
 }
 
 // The out-parameter return type's C++ text, keyed like `sretFns`; "" when absent.
@@ -214,9 +212,8 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
         val op: *IlOp = *il.ops[i]
         val kind: IlOpKind = op.kind
         val dst: Int = this.ilDst(op)
-        // The op's position, for the reconstructors to stamp on every node they build: a
-        // failure inside the spelling names this statement, not the declaration being
-        // emitted (`impl_specs/linear-form-plan.md`, step 2).
+        // The op's position, for the printer to give every value it builds: a failure inside
+        // the spelling names this statement, not the declaration being emitted (`impl_specs/linear-form-plan.md`, step 2).
         if (i < il.lines.size()) {
             this.ilAtLine = il.lines[i]
         } else {
@@ -357,11 +354,11 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 i++
                 continue
             }
-            val cond: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 0), 0)
-            if (xmlIsEmpty(cond)) {
+            val cond: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 0), 0)
+            if (cond.kind == IlValKind.Empty) {
                 return IlText(false, "", "a jump with no condition")
             }
-            val test: Str = this.expr(cond, 0, xmlEmptyNode())
+            val test: Str = this.ilValText(il, frame, cond, 0, xmlEmptyNode())
             var jumpLine: Str = `if (!(@test)) goto @target;`
             if (kind == IlOpKind.IfTrue) {
                 jumpLine = `if (@test) goto @target;`
@@ -386,16 +383,16 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 val compoundPA: Str = il.pool[opIndexPA]
                 var spelledPA: Bool = false
                 if (compoundPA == "+=") {
-                    val recvPA: AstXmlNode = this.ilSlotNode(il, frame, this.ilOpOperand(op.operands, 2), 0)
-                    if (!xmlIsEmpty(recvPA)) {
-                        val extIndexPA: Int = this.findNativeExt("plusAssign", recvPA, 1)
+                    val recvPA: IlVal = this.ilSlotVal(il, frame, this.ilOpOperand(op.operands, 2), 0)
+                    if (recvPA.kind != IlValKind.Empty) {
+                        val extIndexPA: Int = this.ilFindNativeExt("plusAssign", il, frame, recvPA, 1)
                         if (extIndexPA >= 0) {
                             val extsPA: *List<CgNativeExt> = this.nativeExtensions.getPtr("plusAssign")
                             val extPA: CgNativeExt = *extsPA[extIndexPA]
                             this.referencedNames.insert(extPA.symbol, true)
-                            val recvTextPA: Str = this.expr(recvPA, 0, xmlEmptyNode())
-                            val valuePA: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 3), 0)
-                            val valueTextPA: Str = this.expr(valuePA, 0, xmlEmptyNode())
+                            val recvTextPA: Str = this.ilValText(il, frame, recvPA, 0, xmlEmptyNode())
+                            val valuePA: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 3), 0)
+                            val valueTextPA: Str = this.ilValText(il, frame, valuePA, 0, xmlEmptyNode())
                             this.ilLine(text, lvl, extPA.symbol + "(" + recvTextPA + ", " + valueTextPA + ");")
                             spelledPA = true
                         }
@@ -408,11 +405,11 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 // No `plusAssign` (or not a `+=`): the fold of the compound's binary,
                 // spelled here because the pool's compound ops are not binaries the
                 // expression path knows.
-                val lhsPA: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), 0)
-                val rhsPA: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 3), 0)
-                val foldPA: AstXmlNode =
-                    this.ilBinaryNode(lhsPA, compoundBinaryOp(compoundPA), rhsPA, -2)
-                val foldTextPA: Str = this.expr(foldPA, 0, xmlEmptyNode())
+                val lhsPA: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 2), 0)
+                val rhsPA: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 3), 0)
+                val foldPA: IlVal =
+                    this.ilBinaryVal(lhsPA, compoundBinaryOp(compoundPA), rhsPA, -2, -1)
+                val foldTextPA: Str = this.ilValText(il, frame, foldPA, 0, xmlEmptyNode())
                 val dstNamePA: Str = il.vars[dst].name
                 this.ilLine(text, lvl, dstNamePA + " = " + foldTextPA + ";")
                 i++
@@ -440,9 +437,9 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
             // The out-parameter ABI at the call: the value is written straight into the
             // slot it was destined for - the return copy the by-value signature would
             // make is not there to elide, it never happens.
-            val keyS: Str = this.ilSretKey(il, frame, op)
+            val keyS: Str = this.ilSretKey(il, frame, i)
             if (keyS != "") {
-                val callTextS: Str = this.ilSretCallText(il, frame, op)
+                val callTextS: Str = this.ilSretCallText(il, frame, i)
                 val openS: Int = callTextS.find("(")
                 val closeS: Int = callTextS.lastIndexOf(")")
                 if (openS >= 0 && closeS >= openS) {
@@ -474,11 +471,11 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 var twinArgs: List<Str> = List<Str>()
                 var t: Int = 2
                 while (t < op.operands.size()) {
-                    val argNode: AstXmlNode = this.ilOperandNode(il, frame, op.operands[t], 0)
-                    if (xmlIsEmpty(argNode)) {
+                    val argVal: IlVal = this.ilOperandVal(il, frame, op.operands[t], 0)
+                    if (argVal.kind == IlValKind.Empty) {
                         return IlText(false, "", "a twin return with no argument")
                     }
-                    twinArgs.append(this.expr(argNode, 0, xmlEmptyNode()))
+                    twinArgs.append(this.ilValText(il, frame, argVal, 0, xmlEmptyNode()))
                     t++
                 }
                 val payloadText: Str = this.type(*payload)
@@ -519,21 +516,15 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
             continue
         }
         if (kind == IlOpKind.Store) {
-            val ptr: AstXmlNode = this.ilSlotNode(il, frame, this.ilOpOperand(op.operands, 0), 0)
-            val value: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 1), 0)
-            if (xmlIsEmpty(ptr) || xmlIsEmpty(value)) {
+            val ptr: IlVal = this.ilSlotVal(il, frame, this.ilOpOperand(op.operands, 0), 0)
+            val value: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 1), 0)
+            if (ptr.kind == IlValKind.Empty || value.kind == IlValKind.Empty) {
                 return IlText(false, "", "a store with no pointer")
             }
-            var target: AstXmlNode = AstXmlNode(
-                AstNodeKind.Expr,
-                AstNodeCategory.ExprDeref,
-                ilPosAttrs(),
-                Array<AstXmlNode>()
-            )
-            xmlAddChild(target, this.renameRole(ptr, AstNodeKind.Operand))
+            val target: IlVal = this.ilValOver(IlValKind.Deref, ptr, "", -2)
             val targetType: AstXmlNode = semPointee(ilVarType(il, this.ilOpOperand(op.operands, 0)))
-            val exprText: Str = this.expr(target, 0, xmlEmptyNode())
-            val exprText2: Str = this.expr(value, 0, targetType)
+            val exprText: Str = this.ilValText(il, frame, target, 0, xmlEmptyNode())
+            val exprText2: Str = this.ilValText(il, frame, value, 0, targetType)
             this.ilLine(
                 text, lvl, `@exprText = @exprText2;`
             )
@@ -541,18 +532,22 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
             continue
         }
         if (kind == IlOpKind.SetField || kind == IlOpKind.SetIndex) {
-            var target: AstXmlNode = xmlEmptyNode()
+            var target: IlVal = ilValNone()
             if (kind == IlOpKind.SetField) {
                 val textIndex: Int = this.ilOpOperand(op.operands, 1)
                 if (textIndex < 0 || textIndex >= il.pool.size()) {
                     return IlText(false, "", "a field write with no name")
                 }
-                val base: AstXmlNode = this.ilSlotNode(il, frame, this.ilOpOperand(op.operands, 0), 0)
-                target = this.ilMemberNode(base, il.pool[textIndex])
+                val base: IlVal = this.ilSlotVal(il, frame, this.ilOpOperand(op.operands, 0), 0)
+                if (base.kind == IlValKind.Empty) {
+                    target = ilValNone()
+                } else {
+                    target = this.ilValOver(IlValKind.Member, base, il.pool[textIndex], -2)
+                }
             } else {
                 var spanDirect: Bool = false
-                val base: AstXmlNode = this.ilSlotNode(il, frame, this.ilOpOperand(op.operands, 0), 0)
-                val index: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 1), 0)
+                val base: IlVal = this.ilSlotVal(il, frame, this.ilOpOperand(op.operands, 0), 0)
+                val index: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 1), 0)
                 // A span write goes through its pointer directly: the operator set is a
                 // generic template whose declaration can trail the use in the amalgamation,
                 // and the direct spelling is the faster one anyway (the span hoist writes).
@@ -563,18 +558,14 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 val baseType: AstXmlNode = this.resolveAlias(*rawType)
                 if (xmlKind(baseType) == AstNodeCategory.TypeGeneric
                     && xmlAttr(baseType, AstNodeAttributeKind.Name) == "Span"
-                    && !xmlIsEmpty(base) && !xmlIsEmpty(index)
+                    && base.kind != IlValKind.Empty && index.kind != IlValKind.Empty
                 ) {
-                    var ptrMember: AstXmlNode = this.ilMemberNode(base, "ptr")
-                    if (!xmlIsEmpty(ptrMember)) {
-                        spanDirect = true
-                        target = AstXmlNode(
-                            AstNodeKind.Expr, AstNodeCategory.ExprIndex,
-                            List<AstNodeAttribute>(), Array<AstXmlNode>()
-                        )
-                        xmlAddChild(target, this.renameRole(ptrMember, AstNodeKind.Receiver))
-                        xmlAddChild(target, this.renameRole(index, AstNodeKind.Index))
-                    }
+                    val ptrMember: IlVal = this.ilValOver(IlValKind.Member, base, "ptr", -2)
+                    spanDirect = true
+                    target = this.ilValPair(IlValKind.Index, ptrMember, index, "", -2)
+                    target.line = 0
+                    target.col = 0
+                    target.a = -1
                 }
                 // The index syntax on a type that declares `operator set`
                 // (specs/functions.md) is that call: `x[i] = v` is `set(x, i, v)` - unless
@@ -582,8 +573,8 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 var setAt: Int = -1
                 if (!spanDirect) {
                     // The operation's operator record (`SetIndex`'s last operand): asked
-                    // once at the extraction; a body from before the operand existed, and a
-                    // call spelled from syntax, take the lookup.
+                    // once at the extraction; an operation from before the operand existed
+                    // takes the lookup.
                     setAt = -2
                     if (op.operands.size() > 3) {
                         setAt = this.ilOpOperand(op.operands, 3)
@@ -591,20 +582,22 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                     if (setAt >= 0) {
                         setAt = (*il.methods[setAt]).declAt
                     } else if (setAt == -2) {
-                        setAt = this.operatorFn("set", base, 2)
+                        setAt = this.ilOperatorFn("set", il, frame, base, 2)
                     }
                 }
                 if (setAt >= 0) {
-                    val setValue: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), 0)
-                    if (xmlIsEmpty(base) || xmlIsEmpty(index) || xmlIsEmpty(setValue)) {
+                    val setValue: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 2), 0)
+                    if (base.kind == IlValKind.Empty || index.kind == IlValKind.Empty
+                        || setValue.kind == IlValKind.Empty
+                    ) {
                         return IlText(false, "", "an index write with no operator arguments")
                     }
-                    val callText: Str = this.operatorIndexSetText(setAt, base, index, setValue)
+                    val callText: Str = this.ilOperatorIndexSetText(setAt, il, frame, base, index, setValue)
                     this.ilLine(text, lvl, `@callText;`)
                     i++
                     continue
                 }
-                if (!spanDirect && this.operatorFn("get", base, 1) >= 0) {
+                if (!spanDirect && this.ilOperatorFn("get", il, frame, base, 1) >= 0) {
                     // The type reads through `get` but declares no write: an index write
                     // needs its own operator, the way Kotlin's indexers work.
                     return IlText(
@@ -612,24 +605,20 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                         "this index has no 'operator set(index, value)': an index write needs one"
                     )
                 }
-                if (!spanDirect && !xmlIsEmpty(base) && !xmlIsEmpty(index)) {
-                    target = AstXmlNode(
-                        AstNodeKind.Expr,
-                        AstNodeCategory.ExprIndex,
-                        List<AstNodeAttribute>(),
-                        Array<AstXmlNode>()
-                    )
-                    xmlAddChild(target, this.renameRole(base, AstNodeKind.Receiver))
-                    xmlAddChild(target, this.renameRole(index, AstNodeKind.Index))
+                if (!spanDirect && base.kind != IlValKind.Empty && index.kind != IlValKind.Empty) {
+                    target = this.ilValPair(IlValKind.Index, base, index, "", -2)
+                    target.line = 0
+                    target.col = 0
+                    target.a = -1
                 }
             }
-            val value: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 2), 0)
-            if (xmlIsEmpty(target) || xmlIsEmpty(value)) {
+            val value: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 2), 0)
+            if (target.kind == IlValKind.Empty || value.kind == IlValKind.Empty) {
                 return IlText(false, "", "a write with no target")
             }
-            val targetType: AstXmlNode = this.inferType(target)
-            val exprText3: Str = this.expr(target, 0, xmlEmptyNode())
-            val exprText4: Str = this.expr(value, 0, targetType)
+            val targetType: AstXmlNode = this.ilValType(il, frame, target)
+            val exprText3: Str = this.ilValText(il, frame, target, 0, xmlEmptyNode())
+            val exprText4: Str = this.ilValText(il, frame, value, 0, targetType)
             this.ilLine(
                 text, lvl, `@exprText3 = @exprText4;`
             )
@@ -638,20 +627,22 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
         }
         if (kind == IlOpKind.SetStatic) {
             val textIndex: Int = this.ilOpOperand(op.operands, 0)
-            val value: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 1), 0)
-            if (textIndex < 0 || textIndex >= il.pool.size() || xmlIsEmpty(value)) {
+            val value: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 1), 0)
+            if (textIndex < 0 || textIndex >= il.pool.size() || value.kind == IlValKind.Empty) {
                 return IlText(false, "", "a static write with no target")
             }
             val staticText: Str = il.pool[textIndex]
             val dot: Int = this.ilLastDot(staticText)
-            var target: AstXmlNode = this.ilNameNode(staticText)
+            var target: IlVal = this.ilValLeaf(IlValKind.Name, staticText, 0)
             if (dot > 0) {
-                val base: AstXmlNode = this.ilNameNode(staticText.substr(0, dot))
-                target = this.ilMemberNode(base, staticText.substr(dot + 1, staticText.size() - dot - 1))
+                val base: IlVal = this.ilValLeaf(IlValKind.Name, staticText.substr(0, dot), 0)
+                target = this.ilValOver(
+                    IlValKind.Member, base, staticText.substr(dot + 1, staticText.size() - dot - 1), -2
+                )
             }
             val targetType: AstXmlNode = this.staticType(staticText)
-            val exprText5: Str = this.expr(target, 0, xmlEmptyNode())
-            val exprText6: Str = this.expr(value, 0, targetType)
+            val exprText5: Str = this.ilValText(il, frame, target, 0, xmlEmptyNode())
+            val exprText6: Str = this.ilValText(il, frame, value, 0, targetType)
             this.ilLine(
                 text, lvl, `@exprText5 = @exprText6;`
             )
@@ -659,8 +650,8 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
             continue
         }
         if (kind == IlOpKind.CallVoid || kind == IlOpKind.CallIndirectVoid) {
-            val call: AstXmlNode = this.ilCallNode(il, frame, op)
-            if (xmlIsEmpty(call)) {
+            val call: IlVal = this.ilCallVal(il, frame, i)
+            if (call.kind == IlValKind.Empty) {
                 if (this.ilWhy.isEmpty()) {
                     return IlText(false, "", "a void call")
                 }
@@ -669,9 +660,9 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
             // A call to an out-parameter function whose value the statement drops: the
             // ABI still needs its destination, so a scoped scratch takes it.
             if (kind == IlOpKind.CallVoid) {
-                val keyV: Str = this.ilSretKey(il, frame, op)
+                val keyV: Str = this.ilSretKey(il, frame, i)
                 if (keyV != "") {
-                    val callTextV: Str = this.ilSretCallText(il, frame, op)
+                    val callTextV: Str = this.ilSretCallText(il, frame, i)
                     val openV: Int = callTextV.find("(")
                     val closeV: Int = callTextV.lastIndexOf(")")
                     if (openV >= 0 && closeV >= openV) {
@@ -694,7 +685,7 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                     }
                 }
             }
-            this.ilLine(text, lvl, this.expr(call, 0, xmlEmptyNode()) + ";")
+            this.ilLine(text, lvl, this.ilValText(il, frame, call, 0, xmlEmptyNode()) + ";")
             i++
             continue
         }
@@ -711,11 +702,11 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 i++
                 continue
             }
-            val value: AstXmlNode = this.ilOperandNode(il, frame, this.ilOpOperand(op.operands, 0), 0)
-            if (xmlIsEmpty(value)) {
+            val value: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 0), 0)
+            if (value.kind == IlValKind.Empty) {
                 return IlText(false, "", "a return with no value")
             }
-            val exprText7: Str = this.expr(value, 0, this.curReturnType)
+            val exprText7: Str = this.ilValText(il, frame, value, 0, this.curReturnType)
             if (this.curSretOut != "") {
                 // The out-parameter ABI: the return value is stored where the caller
                 // asked for it, and the body exits - nothing crosses the boundary.
@@ -916,13 +907,7 @@ fun Emitter.emitIlBodyText(unit: *IlUnit, level: Int): IlText {
     val savedClosures: Dictionary<Str, Str> = this.closureTypes
     this.ilSeedFrameTypes(il)
     this.closureTypes = this.ilClosureTypeTable(unit)
-    val savedStamp: *List<AstXmlNode> = ilStampTypes
-    ilStampTypes = *il.typeNodes
-    val savedMethods: *List<IlMethod> = ilCallMethods
-    ilCallMethods = *il.methods
     val result: IlText = this.ilEmitOpsChecked(il, level)
-    ilStampTypes = savedStamp
-    ilCallMethods = savedMethods
     this.nameKinds = savedKinds
     this.localTypes = savedTypes
     this.closureTypes = savedClosures
@@ -970,13 +955,7 @@ fun Emitter.emitClosureBodyText(unit: *IlUnit, closure: *IlClosure, level: Int):
     // `this` inside a lambda).
     this.inClosureMethod = false
     this.curReturnType = closure.returnType
-    val savedStamp: *List<AstXmlNode> = ilStampTypes
-    ilStampTypes = *body.typeNodes
-    val savedMethods: *List<IlMethod> = ilCallMethods
-    ilCallMethods = *body.methods
     val result: IlText = this.ilEmitOpsChecked(body, level)
-    ilStampTypes = savedStamp
-    ilCallMethods = savedMethods
     this.nameKinds = savedKinds
     this.localTypes = savedTypes
     this.selfKind = savedSelfKind

@@ -78,7 +78,7 @@ one at the declaration: the element of the machine the template names on it (`Fo
 `semaMachineElement`). With that, `_sm_for1` is the machine, `_sm_item1`
 is `Int`, `v` is `Int`, and every temporary the linear pass made from them is typed too. The
 emitter needs no new IL op for the slot (a frame slot like any local; the call takes its
-address at the spelling, `CgCall`), and the machine has no `value()` to
+address at the spelling, `IlPrintCall.kt`), and the machine has no `value()` to
 call, so the element is copied *once* into `v` rather than twice (field into the method's
 return, return into `v` - `impl_specs/yield.md`, "One protocol"). `TypeKind::Yield` also
 substitutes like a pointer does (`substituteBindings`), or a generic function's `..T` loses its
