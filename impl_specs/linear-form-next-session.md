@@ -106,8 +106,15 @@ stage's dry run and `tryAdvance` (`IlMachine.kt`) stay. This is the for-walk's s
 of its own, written once step 1 has landed, with the reading first - which locals `Yield.kt`
 and `Task.kt` make fields and why, what `yldStampClosures` does.
 
-*Step 4 - what the reading finds still on statements*: `ConstGlobals.kt`, the `lowering`
-diagnostics, `tools/_foldscan.mjs`.
+*Step 4 - what the reading finds still on statements, or still decided by name*:
+`ConstGlobals.kt`, the `lowering` diagnostics, `tools/_foldscan.mjs`. Owed here as well, each
+on its own measure: the spelling's lookups by name, which step 2 kept so the emission would
+not move (`findFunction`, `nativeSymbols`, `functionPackage`, `dataClassNames`,
+`findReceiverFnByName`, `nativeExtensions`, `staticCallSymbol`; the records carry `declAt`,
+`nativeAt`, `argTypes` and `valueType` for that); and, wherever it is met first, the span
+write step 2 found open (an element with `operator get` and no `operator set`: the write is
+spelled through the pointer, and the refusal the other path makes is skipped - `IlEmit.kt`,
+the `SetIndex` arm).
 
 **Parked, with its measure - not owed.** The third fold rule: an address folds across calls,
 and a handle a callee writes *through* is read. It is a patch against `IlSlot.kt` at
