@@ -132,16 +132,13 @@ fun IlExtractor.emitProtocolCall(
             }
         }
     }
-    var nativeSymbol: Str = ""
-    if (!xmlIsEmpty(target) && xmlAttr(target, AstNodeAttributeKind.IsNative) == "true") {
-        nativeSymbol = this.ilNativeSymbolOf(target)
-    }
+    val nativeSymbol: Str = this.nativeDeclSymbol(target, name)
     val writes: Str = ilWritesOf(name, argTypes, this.out, target)
     val grows: Bool = this.ilCallGrows(name, target)
     val unplaced: Bool = ilCallUnplaced(name, AstNodeCategory.ExprName, IlCallSurface.Declared)
     val methodAt: Int = this.methodIndex(
         name, IlMethodKind.Function, -1, -1, -1, argTypes, true, pkg, nativeSymbol,
-        writes, grows, "", IlCallSurface.Declared, targetAt, -1, unplaced
+        writes, grows, "", IlCallSurface.Declared, targetAt, -1, false, unplaced
     )
     var operands: List<Int> = List<Int>()
     if (dst >= 0) {
@@ -166,7 +163,7 @@ fun IlExtractor.emitTaskGeneratedCall(
 ): Unit {
     val methodAt: Int = this.methodIndex(
         name, IlMethodKind.Function, -1, retType, retType, argTypes, true, pkg, "",
-        "", false, "", IlCallSurface.Declared, -1, -1, true
+        "", false, "", IlCallSurface.Declared, -1, -1, false, true
     )
     var operands: List<Int> = List<Int>()
     if (dst >= 0) {

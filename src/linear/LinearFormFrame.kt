@@ -85,7 +85,7 @@ fun IlExtractor.methodIndex(
     name: *Str, kind: IlMethodKind, staticBase: Int, returnType: Int, valueType: Int,
     argTypes: *List<Int>, recvIsValue: Bool, packageName: Str, symbol: Str, writes: Str,
     grows: Bool, places: Str, surface: IlCallSurface, declAt: Int, nativeAt: Int,
-    unplaced: Bool
+    nativeRecvHandle: Bool, unplaced: Bool
 ): Int {
     var key: Str = name + "|" + ilMethodKindText(kind) + "|" + ilIntText(staticBase) + "|" + packageName
     key = key + "|" + symbol
@@ -108,6 +108,9 @@ fun IlExtractor.methodIndex(
     if (nativeAt >= 0) {
         key = key + "|n:" + ilIntText(nativeAt)
     }
+    if (nativeRecvHandle) {
+        key = key + "|rh"
+    }
     if (unplaced) {
         key = key + "|u"
     }
@@ -121,7 +124,8 @@ fun IlExtractor.methodIndex(
     this.out.methods.append(
         IlMethod(
             name, kind, argTypes.size(), staticBase, returnType, valueType, argTypes, packageName,
-            recvIsValue, symbol, writes, grows, places, surface, declAt, nativeAt, unplaced
+            recvIsValue, symbol, writes, grows, places, surface, declAt, nativeAt, nativeRecvHandle,
+            unplaced
         )
     )
     this.methodAt.insert(key, this.out.methods.size() - 1)

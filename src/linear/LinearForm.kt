@@ -194,6 +194,12 @@ data class IlMethod(
 // fills from its own table, in order. -1 when none does and for every other record kind.
     var nativeAt: Int,
 
+// For a `Method` record whose `nativeAt` names a native extension, whether the
+// declaration's receiver pattern is a handle (`&T`/`*T`/PList): the host takes the receiver
+// as it stands; a value receiver reads through one (`ilNativeReceiverArg`). False for every
+// other record.
+    var nativeRecvHandle: Bool,
+
 // Whether the callee is a call the borrow fixpoint could not place: not a construction,
 // not proved to write nothing under its own name, not `mutates`-marked, with no write
 // signature of its own (`ilCallUnplaced`; `ilWritesOf` reads the same three tables). Such a

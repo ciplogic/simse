@@ -334,6 +334,9 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     var paramOwner: AstXmlNode = xmlEmptyNode()
     var paramNodes: List<AstXmlNode> = List<AstXmlNode>()
     var paramOffset: Int = 0
+    // A plain data-class construction's type, for its `Constructor` record
+    // (`IlMethod.staticBase`); -1 for anything else.
+    var ctorType: Int = -1
     if (!xmlIsEmpty(target)) {
         paramOwner = target
         paramNodes = xmlChildren(target, AstNodeKind.Param)
@@ -346,6 +349,12 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             // object is the base's fields and then the class's own
             // (specs/declarations.md, "Inheritance").
             paramNodes = semAllFields(*this.fn.facts.types, decl)
+            // A type whose C++ is hand-written keeps the name-based call spelling; the rest
+            // are aggregate constructions marked on their record.
+            val generator: Str = xmlAttr(decl, AstNodeAttributeKind.Generator)
+            if (generator != "cpp" && generator != "res") {
+                ctorType = this.typeIndex(this.baseText(callee), this.calleeToType(callee))
+            }
         } else if (xmlKind(callee) == AstNodeCategory.ExprName || callName != calleeName) {
             // A call through a callable *value* (`handler(hit, event)`, `f(x)` on a
             // `Func<...>`; a value that is an expression, `fs[0](x)`): the value's own
@@ -674,8 +683,18 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         // only case in which the emitter reads on - the native extension.
         var spellingAt: Int = this.spellingTarget(calleeName, spellingType, args.size())
         var spellingNativeAt: Int = -1
+        var spellingNativeSymbol: Str = ""
+        var spellingNativeRecvHandle: Bool = false
         if (spellingAt < 0) {
             spellingNativeAt = this.nativeSpellingTarget(calleeName, spellingType, args.size())
+            if (spellingNativeAt >= 0 && this.fn.facts != null) {
+                val exts: *List<SemExtFact> = this.fn.facts.nativeExtensions.getPtr(calleeName)
+                if (exts != null && spellingNativeAt < exts.size()) {
+                    val ext: SemExtFact = (*exts)[spellingNativeAt]
+                    spellingNativeSymbol = ext.symbol
+                    spellingNativeRecvHandle = ilIsHandleType(ext.receiver)
+                }
+            }
         }
         // The mask was computed before the arguments converted; the record now carries it
         // with the argument types the record spells (`fullTypes` - the mask's positions
@@ -695,9 +714,9 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             this.methodIndex(
                 calleeName, IlMethodKind.Method, -1, returnType,
                 this.callValueType(dst, e, returnType, callType),
-                fullTypes, recvIsValue, "", "",
+                fullTypes, recvIsValue, "", spellingNativeSymbol,
                 writesMask, ilCallGrows(calleeName, target), placesMask, surface,
-                spellingAt, spellingNativeAt,
+                spellingAt, spellingNativeAt, spellingNativeRecvHandle,
                 ilCallUnplaced(calleeName, AstNodeCategory.ExprMember, surface) && !machineStep
             )
         )
@@ -715,13 +734,18 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     }
     if (staticCall) {
         // A static call (`Res<Str>.ok(x)`): the type is part of the method's identity.
+        var staticSymbol: Str = ""
+        if (xmlKind(lhs) == AstNodeCategory.ExprName) {
+            staticSymbol = this.staticNativeSymbol(xmlAttr(lhs, AstNodeAttributeKind.Name), calleeName)
+        }
         operands.append(
             this.methodIndex(
                 calleeName, IlMethodKind.Function,
                 this.typeIndex(this.baseText(lhs), this.calleeToType(lhs)),
-                returnType, this.callValueType(dst, e, returnType, xmlEmptyNode()), argTypes, true, "", "",
+                returnType, this.callValueType(dst, e, returnType, xmlEmptyNode()), argTypes, true, "",
+                staticSymbol,
                 ilWritesOf(calleeName, argTypes, this.out, target), ilCallGrows(calleeName, target), placesMask,
-                surface, -1, -1, ilCallUnplaced(calleeName, xmlKind(callee), surface)
+                surface, -1, -1, false, ilCallUnplaced(calleeName, xmlKind(callee), surface)
             )
         )
         i = 0
@@ -782,16 +806,19 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     // functions, and the first-collected one is not always the call's.
     // A resolved native spells its own symbol: the emitter's native table is keyed by name, and
     // a name two natives share must not spell the last one registered.
-    var nativeSymbol: Str = ""
-    if (!xmlIsEmpty(target) && xmlAttr(target, AstNodeAttributeKind.IsNative) == "true") {
-        nativeSymbol = this.ilNativeSymbolOf(target)
+    val nativeSymbol: Str = this.nativeDeclSymbol(target, callName)
+    var plainKind: IlMethodKind = IlMethodKind.Function
+    var plainBase: Int = -1
+    if (ctorType >= 0) {
+        plainKind = IlMethodKind.Constructor
+        plainBase = ctorType
     }
     operands.append(
         this.methodIndex(
-            callName, IlMethodKind.Function, -1, returnType,
+            callName, plainKind, plainBase, returnType,
             this.callValueType(dst, e, returnType, xmlEmptyNode()), argTypes, true, targetPackage, nativeSymbol,
             ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask,
-            surface, targetAt, -1, ilCallUnplaced(callName, xmlKind(callee), surface)
+            surface, targetAt, -1, false, ilCallUnplaced(callName, xmlKind(callee), surface)
         )
     )
     i = 0

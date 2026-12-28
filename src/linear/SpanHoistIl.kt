@@ -1665,11 +1665,18 @@ fun ilSpanMethod(il: *IlBody, facts: *SemFacts, conversion: Str, returnType: Int
                 declAt = index
                 packageName = fact.packageName
                 if (fact.isNative) {
-                    // The symbol the declaration names, without its quotes (`ilNativeSymbolOf`).
+                    // The symbol the declaration names, without its quotes (`ilNativeSymbolOf`),
+                    // else the generator's answer from the facts (`SemFacts.nativeSymbols`).
                     val text: Str = xmlAttr(fact.decl, AstNodeAttributeKind.NativeSymbol)
                     symbol = text
                     if (text.size() >= 2 && text[0] == '\"' && text[text.size() - 1] == '\"') {
                         symbol = text.substr(1, text.size() - 2)
+                    }
+                    if (symbol == "") {
+                        val known: *Str = facts.nativeSymbols.getPtr(conversion)
+                        if (known != null) {
+                            symbol = *known
+                        }
                     }
                 }
                 writes = ilWritesOf(conversion, *argTypes, il, fact.decl)
@@ -1682,7 +1689,7 @@ fun ilSpanMethod(il: *IlBody, facts: *SemFacts, conversion: Str, returnType: Int
         IlMethod(
             conversion, IlMethodKind.Function, 1, -1, returnType, returnType, argTypes, packageName, true, symbol,
             writes,
-            grows, "", IlCallSurface.Declared, declAt, -1, false
+            grows, "", IlCallSurface.Declared, declAt, -1, false, false
         )
     )
     return il.methods.size() - 1
@@ -1714,7 +1721,7 @@ fun ilSpanGetRecord(il: *IlBody, facts: *SemFacts, span: Int, at: Int, indexType
             "get", IlMethodKind.Method, 2, -1, il.vars[op.operands[0]].typeIndex, il.vars[op.operands[0]].typeIndex,
             argTypes, fact.packageName,
             recvIsValue, "", ilWritesOf("get", *argTypes, il, fact.decl),
-            bpGrowsMark(fact.decl), "", IlCallSurface.Declared, atDecl, -1,
+            bpGrowsMark(fact.decl), "", IlCallSurface.Declared, atDecl, -1, false,
             ilCallUnplaced("get", AstNodeCategory.ExprMember, IlCallSurface.Declared)
         )
     )

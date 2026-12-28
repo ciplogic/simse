@@ -225,7 +225,6 @@ data class Emitter(
     var referencedTypes: Dictionary<Str, Bool>,
     var types: Dictionary<Str, AstXmlNode>,
     var enumNames: Dictionary<Str, Bool>,
-    var dataClassNames: Dictionary<Str, Bool>,
     var functions: List<CgFn>,
 
 // Indices into `functions` per collected name, in list order: every resolution walk
@@ -427,7 +426,6 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         StringTable(List<Str>(), Dictionary<Str, Int>()),
         Dictionary<Str, Bool>(),
         Dictionary<Str, AstXmlNode>(),
-        Dictionary<Str, Bool>(),
         Dictionary<Str, Bool>(),
         List<CgFn>(),
         Dictionary<Str, List<Int>>(),

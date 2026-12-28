@@ -527,6 +527,48 @@ fun IlExtractor.spellingTarget(name: Str, slotType: AstXmlNode, argCount: Int): 
     return -1
 }
 
+// The C++ symbol a native declaration reaches: the declaration's own attribute, else the
+// generator's answer from the facts (`SemFacts.nativeSymbols`), which is where a `@SmGen`
+// declaration's symbol lives.
+fun IlExtractor.nativeDeclSymbol(decl: *AstXmlNode, name: Str): Str {
+    if (xmlIsEmpty(decl) || xmlAttr(decl, AstNodeAttributeKind.IsNative) != "true") {
+        return ""
+    }
+    val direct: Str = this.ilNativeSymbolOf(decl)
+    if (direct != "") {
+        return direct
+    }
+    if (this.fn.facts != null) {
+        val known: *Str = this.fn.facts.nativeSymbols.getPtr(name)
+        if (known != null) {
+            return *known
+        }
+    }
+    return ""
+}
+
+// The symbol a call on a *type name* reaches (`Resources.get(k)`), from the native
+// extensions the facts carry: the first overload of the name whose receiver's outer type is
+// `baseName`, as the emitter's own `staticCallSymbol`.
+fun IlExtractor.staticNativeSymbol(baseName: Str, calleeName: Str): Str {
+    if (this.fn.facts == null) {
+        return ""
+    }
+    val overloads: *List<SemExtFact> = this.fn.facts.nativeExtensions.getPtr(calleeName)
+    if (overloads == null) {
+        return ""
+    }
+    var i: Int = 0
+    while (i < overloads.size()) {
+        val ext: SemExtFact = (*overloads)[i]
+        if (!xmlIsEmpty(ext.receiver) && semOuterTypeName(ext.receiver) == baseName) {
+            return ext.symbol
+        }
+        i++
+    }
+    return ""
+}
+
 // The native extension a member call *spells*: the emitter's rule
 // (`CgResolve.findNativeExt`), asked once, here - the first of the name, in the native
 // table's order, that takes the call's arity and whose receiver unifies with the receiver
@@ -703,8 +745,36 @@ fun IlExtractor.operatorMethod(
     val writes: Str = ilWritesOf(name, argTypes, this.out, target)
     return this.methodIndex(
         name, IlMethodKind.Method, -1, returnType, returnType, argTypes, recvIsValue, "", "", writes,
-        ilCallGrows(name, target), "", IlCallSurface.Declared, at, -1,
+        ilCallGrows(name, target), "", IlCallSurface.Declared, at, -1, false,
         ilCallUnplaced(*name, AstNodeCategory.ExprMember, IlCallSurface.Declared)
+    )
+}
+
+// The `plusAssign` native extension a local `x += v` resolves to, as a `Method` record
+// carrying the symbol the emitter spells (the native extension's receiver and symbol come
+// from the facts). -1 when the receiver's type has none.
+fun IlExtractor.plusAssignRecord(
+    recvSlot: Int, valueSlot: Int, valueExpr: *AstXmlNode
+): Int {
+    if (this.fn.facts == null || recvSlot < 0 || recvSlot >= this.out.vars.size()) {
+        return -1
+    }
+    val recvType: AstXmlNode = ilVarType(this.out, recvSlot)
+    val at: Int = this.nativeSpellingTarget("plusAssign", recvType, 1)
+    if (at < 0) {
+        return -1
+    }
+    val overloads: *List<SemExtFact> = this.fn.facts.nativeExtensions.getPtr("plusAssign")
+    if (overloads == null || at >= overloads.size()) {
+        return -1
+    }
+    val ext: SemExtFact = (*overloads)[at]
+    var argTypes: List<Int> = List<Int>()
+    argTypes.append(this.out.vars[recvSlot].typeIndex)
+    argTypes.append(this.operandType(valueSlot, valueExpr))
+    return this.methodIndex(
+        "plusAssign", IlMethodKind.Method, -1, -1, -1, argTypes, false, "", ext.symbol,
+        "", false, "", IlCallSurface.Declared, -1, at, ilIsHandleType(ext.receiver), false
     )
 }
 

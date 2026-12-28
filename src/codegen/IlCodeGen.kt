@@ -123,7 +123,7 @@ fun Emitter.ilFunctionFor(
             if (xmlIsEmpty(pointee)) {
                 continue
             }
-            val extsPA: *List<CgNativeExt> = this.nativeExtensions.getPtr("plusAssign")
+            val extsPA: *List<SemExtFact> = facts.nativeExtensions.getPtr("plusAssign")
             if (extsPA == null) {
                 continue
             }

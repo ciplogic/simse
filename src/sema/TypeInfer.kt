@@ -927,7 +927,10 @@ data class SemExtFact(
 
     var returnType: AstXmlNode,
     var typeParams: List<Str>,
-    var argCount: Int
+    var argCount: Int,
+
+// The C++ symbol the declaration names (empty where the fact is not the emitter's).
+    var symbol: Str
 )
 
 // Everything about the program the inference reads, filled from the emitter's own symbol
@@ -943,14 +946,19 @@ data class SemFacts(
 // every function in the program (2690 on the self-transpile), so the scan was the cost.
     var functionsByName: Dictionary<Str, List<Int>>,
     var nativeExtensions: Dictionary<Str, List<SemExtFact>>,
-    var statics: Dictionary<Str, AstXmlNode>
+    var statics: Dictionary<Str, AstXmlNode>,
+
+// The C++ symbol each native declaration reaches (`Emitter.nativeSymbols`), by name: the
+// declaration's own attribute is empty where a generator names the symbol.
+    var nativeSymbols: Dictionary<Str, Str>
 )
 
 fun semNewFacts(): SemFacts {
     return SemFacts(
         Dictionary<Str, AstXmlNode>(), Dictionary<Str, Bool>(), List<SemFnFact>(),
         Dictionary<Str, List<Int>>(),
-        Dictionary<Str, List<SemExtFact>>(), Dictionary<Str, AstXmlNode>()
+        Dictionary<Str, List<SemExtFact>>(), Dictionary<Str, AstXmlNode>(),
+        Dictionary<Str, Str>()
     )
 }
 

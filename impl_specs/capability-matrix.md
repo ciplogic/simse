@@ -9118,3 +9118,30 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   C++ 122,017 -> 122,273 lines (4,134,402 -> 4,142,531 bytes). The self-compile under
   `--verify-il` is clean and the fixed point holds. Verified: `bun tools/stress.js` -
   **240/240** with the emission goldens under `--verify-il`, and with the walk off.
+
+- **Constructions, static calls and native extensions come from the record** (2026-12-28;
+  `LinearFormCall.kt`, `LinearFormExpr.kt`, `LinearFormStmt.kt`, `IlPrintCall.kt`,
+  `IlPrint.kt`, `IlEmit.kt`, `IlCodeGen.kt`, `SpanHoistIl.kt`, `TypeInfer.kt`,
+  `CgCore.kt`, `Codegen.kt`; the record is `impl_specs/linear-form-next-session.md`,
+  "Step 4's slice-3 record"). A plain data-class construction (non-raw) is recorded as
+  `IlMethodKind.Constructor` with its type index in `staticBase`, and the printer spells
+  the aggregate brace form from that type node; `dataClassNames` is deleted
+  (`ilDataClassDecl` answers over `types`). A static call carries its symbol in
+  `IlMethod.symbol` (`staticNativeSymbol` at extraction) and the printer reads it;
+  `staticCallSymbol` stays for the reach walk. A member record for a native extension
+  carries the symbol and whether its receiver pattern is a handle (`nativeRecvHandle`,
+  keyed into the method table); `ilFindNativeExt` is deleted and `ilMemberDeclaration`
+  returns -1 for a non-`Declared` surface. Compound `+=` on a local writes the
+  `plusAssign` record into its op (read by `IlEmit.kt`, the facts by `IlCodeGen.kt`).
+  `SemExtFact` carries the symbol (`fillFacts` from `CgNativeExt`), `SemFacts.nativeSymbols`
+  carries each native declaration's symbol (read by plain calls, protocol calls and
+  `ilSpanMethod`), and the printer's `nativeSymbols` fallback is deleted; `ilSretKey`
+  answers "" for a `Constructor`. The removed lookups counted `nativeExtensions member`
+  7,549, `staticCallSymbol` 4,790 (hit 38), `plusAssign param` 2,870, `plusAssign emit`
+  1,787, `dataClassNames` 1,489 plain / 53 generic, `ilMemberDeclaration` 798 (hit 362)
+  and `nativeSymbols` 1,447; what remains is `findFunction` 1,286, `functionPackage`
+  1,040, `sret functionPackage` 786, `ilMemberDeclaration` 32 (hit 2, compiler) and
+  `receiverFnByName` 3. No golden moved; the compiler's own C++ 122,273 -> 122,633 lines
+  (4,142,531 -> 4,154,081 bytes). The self-compile under `--verify-il` is clean and the
+  fixed point holds. Verified: `bun tools/stress.js` - **240/240** with the emission
+  goldens under `--verify-il`, and with the walk off.

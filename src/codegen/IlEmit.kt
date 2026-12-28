@@ -43,6 +43,9 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
         return ""
     }
     val method: IlMethod = *il.methods[methodIndex]
+    if (method.kind == IlMethodKind.Constructor) {
+        return ""
+    }
     if (this.ilClosureNameOf(method.name) != "") {
         return ""
     }
@@ -121,7 +124,6 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
     }
     if (diagOn("il") && method.kind == IlMethodKind.Function && method.staticBase < 0
         && method.name != "println" && method.name != "print"
-        && !this.dataClassNames.has(method.name)
     ) {
         val sretName: Str = method.name
         diagTrace("il", `il fallback: sret functionPackage '@sretName'`)
@@ -408,15 +410,20 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 if (compoundPA == "+=") {
                     val recvPA: IlVal = this.ilSlotVal(il, frame, this.ilOpOperand(op.operands, 2), 0)
                     if (recvPA.kind != IlValKind.Empty) {
-                        val extIndexPA: Int = this.ilFindNativeExt("plusAssign", il, frame, recvPA, 1)
-                        if (extIndexPA >= 0) {
-                            val extsPA: *List<CgNativeExt> = this.nativeExtensions.getPtr("plusAssign")
-                            val extPA: CgNativeExt = *extsPA[extIndexPA]
-                            this.referencedNames.insert(extPA.symbol, true)
+                        val compoundRecordAt: Int = this.ilOpOperand(op.operands, 4)
+                        var plusSymbol: Str = ""
+                        if (compoundRecordAt >= 0 && compoundRecordAt < il.methods.size()) {
+                            val plusMethod: *IlMethod = *il.methods[compoundRecordAt]
+                            if (plusMethod.kind == IlMethodKind.Method && plusMethod.nativeAt >= 0) {
+                                plusSymbol = plusMethod.symbol
+                            }
+                        }
+                        if (plusSymbol != "") {
+                            this.referencedNames.insert(plusSymbol, true)
                             val recvTextPA: Str = this.ilValText(il, frame, recvPA, 0, xmlEmptyNode())
                             val valuePA: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 3), 0)
                             val valueTextPA: Str = this.ilValText(il, frame, valuePA, 0, xmlEmptyNode())
-                            this.ilLine(text, lvl, extPA.symbol + "(" + recvTextPA + ", " + valueTextPA + ");")
+                            this.ilLine(text, lvl, plusSymbol + "(" + recvTextPA + ", " + valueTextPA + ");")
                             spelledPA = true
                         }
                     }

@@ -564,6 +564,7 @@ fun Emitter.ilOpVal(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int): IlV
             // The callee the parser produces for a construction, `Name<T>`: generic whenever
             // the type is.
             var callee: IlVal = this.ilValLeaf(IlValKind.Name, xmlAttr(baseType, AstNodeAttributeKind.Name), 0)
+            callee.typed = baseType
             if (xmlKind(baseType) == AstNodeCategory.TypeGeneric) {
                 callee = this.ilValLeaf(IlValKind.Generic, xmlAttr(baseType, AstNodeAttributeKind.Name), 0)
                 callee.typed = baseType
@@ -1445,11 +1446,10 @@ fun Emitter.ilReceiverArg(pattern: *AstXmlNode, il: *IlBody, frame: *IlFrame, re
     return text
 }
 
-// The receiver argument for a lowered native call: the host signature
-// decides the form, so the expression passes as it is, dereferenced through a handle (the
-// RTL's value receivers are `T&`).
-fun Emitter.ilNativeReceiverArg(pattern: *AstXmlNode, il: *IlBody, frame: *IlFrame, recv: IlVal): Str {
-    if (this.isHandleType(pattern)) {
+// The receiver argument for a lowered native call: the host signature decides the form, so
+// a handle-pattern receiver passes as it is, and a value pattern reads a handle through.
+fun Emitter.ilNativeReceiverArg(recvHandle: Bool, il: *IlBody, frame: *IlFrame, recv: IlVal): Str {
+    if (recvHandle) {
         return this.ilValText(il, frame, recv, 12, xmlEmptyNode())
     }
     val recvType: AstXmlNode = this.ilValType(il, frame, recv)
@@ -1478,27 +1478,6 @@ fun Emitter.ilFindExtensionFn(name: *Str, il: *IlBody, frame: *IlFrame, recvExpr
         }
         if (fn.paramCount == argCount
             && this.unifyType(this.resolveAlias(fn.receiver), recv, fn.templateParams)
-        ) {
-            return i
-        }
-    }
-    return -1
-}
-
-// Index into `nativeExtensions[name]` of a matching receiver, or -1.
-fun Emitter.ilFindNativeExt(name: *Str, il: *IlBody, frame: *IlFrame, recvExpr: IlVal, argCount: Int): Int {
-    val extensions: *List<CgNativeExt> = this.nativeExtensions.getPtr(name)
-    if (extensions == null) {
-        return -1
-    }
-    val recvType: AstXmlNode = this.ilValType(il, frame, recvExpr)
-    val recv: AstXmlNode = this.resolveAlias(this.pointee(recvType))
-    if (xmlIsEmpty(recv)) {
-        return -1
-    }
-    for ((*ext, i) in extensions) {
-        if (!xmlIsEmpty(ext.receiver) && ext.argCount == argCount
-            && this.unifyType(this.resolveAlias(ext.receiver), recv, ext.typeParams)
         ) {
             return i
         }

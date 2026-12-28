@@ -525,12 +525,17 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
             val slot: Int = this.varIndex(name)
             if (slot >= 0) {
                 // A compound operation is not one of the binaries an operator declares, so
-                // its record says the built-in; the emitter spells the compound forms itself.
+                // its record says the built-in (or the `plusAssign` native extension); the
+                // emitter spells the compound forms itself.
                 val compoundValue: Int = this.operandOf(value)
+                var compoundRecord: Int =
+                    this.operatorRecord(op, slot, slot, target, compoundValue, value)
+                if (op == "+=" && compoundRecord < 0) {
+                    compoundRecord = this.plusAssignRecord(slot, compoundValue, value)
+                }
                 this.emit(
                     IlOpKind.BinaryOp, ilOps5(
-                        slot, this.poolIndex(op), slot, compoundValue,
-                        this.operatorRecord(op, slot, slot, target, compoundValue, value)
+                        slot, this.poolIndex(op), slot, compoundValue, compoundRecord
                     )
                 )
                 return

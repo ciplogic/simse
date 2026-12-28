@@ -319,7 +319,6 @@ fun Emitter.collect(): Unit {
             if (this.typeIsRaw(decl)) {
                 continue
             }
-            this.dataClassNames.insert(declName, true)
             val receiver: AstXmlNode = this.classReceiver(decl)
             val methods: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Function)
             val classParams: List<Str> = xmlTypeParamNames(decl)
@@ -680,7 +679,9 @@ fun Emitter.fillFacts(facts: *SemFacts): Unit {
         var mapped: List<SemExtFact> = List<SemExtFact>()
         for (*ext in overloads) {
             mapped.append(
-                SemExtFact(copy(ext.receiver), copy(ext.returnType), ext.typeParams, ext.argCount)
+                SemExtFact(
+                    copy(ext.receiver), copy(ext.returnType), ext.typeParams, ext.argCount, ext.symbol
+                )
             )
         }
         facts.nativeExtensions.insert(extensionName, mapped)
@@ -689,6 +690,11 @@ fun Emitter.fillFacts(facts: *SemFacts): Unit {
     for (staticName in staticNames) {
         val entry: *CgStatic = this.staticsByName.getPtr(staticName)
         facts.statics.insert(staticName, xmlChild(entry.decl, AstNodeKind.Type))
+    }
+    val nativeNames: List<Str> = this.nativeSymbols.keys()
+    for (nativeName in nativeNames) {
+        val symbol: *Str = this.nativeSymbols.getPtr(nativeName)
+        facts.nativeSymbols.insert(nativeName, *symbol)
     }
 }
 

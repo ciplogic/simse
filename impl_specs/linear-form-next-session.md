@@ -811,7 +811,10 @@ a temporary `--diagnostics il` line) and run both trees before touching an answe
   printer needs is one field on the record or a small table on the body; the two
   `nativeExtensions.getPtr` uses in `IlPrintCall.kt` go when their records are filled. The
   `plusAssign` lookups in `IlCodeGen.kt:126` and `IlEmit.kt:390` are the same shape and go
-  with them.
+  with them. `SemExtFact` carries the symbol (`fillFacts` from `CgNativeExt`), and
+  `SemFacts.nativeSymbols` carries each native declaration's symbol (`fillFacts` from the
+  emitter), so a plain native call fills `IlMethod.symbol` from the facts where the
+  declaration's own attribute is empty - the `nativeSymbols` lookup goes too.
 - `findReceiverFnByName` and the `receiverFnNames` arm are the receiver the rules could
   not type. The count says whether any shape remains; the fix is to type the receiver in
   `spellingTarget` at extraction (or put the callee on the record), not to keep the name
@@ -906,6 +909,40 @@ spelling.*
   with `--no-for-walk --verify-il`; no golden moved. The self-compile under `--verify-il`
   is clean (no stderr bytes), and the fixed point holds at 122,273 lines (4,142,531 bytes),
   from 122,017 lines (4,134,402 bytes).
+
+**Step 4's slice-3 record (2026-12-28).** Landed: *constructions, static calls and native
+extensions come from the record.*
+
+- *What changed.* A plain data-class construction (non-raw: generator not `cpp`/`res`) is
+  recorded as `IlMethodKind.Constructor` with its type index in `staticBase`; the printer
+  spells the aggregate brace form from that type node, and `dataClassNames` is deleted
+  (its answer is `ilDataClassDecl` over `types`). A static call carries its native symbol
+  in `IlMethod.symbol` (`staticNativeSymbol` at extraction), read by the printer;
+  `staticCallSymbol` stays for the reach walk only. A member record for a native extension
+  carries the overload's symbol and whether its receiver pattern is a handle
+  (`nativeRecvHandle`, keyed into the method table); the printer calls the symbol directly
+  and `ilFindNativeExt` is deleted. `ilMemberDeclaration` returns -1 for a record whose
+  surface is not `Declared`, so machine and protocol shapes are not searched by name. The
+  compound `+=` on a local writes the `plusAssign` record into its op (symbol and receiver
+  handle from the facts), read by `IlEmit.kt`; `IlCodeGen.kt`'s `plusAssignParams` reads
+  `SemFacts.nativeExtensions`. `SemExtFact` carries the symbol (`fillFacts` from
+  `CgNativeExt`), and `SemFacts.nativeSymbols` carries each native declaration's symbol
+  (`fillFacts` from the emitter), read by the plain call, the task's protocol call and
+  `SpanHoistIl`'s `ilSpanMethod`; the printer's `nativeSymbols` fallback is deleted.
+  `ilSretKey` returns "" for a `Constructor` record.
+- *The counts* (`--diagnostics il` fallback lines, 240 cases and the 13 compiler roots).
+  Before: `nativeExtensions member` 7,549, `staticCallSymbol` 4,790 (hit 38),
+  `plusAssign param` 2,870, `plusAssign emit` 1,787, `dataClassNames` 1,489 plain / 53
+  generic, `ilMemberDeclaration` 798 (hit 362), `nativeSymbols` 1,447 (compiler 864).
+  After: `findFunction` 1,286 (60), `functionPackage` 1,040 (60), `sret functionPackage`
+  786 (60), `ilMemberDeclaration` 32 (compiler 3; `read-lines` 14, protocol and diagnostic
+  cases the rest; hit 2 in the compiler), `receiverFnByName` 3 (`diagnostic-machine-member-local`,
+  `lambda-infer-refuse` - the untyped-receiver error paths), total 3,149; the
+  `nativeSymbols` line is gone.
+- *Held to behaviour.* Corpus 240/240 under `--verify-il` with the goldens on, and 240/240
+  with `--no-for-walk --verify-il`; no golden moved. The self-compile under `--verify-il`
+  is clean (no stderr bytes), and the fixed point holds at 122,633 lines (4,154,081 bytes),
+  from 122,273 lines (4,142,531 bytes).
 
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr

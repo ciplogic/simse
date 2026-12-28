@@ -85,6 +85,8 @@ fun Emitter.ilCallVal(il: *IlBody, frame: *IlFrame, opIndex: Int): IlVal {
         }
         callee = this.ilValOver(IlValKind.Member, recv, method.name, -2)
         first++
+    } else if (method.kind == IlMethodKind.Constructor) {
+        callee = this.ilValLeaf(IlValKind.Name, method.name, 0)
     } else if (method.staticBase >= 0) {
         val baseType: AstXmlNode = ilTypeNode(il, method.staticBase)
         if (xmlIsEmpty(baseType)) {
@@ -221,18 +223,23 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
             if (!hasPlainFunction && nativeOpt.hasValue()) {
                 calleeName = nativeOpt.value()
             }
-            if (this.dataClassNames.has(name)) {
+            if (this.ilDataClassDecl(name) != null) {
                 if (this.unionConstructionUnsupported(name, v)) {
                     return "/*unsupported*/"
                 }
                 // A construction is the aggregate's brace form, with the type arguments
                 // spelled (`ns1_Box<Int>{1}`); CTAD covers the bare-name arm below.
-                val qualifyText: Str = this.qualify(this.typePackage(name), name)
-                val typeArgsStringText: Str = this.typeArgsString(
-                    name, xmlChildren(callee.typed, AstNodeKind.TypeArg)
-                )
+                var qualifyText: Str = this.qualify(this.typePackage(name), name)
+                if (!xmlIsEmpty(callee.typed)) {
+                    qualifyText = this.type(callee.typed)
+                } else {
+                    val typeArgsStringText: Str = this.typeArgsString(
+                        name, xmlChildren(callee.typed, AstNodeKind.TypeArg)
+                    )
+                    qualifyText = qualifyText + "<" + typeArgsStringText + ">"
+                }
                 val cgJoinText: Str = cgJoin(args, ", ")
-                return `@qualifyText<@typeArgsStringText>{@cgJoinText}`
+                return `@qualifyText{@cgJoinText}`
             }
             val typeArgsStringText: Str = this.typeArgsString(
                 name, xmlChildren(callee.typed, AstNodeKind.TypeArg)
@@ -290,15 +297,15 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 method = *il.methods[v.b]
             }
             var target: AstXmlNode = xmlEmptyNode()
-            if (method != null && method.kind == IlMethodKind.Function && method.declAt >= 0
+            if (method != null && method.kind == IlMethodKind.Constructor) {
+                target = xmlEmptyNode()
+            } else if (method != null && method.kind == IlMethodKind.Function && method.declAt >= 0
                 && method.declAt < this.functions.size()
             ) {
                 val fn: *CgFn = *this.functions[method.declAt]
                 target = fn.decl
             } else {
-                if (diagOn("il") && method != null && method.kind == IlMethodKind.Function
-                    && !this.dataClassNames.has(name)
-                ) {
+                if (diagOn("il") && method != null && method.kind == IlMethodKind.Function) {
                     diagTrace("il", `il fallback: findFunction '@name'`)
                 }
                 target = this.findFunction(name, argVals.size())
@@ -340,62 +347,48 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                     args.append(argText)
                 }
             }
+            if (method != null && method.kind == IlMethodKind.Constructor) {
+                if (this.unionConstructionUnsupported(name, v)) {
+                    return "/*unsupported*/"
+                }
+                var typeText: Str = this.qualify(this.typePackage(name), name)
+                val ctorNode: AstXmlNode = ilTypeNode(il, method.staticBase)
+                if (!xmlIsEmpty(ctorNode)) {
+                    typeText = this.type(ctorNode)
+                }
+                val cgJoinText: Str = cgJoin(args, ", ")
+                return `@typeText{@cgJoinText}`
+            }
+            if (method == null && v.kind == IlValKind.Ctor && this.ilDataClassDecl(name) != null) {
+                if (this.unionConstructionUnsupported(name, v)) {
+                    return "/*unsupported*/"
+                }
+                var typeText: Str = this.qualify(this.typePackage(name), name)
+                if (!xmlIsEmpty(callee.typed)) {
+                    typeText = this.type(callee.typed)
+                }
+                val cgJoinText: Str = cgJoin(args, ", ")
+                return `@typeText{@cgJoinText}`
+            }
             // The callee the record names: its symbol for a resolved native, its package for
-            // a resolved declaration; the table lookups are the fallback for a record that
-            // names none.
+            // a resolved declaration; the lookup is the fallback for a record that names none.
             var calleeName: Str = ""
             if (method != null && method.symbol != "") {
                 calleeName = method.symbol
             } else {
                 var resolvedPackage: Str = ""
-                var namedDecl: Bool = false
                 if (method != null && method.kind == IlMethodKind.Function
                     && (method.packageName != ""
                             || (method.declAt >= 0 && method.declAt < this.functions.size()))
                 ) {
                     resolvedPackage = method.packageName
-                    namedDecl = true
                 } else {
-                    if (diagOn("il") && method != null && method.kind == IlMethodKind.Function
-                        && !this.dataClassNames.has(name)
-                    ) {
+                    if (diagOn("il") && method != null && method.kind == IlMethodKind.Function) {
                         diagTrace("il", `il fallback: functionPackage '@name'`)
                     }
                     resolvedPackage = this.functionPackage(name)
                 }
                 calleeName = this.qualify(resolvedPackage, name)
-                var nativeLookup: Bool = true
-                if (namedDecl && method != null && method.declAt >= 0
-                    && method.declAt < this.functions.size()
-                ) {
-                    val fn: *CgFn = *this.functions[method.declAt]
-                    if (!fn.isNative) {
-                        nativeLookup = false
-                    }
-                } else {
-                    nativeLookup = !this.plainFunctionNames.has(name)
-                }
-                if (nativeLookup) {
-                    val nativeOpt: Opt<Str> = this.nativeSymbols.get(name)
-                    if (nativeOpt.hasValue()) {
-                        if (diagOn("il") && method != null && method.kind == IlMethodKind.Function
-                            && !this.dataClassNames.has(name)
-                        ) {
-                            diagTrace("il", `il fallback: nativeSymbols '@name'`)
-                        }
-                        calleeName = nativeOpt.value()
-                    }
-                }
-            }
-            if (this.dataClassNames.has(name)) {
-                if (this.unionConstructionUnsupported(name, v)) {
-                    return "/*unsupported*/"
-                }
-                // A construction without type arguments: the brace form, with C++20 aggregate
-                // CTAD deducing them.
-                val qualifyText: Str = this.qualify(this.typePackage(name), name)
-                val cgJoinText: Str = cgJoin(args, ", ")
-                return `@qualifyText{@cgJoinText}`
             }
             val cgJoinText: Str = cgJoin(args, ", ")
             return `@calleeName(@cgJoinText)`
@@ -449,12 +442,12 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
             // The `Resources` API (`src/rtl/resources.kt`, specs/resources.md): a call on a
             // *type name*, like `Enum.fromInt` above; the declaration's symbol is what the
             // call reaches.
-            if (recv.kind == IlValKind.Name) {
-                val staticSymbol: Str = this.staticCallSymbol(recv.text, calleeText)
-                if (staticSymbol != "") {
-                    val cgJoinText: Str = cgJoin(args, ", ")
-                    return `@staticSymbol(@cgJoinText)`
-                }
+            if (recv.kind == IlValKind.Name && method.kind == IlMethodKind.Function
+                && method.staticBase >= 0 && method.symbol != ""
+            ) {
+                val staticSymbol: Str = method.symbol
+                val cgJoinText: Str = cgJoin(args, ", ")
+                return `@staticSymbol(@cgJoinText)`
             }
             if (recv.kind == IlValKind.Generic) {
                 val genericName: Str = recv.text
@@ -565,15 +558,14 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                     }
                     return `@qualifyText(@all)`
                 }
-                val extIndex: Int = this.ilNativeExtension(method, il, frame, recv, calleeText, args.size())
-                if (extIndex >= 0) {
-                    val extensions: *List<CgNativeExt> = this.nativeExtensions.getPtr(calleeText)
-                    val ext: *CgNativeExt = *extensions[extIndex]
+                if (method.nativeAt >= 0) {
                     // Record the reach: a native extension call is a symbol use, so the
                     // section that defines it must be emitted.
-                    this.referencedNames.insert(ext.symbol, true)
-                    val all: Str = cgReceiverArgs(this.ilNativeReceiverArg(ext.receiver, il, frame, recv), args)
-                    val extSymbol: Str = ext.symbol
+                    val extSymbol: Str = method.symbol
+                    this.referencedNames.insert(extSymbol, true)
+                    val all: Str = cgReceiverArgs(
+                        this.ilNativeReceiverArg(method.nativeRecvHandle, il, frame, recv), args
+                    )
                     return `@extSymbol(@all)`
                 }
                 // A member call on a constrained type parameter is a protocol call: the
@@ -608,6 +600,9 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
             // its name (`receiverFnNames`), its head the same `functionPackage` qualification
             // the call carries.
             if (this.receiverFnNames.has(calleeText)) {
+                if (diagOn("il")) {
+                    diagTrace("il", `il fallback: receiverFnByName '@calleeText'`)
+                }
                 val byName: Int = this.findReceiverFnByName(calleeText)
                 var receiverText: Str = ""
                 if (byName >= 0) {
@@ -620,15 +615,6 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 val qualifyText: Str = this.qualify(this.functionPackage(calleeText), calleeText)
                 return `@qualifyText(@all)`
             }
-            val extensions: *List<CgNativeExt> = this.nativeExtensions.getPtr(calleeText)
-            if (extensions != null) {
-                if (extensions.size() > 0) {
-                    this.referencedNames.insert(extensions[0].symbol, true)
-                    val all: Str = cgReceiverArgs(this.ilValText(il, frame, recv, 12, xmlEmptyNode()), args)
-                    val symbolText: Str = extensions[0].symbol
-                    return `@symbolText(@all)`
-                }
-            }
             val memberAccessText: Str = this.ilMemberAccess(il, frame, recv, calleeText)
             val cgJoinText: Str = cgJoin(args, ", ")
             return `@memberAccessText(@cgJoinText)`
@@ -636,6 +622,21 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
     }
     this.ilFailAt(v, "unsupported: call target")
     return "/*unsupported*/"
+}
+
+// The non-raw data class a name declares, or null: a construction's spelling source.
+fun Emitter.ilDataClassDecl(name: *Str): *AstXmlNode {
+    val decl: *AstXmlNode = this.types.getPtr(name)
+    if (decl == null) {
+        return null
+    }
+    if (decl.name != AstNodeKind.DataClass) {
+        return null
+    }
+    if (this.typeIsRaw(decl)) {
+        return null
+    }
+    return decl
 }
 
 // The declared receiver function a member call spells, as its index into `functions`
@@ -652,17 +653,15 @@ fun Emitter.ilMemberDeclaration(
     if (method.nativeAt >= 0) {
         return -1
     }
-    return this.ilFindExtensionFn(calleeText, il, frame, recv, argCount)
-}
-
-// The native extension a member call spells, as its index into the name's overloads
-// : the extraction's answer (`IlMethod.nativeAt`), the lookup for a record
-// that names none. -1 when nothing is declared.
-fun Emitter.ilNativeExtension(
-    method: *IlMethod, il: *IlBody, frame: *IlFrame, recv: IlVal, calleeText: Str, argCount: Int
-): Int {
-    if (method.nativeAt >= 0) {
-        return method.nativeAt
+    if (method.surface != IlCallSurface.Declared) {
+        return -1
     }
-    return this.ilFindNativeExt(calleeText, il, frame, recv, argCount)
+    if (diagOn("il")) {
+        diagTrace("il", `il fallback: ilMemberDeclaration '@calleeText'`)
+    }
+    val foundExt: Int = this.ilFindExtensionFn(calleeText, il, frame, recv, argCount)
+    if (diagOn("il") && foundExt >= 0) {
+        diagTrace("il", `il fallback: ilMemberDeclaration hit '@calleeText'`)
+    }
+    return foundExt
 }

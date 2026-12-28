@@ -403,6 +403,40 @@ fun ilForEmitElement(
     }
 }
 
+// The declaration of a receiver method `name` whose receiver takes `base`'s type and whose
+// arity is `argCount`: the extraction's spelling rule for a call the walk builds itself.
+fun ilForMethodDecl(il: *IlBody, facts: *SemFacts, name: Str, base: Int, argCount: Int): Int {
+    if (facts == null) {
+        return -1
+    }
+    val named: *List<Int> = facts.functionsByName.getPtr(name)
+    if (named == null) {
+        return -1
+    }
+    val baseType: AstXmlNode = ilVarType(il, base)
+    if (xmlIsEmpty(baseType)) {
+        return -1
+    }
+    val recv: AstXmlNode = semResolveTypeAlias(semPointee(*baseType), *facts.types)
+    if (xmlIsEmpty(recv)) {
+        return -1
+    }
+    for (index in named) {
+        val fact: *SemFnFact = *facts.functions[index]
+        if (fact.isNative || xmlIsEmpty(fact.receiver)) {
+            continue
+        }
+        if (fact.paramCount != argCount) {
+            continue
+        }
+        val pattern: AstXmlNode = semResolveTypeAlias(fact.receiver, *facts.types)
+        if (semUnifyType(pattern, recv, fact.templateParams)) {
+            return index
+        }
+    }
+    return -1
+}
+
 // The `get` operator an index read of the slot's type spells, as its declaration's index
 // into the facts' functions - the extraction's rule for an index syntax (`spellingTarget`):
 // the first of the name, not native, declared an operator, whose receiver takes the type,
@@ -718,12 +752,13 @@ fun ilForRewrite(
             var argTypes: List<Int> = List<Int>()
             argTypes.append(wrap.argTypes[0])
             argTypes.append(intType)
+            val atPtrDecl: Int = ilForMethodDecl(il, facts, "atPtr", iterated, 1)
             atPtr = il.methods.size()
             il.methods.append(
                 IlMethod(
                     "atPtr", IlMethodKind.Method, 2, wrap.staticBase, elemTyped, elemTyped, argTypes,
                     wrap.packageName, wrap.recvIsValue, "", "", false, "", IlCallSurface.Declared,
-                    -1, -1, false
+                    atPtrDecl, -1, false, false
                 )
             )
         }
@@ -761,7 +796,7 @@ fun ilForRewrite(
                 IlMethod(
                     "get", IlMethodKind.Method, 2, -1, elemTyped, elemTyped, argTypes, fact.packageName,
                     recvIsValue, "", ilWritesOf("get", *argTypes, il, fact.decl),
-                    bpGrowsMark(fact.decl), "", IlCallSurface.Declared, at, -1,
+                    bpGrowsMark(fact.decl), "", IlCallSurface.Declared, at, -1, false,
                     ilCallUnplaced("get", AstNodeCategory.ExprMember, IlCallSurface.Declared)
                 )
             )
