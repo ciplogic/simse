@@ -246,6 +246,24 @@ fun tcIsUnionGenerated(member: *Str): Bool {
             || member.startsWith("get") || member.startsWith("set")
 }
 
+// The receiver a declaration takes, whichever way its extension is written: the dot
+// form's (`fun Str.trim()`, `SemFnFact.receiver`), or - a `this:`-parameter extension's
+// receiver is that first parameter (`SemFnFact.isExtension`, `SemFnFact.receiver` empty
+// for exactly these) - the parameter's type. Empty for a plain function, which is no
+// member at all. One rule for every reader: the checker's (`tcReceiverDeclaresName`) and
+// the lowering's (`spellingTarget`), which read it differently once, and a `this:`-form
+// body's call fell to the C++ member spelling.
+fun semFnReceiverPattern(fact: *SemFnFact): AstXmlNode {
+    var pattern: AstXmlNode = fact.receiver
+    if (xmlIsEmpty(pattern)) {
+        if (!fact.isExtension) {
+            return xmlEmptyNode()
+        }
+        pattern = semExtensionReceiver(fact.decl)
+    }
+    return pattern
+}
+
 // Whether any declaration of `name` - a class-body method, an extension (`fun T.m` or a
 // `this:` parameter), or a `native fun` extension - takes `receiverType` as its receiver,
 // both sides through their `typealias` chains. This is the overload zone narrowed to the
@@ -270,16 +288,10 @@ fun tcReceiverDeclaresName(facts: *SemFacts, name: *Str, receiverType: *AstXmlNo
             if (xmlIsEmpty(fact.decl)) {
                 continue
             }
-            // The receiver a declaration takes: its own, or - a `this:`-parameter
-            // extension's receiver is that first parameter (`SemFnFact.isExtension`,
-            // `SemFnFact.receiver` empty for exactly these) - the parameter's type. A plain
-            // function of the name is no member at all.
-            var pattern: AstXmlNode = fact.receiver
+            // A plain function of the name is no member at all (`semFnReceiverPattern`).
+            var pattern: AstXmlNode = semFnReceiverPattern(fact)
             if (xmlIsEmpty(pattern)) {
-                if (!fact.isExtension) {
-                    continue
-                }
-                pattern = semExtensionReceiver(fact.decl)
+                continue
             }
             pattern = semResolveTypeAlias(pattern, *facts.types)
             if (xmlIsEmpty(pattern)) {

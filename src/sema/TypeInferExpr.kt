@@ -306,7 +306,7 @@ fun semOperatorGetReturn(
     }
     for (i in named) {
         val fn: *SemFnFact = *facts.functions[i]
-        if (fn.isNative || xmlIsEmpty(fn.receiver)) {
+        if (fn.isNative || xmlIsEmpty(semFnReceiverPattern(fn))) {
             continue
         }
         if (fn.paramCount != 1

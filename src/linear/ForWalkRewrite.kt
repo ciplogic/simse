@@ -423,13 +423,13 @@ fun ilForMethodDecl(il: *IlBody, facts: *SemFacts, name: Str, base: Int, argCoun
     }
     for (index in named) {
         val fact: *SemFnFact = *facts.functions[index]
-        if (fact.isNative || xmlIsEmpty(fact.receiver)) {
+        if (fact.isNative || xmlIsEmpty(semFnReceiverPattern(fact))) {
             continue
         }
         if (fact.paramCount != argCount) {
             continue
         }
-        val pattern: AstXmlNode = semResolveTypeAlias(fact.receiver, *facts.types)
+        val pattern: AstXmlNode = semResolveTypeAlias(semFnReceiverPattern(fact), *facts.types)
         if (semUnifyType(pattern, recv, fact.templateParams)) {
             return index
         }
@@ -464,7 +464,7 @@ fun ilForGetDecl(il: *IlBody, facts: *SemFacts, base: Int): Int {
     }
     for (index in named) {
         val fact: *SemFnFact = *facts.functions[index]
-        if (fact.isNative || xmlIsEmpty(fact.receiver)) {
+        if (fact.isNative || xmlIsEmpty(semFnReceiverPattern(fact))) {
             continue
         }
         if (fact.paramCount != 1) {

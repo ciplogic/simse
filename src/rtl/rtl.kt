@@ -276,14 +276,19 @@ fun dictionaryOf<K, V>(): Dictionary<K, V>
 @SmGen("res", "dictops", "simse_dict_getPtr")
 borrow fun getPtr<K, V>(this: Dictionary<K, V>, key: K): *V
 
-// `d.get(key)`: the value for `key`, or an empty `Opt` when absent. A native in its own
-// section, not in `dictops`: a section's text is spelled whole, and this signature's `Opt`
-// spelled the Opt machinery into every program that reached `dictops` for `insert` or
-// `contains` - the same unsplitting `liststorage` got. (A *body* over `getPtr` was tried
-// and refused: a generic member body does not resolve at the lowering, and the call fell
-// to the C++ container's own `get`, which does not exist.)
-@SmGen("res", "dictget", "simse_dict_get")
-borrow fun get<K, V>(this: Dictionary<K, V>, key: K): Opt<V>
+// `d.get(key)`: the value for `key`, or an empty `Opt` when absent - a copy out of the
+// place `getPtr` reads, the `Opt` built here. A body, not a native: a section's text is
+// spelled whole, and this signature's `Opt` spelled the Opt machinery into every program
+// that reached `dictops` for `insert` or `contains`. (A body in the `this:` form resolves
+// at its call sites since 2026-12-28: the lowering reads an extension's receiver the way
+// the checker does, `semFnReceiverPattern`.)
+fun get<K, V>(this: Dictionary<K, V>, key: K): Opt<V> {
+    val place: *V = this.getPtr(key)
+    if (place == null) {
+        return simse_optNone<V>()
+    }
+    return simse_optSome<V>(*place)
+}
 
 @SmGen("res", "dictops", "simse_dict_has")
 borrow fun has<K, V>(this: Dictionary<K, V>, key: K): Bool

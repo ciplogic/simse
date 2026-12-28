@@ -451,9 +451,6 @@ template <class T>
 Str simse_num_toString(const T& self);
 Str simse_bool_toString(Bool self);
 
-template <class K, class V>
-Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
-
 #include <cstdio>
 
 inline void simse_write(const Str& value, FILE* out) {
@@ -578,6 +575,8 @@ Array<T> toArray(List<T>* self);
 template <class T>
 List<T> toList(Array<T>* self);
 void initByValue(Str* self);
+template <class K, class V>
+Opt<V> get(Dictionary<K, V>* self, K key);
 Int strCountDigits(Int64 value);
 void strAddInt(Char* target, Int64 value, Int count);
 Span<Char> strBoolView(Bool value);
@@ -1155,6 +1154,22 @@ List<T> toList(Array<T>* self) {
 }
 void initByValue(Str* self) {
 }
+template <class K, class V>
+Opt<V> get(Dictionary<K, V>* self, K key) {
+    V* place;
+    Opt<V> _sm_expr2;
+    V _sm_expr4;
+    place = simse_dict_getPtr((*self), key);
+    if (place == nullptr) goto L1;
+    goto L2;
+    L1:;
+    _sm_expr2 = simse_optNone<V>();
+    return _sm_expr2;
+    L2:;
+    _sm_expr4 = *place;
+    _sm_expr2 = simse_optSome<V>(_sm_expr4);
+    return _sm_expr2;
+}
 Int strCountDigits(Int64 value) {
     Bool _sm_expr1;
     Int bits, guess, i, digits;
@@ -1565,7 +1580,7 @@ Int ns1_partDictionary() {
     simse_dict_insert(counts, __sm_stringTable[28], 3);
     simse_dict_insert(counts, __sm_stringTable[27], 20);
     simse_println((simse_dict_size(counts)), stdout);
-    _sm_base1 = simse_dict_get(counts, __sm_stringTable[26]);
+    _sm_base1 = get(simse_addressOf(counts), Str(__sm_stringTable[26]));
     simse_println((simse_optValue(simse_addressOf(_sm_base1))), stdout);
     simse_println((simse_dict_has(counts, __sm_stringTable[30])), stdout);
     present = simse_dict_getPtr(counts, __sm_stringTable[27]);
@@ -1576,7 +1591,7 @@ Int ns1_partDictionary() {
     *present = 21;
     simse_println((*present), stdout);
     L2:;
-    _sm_base3 = simse_dict_get(counts, __sm_stringTable[27]);
+    _sm_base3 = get(simse_addressOf(counts), Str(__sm_stringTable[27]));
     simse_println((simse_optValue(simse_addressOf(_sm_base3))), stdout);
     _sm_expr8 = simse_dict_getPtr(counts, __sm_stringTable[30]);
     simse_println((_sm_expr8 == nullptr), stdout);
@@ -2678,15 +2693,6 @@ inline Str simse_num_toString(const T& self) {
 
 inline Str simse_bool_toString(Bool self) {
     return self ? "true" : "false";
-}
-
-template <class K, class V>
-inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
-    const V* found = simse_dict_getPtr(self, key);
-    if (found == nullptr) return Opt<V>();
-    Opt<V> result;
-    result.setValue(*found);
-    return result;
 }
 
 template <class T>

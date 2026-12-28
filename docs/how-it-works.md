@@ -66,7 +66,7 @@ Details worth knowing:
   implicit `rtl` package is emitted unprefixed.
 - **Native operations are RTL calls.** Prelude operations that are not written in
   Simse lower to free functions over the RTL (`simse_str_split`,
-  `simse_dict_get`, `simse_list_sort`, ...), except that a *handle's* methods are
+  `simse_list_sort`, ...), except that a *handle's* methods are
   emitted as members (which is why `FileStream`'s `readLine`/`close` are methods of
   its struct). A program can declare its own with `@SmGen("cpp", "symbol")`,
   which is how the file I/O in `stress/native-read-file` works.
@@ -126,7 +126,7 @@ int main() {
     _sm_expr2 = i < _sm_expr1;
     if (!(_sm_expr2)) goto L2;
     _sm_expr3 = words[i];
-    seen = simse_dict_get(counts, _sm_expr3);
+    seen = get(simse_addressOf(counts), _sm_expr3);
     _sm_expr2 = seen.hasValue();
     if (_sm_expr2) goto L3;
     goto L4;

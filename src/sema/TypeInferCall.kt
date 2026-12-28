@@ -398,7 +398,7 @@ fun SemInfer.operatorBinaryReturn(name: *Str, lhsType: AstXmlNode, rhsType: AstX
     }
     for (i in named) {
         val fn: *SemFnFact = *this.facts.functions[i]
-        if (fn.isNative || xmlIsEmpty(fn.receiver)) {
+        if (fn.isNative || xmlIsEmpty(semFnReceiverPattern(fn))) {
             continue
         }
         if (fn.paramCount != 1
@@ -466,7 +466,9 @@ fun SemInfer.memberReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): Ast
     if (named != null) {
         for (i in named) {
             val fn: *SemFnFact = *this.facts.functions[i]
-            if (fn.isNative || xmlIsEmpty(fn.receiver)) {
+            // The receiver, whichever way the extension is written (`semFnReceiverPattern`).
+            val pattern: AstXmlNode = semFnReceiverPattern(fn)
+            if (fn.isNative || xmlIsEmpty(pattern)) {
                 continue
             }
             val ret: *AstXmlNode = xmlChildPtr(fn.decl, AstNodeKind.ReturnType)
@@ -474,7 +476,7 @@ fun SemInfer.memberReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): Ast
                 continue
             }
             var bindings: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-            if (!semBindTypes(this.resolveAlias(fn.receiver), recv, fn.templateParams, bindings)) {
+            if (!semBindTypes(this.resolveAlias(pattern), recv, fn.templateParams, bindings)) {
                 continue
             }
             if (fn.templateParams.size() > 0) {
@@ -755,7 +757,7 @@ fun SemInfer.implicitThisReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>
     }
     for (i in named) {
         val fn: *SemFnFact = *this.facts.functions[i]
-        if (xmlIsEmpty(fn.receiver)) {
+        if (xmlIsEmpty(semFnReceiverPattern(fn))) {
             continue
         }
         val paramCount: Int = fn.paramCount

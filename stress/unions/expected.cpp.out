@@ -1207,9 +1207,6 @@ template <class T>
 Str simse_num_toString(const T& self);
 Str simse_bool_toString(Bool self);
 
-template <class K, class V>
-Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
-
 #include <algorithm>
 #include <type_traits>
 #include <utility>
@@ -1345,6 +1342,8 @@ Res<T> simse_resOk(T value);
 template <class T>
 Res<T> simse_resErr(Str* message);
 void initByValue(Str* self);
+template <class K, class V>
+Opt<V> get(Dictionary<K, V>* self, K key);
 Int strCountDigits(Int64 value);
 void strAddInt(Char* target, Int64 value, Int count);
 Span<Char> strBoolView(Bool value);
@@ -1517,6 +1516,22 @@ Res<T> simse_resErr(Str* message) {
     return result;
 }
 void initByValue(Str* self) {
+}
+template <class K, class V>
+Opt<V> get(Dictionary<K, V>* self, K key) {
+    V* place;
+    Opt<V> _sm_expr2;
+    V _sm_expr4;
+    place = simse_dict_getPtr((*self), key);
+    if (place == nullptr) goto L1;
+    goto L2;
+    L1:;
+    _sm_expr2 = simse_optNone<V>();
+    return _sm_expr2;
+    L2:;
+    _sm_expr4 = *place;
+    _sm_expr2 = simse_optSome<V>(_sm_expr4);
+    return _sm_expr2;
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr1;
@@ -2165,15 +2180,6 @@ inline Str simse_num_toString(const T& self) {
 
 inline Str simse_bool_toString(Bool self) {
     return self ? "true" : "false";
-}
-
-template <class K, class V>
-inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
-    const V* found = simse_dict_getPtr(self, key);
-    if (found == nullptr) return Opt<V>();
-    Opt<V> result;
-    result.setValue(*found);
-    return result;
 }
 
 template <class K, class V>

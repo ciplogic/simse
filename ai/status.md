@@ -144,9 +144,17 @@ under `--verify-il`, the second with the walk off).
   records a member call's receiver-typed symbol), and a section's text is no longer an
   `Opt` coupling - the float parse is TryParse-shaped (`Str.tryToFloat(*out): Bool` the
   native, `toFloat(): Opt<Float64>` a body over it), `Dictionary.get` a section of its
-  own (`dictget`) - so the Opt machinery is spelled only where a program uses it: the
-  corpus's emission 12% smaller (233,050 -> 204,694 lines), the `liststorage` section
-  gone from every string-building program.
+  own - so the Opt machinery is spelled only where a program uses it: the `liststorage`
+  section gone from every string-building program. Step 9 is in: a `this:`-form extension
+  (`fun size<T>(this: List<T>)`, the prelude's form for every generic method on a builtin)
+  resolves like the dot form's - in the lowering's record (`spellingTarget`), the type
+  rules (`memberReturn`, the operators), the for-walk, and the oracle's `this`
+  (`bodyContext`), one rule for each (`semFnReceiverPattern`, `ilFunctionReceiver`); so
+  `Dictionary.get` is a body over `getPtr` (`dictget` gone), and a program's own
+  `this:`-form body over the container's natives resolves at its call sites, chains off
+  its result, and iterates `this` (`stress/extension-this-generic`). Found and left: the
+  dot form for *generics* (`fun List.firstOr<T>`) is refused inside its own body and at
+  the call - a third hole, in the parser's receiver or the unifier.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

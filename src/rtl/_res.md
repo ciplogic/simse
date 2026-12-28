@@ -501,29 +501,6 @@ inline void simse_list_sort(List<T>& self, F less) {
 }
 ```
 
-!dictget
-====
-forward:
-```cpp
-// `d.get(key)`: the value for `key`, or an empty `Opt` when absent - a copy out of the
-// place `simse_dict_getPtr` reads. A section of its own, not in `dictops`: a section's
-// text is spelled whole, and this signature's `Opt` spelled the Opt machinery into every
-// program that reached `dictops` for `insert` or `contains`.
-template <class K, class V>
-Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
-```
-bodies:
-```cpp
-template <class K, class V>
-inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
-    const V* found = simse_dict_getPtr(self, key);
-    if (found == nullptr) return Opt<V>();
-    Opt<V> result;
-    result.setValue(*found);
-    return result;
-}
-```
-
 !strops
 ====
 forward:

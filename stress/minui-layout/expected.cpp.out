@@ -741,9 +741,6 @@ Bool simse_list_contains(const List<T>& self, const std::type_identity_t<T>& val
 template <class T, class F>
 void simse_list_sort(List<T>& self, F less);
 
-template <class K, class V>
-Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
-
 Int32 __sm_native_SDL_Init(const Int32& flags);
 void __sm_native_SDL_Quit();
 Str __sm_native_SDL_GetError();
@@ -1048,6 +1045,8 @@ Array<T> arrayEmpty();
 template <class T>
 Array<T> toArray(List<T>* self);
 void initByValue(Str* self);
+template <class K, class V>
+Opt<V> get(Dictionary<K, V>* self, K key);
 Int strCountDigits(Int64 value);
 void strAddInt(Char* target, Int64 value, Int count);
 Span<Char> strBoolView(Bool value);
@@ -1686,6 +1685,22 @@ Array<T> toArray(List<T>* self) {
     return out;
 }
 void initByValue(Str* self) {
+}
+template <class K, class V>
+Opt<V> get(Dictionary<K, V>* self, K key) {
+    V* place;
+    Opt<V> _sm_expr2;
+    V _sm_expr4;
+    place = simse_dict_getPtr((*self), key);
+    if (place == nullptr) goto L1;
+    goto L2;
+    L1:;
+    _sm_expr2 = simse_optNone<V>();
+    return _sm_expr2;
+    L2:;
+    _sm_expr4 = *place;
+    _sm_expr2 = simse_optSome<V>(_sm_expr4);
+    return _sm_expr2;
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr1;
@@ -9097,15 +9112,6 @@ inline void simse_list_sort(List<T>& self, F less) {
     std::sort(self.begin(), self.end(), [&fn](const T& a, const T& b) {
         return fn(const_cast<T*>(&a), const_cast<T*>(&b));
     });
-}
-
-template <class K, class V>
-inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
-    const V* found = simse_dict_getPtr(self, key);
-    if (found == nullptr) return Opt<V>();
-    Opt<V> result;
-    result.setValue(*found);
-    return result;
 }
 
 Int32 __sm_native_SDL_Init(const Int32& flags) {

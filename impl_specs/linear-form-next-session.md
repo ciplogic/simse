@@ -1395,6 +1395,84 @@ found by the first.
   stderr bytes), and the fixed point holds at 120,694 lines (4,078,161 bytes), from
   120,622 lines (4,075,551 bytes).
 
+**Step 9's reading (2026-12-28).** The hole step 8 met: *a `this:`-form extension body
+does not resolve at its call site.* `Dictionary.get` as a body (`fun get<K, V>(this:
+Dictionary<K, V>, key: K)`, over `getPtr`) lowered and emitted its body right - the IL dump
+showed `place = self.getPtr(key)` and the body spelled `get(Dictionary<K, V>* self, K key)`
+- and the call site's record was a `Method` with the right arity; yet `counts.get(word)`
+spelled as a raw C++ member access (`C2039`).
+
+- *The two forms, in the facts.* An extension is written two ways: `fun Str.trim()` (the
+  dot form) and `fun size<T>(this: List<T>)` (the `this:` form). `SemFnFact` keeps them
+  apart - the dot form's `receiver` filled from `CgFn.receiver`, the `this:` form's
+  *empty* with `isExtension` true (`semExtensionReceiver` reads the first `Param` named
+  `this`; `paramCount` is the params less it). The prelude's every generic method on a
+  builtin is the `this:` form (`append`, `size`, `insert`, `keys`, ...); no dot-form
+  generic exists anywhere.
+- *The checker and the lowerer disagree.* `tcReceiverDeclaresName` (`TypeCheck.kt`) reads
+  the `this:` form's receiver from the parameter (`fact.receiver` empty and `isExtension` -
+  `semExtensionReceiver(fact.decl)`); `spellingTarget` (`LinearFormExpr.kt`), which fills
+  the record's `declAt`, skips it (`xmlIsEmpty(fact.receiver)` -> `continue`). So the check
+  passes, `declAt` is -1, the printer's `declared` is -1, and a call that resolved falls
+  past the `qualify(fn.packageName, fn.name)(receiver, args)` arm to the member spelling.
+  Natives never met it: `fact.isNative` skips them first, and their symbol is the record's.
+- *The dot form for generics is a second, separate hole, left.* `fun List.firstOr<T>(...)`
+  written by a program is refused twice - `List has no method 'size'` *inside* its own body
+  (`this.size()` on the generic receiver) and `List<Int> has no method 'firstOr'` at the
+  call: the dot form's receiver pattern is `List<T>` and the unification against it fails
+  where the `this:` form's succeeds. Not this slice's: nothing writes it, and the fix is
+  in the parser's receiver or the unifier, not the spelling.
+
+*The slice.* `spellingTarget` reads a `this:`-form extension's receiver the way the checker
+does; `Dictionary.get` becomes a body over `getPtr`, its `dictget` section gone; a stress
+case pins a program's own `this:`-form generic body over a native.
+
+**Step 9's record (2026-12-28).** Landed: *a `this:`-form extension resolves like the dot
+form's, in the oracle, the lowering and the walk.* Two holes, both the dot form read alone.
+
+- *The first, the spelling.* `SemFnFact` keeps a `this:`-form extension's receiver in its
+  first parameter (`receiver` empty, `isExtension` true). The checker read it there
+  (`tcReceiverDeclaresName`); eight other sites read `fact.receiver` alone and skipped the
+  declaration: the record's `declAt` (`spellingTarget`), the type rules' `memberReturn`,
+  `operatorGetReturn`, `operatorBinaryReturn` and `implicitThisReturn`, the lowering's
+  binary-operator view fallback, and the for-walk's receiver match and `get` operator. One
+  rule now, `semFnReceiverPattern(fact)` (`TypeCheck.kt`), read by all nine. The symptom:
+  the body emitted right and the call site fell to the C++ member spelling (`counts.get(word)`,
+  `C2039`), and a member call on its result lost its type (`.value()` on an unknown).
+- *The second, the oracle's `this`.* `bodyContext` (`LinearFormFrame.kt`) set the lowering's
+  `selfType` from `IlFunction.receiver` - the dot form's - where the frame's `self` *slot*
+  already read both (`this:` parameter or dot receiver). So the oracle typed `this` as
+  nothing in a `this:`-form body, `spanOf(this)` was a `Span<?>`, the `for`'s machine `..?`,
+  and `for (x in this)` failed its loop variable as untyped. `ilFunctionReceiver(fn)` is
+  the one rule for both sites. The symptom: `internal: the body of 'ns1_total' is not
+  expressible in the IL (the slot 'x' has neither a type nor an initializer)`.
+- *Found on the way, and left:* the dot form for *generics* (`fun List.firstOr<T>(...)`)
+  is refused twice - `List has no method 'size'` inside its own body and
+  `List<Int> has no method 'firstOr'` at the call: its receiver pattern `List<T>` fails the
+  unification where the `this:` form's succeeds. A third hole, in the parser's dot-form
+  receiver or the unifier; nothing writes it, the prelude included.
+- *`Dictionary.get` is a body* over `getPtr` (`rtl.kt`), the `dictget` section gone from
+  `_res.md` - what step 8 tried and this makes possible. The emission: 154 corpus cases
+  identical, 5 moved (`borrow-mutates-sort`, `collections`, `escape-viral`, `flow`,
+  `strings`), the one shape `counts.get(word)` is `get(simse_addressOf(counts), word)`, a
+  chained `.value()` through a named temporary (the call's result is a record, kept named
+  by the record rule); same calls, same values. 5 goldens re-pinned.
+- *The case.* `stress/extension-this-generic`: a program's own `this:`-form generic body
+  over the container's natives, its result chained, and a `for` over `this` - refused by
+  the compiler before at the `for` (`the slot 'x' has neither a type nor an initializer`),
+  and running here (`3`, `true`, `false`, `6`, `1`).
+- *Held to behaviour.* Corpus 244/244 under `--verify-il` with the goldens on, and 244/244
+  with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean (no
+  stderr bytes), and the fixed point holds at 120,725 lines (4,079,185 bytes), from
+  120,694 lines (4,078,161 bytes).
+- *The goldens.* 37 re-pinned: the 5 `get` cases above, and 32 whose old goldens carried
+  the Opt machinery *absent* - a `get` call spelled by the native's symbol had reached
+  `Opt` only by step 8's name-based accident; now the body's return type reaches it, as the
+  program's own `.hasValue()` on the result requires. Each read: the diff is the `get`
+  respelling and the Opt/Res block (`return *this;`, `setValue`, ...), and nothing else. So
+  the corpus's emission is 233,790 -> 234,843 lines over the 160 emitting cases: step 8's
+  -28,356 stands where no `get` is called, and the 32 are the Opt they had under-reached.
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison

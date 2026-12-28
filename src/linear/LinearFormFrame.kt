@@ -240,6 +240,18 @@ fun IlExtractor.frameAdd(name: *Str, typeNode: *AstXmlNode): Unit {
     this.frameNamesStale = true
 }
 
+// The receiver a body's function declares, whichever way its extension is written: the dot
+// form's (`fun Str.trim()`, `IlFunction.receiver`), or a `this:` parameter's - the prelude's
+// every generic method on a builtin - that first parameter's declared type, verbatim as the
+// dot form's is (the frame pointers a value receiver where it makes the `self` slot). Empty
+// for a plain function.
+fun ilFunctionReceiver(fn: *IlFunction): AstXmlNode {
+    if (!xmlIsEmpty(fn.receiver)) {
+        return fn.receiver
+    }
+    return semExtensionReceiver(fn.decl)
+}
+
 // The borrowed context every question about this body is asked with; written once, on the
 // first question.
 fun IlExtractor.bodyContext(): *SemBody {
@@ -247,7 +259,10 @@ fun IlExtractor.bodyContext(): *SemBody {
         return this.typeContext
     }
     this.typeContext.decl = this.fn.decl
-    this.typeContext.selfType = this.fn.receiver
+    // The receiver both forms declare (`ilFunctionReceiver`). From the dot form alone, the
+    // oracle typed `this` as nothing in a `this:`-form body, and a `for` over `this` left
+    // its loop variable untyped (`spanOf(this)` a `Span<?>`).
+    this.typeContext.selfType = ilFunctionReceiver(*this.fn)
     this.typeContext.selfDecl = this.fn.selfDecl
     this.typeContext.typeParams = this.fn.typeParams
     this.typeContext.paramNames = this.fn.paramNames

@@ -629,13 +629,22 @@ fun IlExtractor.spellingTarget(name: Str, slotType: AstXmlNode, argCount: Int): 
     }
     for (index in named) {
         val fact: *SemFnFact = *this.fn.facts.functions[index]
-        if (fact.isNative || xmlIsEmpty(fact.receiver)) {
+        if (fact.isNative) {
             continue
         }
         if (fact.paramCount != argCount) {
             continue
         }
-        val pattern: AstXmlNode = semResolveTypeAlias(fact.receiver, *this.fn.facts.types)
+        // The receiver, whichever way the extension is written (`semFnReceiverPattern`):
+        // the dot form's own, or a `this:` parameter's - the prelude's every generic
+        // method on a builtin. Read from `fact.receiver` alone, a `this:`-form body's call
+        // reached no declaration here, and the printer fell to the C++ member spelling.
+        val pattern: AstXmlNode = semResolveTypeAlias(
+            semFnReceiverPattern(fact), *this.fn.facts.types
+        )
+        if (xmlIsEmpty(pattern)) {
+            continue // a plain function of the name is no member
+        }
         if (this.receiverTakes(pattern, recv, fact.templateParams)) {
             return index
         }
@@ -791,7 +800,7 @@ fun IlExtractor.operatorRecord(
     }
     for (index in named) {
         val fact: *SemFnFact = *this.fn.facts.functions[index]
-        if (fact.isNative || xmlIsEmpty(fact.receiver) || fact.paramCount != 1) {
+        if (fact.isNative || xmlIsEmpty(semFnReceiverPattern(fact)) || fact.paramCount != 1) {
             continue
         }
         if (xmlAttr(fact.decl, AstNodeAttributeKind.IsOperator) != "true") {

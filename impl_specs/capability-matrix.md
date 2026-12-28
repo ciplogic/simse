@@ -8391,6 +8391,28 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   move by the Opt/Res block alone, each read; 31 goldens re-pinned. Verified: corpus
   **243/243** both passes under `--verify-il`, the self-compile under the verifier clean,
   the bootstrap fixed point holds at 120,694 lines (4,078,161 bytes).
+- **A `this:`-form extension resolves like the dot form's** (2026-12-28; one rule for each
+  reader - `semFnReceiverPattern` (`src/sema/TypeCheck.kt`) for the facts, read by the
+  checker, `spellingTarget`, `memberReturn`, `operatorGetReturn`, `operatorBinaryReturn`,
+  `implicitThisReturn`, the lowering's operator fallback and the for-walk's two sites;
+  `ilFunctionReceiver` (`src/linear/LinearFormFrame.kt`) for the oracle's `this` - and
+  `Dictionary.get` a body over `getPtr`, `dictget` gone; `stress/extension-this-generic`;
+  the record is `impl_specs/linear-form-next-session.md`, "Step 9's record"). An extension
+  is written two ways, and `SemFnFact` keeps them apart: the dot form's receiver in
+  `receiver`, the `this:` form's - the prelude's for every generic method on a builtin - in
+  its first parameter, `receiver` empty. Nine sites read `receiver` alone and skipped the
+  declaration: the call site of such a body fell to the C++ member spelling (`C2039`), a
+  member call on its result lost its type, and the lowering's oracle typed `this` as
+  nothing, so `for (x in this)` failed its loop variable as untyped. **The step-8 find it
+  closes:** `Dictionary.get` as a body, which step 8 had to leave a native for a section of
+  its own. **Found and left:** the dot form for generics (`fun List.firstOr<T>`) is refused
+  inside its own body and at the call - a third hole. **Measured:** 154 corpus cases
+  byte-identical, 5 moved by the `get` respelling (`counts.get(word)` is
+  `get(simse_addressOf(counts), word)`, a chained `.value()` through a named temporary),
+  37 goldens re-pinned (32 of them the Opt machinery a `get` call had under-reached through
+  the native); the compiler's own C++ 120,694 -> 120,725 lines. Verified: corpus **244/244**
+  both passes under `--verify-il`, the self-compile under the verifier clean, the bootstrap
+  fixed point holds at 120,725 lines (4,079,185 bytes).
 - **An enum's member report names the way its value prints** (2026-12-22; the type check's enum
   branch, `tcCheckMemberCall`; the tenth found item of `impl_specs/linear-form-next-session.md`,
   closed; `stress/diagnostic-enum-tostring`). A member call on an enum value the language has
