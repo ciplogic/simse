@@ -8913,3 +8913,29 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   builders and printers it replaces. No golden moves.
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+- **The lowerer lowers three shapes the statement path lowered for a machine** (2026-12-28;
+  `call`, `closureReachesCallable`, `src/linear/LinearFormCall.kt`;
+  `typeBinaryFromOperands`, `src/linear/LinearFormExpr.kt`; `SemInfer.binaryFromTypes`,
+  `semTypeOfBinary`, `src/sema/TypeInferCall.kt` and `TypeInfer.kt`). The first cut of the
+  machine's lowering to the ops (the entry after this one) was probed against the compiler
+  before by a second agent, old against new, and three shapes came back that the statement
+  rewrite lowered and the lowerer did not - each already wrong in a plain function on the
+  compiler before, so each is fixed here, first and on its own. **A call whose callee is an
+  expression** (`fs[0](5)`): the lowerer read a callee's name, found none on an index
+  expression, and the call went out under an empty one - spelled as its own argument list,
+  `fs[0](5)` answering `5` silently, in a plain function too. The callee is read into a slot
+  and the call names it, as a lambda called where it stands; the arguments convert against the
+  callable's own signature. **A lambda local passed to a callable parameter**
+  (`applyTwice(f, 1)`): the closure struct's `operator Func<...>()` is what makes it reach, and
+  the type rules cannot see a class the lowering makes, so the argument check refused what the
+  emission did; the check asks the closure table last. **A binary over an operand the rules
+  cannot read** (`inner(a) + 1`, `inner` a lambda local): the destination was `?` and a lambda
+  whose result it was answered nothing (`C2562`, `C2440`). The binary rule is one function over
+  two operand types now, asked by the rule with the types it infers and by the lowerer with the
+  types the frame gave the operand slots when the rules' answer over the syntax is empty.
+  **Measured first:** no indexed callee in the corpus or the tree; no binary with an untyped
+  destination over the compiler's own IL (2,327 bodies); three over the corpus's (6,009), all
+  with an operand that is itself untyped, which the rule leaves alone. Nothing that compiled
+  moves.
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

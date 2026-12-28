@@ -1221,7 +1221,42 @@ under `--verify-il`, the second with the walk off).
   596 -> 514 ms, the extraction 886 -> 902 (one question per call into a declared slot), the
   emission 2,024 -> 1,949; the whole transpile 3,099 -> 3,045 by the wall. The compiler's
   own C++ 127,837 -> 128,400 lines (4.37 MB). No golden moves.
-- The single amalgamated translation unit is 4.37 MB of C++ (128,400 lines, measured
+- **The lowerer lowers three shapes the statement path lowered for a machine** (2026-12-28;
+  `call`, `closureReachesCallable`, `src/linear/LinearFormCall.kt`;
+  `typeBinaryFromOperands`, `src/linear/LinearFormExpr.kt`; `SemInfer.binaryFromTypes`,
+  `semTypeOfBinary`, `src/sema/TypeInferCall.kt` and `TypeInfer.kt`). The machine's move to the
+  ops (next entry) put a yielding body through the lowerer every plain function goes through,
+  and an adversarial probe of it against the compiler before found three shapes the statement
+  rewrite lowered and the lowerer did not - each already wrong in a plain function, on the
+  compiler before. **A call whose callee is an expression** (`fs[0](5)`, with `fs` a list of
+  callables): the lowerer looked at a callee's name only, so the call went out under an empty
+  one and was spelled as its own argument list - `fs[0](5)` answered `5`. The callee is read
+  into a slot first now and the call names that slot, the shape a lambda called where it
+  stands takes; its arguments convert against the callable's own signature. **A lambda local
+  passed to a callable parameter** (`applyTwice(f, 1)`, `f` a lambda declared just above): the
+  closure struct converts to the callable (`operator Func<...>()`), but a class the lowering
+  makes is in no table of the type rules', so the argument check refused what the emission
+  does. The check asks the lowering's own closure table last, and a contract that agrees
+  reaches. **A binary over an operand the rules cannot read** (`inner(a) + 1`, `inner` a lambda
+  local): the frame gives the local its closure's class where the type pass gives a lambda the
+  function type it is used as, so `callReturn`'s last arm named nothing, the binary's
+  destination was `?`, and a lambda whose result it is answered nothing - a `void` `_invoke`,
+  `C2562`/`C2440`. The binary rule already decides from two operand *types* (`Bool` for a
+  comparison, a declared operator's answer, the wider of two numeric scalars, else the left
+  operand as a value); it is one function now, asked by the rule with the types it infers and
+  by the lowerer with the types the frame gave the operand slots. Where the rules answered
+  nothing changes, and where neither the rules nor an operand names a type nothing is guessed.
+  **Measured first:** no indexed callee in the corpus or the compiler's own tree (both had been
+  printing their argument); over the compiler's own IL (2,327 bodies) no binary has an untyped
+  destination, and over the corpus's (6,009) three do, each with an operand that is itself
+  untyped, which the rule leaves alone. Nothing that compiled moves: the corpus 237/237, the 54
+  goldens byte-identical. *Found on the way, not moved:* a lambda nested in another captures
+  only what the enclosing closure's frame carries - `val k = 10; val outer = (a: Int) -> { val
+  inner = (b: Int) -> b * 2 + k; ... }` is `C2065: 'k': undeclared` - on the compiler before
+  too, in a plain function and in a machine alike (the boundary the lambda note above names).
+- The single amalgamated translation unit is 4.37 MB of C++ (128,579 lines, measured
+  December 2026 after the lowerer lowers three shapes the statement path lowered for a
+  machine; 4.37 MB, 128,400 lines, measured
   December 2026 after the spelling writes the ops; 4.36 MB, 128,094 lines, measured
   December 2026 after a body goes from the syntax to the ops; 4.33 MB, 128,006 lines,
   measured December 2026 after a call's result folds beside a variable no call can

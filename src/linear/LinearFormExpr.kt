@@ -167,6 +167,36 @@ fun IlExtractor.operandType(slot: Int, expr: *AstXmlNode): Int {
     return this.typeIndexText(this.literalTypeText(expr))
 }
 
+// A binary the rules could not type off its syntax, typed by its operands. They are slots by
+// now, each with the type the lowering gave it: a call through a local lambda is `Int` in the
+// frame (its call's record) where the rules read the closure's class and answer nothing - so
+// `inner(a) + 1` was `?`, and a lambda whose result it is answered nothing. The same binary
+// rule, asked with the operands' types as the frame has them and a literal's by its text
+// (`semTypeOfBinary`). Where the rules answered, nothing changes; where neither the rules nor
+// an operand names a type, nothing is guessed. A compound operation's destination is its
+// target's, already typed.
+fun IlExtractor.typeBinaryFromOperands(
+    slot: Int, op: Str, left: Int, lhs: *AstXmlNode, right: Int, rhs: *AstXmlNode
+): Unit {
+    if (this.fn.facts == null || slot < 0 || slot >= this.out.vars.size()) {
+        return
+    }
+    if (!xmlIsEmpty(ilVarType(this.out, slot)) || isCompoundAssignOp(op)) {
+        return
+    }
+    val lhsType: AstXmlNode = this.operandValueType(left, lhs)
+    val rhsType: AstXmlNode = this.operandValueType(right, rhs)
+    if (xmlIsEmpty(lhsType) && xmlIsEmpty(rhsType)) {
+        return
+    }
+    val fromOperands: AstXmlNode = semTypeOfBinary(
+        op, lhsType, rhsType, this.fn.facts, this.bodyContext()
+    )
+    if (!xmlIsEmpty(fromOperands)) {
+        this.setSlotType(slot, fromOperands)
+    }
+}
+
 // The symbol a `native("...")` declaration names, without its quotes.
 fun IlExtractor.ilNativeSymbolOf(decl: *AstXmlNode): Str {
     val text: Str = xmlAttr(decl, AstNodeAttributeKind.NativeSymbol)
@@ -1070,9 +1100,12 @@ fun IlExtractor.convertArgument(
     // runtime typed (`strAddInt` for an `Int` part, the C++ overload for a `println` of a
     // float), and a part the rules type as a number is the interface, not a mistake. What is
     // not an item at all never reaches a parameter of theirs unchecked: a lone list argument
-    // is the list itself only when it is a list of `Str`s (`packStart`).
+    // is the list itself only when it is a list of `Str`s (`packStart`). A closure's class is
+    // asked last, of the lowering's own table: it converts to the callable, and the rules
+    // cannot see that (`closureReachesCallable`).
     if (semCheckTypes() && !tcIsStringifyBuiltin(xmlAttr(callee, AstNodeAttributeKind.Name))
         && !semArgumentReaches(callee, param, actual, this.fn.facts.types, this.fn.typeParams)
+        && !this.closureReachesCallable(*actual, param)
     ) {
         val givenText: Str = semaTypeText(actual)
         val givenArticle: Str = tcArticleText(actual)

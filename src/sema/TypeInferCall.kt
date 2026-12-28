@@ -1006,29 +1006,37 @@ fun SemInfer.infer(e: *AstXmlNode): AstXmlNode {
             // (`stress/concat-pieces`).
             val lhsType: AstXmlNode = this.infer(xmlChildPtr(e, AstNodeKind.Lhs))
             val rhsType: AstXmlNode = this.infer(xmlChildPtr(e, AstNodeKind.Rhs))
-            val operatorName: Str = semBinaryOperatorName(op)
-            if (operatorName != "") {
-                val operatorType: AstXmlNode = this.operatorBinaryReturn(
-                    operatorName, lhsType, rhsType
-                )
-                if (!xmlIsEmpty(operatorType)) {
-                    return operatorType
-                }
-            }
-            // Two numeric scalars answer the *wider* one (`Int - Int64` is an `Int64`, the
-            // way the C++ the emitter writes computes it): the left operand alone made
-            // `0 - big` a 32-bit expression whose value wrapped on assignment. Anything
-            // else answers the left operand as a *value* - a handle operand is read
-            // through to its pointee, and returning the handle itself would make the
-            // emitter declare every slot for `a + b` as one.
-            val wider: AstXmlNode = semWiderNumeric(lhsType, rhsType)
-            if (!xmlIsEmpty(wider)) {
-                return wider
-            }
-            return semPointee(lhsType)
+            return this.binaryFromTypes(op, lhsType, rhsType)
         }
     }
     // A lambda's type comes from the callable type it is used against (the emitter's
     // business, which may infer its parameters from there).
     return xmlEmptyNode()
+}
+
+// The binary rule from the operands' *types* - what `ExprBinary` answers once it has inferred
+// them, and what the lowerer asks for an operand the rules cannot read off the syntax
+// (`semTypeOfBinary`): a declared operator's answer, else the wider of two numeric scalars,
+// else the left operand as a value.
+fun SemInfer.binaryFromTypes(op: Str, lhsType: AstXmlNode, rhsType: AstXmlNode): AstXmlNode {
+    val operatorName: Str = semBinaryOperatorName(op)
+    if (operatorName != "") {
+        val operatorType: AstXmlNode = this.operatorBinaryReturn(
+            operatorName, lhsType, rhsType
+        )
+        if (!xmlIsEmpty(operatorType)) {
+            return operatorType
+        }
+    }
+    // Two numeric scalars answer the *wider* one (`Int - Int64` is an `Int64`, the
+    // way the C++ the emitter writes computes it): the left operand alone made
+    // `0 - big` a 32-bit expression whose value wrapped on assignment. Anything
+    // else answers the left operand as a *value* - a handle operand is read
+    // through to its pointee, and returning the handle itself would make the
+    // emitter declare every slot for `a + b` as one.
+    val wider: AstXmlNode = semWiderNumeric(lhsType, rhsType)
+    if (!xmlIsEmpty(wider)) {
+        return wider
+    }
+    return semPointee(lhsType)
 }

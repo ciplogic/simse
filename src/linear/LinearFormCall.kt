@@ -162,6 +162,16 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             val field: Int = this.freshSlot(ilTypeText(staticType), staticType)
             this.emit(IlOpKind.GetStatic, ilOps2(field, this.poolIndex(calleeName)))
             callName = this.out.vars[field].name
+        } else if (xmlKind(callee) != AstNodeCategory.ExprName
+            && xmlKind(callee) != AstNodeCategory.ExprGenericName
+        ) {
+            // A call through a *value* that is an expression of its own (`fs[0](5)`,
+            // `handler()(x)`): the callee is read into a slot first and the call names that
+            // slot, the shape a lambda called where it stands takes just above. Its kind is
+            // one the call never looked at, and the call went out under an empty name -
+            // spelled as its own argument list, so `fs[0](5)` answered `5`.
+            val valueSlot: Int = this.valueOf(*callee)
+            callName = this.out.vars[valueSlot].name
         }
     }
 
@@ -312,16 +322,16 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             // object is the base's fields and then the class's own
             // (specs/declarations.md, "Inheritance").
             paramNodes = semAllFields(*this.fn.facts.types, decl)
-        } else if (xmlKind(callee) == AstNodeCategory.ExprName) {
+        } else if (xmlKind(callee) == AstNodeCategory.ExprName || callName != calleeName) {
             // A call through a callable *value* (`handler(hit, event)`, `f(x)` on a
-            // `Func<...>`): the value's own signature is the conversion truth, the way a
-            // resolved declaration's would be - a pointer parameter stays the pointer the
-            // C++ `std::function` wants, a value parameter reads its pointee. Without it
-            // every argument fell to the no-target default, which passes names as they
-            // stand - and an auto-borrowed `*T` reached a callable wanting `T` raw.
-            // Each `ParamType` child is wrapped as a `Param` carrying its `Type`, the
-            // shape `convertArgument` reads.
-            val at: Int = this.varIndex(calleeName)
+            // `Func<...>`; a value that is an expression, `fs[0](x)`): the value's own
+            // signature is the conversion truth, the way a resolved declaration's would be - a
+            // pointer parameter stays the pointer the C++ `std::function` wants, a value
+            // parameter reads its pointee. Without it every argument fell to the no-target
+            // default, which passes names as they stand - and an auto-borrowed `*T` reached a
+            // callable wanting `T` raw. Each `ParamType` child is wrapped as a `Param`
+            // carrying its `Type`, the shape `convertArgument` reads.
+            val at: Int = this.varIndex(callName)
             if (at >= 0) {
                 val slotType: AstXmlNode = ilVarType(this.out, at)
                 if (xmlKind(slotType) == AstNodeCategory.TypeFunction) {
@@ -1448,6 +1458,38 @@ fun IlExtractor.callResultTypeOf(typeNode: AstXmlNode): AstXmlNode {
         }
     }
     return xmlEmptyNode()
+}
+
+// Whether a value of a closure's class stands where a callable is wanted and the closure's
+// contract agrees with the parameter's - a lambda *local* passed on (`applyTwice(f, 1)`). The
+// closure struct converts to the callable (`emitClosureStruct`'s `operator Func<...>()`), but
+// a class the lowering makes is in no table of the rules', so `semArgumentReaches` says no
+// and the argument check would refuse what the emission does. Asked only after it.
+fun IlExtractor.closureReachesCallable(actual: *AstXmlNode, param: *AstXmlNode): Bool {
+    if (xmlKind(*actual) != AstNodeCategory.TypeNamed) {
+        return false
+    }
+    val wanted: AstXmlNode = this.ilCallableOf(*param)
+    if (xmlIsEmpty(wanted)) {
+        return false
+    }
+    val symbol: Str = xmlAttr(*actual, AstNodeAttributeKind.Name)
+    for (*closure in this.unit.closures) {
+        if (closure.symbol != symbol) {
+            continue
+        }
+        var fnType: AstXmlNode = AstXmlNode(
+            AstNodeKind.Type, AstNodeCategory.TypeFunction, List<AstNodeAttribute>(), Array<AstXmlNode>()
+        )
+        for (*pt in closure.paramTypes) {
+            xmlAddChild(fnType, semReRole(*pt, AstNodeKind.ParamType))
+        }
+        if (!xmlIsEmpty(closure.returnType)) {
+            xmlAddChild(fnType, semReRole(closure.returnType, AstNodeKind.ReturnType))
+        }
+        return tcCallablesAgree(wanted, fnType, this.fn.facts.types, this.fn.typeParams)
+    }
+    return false
 }
 
 // The callable type a lambda is used against, following a `typealias` chain the way the

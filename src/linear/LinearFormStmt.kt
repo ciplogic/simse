@@ -948,6 +948,9 @@ fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
                 this.ilTypeNullOperand(lhs, rhs, leftSlot)
                 this.ilTypeNullOperand(rhs, lhs, rightSlot)
             }
+            // Before the handle operands are read through (`binaryOperand`): the operands'
+            // own slots are what the frame typed, and the rule reads a handle itself.
+            this.typeBinaryFromOperands(slot, opText, leftSlot, lhs, rightSlot, rhs)
             val left: Int = this.binaryOperand(lhs, rhs, leftSlot)
             val right: Int = this.binaryOperand(rhs, lhs, rightSlot)
             this.emit(

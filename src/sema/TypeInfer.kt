@@ -1108,3 +1108,18 @@ fun semTypeOfExpr(
     }
     return infer.typeOf(expr, names)
 }
+
+// The binary rule asked with the operands' *types* (`SemInfer.binaryFromTypes`). The lowerer's
+// frame typed an operand the rules cannot read off the syntax - a call through a local lambda
+// is typed by its call's record, where the rules read the closure's class and name nothing -
+// and this is the same rule, fed that type (`IlExtractor.typeBinaryFromOperands`). Empty when
+// the rules have no answer for the two.
+fun semTypeOfBinary(
+    op: Str, lhsType: AstXmlNode, rhsType: AstXmlNode, facts: *SemFacts, ctx: *SemBody
+): AstXmlNode {
+    // The frame is seeded at the entry points, not the constructor.
+    val infer: SemInfer = SemInfer(
+        facts, ctx, List<Dictionary<Str, AstXmlNode>>(), Dictionary<Str, AstXmlNode>(), *semNoScope
+    )
+    return infer.binaryFromTypes(op, lhsType, rhsType)
+}
