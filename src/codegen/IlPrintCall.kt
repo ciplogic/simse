@@ -217,11 +217,18 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 args.append(this.ilValText(il, frame, *argVal, 0, xmlEmptyNode()))
             }
             val name: Str = callee.text
-            var calleeName: Str = this.qualify(this.functionPackage(name), name)
-            val nativeOpt: Opt<Str> = this.nativeSymbols.get(name)
-            val hasPlainFunction: Bool = this.plainFunctionNames.has(name)
-            if (!hasPlainFunction && nativeOpt.hasValue()) {
-                calleeName = nativeOpt.value()
+            // The name's resolution from the body: an explicit instantiation
+            // (`peek<Int>(...)`) carries its declaration's package or a native's symbol
+            // (`IlBody.namePackages`/`nameSymbols`); a type construction asks nothing.
+            var calleeName: Str = name
+            val namedPkg: *Str = il.namePackages.getPtr(name)
+            if (namedPkg != null) {
+                calleeName = this.qualify(*namedPkg, name)
+            } else {
+                val namedSymbol: *Str = il.nameSymbols.getPtr(name)
+                if (namedSymbol != null) {
+                    calleeName = *namedSymbol
+                }
             }
             if (this.ilDataClassDecl(name) != null) {
                 if (this.unionConstructionUnsupported(name, v)) {
@@ -296,19 +303,15 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
             if (v.b >= 0 && v.b < il.methods.size()) {
                 method = *il.methods[v.b]
             }
+            // The declaration the extraction chose (`IlMethod.declAt`): the parameter
+            // types the arguments convert against. A call no declaration answers (a builtin
+            // conversion, a callable value, a generated helper) has none.
             var target: AstXmlNode = xmlEmptyNode()
-            if (method != null && method.kind == IlMethodKind.Constructor) {
-                target = xmlEmptyNode()
-            } else if (method != null && method.kind == IlMethodKind.Function && method.declAt >= 0
+            if (method != null && method.kind == IlMethodKind.Function && method.declAt >= 0
                 && method.declAt < this.functions.size()
             ) {
                 val fn: *CgFn = *this.functions[method.declAt]
                 target = fn.decl
-            } else {
-                if (diagOn("il") && method != null && method.kind == IlMethodKind.Function) {
-                    diagTrace("il", `il fallback: findFunction '@name'`)
-                }
-                target = this.findFunction(name, argVals.size())
             }
             var args: List<Str> = List<Str>()
             val targetParams: List<AstXmlNode> = xmlChildren(target, AstNodeKind.Param)
@@ -370,25 +373,15 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 val cgJoinText: Str = cgJoin(args, ", ")
                 return `@typeText{@cgJoinText}`
             }
-            // The callee the record names: its symbol for a resolved native, its package for
-            // a resolved declaration; the lookup is the fallback for a record that names none.
-            var calleeName: Str = ""
+            // The callee the record names: its symbol for a resolved native, else its
+            // declaration's package (`IlMethod.packageName`) and the name. A record with
+            // neither is a name no declaration owns (a builtin conversion, a callable value,
+            // a generated helper), spelled bare.
+            var calleeName: Str = name
             if (method != null && method.symbol != "") {
                 calleeName = method.symbol
-            } else {
-                var resolvedPackage: Str = ""
-                if (method != null && method.kind == IlMethodKind.Function
-                    && (method.packageName != ""
-                            || (method.declAt >= 0 && method.declAt < this.functions.size()))
-                ) {
-                    resolvedPackage = method.packageName
-                } else {
-                    if (diagOn("il") && method != null && method.kind == IlMethodKind.Function) {
-                        diagTrace("il", `il fallback: functionPackage '@name'`)
-                    }
-                    resolvedPackage = this.functionPackage(name)
-                }
-                calleeName = this.qualify(resolvedPackage, name)
+            } else if (method != null) {
+                calleeName = this.qualify(method.packageName, name)
             }
             val cgJoinText: Str = cgJoin(args, ", ")
             return `@calleeName(@cgJoinText)`
@@ -472,9 +465,12 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 return `@qualifyText<@typeArgsStringText>::@calleeText(@cgJoinText)`
             }
             // The declared receiver function this call spells, decided once: the record's
-            // (`IlMethod.declAt`), the lookup for a record that names none. A machine's step
-            // and a native's member name none.
-            val declared: Int = this.ilMemberDeclaration(method, il, frame, recv, calleeText, args.size())
+            // (`IlMethod.declAt`). A machine's step, a protocol's dispatch and a native's
+            // member name none.
+            var declared: Int = method.declAt
+            if (surface != IlCallSurface.Declared) {
+                declared = -1
+            }
             val receiverType: AstXmlNode = this.ilValType(il, frame, recv)
             val receiver: AstXmlNode = this.pointee(receiverType)
             if (!xmlIsEmpty(receiver)) {
@@ -596,25 +592,6 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 val cgJoinText: Str = cgJoin(args, ", ")
                 return `@memberAccessText(@cgJoinText)`
             }
-            // A receiver whose type the frame does not name: a receiver function spelled by
-            // its name (`receiverFnNames`), its head the same `functionPackage` qualification
-            // the call carries.
-            if (this.receiverFnNames.has(calleeText)) {
-                if (diagOn("il")) {
-                    diagTrace("il", `il fallback: receiverFnByName '@calleeText'`)
-                }
-                val byName: Int = this.findReceiverFnByName(calleeText)
-                var receiverText: Str = ""
-                if (byName >= 0) {
-                    val caller: *CgFn = *this.functions[byName]
-                    receiverText = this.ilReceiverArg(caller.receiver, il, frame, recv)
-                } else {
-                    receiverText = this.ilValText(il, frame, recv, 12, xmlEmptyNode())
-                }
-                val all: Str = cgReceiverArgs(receiverText, args)
-                val qualifyText: Str = this.qualify(this.functionPackage(calleeText), calleeText)
-                return `@qualifyText(@all)`
-            }
             val memberAccessText: Str = this.ilMemberAccess(il, frame, recv, calleeText)
             val cgJoinText: Str = cgJoin(args, ", ")
             return `@memberAccessText(@cgJoinText)`
@@ -637,31 +614,4 @@ fun Emitter.ilDataClassDecl(name: *Str): *AstXmlNode {
         return null
     }
     return decl
-}
-
-// The declared receiver function a member call spells, as its index into `functions`
-// : the extraction's answer (`IlMethod.declAt`); a native extension is
-// not a declared one (`nativeAt`); the lookup remains for a record that names none - a
-// machine's step, a protocol's dispatch, and the rare receiver the extraction cannot type.
-// -1 when nothing is declared.
-fun Emitter.ilMemberDeclaration(
-    method: *IlMethod, il: *IlBody, frame: *IlFrame, recv: IlVal, calleeText: Str, argCount: Int
-): Int {
-    if (method.declAt >= 0) {
-        return method.declAt
-    }
-    if (method.nativeAt >= 0) {
-        return -1
-    }
-    if (method.surface != IlCallSurface.Declared) {
-        return -1
-    }
-    if (diagOn("il")) {
-        diagTrace("il", `il fallback: ilMemberDeclaration '@calleeText'`)
-    }
-    val foundExt: Int = this.ilFindExtensionFn(calleeText, il, frame, recv, argCount)
-    if (diagOn("il") && foundExt >= 0) {
-        diagTrace("il", `il fallback: ilMemberDeclaration hit '@calleeText'`)
-    }
-    return foundExt
 }

@@ -805,6 +805,20 @@ fun SemInfer.callReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): AstXm
 
         AstNodeCategory.ExprName -> {
             val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
+            // A callable value in scope - a local or a parameter, then a file-level static -
+            // shadows a declaration of the same name, as the lowerer and the emitter read
+            // it: the call's answer is the callable's own return type.
+            val localCall: AstXmlNode = this.callableReturn(this.lookup(name))
+            if (!xmlIsEmpty(localCall)) {
+                return localCall
+            }
+            val staticType: *AstXmlNode = this.facts.statics.getPtr(name)
+            if (staticType != null) {
+                val staticCall: AstXmlNode = this.callableReturn(semReRole(*staticType, AstNodeKind.Type))
+                if (!xmlIsEmpty(staticCall)) {
+                    return staticCall
+                }
+            }
             if (this.isTypeName(name)) {
                 return semNamedType(name)
             }
@@ -816,7 +830,7 @@ fun SemInfer.callReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): AstXm
             if (!xmlIsEmpty(extension)) {
                 return extension
             }
-            return this.callableReturn(this.lookup(name))
+            return xmlEmptyNode()
         }
 
         AstNodeCategory.ExprMember -> {

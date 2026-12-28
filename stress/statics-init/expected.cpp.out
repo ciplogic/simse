@@ -909,19 +909,20 @@ Int ns1_twice(ns1_Box* self) {
 // stress/statics-init/src/main.kt
 int main() {
     simse_initStatics();
-    Func<Int(Int)> _sm_base3;
-    Str _sm_expr1, _sm_expr2, _sm_expr3;
-    ns1_SmShapeTypes _sm_expr4;
-    _sm_base3 = ns1_plusBase;
-    simse_println((toString(simse_addressOf(_sm_base3(2)))), stdout);
-    _sm_expr1 = toString(simse_addressOf(simse_lenOf((*(&ns1_xs)))));
+    Str _sm_expr1, _sm_expr2, _sm_expr3, _sm_expr4;
+    Func<Int(Int)> _sm_base2;
+    ns1_SmShapeTypes _sm_expr5;
+    _sm_base2 = ns1_plusBase;
+    _sm_expr1 = toString(simse_addressOf(_sm_base2(2)));
     simse_println((_sm_expr1), stdout);
-    _sm_expr2 = toString(simse_addressOf(ns1_twice((&ns1_box))));
+    _sm_expr2 = toString(simse_addressOf(simse_lenOf((*(&ns1_xs)))));
     simse_println((_sm_expr2), stdout);
-    simse_println((__sm_stringTable[0]), stdout);
-    _sm_expr4 = ns1_getTypeOf((&ns1_round));
-    _sm_expr3 = simse_bool_toString((_sm_expr4 == ns1_SmShapeTypes::Radius));
+    _sm_expr3 = toString(simse_addressOf(ns1_twice((&ns1_box))));
     simse_println((_sm_expr3), stdout);
+    simse_println((__sm_stringTable[0]), stdout);
+    _sm_expr5 = ns1_getTypeOf((&ns1_round));
+    _sm_expr4 = simse_bool_toString((_sm_expr5 == ns1_SmShapeTypes::Radius));
+    simse_println((_sm_expr4), stdout);
     return 0;
 }
 

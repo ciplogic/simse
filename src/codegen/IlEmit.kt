@@ -23,11 +23,10 @@ fun Emitter.ilLine(out: *Str, level: Int, text: Str): Unit {
 // One body, instruction by instruction: each instruction is one statement of the
 // emitted C++ (a `Declare` pairs with the instruction that writes it).
 // The out-parameter rewrite's key for one Call op: the `sretFns` key the definition side
-// used (`qualify(package, name)`), "" when the call is not an out-parameter one. For a
-// free function the package is `functionPackage`; for a method, the receiver's class
-// names it - the member callee carries the receiver, whose type is inferred here (the
-// same inference the by-value rendering runs). Closures and indirect calls keep their
-// own ABI and answer "".
+// used (`qualify(package, name)`), "" when the call is not an out-parameter one. The
+// record carries the declaration (`IlMethod.declAt`) and its package, or a native's
+// symbol; a call no declaration answers (a callable value, a builtin conversion, a
+// generated helper) and an indirect call keep their own ABI and answer "".
 fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
     val op: *IlOp = *il.ops[opIndex]
     val hasDst: Bool = this.ilDst(op) >= 0
@@ -51,90 +50,49 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
     }
     val call: IlVal = this.ilCallVal(il, frame, opIndex)
     val callee: IlVal = call.kids[0]
-    // The key the definition side used: `qualify(package, name)` of the declaration.
-    // A member call is decided by the same resolution the by-value rendering runs
-    // (`IlPrintCall.kt`'s member arm), so the ABI the call spells and the head the renderer
-    // emits can never name two declarations: an extension or a class method resolves
-    // through the receiver (`ilFindExtensionFn`, the renderer's own lookup) and answers
-    // that declaration's key or "" - and a call it does not resolve is a native
-    // extension (a symbol whose ABI is as declared) or a protocol/member-access shape,
-    // neither of which the out-parameter rewrite covers. The package-table lanes below
-    // are the *free-call* resolution and stop here: a bare name several packages declare
-    // (`sqlite`'s `insert` beside the RTL's `Dictionary.insert`) is a different C++
-    // symbol than the one a receiver-based rendering spells, so guessing by name alone
-    // rewrote calls into the wrong ABI.
+    // The key the definition side used: `qualify(package, name)` of the declaration the
+    // extraction chose for the spelling (`IlMethod.declAt`), so the ABI the call spells
+    // and the head the renderer emits name one declaration. A method no declaration
+    // answers is a native extension (a symbol whose ABI is as declared) or a
+    // protocol/member-access shape, neither of which the out-parameter rewrite covers.
+    // The free-call lanes below stop at a name without a declaration: guessing by name
+    // alone rewrote a callable value's call (`f(3)`) into the ABI of a same-named
+    // function, and a bare name several packages declare is a different C++ symbol than
+    // the one the spelling names.
     if (method.kind == IlMethodKind.Method) {
         if (callee.kind == IlValKind.Member) {
             val recv: IlVal = callee.kids[0]
-            if (recv.kind != IlValKind.Empty) {
-                // The declaration the extraction chose for the spelling (`IlMethod.declAt`),
-                // else the lookup - the same rule `ilMemberDeclaration` reads.
-                var fnIndex: Int = method.declAt
-                if (fnIndex < 0) {
-                    fnIndex = this.ilFindExtensionFn(method.name, il, frame, recv, ilCallArgs(call).size())
-                }
-                if (fnIndex >= 0) {
-                    val fn: *CgFn = *this.functions[fnIndex]
-                    val typeKey: Str = this.qualify(fn.packageName, fn.name)
-                    if (this.sretFns.has(typeKey)) {
-                        return typeKey
-                    }
-                    return ""
-                }
-                // The renderer's own fallback when the receiver's type is unknown
-                // (`receiverFnNames`): a receiver function spelled by name, its head the
-                // same `functionPackage` qualification the emitted call carries.
-                if (xmlIsEmpty(this.pointee(this.ilValType(il, frame, recv)))
-                    && this.receiverFnNames.has(method.name)
-                ) {
-                    val byNameKey: Str = this.qualify(this.functionPackage(method.name), method.name)
-                    if (this.sretFns.has(byNameKey)) {
-                        return byNameKey
-                    }
+            if (recv.kind != IlValKind.Empty && method.declAt >= 0
+                && method.declAt < this.functions.size()
+            ) {
+                val fn: *CgFn = *this.functions[method.declAt]
+                val typeKey: Str = this.qualify(fn.packageName, fn.name)
+                if (this.sretFns.has(typeKey)) {
+                    return typeKey
                 }
             }
         }
         return ""
     }
-    // A resolved native names its own symbol: its ABI is the declaration's, never the
-    // by-value name lookup below.
+    // A resolved native names its own symbol: its ABI is the declaration's, never a
+    // by-value name lookup.
     if (method.symbol != "") {
         if (this.sretFns.has(method.symbol)) {
             return method.symbol
         }
         return ""
     }
-    // The method's own package, when the resolution carried one: a name several packages
-    // declare is two C++ functions, and only the resolved one's sret-ness applies
-    // (`xmlSkipMisc` over a cursor returns a Res - sret; over a parser it is Unit - not).
-    // A resolved declaration is the record's answer even when its package is the empty one
-    // (the prelude): the name lookup below is only for a record that names none.
-    var named: Bool = method.packageName != ""
+    // A plain call's declaration: its own package and name. A record with no declaration
+    // is a call through a callable value, a builtin conversion or a generated helper - no
+    // declaration's ABI - and a static call (`staticBase >= 0`) is not a free function
+    // either.
     if (method.kind == IlMethodKind.Function && method.staticBase < 0 && method.declAt >= 0
         && method.declAt < this.functions.size()
     ) {
-        named = true
-    }
-    if (named) {
         val ownKey: Str = this.qualify(method.packageName, method.name)
         if (this.sretFns.has(ownKey)) {
             return ownKey
         }
-        return ""
-    }
-    if (diagOn("il") && method.kind == IlMethodKind.Function && method.staticBase < 0
-        && method.name != "println" && method.name != "print"
-    ) {
-        val sretName: Str = method.name
-        diagTrace("il", `il fallback: sret functionPackage '@sretName'`)
-    }
-    val fnKey: Str = this.qualify(this.functionPackage(method.name), method.name)
-    if (this.sretFns.has(fnKey)) {
-        return fnKey
-    }
-    val calleeText: Str = this.ilValText(il, frame, callee, 0, xmlEmptyNode())
-    if (calleeText != "" && this.sretFns.has(calleeText)) {
-        return calleeText
     }
     return ""
 }

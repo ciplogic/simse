@@ -9205,3 +9205,32 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the emission is byte-identical at 123,027 lines (4,168,666 bytes); no golden moved.
   Verified: `bun tools/stress.js` - **241/241** with the emission goldens under
   `--verify-il`, and with the walk off; the fixed point holds.
+
+- **A callable value is the callee, and the record answers the plain call's spelling**
+  (2026-12-28; `TypeInferCall.kt`, `ConstParams.kt`, `LinearFormCall.kt`,
+  `LinearFormExpr.kt`, `IlPrintCall.kt`, `IlEmit.kt`, `CgCore.kt`, `CgResolve.kt`,
+  `Codegen.kt`, `LinearForm.kt`; case `stress/callable-sret`; the record is
+  `impl_specs/linear-form-next-session.md`, "Step 5's slice-1 record"). A callable
+  parameter/local/static whose name a top-level function owns is typed by the binding
+  (`SemInfer.callReturn`), not the declaration; the old name fallback in
+  `IlEmit.ilSretKey` rewrote its call into the declaration's out-parameter ABI
+  (`f(&_sm_expr1, 3)` on a `Func<Str(Int)>`, C++ C2064), and `ConstParams` counted it as
+  a call site of `fun f` and dropped the argument (`ff()` on a `Func<Int(Int)>`). The
+  pass tracks the bound names of a function, class and lambda (`cpCollectBound`,
+  `cpAddBinding`, `cpCopyBound`, `cpOpensScope`), and skips and never rewrites a shadowed
+  call. The spelling's name lookups are gone - `findFunction`, `findReceiverFnByName`,
+  `functionPackage` and the `sret` fallbacks, `receiverFnByName`, and
+  `ilMemberDeclaration` reads the record's `declAt`; the tables nothing else reads
+  (`plainFunctionNames`, `receiverFnNames`) are deleted. `callTarget` settles the
+  `@SmGen("kt")` declaration/generated pair on the non-native one; the Opt/Res surface
+  rename is asked at extraction (`simse_optValue`); an explicit generic callee's
+  package/symbol rides `IlBody.namePackages`/`nameSymbols`; a source call to a generated
+  task helper takes the suspend function's package. `stress/statics-init`'s golden moved
+  and was re-pinned (the callable static call is typed now, so the `Str` temporary stays
+  named; same stdout), and three cases fold a constant parameter they used to decline
+  because the value-use walk no longer reads a prelude local as a use of a program
+  function (`task-condition`, `yield-for`, `yield-span`; same stdout). No program's output
+  changed; the compiler's own C++ 123,027 -> 123,297 lines (4,168,666 -> 4,176,085
+  bytes); the corpus is 242 cases. The self-compile under `--verify-il` is clean and the
+  fixed point holds. Verified: `bun tools/stress.js` - **242/242** with the emission
+  goldens under `--verify-il`, and with the walk off.

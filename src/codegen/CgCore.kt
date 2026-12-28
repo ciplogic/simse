@@ -136,13 +136,11 @@ fun Emitter.addFunction(
         this.functionsByName.insert(name, fresh)
     }
     if (!isNative) {
-        this.plainFunctionNames.insert(name, true)
         if (!isMethod && !this.functionPackages.has(name)) {
             this.functionPackages.insert(name, packageName)
         }
     }
     if (!xmlIsEmpty(receiver)) {
-        this.receiverFnNames.insert(name, true)
         if (semMachineReceiver(receiver)) {
             this.machineReceiverFnNames.insert(name, true)
         }
@@ -209,18 +207,6 @@ fun Emitter.qualify(packageName: *Str, name: *Str): Str {
 // The package a declared type (data class, enum, typealias) came from.
 fun Emitter.typePackage(name: *Str): Str {
     val packageName: *Str = this.typePackages.getPtr(name)
-    if (packageName != null) {
-        return *packageName
-    }
-    return ""
-}
-
-// The package of the plain (non-native) function `name`, or "". A method is not a
-// plain function, so a call by name cannot resolve to one. The table is the first such
-// declaration in collection order (`addFunction`), which is the declaration the walk
-// that used to run here returned.
-fun Emitter.functionPackage(name: *Str): Str {
-    val packageName: *Str = this.functionPackages.getPtr(name)
     if (packageName != null) {
         return *packageName
     }

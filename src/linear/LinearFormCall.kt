@@ -258,6 +258,17 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     }
     val packFrom: Int = this.packStart(target, argNodes)
 
+    // A source call to a generated task helper (`workTask(i)` in a spawner,
+    // `<f>_smResult(h)`): the helper is added to the functions after the facts are
+    // collected (`CgTask.addTaskHelpers`), so its package comes from the suspend function
+    // it is made for.
+    if (xmlIsEmpty(target) && !receiverCall && !staticCall && this.fn.facts != null) {
+        val helperPackage: Str = this.taskHelperPackage(callName)
+        if (helperPackage != "") {
+            targetPackage = helperPackage
+        }
+    }
+
     // A lambda argument to a name several declarations share: the compiler picked none of them
     // (`callTarget` answers nothing when the arity alone does not choose), and the C++ overload
     // resolution would silently take the *plain* parameter - an exact match, no conversion -
@@ -681,14 +692,18 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         // What the call spells, asked once (`args.size()` is the arity the rebuilt call
         // carries): the declared receiver function, and - only when none is declared, the
         // only case in which the emitter reads on - the native extension.
-        var spellingAt: Int = this.spellingTarget(calleeName, spellingType, args.size())
+        var spellingName: Str = calleeName
+        if (this.fn.facts != null) {
+            spellingName = this.optResMemberName(calleeName, spellingType)
+        }
+        var spellingAt: Int = this.spellingTarget(spellingName, spellingType, args.size())
         var spellingNativeAt: Int = -1
         var spellingNativeSymbol: Str = ""
         var spellingNativeRecvHandle: Bool = false
         if (spellingAt < 0) {
-            spellingNativeAt = this.nativeSpellingTarget(calleeName, spellingType, args.size())
+            spellingNativeAt = this.nativeSpellingTarget(spellingName, spellingType, args.size())
             if (spellingNativeAt >= 0 && this.fn.facts != null) {
-                val exts: *List<SemExtFact> = this.fn.facts.nativeExtensions.getPtr(calleeName)
+                val exts: *List<SemExtFact> = this.fn.facts.nativeExtensions.getPtr(spellingName)
                 if (exts != null && spellingNativeAt < exts.size()) {
                     val ext: SemExtFact = (*exts)[spellingNativeAt]
                     spellingNativeSymbol = ext.symbol
@@ -757,6 +772,10 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         return
     }
     if (explicitNeeded >= 0) {
+        // The callee's name is a function's, not a construction's: the body carries the
+        // declaration's package, or a native's symbol, for the spelling's head - the table a
+        // name used as a value has (`IlBody.namePackages`/`nameSymbols`).
+        this.noteExplicitCallee(calleeName, target, targetPackage)
         // C++ cannot deduce these (a callable parameter names them) and the compiler knows the
         // binding: spell the instantiation, a prefix through the last parameter that needs one.
         // A `CallCtor` is how an explicit instantiation already rides the IL (`f<Int>(...)`).
@@ -783,8 +802,11 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         return
     }
     if (xmlKind(callee) == AstNodeCategory.ExprGenericName) {
-        // A construction (`Point(1, 2)`): the type operand is the *node* the callee was, so a
-        // backend can spell its type arguments as the source wrote them.
+        // A construction (`Point(1, 2)`) or a generic function call written with its type
+        // arguments (`width<Str>(...)`): the type operand is the *node* the callee was, so a
+        // backend can spell its type arguments as the source wrote them. A function callee
+        // carries its resolution on the body, as an explicit instantiation does.
+        this.noteExplicitCallee(calleeName, target, targetPackage)
         if (!hasDst) {
             this.unsupported("constructor call with no destination")
             return

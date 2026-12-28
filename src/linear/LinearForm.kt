@@ -233,10 +233,11 @@ data class IlBody(
 // (impl_specs/linear-form-plan.md, step 2).
     var cols: List<Int>,
 
-// The names a body reads as values that are neither a slot nor a static: a top-level
-// function (`namePackages`, its declaration's package) or a native (`nameSymbols`, its
-// C++ symbol). Filled by the extractor (`noteValueName`), read by the spelling
-// (`ilNameText`) - the emitter no longer searches its tables for them.
+// The names a body reads as values or spells as an explicit generic callee that are
+// neither a slot nor a static: a top-level function (`namePackages`, its declaration's
+// package) or a native (`nameSymbols`, its C++ symbol). Filled by the extractor
+// (`noteValueName`, the explicit instantiation), read by the spelling (`ilNameText`, the
+// generic callee) - the emitter no longer searches its tables for them.
     var namePackages: Dictionary<Str, Str>,
     var nameSymbols: Dictionary<Str, Str>
 )

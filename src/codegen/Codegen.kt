@@ -232,13 +232,11 @@ data class Emitter(
 // the walk starts at that name's declarations instead of the whole list.
     var functionsByName: Dictionary<Str, List<Int>>,
 
-// The plain-function resolution tables, filled as declarations are collected
-// (`addFunction`): `plainFunctionNames` holds every non-native function's name and
-// `functionPackages` the package of the first non-native, non-method one. Lookups that
-// used to walk every collected function per call site read these instead.
-    var plainFunctionNames: Dictionary<Str, Bool>,
+// The package of each name's first plain (non-native, non-method) function, filled as
+// declarations are collected (`addFunction`): the facts carry it to the extractor
+// (`SemFacts.functionPackages`), which notes a name's answer on the body
+// (`IlBody.namePackages`).
     var functionPackages: Dictionary<Str, Str>,
-    var receiverFnNames: Dictionary<Str, Bool>,
 
 // The names of functions whose receiver is a machine *pattern* (`fun ..*T.select<T, U>`):
 // their calls spell explicit template arguments, so the call site tests this before any
@@ -434,9 +432,7 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         Dictionary<Str, Bool>(),
         List<CgFn>(),
         Dictionary<Str, List<Int>>(),
-        Dictionary<Str, Bool>(),
         Dictionary<Str, Str>(),
-        Dictionary<Str, Bool>(),
         Dictionary<Str, Bool>(),
         List<CgNativeDecl>(),
         Dictionary<Str, Str>(),

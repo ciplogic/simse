@@ -139,22 +139,6 @@ fun Emitter.selfPointer(): Str {
     return "self"
 }
 
-// Index into `functions` of the first Simse-declared receiver function with this name, or -1.
-fun Emitter.findReceiverFnByName(name: *Str): Int {
-    val named: *List<Int> = this.functionsByName.getPtr(name)
-    if (named == null) {
-        return -1
-    }
-    for (i in named) {
-        val fn: *CgFn = *this.functions[i]
-        if (fn.isNative || xmlIsEmpty(fn.receiver)) {
-            continue
-        }
-        return i
-    }
-    return -1
-}
-
 // Whether a type node is a `Span<Char>` after aliases (`StrView`): the target a string
 // operand's view conversion produces. A `Span<Int>` is not a string view, so a `Str`
 // operand does not convert to it.
@@ -196,23 +180,5 @@ fun Emitter.nullTo(expected: *AstXmlNode): Str {
 // as it came in.
 fun Emitter.resolveAlias(typeNode: *AstXmlNode): AstXmlNode {
     return semResolveTypeAlias(typeNode, this.types)
-}
-
-// A non-native function with the given name and parameter count; a method is not one.
-fun Emitter.findFunction(name: *Str, argCount: Int): AstXmlNode {
-    val named: *List<Int> = this.functionsByName.getPtr(name)
-    if (named == null) {
-        return xmlEmptyNode()
-    }
-    for (i in named) {
-        val fn: *CgFn = *this.functions[i]
-        if (fn.isNative || fn.isMethod) {
-            continue
-        }
-        if (xmlCount(fn.decl, AstNodeKind.Param) == argCount) {
-            return fn.decl
-        }
-    }
-    return xmlEmptyNode()
 }
 

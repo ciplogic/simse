@@ -1027,6 +1027,103 @@ cleared.*
   `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean (no stderr
   bytes), and the fixed point holds at 123,027 lines (4,168,666 bytes).
 
+**Step 5's reading (2026-12-28).** After step 4's last slice, what the spelling still
+searches by name, and a callable shadow the reading reproduced as a miscompile.
+
+- *A callable value is the callee.* `SemInfer.callReturn` resolves a bare call name through
+  `functionReturn` before the binding in scope, so a callable parameter or local whose name
+  a top-level function also owns is typed by that declaration: `fun f(x: Int): Str` beside
+  `fun apply(f: (Int) -> Int): Int { return f(3) }` reports `the value is a Str and the
+  function returns an Int` at a correct program. With the two answers alike (`Str`), the
+  type check passes and `IlEmit.ilSretKey`'s name fallback then reads the value's call as
+  the declaration's: `f(&_sm_expr1, 3)` on a `Func<Str(Int)>` - C++ C2064. `ConstParams`
+  compounds it: the name-level pass counts the shadowed call `ff(3)` as a call site of
+  `fun ff(x: Int)`, folds `x` to `3`, and drops the argument from the value's call (`ff()`
+  on a `Func<Int(Int)>`). A call under a binding of its name is the value's call in all
+  three.
+- *The spelling's counted fallbacks* over the corpus (241 cases) and the compiler's 13
+  roots (`--diagnostics il`, total 3,149): `findFunction` 1,286 (`Int` 453, `Char` 426,
+  `Str` 118, `Int64` 23 - the builtin conversions, no declaration; the generated task
+  helpers `<f>Task`/`<f>_smResult`; `@SmGen("kt")`'s generated `greeting` 3, where the
+  native declaration and the generated function are two facts of one signature and
+  `callTarget` called the call ambiguous), `functionPackage` 1,040 (the same names), `sret
+  functionPackage` 786 (the conversions 719 and callable values 67: `f`, `action`,
+  `_sm_base7`, ...), `ilMemberDeclaration` 32 (hit 2: `simse_optValue` in the compiler -
+  the printer renames `value` -> `simse_optValue` after the extraction was asked by
+  `value`; the rest are native `FileStream` members, protocol and diagnostic shapes where
+  the lookup found nothing), `receiverFnByName` 3 (diagnostic paths only). Uncounted: the
+  `IlValKind.Generic` arm's `functionPackage`/`nativeSymbols` for a generic callee written
+  with type arguments (`peek<Int>`, `width<Str>`), and the `ilOperatorFn`/
+  `ilFindExtensionFn` lookup, reached only for a record-less op or a store target's `-2`.
+
+**Step 5's plan (2026-12-28).** Two slices, one validated commit each.
+
+*Slice 1 - the callable value is the callee, and the record answers the plain call's
+spelling.* A callable local or file-level static resolves first in the type rules, as it
+does in the lowerer and the emitter; `ilSretKey` and the printer read the record;
+`ConstParams` tracks the bound names of a function, class and lambda and skips and never
+rewrites a call a binding shadows. A plain call's record carries its answer: a
+declaration `declAt` with `packageName`, a native's `symbol`, or no declaration (a builtin
+conversion, a callable value, a generated helper) - the `findFunction`, `functionPackage`
+and `sret` fallbacks, `receiverFnByName` and `ilMemberDeclaration`'s lookup go, with the
+tables nothing else reads (`plainFunctionNames`, `receiverFnNames`, `functionPackage`,
+`findFunction`, `findReceiverFnByName`). `callTarget` settles the `@SmGen("kt")` pair on
+the one non-native declaration; the Opt/Res surface rename moves into the extraction's
+spelling target; an explicit generic callee (`peek<Int>`, `width<Str>`) carries its
+package or symbol on the body (`IlBody.namePackages`/`nameSymbols`) for the Generic arm; a
+source call to a `<f>Task`/`<f>_smResult` helper takes the suspend function's package. New
+case `stress/callable-sret`.
+
+*Slice 2 - the operator lookup and the re-lowered units.* The `ilOperatorFn`/
+`ilFindExtensionFn` lookup in the spelling (`IlEmit.SetIndex`, `IlPrint`'s index and binary
+operators) and the `IlConstScan` re-lowering of machines, tasks and static initializers
+(cache them too so nothing is lowered twice).
+
+**Step 5's slice-1 record (2026-12-28).** Landed: *the callable value is the callee, and
+the record answers the plain call's spelling.*
+
+- *What changed.* `SemInfer.callReturn` resolves a callable local, then a callable
+  file-level static, before any declaration or type name. `IlMethod`'s record answers:
+  `IlPrintCall`'s Name arm takes the target declaration, the package (`packageName`) and
+  the symbol from the record; `IlEmit.ilSretKey` reads the record's `declAt`, `symbol` and
+  the declaration's package for a member, and answers "" for a call with no declaration (a
+  callable value, a builtin conversion, a generated helper) and for a static call;
+  `ilMemberDeclaration` and the `receiverFnByName` arm go; the emitter's `findFunction`,
+  `findReceiverFnByName`, `functionPackage`, `plainFunctionNames` and `receiverFnNames` are
+  deleted. `callTarget` settles the `@SmGen("kt")` pair (a native declaration beside the
+  generated Simse function) on the one non-native candidate, as `KtGen.kt` says the call
+  binds to, and its leftover `ct disamb` trace is deleted. The Opt/Res surface rename is
+  asked at extraction (`optResMemberName`), so the record's declaration is `simse_optValue`
+  (the 2 `ilMemberDeclaration` hits). An explicit generic callee (`peek<Int>`,
+  `width<Str>`) records its declaration's package or a native's symbol in
+  `IlBody.namePackages`/`nameSymbols` (`noteExplicitCallee`), the Generic arm reading them;
+  a source call to a generated task helper (`workTask`, `tellTask`) takes the suspend
+  function's package (`taskHelperPackage`). `ConstParams` is scope-aware:
+  `cpCollectBound`/`cpAddBinding`/`cpCopyBound`/`cpOpensScope` track a function's, class's
+  and lambda's bound names; `cpGather`, `cpCallIndex`, `cpHasFoldCall`, `cpRewriteCalls`
+  and `cpRewriteFoldDecl` skip and never rewrite a call a binding shadows. New case
+  `stress/callable-sret` pins the type rules, the ABI and the argument the fold dropped.
+- *The fallbacks after.* The `--diagnostics il` fallback traces are gone (no lookup left
+  to count): the 3,149 calls (and the uncounted Generic-arm lookups) are answered by the
+  record or the body's name tables. The lookups that stay are `ilOperatorFn`/
+  `ilFindExtensionFn` for a record-less op and `CgEmitType.staticCallSymbol` for the reach
+  walk.
+- *Emission.* The new compiler emits the slice-6 tree byte-identically to the old one
+  (123,027 lines, 4,168,666 bytes), so every removed lookup answered nothing on the
+  compiler. The corpus moves four cases: `stress/statics-init`, a golden re-pinned and
+  classified - `plusBase(2).toString()` is now typed by the rules (a callable static's
+  return), so the result is a `Str` and stays a named temporary by the record-fold rule
+  instead of folding as an untyped call; same stdout. Three cases fold a constant
+  parameter they used to decline (`stress/task-condition` and `stress/yield-for`'s
+  `total(n)`, `stress/yield-span`'s `views(n)`): the old name-level value-use walk read a
+  prelude local (`resources.kt`'s `views`, ...) as a use of the program's function of that
+  name; the scope-aware walk ignores the shadowed local, so the call folds (same stdout,
+  no golden).
+- *Held to behaviour.* Corpus 242/242 under `--verify-il` with the goldens on, and
+  242/242 with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean
+  (no stderr bytes), and the fixed point holds at 123,297 lines (4,176,085 bytes), from
+  123,027 lines (4,168,666 bytes).
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison

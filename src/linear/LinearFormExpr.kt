@@ -403,6 +403,8 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
         // compile is worse than the failure here.
         var matched: Int = -1
         var matchedCount: Int = 0
+        var plainMatched: Int = -1
+        var plainMatchedCount: Int = 0
         var k2: Int = 0
         while (k2 < candidates.size()) {
             val fact: *SemFnFact = *this.fn.facts.functions[candidates[k2]]
@@ -457,12 +459,22 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
             if (unify) {
                 matched = candidates[k2 - 1]
                 matchedCount++
+                if (!fact.isNative) {
+                    plainMatched = matched
+                    plainMatchedCount++
+                }
             }
-            val mText: Str = matchedCount.toString()
-            diagTrace("il", `ct disamb m=@mText`)
         }
         if (matchedCount == 1) {
             return matched
+        }
+        // Two declarations of one signature: a `@SmGen("kt")` declaration whose
+        // implementation is generated Simse source stands beside the generated function,
+        // packages apart (`stress/smgen-kt`, as the type rules read the pair). The
+        // generated declaration is the one a call binds to (`KtGen.kt`), so the one
+        // non-native candidate answers.
+        if (plainMatchedCount == 1) {
+            return plainMatched
         }
         return -1
     }
@@ -489,6 +501,110 @@ fun IlExtractor.receiverTakes(
         )
     }
     return false
+}
+
+// A generic function callee written with type arguments (`width<Str>(...)`, and the
+// explicit instantiation the compiler adds): the body's name tables carry its
+// declaration's package, or a native's symbol, as a name used as a value does
+// (`IlBody.namePackages`/`nameSymbols`). A construction names no function and records
+// nothing.
+fun IlExtractor.noteExplicitCallee(name: Str, target: AstXmlNode, packageName: Str): Unit {
+    if (this.out.namePackages.has(name) || this.out.nameSymbols.has(name)) {
+        return
+    }
+    if (!xmlIsEmpty(target)) {
+        if (xmlAttr(target, AstNodeAttributeKind.IsNative) == "true") {
+            val symbol: Str = this.nativeDeclSymbol(target, name)
+            if (symbol != "") {
+                this.out.nameSymbols.insert(name, symbol)
+            }
+            return
+        }
+        this.out.namePackages.insert(name, packageName)
+        return
+    }
+    // An explicit generic call whose overloads the facts did not settle
+    // (`pick<Int>(lambda)`: both candidates fit a lambda): the name tables of the facts
+    // still name the first plain function's package or a native's symbol, as the spelling
+    // used to look them up. A type name constructs and records nothing.
+    if (this.fn.facts == null || this.fn.facts.types.has(name)) {
+        return
+    }
+    val pkg: *Str = this.fn.facts.functionPackages.getPtr(name)
+    if (pkg != null) {
+        this.out.namePackages.insert(name, *pkg)
+        return
+    }
+    val symbol: *Str = this.fn.facts.nativeSymbols.getPtr(name)
+    if (symbol != null) {
+        this.out.nameSymbols.insert(name, *symbol)
+    }
+}
+
+// The package a generated task helper's name carries: `<f>Task` and `<f>_smResult` are
+// added to the functions after the facts are collected (`CgTask.addTaskHelpers`); a
+// source call to one resolves by the suspend function it is made for.
+fun IlExtractor.taskHelperPackage(name: Str): Str {
+    if (this.fn.facts == null) {
+        return ""
+    }
+    var stem: Str = ""
+    if (name.size() > 4 && name.substr(name.size() - 4, 4) == "Task") {
+        stem = name.substr(0, name.size() - 4)
+    } else if (name.size() > 9 && name.substr(name.size() - 9, 9) == "_smResult") {
+        stem = name.substr(0, name.size() - 9)
+    } else {
+        return ""
+    }
+    val named: *List<Int> = this.fn.facts.functionsByName.getPtr(stem)
+    if (named == null) {
+        return ""
+    }
+    for (idx in named) {
+        val fact: *SemFnFact = *this.fn.facts.functions[idx]
+        if (xmlAttr(fact.decl, AstNodeAttributeKind.IsSuspend) == "true") {
+            return fact.packageName
+        }
+    }
+    return ""
+}
+
+// The member-surface name a call on an `Opt`/`Res` spells: the union class's member
+// is declared under a `simse_`-prefixed name (`src/rtl/optres.kt`) and the emitter's
+// `ilResOptMemberName` renames the authored surface to it. Asked here too, so the
+// record's declaration is the surface function the call reaches.
+fun IlExtractor.optResMemberName(name: Str, receiverType: AstXmlNode): Str {
+    if (name != "value" && name != "error" && name != "hasValue" && name != "isOk") {
+        return name
+    }
+    if (this.fn.facts == null) {
+        return name
+    }
+    val recvType: AstXmlNode = semResolveTypeAlias(semPointee(receiverType), *this.fn.facts.types)
+    if (xmlIsEmpty(recvType) || xmlKind(recvType) != AstNodeCategory.TypeGeneric) {
+        return name
+    }
+    val owner: Str = xmlAttr(recvType, AstNodeAttributeKind.Name)
+    val decl: *AstXmlNode = this.fn.facts.types.getPtr(owner)
+    if (decl == null || xmlAttr(*decl, AstNodeAttributeKind.IsUnionClass) != "true") {
+        return name
+    }
+    if (owner == "Opt" && name == "value") {
+        return "simse_optValue"
+    }
+    if (owner == "Opt" && (name == "hasValue" || name == "isOk")) {
+        return "simse_optHasValue"
+    }
+    if (owner == "Res" && name == "value") {
+        return "simse_resValue"
+    }
+    if (owner == "Res" && (name == "hasValue" || name == "isOk")) {
+        return "simse_resHasValue"
+    }
+    if (owner == "Res" && name == "error") {
+        return "simse_resError"
+    }
+    return name
 }
 
 // The declared receiver function a member call *spells*: the emitter's rule

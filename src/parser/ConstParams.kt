@@ -198,18 +198,92 @@ fun cpAddCall(sites: *Dictionary<Str, List<ConstCallSite>>, name: Str, args: Lis
     sites.insert(name, fresh)
 }
 
+// The names a subtree binds: parameters, fields, locals and a lambda's parameters. A call
+// of a candidate's name under one of these is the *value's* call, not the declaration's;
+// the name-level pass must neither count it nor drop an argument from it.
+fun cpCollectBound(node: *AstXmlNode, bound: *Dictionary<Str, Bool>): Unit {
+    if (node.name == AstNodeKind.Param || node.name == AstNodeKind.Field) {
+        val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
+        if (name != "") {
+            bound.insert(name, true)
+        }
+    } else if (node.kind == AstNodeCategory.StmtVarDecl) {
+        val name2: Str = xmlAttr(node, AstNodeAttributeKind.Name)
+        if (name2 != "") {
+            bound.insert(name2, true)
+        }
+    } else if (node.kind == AstNodeCategory.ExprLambda) {
+        for (param in xmlLambdaParams(node)) {
+            if (param != "") {
+                bound.insert(param, true)
+            }
+        }
+    }
+    for (*child in node.Children) {
+        cpCollectBound(child, bound)
+    }
+}
+
+// The bindings a node introduces for its children: a function's own parameters and locals
+// (collected over its body), a class's fields, a lambda's parameters.
+fun cpAddBinding(node: *AstXmlNode, bound: *Dictionary<Str, Bool>): Unit {
+    if (node.name == AstNodeKind.Function) {
+        cpCollectBound(node, bound)
+    } else if (node.name == AstNodeKind.DataClass) {
+        for (*field in xmlChildren(node, AstNodeKind.Field)) {
+            val name: Str = xmlAttr(field, AstNodeAttributeKind.Name)
+            if (name != "") {
+                bound.insert(name, true)
+            }
+        }
+    } else if (node.kind == AstNodeCategory.ExprLambda) {
+        for (param in xmlLambdaParams(node)) {
+            if (param != "") {
+                bound.insert(param, true)
+            }
+        }
+    }
+}
+
+fun cpCopyBound(bound: *Dictionary<Str, Bool>): Dictionary<Str, Bool> {
+    var fresh: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    for (key in bound.keys()) {
+        fresh.insert(key, true)
+    }
+    return fresh
+}
+
+// Whether a node opens a scope of bindings of its own.
+fun cpOpensScope(node: *AstXmlNode): Bool {
+    return node.name == AstNodeKind.Function || node.name == AstNodeKind.DataClass
+            || node.kind == AstNodeCategory.ExprLambda
+}
+
 // Gather, depth first: a plain-name call site (`ExprCall` whose callee is an `ExprName`) and a
 // name used as a *value* (an `ExprName` that is not a call's callee). Only the candidate names
-// are remembered - anything else can never fold, so storing it would only cost memory.
+// are remembered - anything else can never fold, so storing it would only cost memory. A name
+// bound in scope at the site is skipped: `ff(3)` inside a function whose parameter is `ff` is
+// the callable's call, never the declaration's.
 fun cpGather(
     node: *AstXmlNode, names: *Dictionary<Str, Bool>,
-    sites: *Dictionary<Str, List<ConstCallSite>>, valueUsed: *Dictionary<Str, Bool>
+    sites: *Dictionary<Str, List<ConstCallSite>>, valueUsed: *Dictionary<Str, Bool>,
+    bound: *Dictionary<Str, Bool>
 ): Unit {
+    var scoped: Bool = cpOpensScope(node)
+    var scope: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    if (scoped) {
+        scope = cpCopyBound(bound)
+        cpAddBinding(node, *scope)
+    }
     if (xmlKind(node) == AstNodeCategory.ExprCall) {
         val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
         if (xmlKind(callee) == AstNodeCategory.ExprName) {
             val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-            if (names.has(name)) {
+            var hiddenCall: Bool = bound.has(name)
+            if (scoped) {
+                hiddenCall = scope.has(name)
+            }
+            if (names.has(name) && !hiddenCall) {
                 cpAddCall(sites, name, xmlChildren(node, AstNodeKind.Arg))
             }
         }
@@ -219,13 +293,21 @@ fun cpGather(
         // sites look perfect.
         if (node.name != AstNodeKind.Callee) {
             val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
-            if (names.has(name)) {
+            var hiddenUse: Bool = bound.has(name)
+            if (scoped) {
+                hiddenUse = scope.has(name)
+            }
+            if (names.has(name) && !hiddenUse) {
                 valueUsed.insert(name, true)
             }
         }
     }
     for (*child in node.Children) {
-        cpGather(child, names, sites, valueUsed)
+        if (scoped) {
+            cpGather(child, names, sites, valueUsed, *scope)
+        } else {
+            cpGather(child, names, sites, valueUsed, bound)
+        }
     }
 }
 
@@ -391,7 +473,9 @@ fun cpDropArg(children: Array<AstXmlNode>, argIndex: Int): Array<AstXmlNode> {
 // The argument this node drops, or -1 when it is not a plain-name call to a folded name. A
 // member call's callee is an `ExprMember`, so an extension is folded only when it happens to be
 // called as a plain function - never through its receiver form.
-fun cpCallIndex(node: *AstXmlNode, folds: *Dictionary<Str, Int>): Int {
+fun cpCallIndex(
+    node: *AstXmlNode, folds: *Dictionary<Str, Int>, bound: *Dictionary<Str, Bool>
+): Int {
     if (xmlKind(node) != AstNodeCategory.ExprCall) {
         return -1
     }
@@ -399,7 +483,11 @@ fun cpCallIndex(node: *AstXmlNode, folds: *Dictionary<Str, Int>): Int {
     if (xmlKind(callee) != AstNodeCategory.ExprName) {
         return -1
     }
-    val at: *Int = folds.getPtr(xmlAttr(callee, AstNodeAttributeKind.Name))
+    val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
+    if (bound.has(name)) {
+        return -1
+    }
+    val at: *Int = folds.getPtr(name)
     if (at == null) {
         return -1
     }
@@ -409,12 +497,32 @@ fun cpCallIndex(node: *AstXmlNode, folds: *Dictionary<Str, Int>): Int {
 // Whether a fold reaches anywhere under this node: the read-only walk the rewrite's pre-check
 // runs, so a body that mentions no folded name is kept as it is (the same node) and the cost is
 // proportional to the folds, not to the program.
-fun cpHasFoldCall(node: *AstXmlNode, folds: *Dictionary<Str, Int>): Bool {
-    if (cpCallIndex(node, folds) >= 0) {
+fun cpHasFoldCall(
+    node: *AstXmlNode, folds: *Dictionary<Str, Int>, bound: *Dictionary<Str, Bool>
+): Bool {
+    var scoped: Bool = cpOpensScope(node)
+    var scope: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    if (scoped) {
+        scope = cpCopyBound(bound)
+        cpAddBinding(node, *scope)
+    }
+    var at: Int = -1
+    if (scoped) {
+        at = cpCallIndex(node, folds, *scope)
+    } else {
+        at = cpCallIndex(node, folds, bound)
+    }
+    if (at >= 0) {
         return true
     }
     for (*child in node.Children) {
-        if (cpHasFoldCall(child, folds)) {
+        var found: Bool = false
+        if (scoped) {
+            found = cpHasFoldCall(child, folds, *scope)
+        } else {
+            found = cpHasFoldCall(child, folds, bound)
+        }
+        if (found) {
             return true
         }
     }
@@ -422,20 +530,44 @@ fun cpHasFoldCall(node: *AstXmlNode, folds: *Dictionary<Str, Int>): Bool {
 }
 
 // This subtree with every folded call losing one argument; a child no fold reaches is kept as it
-// is, so only the folds are rebuilt.
-fun cpRewriteCalls(node: *AstXmlNode, folds: *Dictionary<Str, Int>): AstXmlNode {
+// is, so only the folds are rebuilt. A name a scope binds is not a fold call here, as in the
+// gather: the rewrite drops an argument exactly where the decision counted one.
+fun cpRewriteCalls(
+    node: *AstXmlNode, folds: *Dictionary<Str, Int>, bound: *Dictionary<Str, Bool>
+): AstXmlNode {
+    var scoped: Bool = cpOpensScope(node)
+    var scope: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    if (scoped) {
+        scope = cpCopyBound(bound)
+        cpAddBinding(node, *scope)
+    }
     var out: AstXmlNode = AstXmlNode(node.name, node.kind, node.attributes, Array<AstXmlNode>())
     var kids: List<AstXmlNode> = List<AstXmlNode>()
     for (*child in node.Children) {
-        if (cpHasFoldCall(child, folds)) {
-            kids.append(cpRewriteCalls(child, folds))
+        var reaches: Bool = false
+        if (scoped) {
+            reaches = cpHasFoldCall(child, folds, *scope)
+        } else {
+            reaches = cpHasFoldCall(child, folds, bound)
+        }
+        if (reaches) {
+            if (scoped) {
+                kids.append(cpRewriteCalls(child, folds, *scope))
+            } else {
+                kids.append(cpRewriteCalls(child, folds, bound))
+            }
         } else {
             var kept: AstXmlNode = child
             kids.append(kept)
         }
     }
     out.Children = kids.toArray()
-    val at: Int = cpCallIndex(node, folds)
+    var at: Int = -1
+    if (scoped) {
+        at = cpCallIndex(node, folds, *scope)
+    } else {
+        at = cpCallIndex(node, folds, bound)
+    }
     if (at >= 0) {
         out.Children = cpDropArg(out.Children, at)
     }
@@ -448,6 +580,8 @@ fun cpRewriteCalls(node: *AstXmlNode, folds: *Dictionary<Str, Int>): AstXmlNode 
 fun cpRewriteFoldDecl(
     decl: *AstXmlNode, paramIndex: Int, local: *AstXmlNode, folds: *Dictionary<Str, Int>
 ): AstXmlNode {
+    var bound: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    cpCollectBound(decl, *bound)
     var out: AstXmlNode = AstXmlNode(decl.name, decl.kind, decl.attributes, Array<AstXmlNode>())
     var kids: List<AstXmlNode> = List<AstXmlNode>()
     var p: Int = 0
@@ -467,8 +601,8 @@ fun cpRewriteFoldDecl(
             var seed: AstXmlNode = * local
             stmts.append(seed)
             for (*stmt in child.Children) {
-                if (cpHasFoldCall(stmt, folds)) {
-                    stmts.append(cpRewriteCalls(stmt, folds))
+                if (cpHasFoldCall(stmt, folds, *bound)) {
+                    stmts.append(cpRewriteCalls(stmt, folds, *bound))
                 } else {
                     var kept: AstXmlNode = stmt
                     stmts.append(kept)
@@ -503,10 +637,13 @@ fun cpRewriteModule(
                 continue
             }
         }
-        if (xmlIsDecl(child) && cpHasFoldCall(child, folds)) {
-            kids.append(cpRewriteCalls(child, folds))
-            changed = true
-            continue
+        if (xmlIsDecl(child)) {
+            var empty: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+            if (cpHasFoldCall(child, folds, *empty)) {
+                kids.append(cpRewriteCalls(child, folds, *empty))
+                changed = true
+                continue
+            }
         }
         var kept: AstXmlNode = child
         kids.append(kept)
@@ -544,11 +681,12 @@ fun cpFoldConstParams(preludeModules: List<AstXmlNode>, modules: List<AstXmlNode
     // 2. Gather the call sites and the value uses, for the candidates only.
     var sites: Dictionary<Str, List<ConstCallSite>> = Dictionary<Str, List<ConstCallSite>>()
     var valueUsed: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    var noBound: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (*pre in preludeModules) {
-        cpGather(pre, *candidateNames, *sites, *valueUsed)
+        cpGather(pre, *candidateNames, *sites, *valueUsed, *noBound)
     }
     for (*mod in modules) {
-        cpGather(mod, *candidateNames, *sites, *valueUsed)
+        cpGather(mod, *candidateNames, *sites, *valueUsed, *noBound)
     }
 
     // 3. Decide first, rewrite second, so every decision rests on the original program.
