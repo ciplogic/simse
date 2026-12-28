@@ -9023,3 +9023,34 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   128,883 -> 129,886 lines (4.41 MB).
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+
+- **A task body is lowered to the ops** (2026-12-28; `LinearFormTask.kt`,
+  `LinearFormMachine.kt`, `MachineIl.kt`, `src/linear/`; `ilLowerTaskable`, `emitTask`,
+  `src/codegen/CgTask.kt`, `src/codegen/IlMachine.kt`; the record is
+  `impl_specs/linear-form-next-session.md`, "Step 3's slice-2 record"). The second slice of
+  step 3. A `suspend fun` was a statement rewrite: the body lowered to the label form, the
+  type pass run over it, and `Task.kt` (1,482 lines, on what was left of `Yield.kt`) reading it
+  statement by statement to make its fields, hoist its temporaries and rewrite its
+  suspensions. It is lowered now as any body is, in the frame a method has, with a task kit
+  writing the suspension (`fTask(args)`, `tasksSuspendAt(handle, k)`, a `return`, the label
+  `LTk`, `<f>_smResult(handle)`, `tasksReleaseHandle(handle)`, `handle = null`), the
+  completion (`tasksFinish()` and a `void` return), the result field and the dispatcher; the
+  pass makes the instance from the ops (`_sm_f<id>` fields: every parameter and local, the
+  result, each handle, the temporaries that cross a resume or whose address a field holds).
+  The returned view is refused on the form (`ilTaskReturnRefusal`, a taint over the ops) at
+  the `return`. **Deleted:** `Task.kt` and `Yield.kt` (`Task.kt` 1,482 lines, `Yield.kt` 876),
+  the old statement rewrite; `CgTask.lowerTask` lowers from the syntax and `emitTask` emits
+  the unit. **Held to behaviour:** the corpus 237/237 under `--verify-il` with the goldens off
+  and with the for-walk off; with the goldens on, 232 byte-identical and five task cases
+  (`for-walk-counter`, `for-walk-plan`, `for-walk-suspend`, `span-place`, `span-shapes`)
+  moved, read by classification before they were pinned - field order and numbering, the held
+  rule's address fields, and the for-walk's placement of the synthesized factory and accessor.
+  **Found on the way, closed:** a task handle was left a local of the step because
+  `tasksReleaseHandle`'s record counts its argument as written - the handle is a field of its
+  own now; the synthesized factory and accessor were not placed for the for-walk's proof -
+  the task kit places them as the rewrite did (`TaskCallees.kt`); the returned-view taint
+  reads a deref of a value as its address and a pack of tainted items as tainted. The
+  compiler's own C++ 129,886 -> 127,023 lines (4.31 MB), under the verifier clean; the fixed
+  point holds.
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

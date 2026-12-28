@@ -168,7 +168,10 @@ fun Emitter.ilLowerYieldable(
     val reserved: List<Str> = listOf<Str>(
         "self", ilMachineBranchField(), ilMachineCurrentField(), ilMachineReceiverField()
     )
-    val lowered: IlMachineBody = ilLowerMachine(*info, *body, fn.file, *reserved, IL_MACHINE_YIELD)
+    var noAsync: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
+    val lowered: IlMachineBody = ilLowerMachine(
+        *info, *body, fn.file, *reserved, IL_MACHINE_YIELD, *noAsync, false, xmlEmptyNode()
+    )
     // The kit's refusal, when it made one, is the report. It is taken here, before the pass
     // and the printer read the body: what the kit refused - a slot with no type - is to the
     // printer an internal error, and one that stands earlier in the body than the refusal.
@@ -191,7 +194,10 @@ fun Emitter.ilLowerYieldable(
             // rules could not type: a field is declared by its type, so this is refused
             // rather than written `/*unsupported*/`.
             val fieldNameDiag: Str = field.name
-            this.fail(decl, `yield: a value of no type ('@fieldNameDiag') would have to live in the machine across a yield`)
+            this.fail(
+                decl,
+                `yield: a value of no type ('@fieldNameDiag') would have to live in the machine across a yield`
+            )
             break
         }
     }
@@ -551,39 +557,6 @@ fun Emitter.parameterList(fn: *CgFn, decl: *AstXmlNode): List<Str> {
     return params
 }
 
-// A task method as the extractor's body context: the `run()` of a lowered `suspend` body. Like a
-// machine's method there is no declaration and the class travels as `selfDecl`, so `this.<field>`
-// resolves to the task's own storage; the protocol is free functions (`tasks*`), so no header field
-// or member is named by the body.
-//
-// `task` is a *pointer* for the same reason a machine method's record is: `IlFunction.inferredTypes`
-// is a pointer into `task.inferred`, and a by-value parameter would make that address dangle the
-// moment this returns (a stack-use-after-scope the extractor then reads - `stress/suspend` pinned
-// it).
-fun Emitter.ilTaskMethod(
-    className: *Str, task: *TskTask, selfDecl: *AstXmlNode, facts: *SemFacts
-): IlFunction {
-    var info: IlFunction = IlFunction(
-        xmlEmptyNode(), xmlEmptyNode(),
-        `@className::run`, Dictionary<Str, Str>(),
-        selfDecl, List<Str>(), List<AstXmlNode>(), className,
-        Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
-        facts, List<Str>(), task.inferred,
-        Dictionary<Str, Bool>(), Dictionary<Str, Str>()
-    )
-    // A field by the name the body wrote it as (Task.kt keeps the two).
-    for (*field in task.fields) {
-        info.stateNames.insert(field.member, field.name)
-    }
-    for (*entry in this.statics) {
-        val typeNode: *AstXmlNode = xmlChildPtr(entry.decl, AstNodeKind.Type)
-        if (!xmlIsEmpty(typeNode)) {
-            info.statics.insert(xmlAttr(entry.decl, AstNodeAttributeKind.Name), ilTypeText(typeNode))
-        }
-    }
-    return info
-}
-
 // A failure with a position when the frame has a declaration, position-less otherwise (a
 // lambda's body, a machine's method).
 fun Emitter.failFromInfo(info: *IlFunction, message: *Str): Unit {
@@ -734,7 +707,7 @@ fun Emitter.emitUnit(unit: *IlUnit, info: *IlFunction, level: Int, measure: Bool
             val seen: *Int = this.ilCallsSeen.getPtr(*name)
             var total: Int = 0
             if (seen != null) {
-                total = *seen
+                total = * seen
             }
             val added: Int = *(bodyCounts.getPtr(*name))
             this.ilCallsSeen.insert(*name, total + added)

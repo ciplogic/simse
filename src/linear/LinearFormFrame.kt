@@ -12,6 +12,7 @@ import sema
 
 fun IlExtractor.addVar(name: *Str, typeText: *Str, kind: IlVarKind, typeNode: *AstXmlNode): Int {
     this.out.vars.append(IlVar(name, this.typeIndex(typeText, typeNode), kind))
+    this.sourceNames.append("")
     this.varAt.insert(name, this.out.vars.size() - 1)
     // An argument is in scope from the body's first statement; a local is bound by the
     // statement that declares it (`lowerDecl`), after its initializer is read.
@@ -434,6 +435,7 @@ fun IlExtractor.buildFrame(): Unit {
                 ilPointerNode(ilNamedTypeNode(this.fn.closureSymbol))
             )
         }
+        this.sourceNames[this.selfSlot] = "self"
         var i: Int = 0
         while (i < this.fn.paramNames.size()) {
             var paramType: AstXmlNode = xmlEmptyNode()
@@ -444,7 +446,8 @@ fun IlExtractor.buildFrame(): Unit {
             if (!xmlIsEmpty(paramType)) {
                 text = ilTypeText(paramType)
             }
-            this.addVar(this.fn.paramNames[i], text, IlVarKind.Argument, paramType)
+            val paramSlot: Int = this.addVar(this.fn.paramNames[i], text, IlVarKind.Argument, paramType)
+            this.sourceNames[paramSlot] = this.fn.paramNames[i]
             i++
         }
         return

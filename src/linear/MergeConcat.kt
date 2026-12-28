@@ -47,6 +47,7 @@
 // its `toString` before there is a pack at all (`ilStringItem`, LinearFormExpr.kt).
 
 package linear
+
 import compiler
 
 import common
@@ -683,7 +684,7 @@ fun ilPackItemIsStr(il: *IlBody, item: Int): Bool {
     if (item < 0) {
         val index: Int = -1 - item
         return index >= 0 && index < il.pool.size() && il.pool[index].size() > 0
-            && il.pool[index][0] == '\"'
+                && il.pool[index][0] == '\"'
     }
     if (item >= il.vars.size()) {
         return false
@@ -725,7 +726,7 @@ fun ilPackItemsText(il: *IlBody, fuser: *IlConcatFuser): Bool {
             val item: Int = op.operands[j]
             var text: Int = item
             if (!ilPackItemIsStr(il, item) && ilConcatPartOk(il, item)) {
-                text = ilForFresh(il, *declares, "_sm_tx", ilForType(il, yldNamedType("Str")))
+                text = ilForFresh(il, *declares, "_sm_tx", ilForType(il, ilNamedTypeNode("Str")))
                 ilForPut(
                     *ops, *lines, *cols, IlOp(IlOpKind.Concat, ilOps2(text, item)),
                     fuser.lines[i], fuser.cols[i]

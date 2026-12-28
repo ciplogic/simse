@@ -99,8 +99,8 @@ under `--verify-il`, the second with the walk off).
   result fold; `--diagnostics il` says why any other does not): *reasonable replacements, not
   one-to-one optimizations*. What still runs on statements or on syntax nodes: the statement
   lowering (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070
-  lines), the type pass over statements, and suspend as a statement rewrite (`Task.kt` on
-  what is left of `Yield.kt`, 2,360 lines) - for a task's bodies alone. The
+  lines) and the type pass over statements - in the tree for no body now, and deleted by
+  step 3's last slice. The
   plan, its order and its rules of the game are in `impl_specs/linear-form-next-session.md`,
   "The next session". The finishing of the lowered syntax alone is a third of the compile
   (below, under `--diagnostics time`). Step 1 is in: a body goes from the syntax to the ops
@@ -108,7 +108,9 @@ under `--verify-il`, the second with the walk off).
   spelling is a value printer over the ops (below), and the node builders, the old
   expression printers and the oracle bridge at emission are gone. Step 3's first slice is
   in: a yielding body is lowered to the ops (below), a kit writing the suspension and a
-  pass making the instance, and `Yield.kt`'s rewrite is gone.
+  pass making the instance, and `Yield.kt`'s rewrite is gone. Step 3's second slice is in:
+  a task's body is lowered to the ops (below), `Task.kt` and the rest of `Yield.kt` are
+  gone, and the statement stages have no caller.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from
@@ -1333,7 +1335,28 @@ under `--verify-il`, the second with the walk off).
   argument the rules cannot name, a minter that could take a source's name, a lambda with no
   value given refused where `Unit` is wanted - fixed there first, the four entries above. The
   compiler's own C++ 128,883 -> 129,886 lines (4.41 MB).
-- The single amalgamated translation unit is 4.41 MB of C++ (129,886 lines, measured
+- **A task body is lowered to the ops** (2026-12-28; `LinearFormTask.kt`,
+  `LinearFormMachine.kt`, `MachineIl.kt`, `src/linear/`; `ilLowerTaskable`, `emitTask`,
+  `src/codegen/CgTask.kt`, `src/codegen/IlMachine.kt`; the record is
+  `impl_specs/linear-form-next-session.md`, "Step 3's slice-2 record"). The second slice of
+  step 3. A `suspend fun` is lowered by the lowerer every body has, in the frame a method has,
+  with a task kit writing the suspension (`fTask(args)`, `tasksSuspendAt(handle, k)`, a
+  `return`, the label `LTk`, `<f>_smResult(handle)`, `tasksReleaseHandle(handle)`, `handle =
+  null`), the completion (`tasksFinish()` and a `void` return), the result field and the
+  dispatcher; the pass makes the instance from the ops (`_sm_f<id>` fields: every parameter
+  and local, the result, each handle, the temporaries that cross a resume or whose address a
+  field holds). The returned view is refused on the form (`ilTaskReturnRefusal`, a taint over
+  the ops) at the `return`. **Deleted:** `Task.kt` (1,482 lines) and `Yield.kt` (876 lines),
+  the old statement rewrite; `CgTask.lowerTask` lowers from the syntax and `emitTask` emits
+  the unit. **Held to behaviour:** corpus 237/237 under `--verify-il` with the goldens off
+  and with the for-walk off; with the goldens on, 232 byte-identical and five task cases
+  (`for-walk-counter`, `for-walk-plan`, `for-walk-suspend`, `span-place`, `span-shapes`)
+  moved, read by classification before they were pinned - field order and numbering, the held
+  rule's address fields, and the for-walk's placement of the synthesized factory and accessor.
+  The compiler's own C++ is 127,023 lines (4.31 MB), under the verifier clean; the fixed point
+  holds.
+- The single amalgamated translation unit is 4.31 MB of C++ (127,023 lines, measured
+  December 2026 after a task body is lowered to the ops; 4.41 MB, 129,886 lines, measured
   December 2026 after a yielding body is lowered to the ops; 4.38 MB, 128,883 lines, measured
   December 2026 after the slot minter never takes a name the frame holds; 4.38 MB, 128,854
   lines, measured December 2026 after a lambda with no value given reaches a callable that answers Unit;

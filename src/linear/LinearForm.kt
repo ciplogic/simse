@@ -54,7 +54,7 @@ enum class IlOperandKind {
     Out,
     None,
 
-// A binary operation's declared operator: the method record of the operator function the
+    // A binary operation's declared operator: the method record of the operator function the
 // syntax spells, or -1 when the operation is the built-in one. On `BinaryOp` only, and
 // read by no analysis - it is not a slot.
     Operator
@@ -104,13 +104,13 @@ enum class IlOpKind {
     Lambda,
     Unsupported,
 
-// The address of a slot, as one operation: the conversion's answer to a `*T` parameter
+    // The address of a slot, as one operation: the conversion's answer to a `*T` parameter
 // (`impl_specs/linear-form-plan.md`, step 3b) - what a `Deref` over a value spelled, now
 // said instead of spelled. The emitter writes `&slot` or `simse_addressOf(...)` by the
     // operand's kind, the text the `Deref`-over-a-value spelled.
     Addr,
 
-// A span over a container's storage - `spanOf(c)`, `spanOfArray(c)`, `spanOfStr(c)` - as
+    // A span over a container's storage - `spanOf(c)`, `spanOfArray(c)`, `spanOfStr(c)` - as
 // one operation (`impl_specs/linear-form-plan.md`, step 9). Laid out as a `Call` with one
 // argument - the destination, the conversion's record, the address the span borrows - and
 // spelled as that call; what the opcode adds is the borrow itself, which a pass reads
@@ -370,7 +370,16 @@ data class IlExtractor(
     var machine: Int,
     var receiverSlot: Int,
     var machineSuspends: Int,
-    var machineResumes: List<Int>
+    var machineResumes: List<Int>,
+// A task lowered from the syntax (`LinearFormTask.kt`): the async names and their answers,
+// the value result field slot, and the value the source wrote for each slot (the span
+// binding and the factory map a field member back to it).
+    var asyncFns: Dictionary<Str, AstXmlNode>,
+    var taskHasValue: Bool,
+    var taskReturnType: AstXmlNode,
+    var taskResultSlot: Int,
+    var taskReturns: List<IlTaskReturn>,
+    var sourceNames: List<Str>
 ) {
 
 }
@@ -399,7 +408,8 @@ fun ilNewExtractor(
         Dictionary<Str, Int>(), 1, 0, 0, List<Int>(), List<Int>(),
         *context, false, Dictionary<Str, AstXmlNode>(), true, false,
         structured, scopes, declared, elements, Dictionary<Str, Bool>(), taken, 1, 1, "", "", -1,
-        0, -1, 0, List<Int>()
+        0, -1, 0, List<Int>(),
+        Dictionary<Str, AstXmlNode>(), false, xmlEmptyNode(), -1, List<IlTaskReturn>(), List<Str>()
     )
 }
 

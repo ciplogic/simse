@@ -53,7 +53,7 @@ fun IlExtractor.popScope(): Unit {
 
 // A source name and the slot it means, in the innermost scope.
 fun IlExtractor.bindName(name: *Str, slot: Int): Unit {
-    val scope: *Dictionary<Str, Int> = *this.scopes[this.scopes.size() - 1]
+    val scope: *Dictionary<Str, Int> = *this.scopes[this.scopes.size()-1]
     scope.insert(name, slot)
     this.frameNamesStale = true
 }
@@ -244,17 +244,17 @@ fun IlExtractor.lowerOneDecl(stmt: *AstXmlNode): Unit {
     var typeNode: AstXmlNode = xmlEmptyNode()
     var byValue: Bool = false
     if (!xmlIsEmpty(declared)) {
-        typeNode = *declared
-        if (!xmlIsEmpty(init)) {
-            // The check every assignment gets (`tcCheckValue`): the initializer against the
-            // type the declaration writes. A lambda converts into it, as at an assignment.
-            if (semCheckTypes() && xmlKind(init) != AstNodeCategory.ExprLambda) {
-                this.tcCheckValue(init, *declared, this.line, this.col)
-            }
-            if (this.ilIsUnionClassType(declared) && this.ilIsInitByValueCtor(init)) {
-                byValue = true
-            }
-        }
+        typeNode = * declared
+                if (!xmlIsEmpty(init)) {
+                    // The check every assignment gets (`tcCheckValue`): the initializer against the
+                    // type the declaration writes. A lambda converts into it, as at an assignment.
+                    if (semCheckTypes() && xmlKind(init) != AstNodeCategory.ExprLambda) {
+                        this.tcCheckValue(init, *declared, this.line, this.col)
+                    }
+                    if (this.ilIsUnionClassType(declared) && this.ilIsInitByValueCtor(init)) {
+                        byValue = true
+                    }
+                }
     } else if (!xmlIsEmpty(init)) {
         val initKind: AstNodeCategory = xmlKind(init)
         if (initKind != AstNodeCategory.ExprLambda && initKind != AstNodeCategory.ExprNullLit) {
@@ -270,7 +270,7 @@ fun IlExtractor.lowerOneDecl(stmt: *AstXmlNode): Unit {
             if (xmlIsEmpty(machineType)) {
                 val proved: *AstXmlNode = this.out.inferredTypes.getPtr(this.out.vars[machine].name)
                 if (proved != null) {
-                    machineType = *proved
+                    machineType = * proved
                 }
             }
             if (!xmlIsEmpty(machineType)) {
@@ -289,17 +289,21 @@ fun IlExtractor.lowerOneDecl(stmt: *AstXmlNode): Unit {
     // A `for` template's out slot that a loop binds its variable to is that variable
     // (`noteDeclarations`): the slot takes the loop variable's name where the template
     // declares the slot, and the binding lowers to nothing (`bindLoopElement`).
-    val merges: *Dictionary<Str, Str> = *this.elements[this.elements.size() - 1]
+    val merges: *Dictionary<Str, Str> = *this.elements[this.elements.size()-1]
     var frameName: Str = this.frameNameFor(name, init)
     val loopName: *Str = merges.getPtr(name)
     if (loopName != null) {
-        frameName = this.frameNameFor(*loopName, * xmlMissingNode)
+        frameName = this.frameNameFor(*loopName, *xmlMissingNode)
     }
     var slot: Int = -1
     if (spellable) {
         slot = this.addVar(frameName, ilTypeText(*typeNode), IlVarKind.Local, *typeNode)
     } else {
         slot = this.addVar(frameName, "?", IlVarKind.Local, xmlEmptyNode())
+    }
+    this.sourceNames[slot] = name
+    if (loopName != null) {
+        this.sourceNames[slot] = * loopName
     }
     if (!xmlIsEmpty(typeNode)) {
         this.out.inferredTypes.insert(frameName, typeNode)
@@ -376,11 +380,12 @@ fun IlExtractor.lowerDestructure(stmt: *AstXmlNode, binders: Str): Bool {
         }
         val field: *AstXmlNode = *fields[i]
         val fieldType: *AstXmlNode = xmlChildPtr(field, AstNodeKind.Type)
-        val frameName: Str = this.frameNameFor(binder, * xmlMissingNode)
+        val frameName: Str = this.frameNameFor(binder, *xmlMissingNode)
         var slot: Int = -1
         if (!xmlIsEmpty(fieldType)) {
             // The field's type as the class declares it: a declared type, placed as one.
             slot = this.addVar(frameName, ilTypeText(fieldType), IlVarKind.Local, fieldType)
+            this.sourceNames[slot] = binder
             this.out.inferredTypes.insert(frameName, *fieldType)
             this.hoisted.append(slot)
             this.hoistedLines.append(this.line)
@@ -610,7 +615,7 @@ fun IlExtractor.bindLoopElement(loop: *AstXmlNode): Unit {
         return
     }
     val itemName: Str = semaForElementSlot(binding)
-    val enclosing: *Dictionary<Str, Str> = *this.elements[this.elements.size() - 2]
+    val enclosing: *Dictionary<Str, Str> = *this.elements[this.elements.size()-2]
     if (!enclosing.has(itemName)) {
         return
     }

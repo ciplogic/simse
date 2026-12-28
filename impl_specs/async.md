@@ -190,12 +190,11 @@ waits on:
 | lifetime | a stack value, or `&`-boxed | a counted handle; it outlives the frame that started it |
 | result | `current`, re-read per step | delivered once, into the caller |
 
-The lowering is a statement rewrite still (`src/linear/Task.kt`, on what is left of
-`linear/Yield.kt`) — the field collection, the `branch` dispatcher, the resume labels, the
-label/goto form — and `src/codegen/CgTask.kt` emits it. The `yield` machine it was modelled
-on is lowered to the form directly now, a kit writing the suspension and a pass making the
-instance (`impl_specs/yield.md`); the task follows it (`impl_specs/linear-form-next-session.md`,
-step 3). What differs is the code *at* the point, exactly as the surface differs:
+The lowering is on the form, as the `yield` machine's is: a task kit writes the suspension
+and the completion (`src/linear/LinearFormTask.kt`), a pass makes the instance from the ops
+(`src/linear/MachineIl.kt`), and `src/codegen/CgTask.kt` lowers its body by it and emits the
+unit (`impl_specs/linear-form-next-session.md`, "Step 3's slice-2 record"). What differs
+from the `yield` machine is the code *at* the point, exactly as the surface differs:
 
 - **a suspension** (`val x = f(args)`, `f` async): create the child task, hand it a counted
   reference to `this`, set the branch, `return` (this is the suspension); the resume label reads
@@ -425,16 +424,14 @@ The order matters twice over: the parent must not be kept alive by a finished ch
 completing child needs a **self-reference across `p->resume()`** because the parent drops its last
 external reference to it inside that call.
 
-**Where it hooks:** the yield's rewrite was called from the pipeline in `src/linear/Linear.kt`,
-and this lowering went after it, keyed on the coloring table (`src/sema/Async.kt`), refusing a
-body that also yields (the last of the restrictions below). The yield machine is lowered from
-the ops now (`impl_specs/yield.md`); the task's rewrite (`lowerTask`, called by its emitter,
-`emitTask` in `src/codegen/CgTask.kt`) still reads the statements the three statement stages
-lower, and moves to the ops next (`impl_specs/linear-form-next-session.md`, step 3). The
-emitter has `emitTask` beside `emitMachineLowered`, and the
-suspension is spelled with instruction forms that already exist (`Call`, `GetField`, `Assign`,
-`IfTrue`, `Return`) - the one thing the IL does not have today is a `Return` out of a `void` resume
-entry, which is the shape the machine's own method already emits.
+**Where it hooks:** `emitTask` (`src/codegen/CgTask.kt`), keyed on the coloring table
+(`src/sema/Async.kt`), refuses a body that also yields and lowers the rest from the syntax
+(`ilLowerTaskable`, `src/linear/LinearFormTask.kt`): the task kit writes the suspension
+(`fTask`, `tasksSuspendAt`, `ReturnVoid`, `LTk`, `<f>_smResult`, `tasksReleaseHandle`, a null
+handle), the result field and the completion (`tasksFinish()`, `ReturnVoid`), and the
+dispatcher; the pass makes the instance from the ops. The task follows the yield machine to
+the form (`impl_specs/yield.md`; `impl_specs/linear-form-next-session.md`, step 3), and the
+three statement stages have no caller any more.
 
 **Order of assembly, so each step is verifiable on its own:** the task header and the loop in the
 `tasks` section first (a hand-written two-task chain proves the status discipline, the release order
@@ -453,17 +450,16 @@ case; then the socket leaves and the server.
   for 6 (512 under `--for-walk`, whose index loop leaves a slot *live* across the suspension
   instead). The task's rewrite makes the iterable, and anything else of
   the body that has to cross a suspension, a field (`yldHeldSlots` and `yldLiveSlots`);
-  the yield machine reads the same two rules off the ops (`ilMachineHeld` and
+  the yield and task machines read the same two rules off the ops (`ilMachineHeld` and
   `ilMachineLive`, `impl_specs/yield.md`, "The instance: which slots are fields");
   `stress/yield-for` pins it beside the `yield` shapes. A plain temporary made before a
   suspension and read after it (`pairOf(g(7), one())`) was lost the same way, and is kept
   the same way. So was a view of a *literal* (`val v: StrView = spanOfStr("wxyz")`, a
   suspending call, then a read of `v`): the text's storage is made after the rewrite by
-  the IL's frame, where no walk could name it. The task's rewrite binds such a literal to
-  a declared local first (`yldBindAddressedLiterals`); on the yield path the literal is a
-  slot the lowerer makes and the held rule keeps it (`impl_specs/yield.md`, "The instance:
-  which slots are fields"); `stress/yield-for`'s `heldView` pins it, and answered `4:`
-  followed by four nulls. Still refused: a body that both yields and suspends.
+  the IL's frame, where no walk could name it. The lowerer makes the literal a slot of the
+  step and the held rule keeps it a field on both paths (`impl_specs/yield.md`, "The
+  instance: which slots are fields"); `stress/yield-for`'s `heldView` pins it, and answered
+  `4:` followed by four nulls. Still refused: a body that both yields and suspends.
 - **A task factory's argument through a local** is not a restriction any more, and was a
   miscompile: `suspend fun main() { val k: Int = 3; tasksSpawn(workTask(k)) }` built the child
   with `0`. The lowering leaves the factory's handle in a slot of its own, and that slot had
@@ -487,17 +483,18 @@ case; then the socket leaves and the server.
   `sizeOf(s)`), three arguments for one parameter when the call packed (`C2660`), and never a
   copy. A scalar parameter happened to work, a scalar being passed as written.
 
-  **The rule** (`TskMachinery.factoryArgument`, `src/linear/Task.kt`). The rewrite converts
-  each argument where it builds the factory call. A pointer parameter is the borrow, and here
-  the borrow outlives the call - the callee reads through the address when *its* task runs,
-  after the caller's step has returned - so the address has to be storage that lives as long
-  as the caller. The child holds the caller, counted, while it runs (`Task::suspendOn`), and
-  the caller resumes only once the child has finished: a field of the caller's task is exactly
-  that, and a static is the program's. A declared local is a field; so is a lowering's slot
-  the suspension names (`collectHeldSlots`); a literal is bound to one first
-  (`yldBindAddressedLiterals`); and anything else - a slot that stayed a local, a value made
-  in the argument - is copied into a field of its own (`_sm_arg<n>`). In the emitted C++ every
-  factory call takes `simse_addressOf(this->_sm_f<n>)`, the address of a member or an element
+  **The rule** (`ilLowerTaskable`, `src/linear/LinearFormTask.kt`; `ilMachineHeld`,
+  `MachineIl.kt`). The lowerer converts each argument against the callee's declaration as any
+  call does; what the address has to outlive is the step. A pointer parameter is the borrow,
+  and here the borrow outlives the call - the callee reads through the address when *its*
+  task runs, after the caller's step has returned - so the address has to be storage that
+  lives as long as the caller. The child holds the caller, counted, while it runs
+  (`Task::suspendOn`), and the caller resumes only once the child has finished: a field of
+  the caller's task is exactly that, and a static is the program's. A declared local is a
+  field; the held rule makes a temporary whose address the factory call hands over a field
+  too (`_sm_f<n>`), through the `Addr` its conversion wrote; a literal's slot is kept the
+  same way. In the emitted C++ every factory call takes `simse_addressOf(this->_sm_f<n>)`,
+  the address of a member or an element
   of one, or `&<static>`; the one address it must not take, that of a local of the step, would
   have built and read a dead frame. By value the argument is the callee's own copy, as for any
   call: a callee that writes its parameter still gets one, and the caller's variable is what
@@ -608,31 +605,22 @@ case; then the socket leaves and the server.
   (`-literal` - the text is a copy the task holds), a view stored into a list of views
   through a method (`-stored`), and one handed to a callee by value (`-by-value`).
 
-  **The rule** (`TskMachinery.returnedViewsOwn`, `src/linear/Task.kt`). *A view* is the
+  **The rule** (`ilTaskReturnRefusal`, `src/linear/LinearFormTask.kt`). *A view* is the
   declared return type through its aliases (`Span<T>`, `StrView`) - never a callee's name; a
-  task that does not answer one is not asked. *The task's own storage* is the storage of every
-  name the body declares - its locals, its lowering slots (locals of `run()`) - and of a
-  parameter it holds by value, which is the task's copy. The caller's storage is reached
-  through an indirection: a pointer parameter, directly or through a copy of the pointer, or a
-  view handed in. A static is the program's. A parameter is read as the borrow rewrite left it
-  - one the body only reads has been a pointer since before the type pass.
+  task that does not answer one is not asked. *The task's own storage* is every frame slot of
+  the task whose type is no indirection (its parameters, locals and lowering slots), and a
+  slot of a view or pointer type whose value is tainted. The caller's storage is reached
+  through an indirection: a pointer parameter, or a view handed in; a static is the
+  program's. A parameter is read as the borrow rewrite left it - one the body only reads has
+  been a pointer since before the type pass.
 
-  Every value is read by the type the type pass gives it (`semTypeOfExpr`: the pass's answer
-  for one expression, under the body's names). A value that *holds* an indirection - a view, a
-  pointer, a counted reference, read out of a name or out of a part of one - reaches storage of
-  its own: where it points is asked of the name's definitions, so a list of views of the
-  caller's list can hand one of them back. Anything else is stored where the place it was read
-  from is, and a callee *reading through* it - the receiver of a member call, an argument at a
-  pointer parameter (by the callee's declaration, `yldArgumentAddressed`) - is lent that
-  storage. A call is read by what it may view: its receiver, its arguments at pointer
-  positions, and by value the views and the indirections it is handed, which it may hand back;
-  a construction takes every argument by value. A definition is an initializer or an
-  assignment. What else the body stores into a name is read once, before the rewrite: a method
-  called on it with arguments stores what those arguments are - `parts.append(spanOf(*ys))` is
-  refused, `parts.append(v)` of the caller's view is not; a callee it is handed to by address
-  any other way may store anything; and so may a method of a class the program declares, which
-  sees its own object. What the walk cannot read is reported, never passed: a refusal is the
-  status quo's wrong answer turned into a report.
+  The walk is a taint over the ops: an address, a span conversion, a deref of a value as its
+  address, a call reading through a receiver or argument that is own storage (or a tainted
+  value) and a pack with a tainted item taint their result; a store carries taint into the
+  place; a method with arguments stores what they are - `parts.append(spanOf(*ys))` is
+  refused, `parts.append(v)` of the caller's view is not; a container read carries its
+  container's taint. What the walk cannot read is reported, never passed: a refusal is the
+  status quo's wrong answer turned into a report at the `return`.
 
   `stress/task-view` is the control, nine shapes that build and answer what their source says:
   the owner returned; `spanOf(xs)` on a pointer parameter, directly; the same held in a field
@@ -688,8 +676,8 @@ than by the lowering (`stress/task-chain`): the ref-counted frame with a status 
 order - the child drops its parent reference *before* resuming it, and the parent reads the result
 *before* dropping the child - all exercised with no machine, no compiler change and no thread.
 `emitTask` replaces the chain; the header and the loop are what it emits against. The **push
-machine and `emitTask`** have since landed on top of it (`src/linear/Task.kt`, `emitTask` in
-`src/codegen/Codegen.kt`), with **no fast path** - every suspension is a heap task the loop runs
+machine and `emitTask`** have since landed on top of it (`src/linear/LinearFormTask.kt`,
+`emitTask` in `src/codegen/CgTask.kt`), with **no fast path** - every suspension is a heap task the loop runs
 (the `ValueTask`-style shortcut is noted in the runtime, not taken). A suspending body lowers to a
 task class; a call becomes `<f>_smNew(args)` then `tasksSuspendAt(handle, k)` then a `return`, with
 the resume label reading `<f>_smResult(handle)` and releasing it; `return v` stores `result` and

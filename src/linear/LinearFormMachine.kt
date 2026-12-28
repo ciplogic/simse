@@ -33,16 +33,33 @@ import sema
 // A body that yields: `IlExtractor.machine`, 0 for a body that is not one.
 val IL_MACHINE_YIELD: Int = 1
 
+// A body that suspends as a task (`LinearFormTask.kt`).
+val IL_MACHINE_TASK: Int = 2
+
 // A machine's body lowered: the unit, where each suspension resumes - the k-th suspension's
-// label, by its index in `labels` - and the slot the source's `this` is.
-data class IlMachineBody(var unit: IlUnit, var resumes: List<Int>, var receiverSlot: Int)
+// label, by its index in `labels` -, the slot the source's `this` is, the task's result field
+// (-1 when it has none), the source name each frame slot stands for, and the task returns.
+data class IlMachineBody(
+    var unit: IlUnit,
+    var resumes: List<Int>,
+    var receiverSlot: Int,
+    var resultSlot: Int,
+    var sourceNames: List<Str>,
+    var taskReturns: List<IlTaskReturn>
+)
 
 // The label the k-th suspension resumes at, and the one every finished path ends at.
-fun ilMachineResumeLabel(at: Int): Str {
+fun ilMachineResumeLabel(kind: Int, at: Int): Str {
+    if (kind == IL_MACHINE_TASK) {
+        return "LT" + at.toString()
+    }
     return "LY" + at.toString()
 }
 
-fun ilMachineEndLabel(): Str {
+fun ilMachineEndLabel(kind: Int): Str {
+    if (kind == IL_MACHINE_TASK) {
+        return "LTend"
+    }
     return "LYend"
 }
 
@@ -50,14 +67,32 @@ fun ilMachineEndLabel(): Str {
 // `self` the instance, the receiver and the parameters the source's. `reserved` is what no
 // local may be named - the instance's own fields among it.
 fun ilLowerMachine(
-    fn: *IlFunction, body: *List<AstXmlNode>, file: *Str, reserved: *List<Str>, kind: Int
+    fn: *IlFunction, body: *List<AstXmlNode>, file: *Str, reserved: *List<Str>, kind: Int,
+    asyncFns: *Dictionary<Str, AstXmlNode>, hasValue: Bool, returnType: AstXmlNode
 ): IlMachineBody {
     var unit: IlUnit = IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>())
     var counter: Int = 1
     var context: SemBody = ilEmptySemantics()
     var extractor: IlExtractor = ilNewExtractor(fn, *unit, *counter, *context, true, reserved)
     extractor.machine = kind
+    extractor.asyncFns = * asyncFns
+            extractor.taskHasValue = hasValue
+    extractor.taskReturnType = returnType
+    if (kind == IL_MACHINE_TASK) {
+        tskPlaceProtocol()
+    }
     extractor.begin(file)
+    // A task's result field: the source cannot name it (`result` is reserved), and every
+    // `return v` stores it - the accessor reads it through `TskTask.memberOf("result")`.
+    if (kind == IL_MACHINE_TASK && hasValue) {
+        var resultName: Str = "result"
+        if (extractor.varAt.has(resultName)) {
+            resultName = extractor.shadowName("result")
+        }
+        val rslot: Int = extractor.addVar(resultName, ilTypeText(returnType), IlVarKind.Local, returnType)
+        extractor.sourceNames[rslot] = "result"
+        extractor.taskResultSlot = rslot
+    }
     // A parameter written `this` cannot be a field. The one that is the receiver stands first
     // (`ilMachineFor`), and is the parser's doing; any other is the source's own.
     var p: Int = 0
@@ -68,9 +103,13 @@ fun ilLowerMachine(
         if (fn.paramNames[p] == "this") {
             extractor.line = xmlLine(fn.decl)
             extractor.col = xmlColumn(fn.decl)
-            extractor.unsupported(
-                "yield: a `this` parameter cannot be a field; write the receiver before the name (`fun T.name`) instead"
-            )
+            if (kind == IL_MACHINE_TASK) {
+                extractor.unsupported("suspend: a `this` parameter is not supported yet")
+            } else {
+                extractor.unsupported(
+                    "yield: a `this` parameter cannot be a field; write the receiver before the name (`fun T.name`) instead"
+                )
+            }
         }
         p++
     }
@@ -91,8 +130,12 @@ fun ilLowerMachine(
     extractor.machineRefuseUntyped()
     // The end every path falls into, then the entry that picks the path: built last, when
     // the count of suspensions is known.
-    extractor.emit(IlOpKind.Label, ilOps1(extractor.labelIndex(ilMachineEndLabel())))
-    extractor.machineReturn(false, -1)
+    extractor.emit(IlOpKind.Label, ilOps1(extractor.labelIndex(ilMachineEndLabel(kind))))
+    if (kind == IL_MACHINE_TASK) {
+        extractor.taskCompletion()
+    } else {
+        extractor.machineReturn(false, -1)
+    }
     val entry: List<IlOp> = extractor.machineEntry()
     val lowered: IlBody = extractor.settle()
     // The declarations, the entry, the statements: `settle` put the declarations first.
@@ -122,7 +165,10 @@ fun ilLowerMachine(
     lowered.lines = lines
     lowered.cols = cols
     unit.body = lowered
-    return IlMachineBody(unit, extractor.machineResumes, extractor.receiverSlot)
+    return IlMachineBody(
+        unit, extractor.machineResumes, extractor.receiverSlot,
+        extractor.taskResultSlot, extractor.sourceNames, extractor.taskReturns
+    )
 }
 
 // The entry: the runtime calls the method again, and the branch the instance was left on
@@ -134,7 +180,7 @@ fun ilLowerMachine(
 // off exactly this shape (`ilVerifyDispatch`).
 fun IlExtractor.machineEntry(): List<IlOp> {
     var entry: List<IlOp> = List<IlOp>()
-    entry = this.machineTest(entry, "-1", this.labelIndex(ilMachineEndLabel()))
+    entry = this.machineTest(entry, "-1", this.labelIndex(ilMachineEndLabel(this.machine)))
     var at: Int = 1
     while (at <= this.machineSuspends) {
         entry = this.machineTest(entry, at.toString(), this.machineResumes[at - 1])
@@ -183,7 +229,17 @@ fun IlExtractor.machineRefuseUntyped(): Unit {
                 i++
             }
             val name: Str = this.out.vars[s].name
-            if (kind == IlVarKind.Argument) {
+            if (this.machine == IL_MACHINE_TASK) {
+                if (kind == IlVarKind.Argument) {
+                    this.unsupported(`suspend: the parameter '@name' has no type`)
+                } else if (name.startsWith("_sm_for")) {
+                    this.unsupported(
+                        "suspend: a `for` over a machine cannot cross a suspension; collect the values into a `List` first"
+                    )
+                } else {
+                    this.unsupported(`suspend: the local '@name' has no type to make a field of`)
+                }
+            } else if (kind == IlVarKind.Argument) {
                 this.unsupported(`yield: the parameter '@name' has no type`)
             } else {
                 if (name.startsWith("_sm_for")) {
@@ -223,7 +279,7 @@ fun IlExtractor.lowerYield(stmt: *AstXmlNode): Bool {
         )
     )
     this.emit(IlOpKind.Return, ilOps1(this.literalOperand("true")))
-    val resume: Int = this.labelIndex(ilMachineResumeLabel(at))
+    val resume: Int = this.labelIndex(ilMachineResumeLabel(this.machine, at))
     this.machineResumes.append(resume)
     this.emit(IlOpKind.Label, ilOps1(resume))
     return true

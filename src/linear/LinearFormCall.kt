@@ -60,6 +60,23 @@ fun IlExtractor.callValueType(dst: Int, e: *AstXmlNode, returnType: Int, callTyp
     return returnType
 }
 
+// `this.<field>`: a read of the machine's own member, the shape a lambda's capture takes
+// when the capture is a field of the instance rather than a frame slot.
+fun ilSelfFieldRead(field: Str): AstXmlNode {
+    var node: AstXmlNode = AstXmlNode(
+        AstNodeKind.Expr, AstNodeCategory.ExprMember,
+        List<AstNodeAttribute>(), Array<AstXmlNode>()
+    )
+    node.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, field))
+    var base: AstXmlNode = AstXmlNode(
+        AstNodeKind.Receiver, AstNodeCategory.ExprName,
+        List<AstNodeAttribute>(), Array<AstXmlNode>()
+    )
+    base.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, "this"))
+    xmlAddChild(node, base)
+    return node
+}
+
 fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     val callee: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
     val hasDst: Bool = dst >= 0
@@ -544,8 +561,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         writesMask = ilWritesOf(calleeName, List<Int>(), this.out, target)
         if (recvSlot >= 0 && argNodes.size() == 1
             && (xmlKind(this.exprType(lhs)) == AstNodeCategory.TypeYield
-                || xmlKind(semPointee(ilVarType(this.out, recvSlot))) == AstNodeCategory.TypeYield
-                || (!xmlIsEmpty(this.fn.selfDecl)
+                    || xmlKind(semPointee(ilVarType(this.out, recvSlot))) == AstNodeCategory.TypeYield
+                    || (!xmlIsEmpty(this.fn.selfDecl)
                     && xmlKind(lhs) == AstNodeCategory.ExprName
                     && xmlAttr(lhs, AstNodeAttributeKind.Name) == "this"))
         ) {
@@ -630,6 +647,20 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     while (i < argTypes.size()) {
         fullTypes.append(argTypes[i])
         i++
+    }
+    // A call to a suspending function in a task's body is the suspension itself
+    // (`LinearFormTask.kt`): the child's factory, the return and the resumption label, not
+    // a call the program could make. `member` and `staticCall` are no suspension (the
+    // coloring refuses them where the emitter lowers a task), and a callable local of the
+    // name shadows it as everywhere.
+    if (this.machine == IL_MACHINE_TASK && !member && !staticCall
+        && xmlKind(callee) == AstNodeCategory.ExprName
+        && this.asyncFns.has(calleeName)
+        && !this.ilCalleeIsCallableLocal(calleeName)
+        && !this.ilCalleeIsCallableStatic(calleeName)
+    ) {
+        this.lowerTaskSuspension(dst, calleeName, args, argTypes, targetPackage)
+        return
     }
 
     var operands: List<Int> = List<Int>()
@@ -1230,7 +1261,7 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
     // straight from the syntax; in the label form it goes through the statement stages an
     // authored body used to, and the type pass's record is its frame's.
     val unitResult: Bool = !xmlIsEmpty(callable)
-        && semReturnsNothing(xmlChildPtr(callable, AstNodeKind.ReturnType))
+            && semReturnsNothing(xmlChildPtr(callable, AstNodeKind.ReturnType))
     // The lambda's name for a lowering report: its closure class, and the body it sits in.
     val ownerText: Str = this.fn.symbol
     var lowered: List<AstXmlNode> = ilLambdaStatements(bodyList, unitResult)
@@ -1297,7 +1328,8 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
                 if (at < paramNames.size()) {
                     nameText = paramNames[at]
                 }
-                contractError = `the lambda's parameter '@nameText' is @ownText, the callable position takes @wantedText`
+                contractError =
+                    `the lambda's parameter '@nameText' is @ownText, the callable position takes @wantedText`
                 break
             }
             at++
@@ -1397,9 +1429,7 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         if (at >= 0) {
             operands.append(at)
         } else {
-            val fieldRead: AstXmlNode = yldMember(
-                linName(AstNodeKind.Receiver, "this", 0, 0), capturedName
-            )
+            val fieldRead: AstXmlNode = ilSelfFieldRead(capturedName)
             operands.append(this.valueOf(fieldRead))
         }
     }
@@ -1484,8 +1514,8 @@ fun IlExtractor.closureReachesCallable(actual: *AstXmlNode, param: *AstXmlNode):
             AstNodeKind.Type, AstNodeCategory.TypeFunction, List<AstNodeAttribute>(), Array<AstXmlNode>()
         )
         for (*pt in closure.paramTypes) {
-            xmlAddChild(fnType, semReRole(*pt, AstNodeKind.ParamType))
-        }
+        xmlAddChild(fnType, semReRole(*pt, AstNodeKind.ParamType))
+    }
         // A body with no value given answers `Unit`, as the callable it converts to says.
         var returnType: AstXmlNode = closure.returnType
         if (xmlIsEmpty(returnType)) {

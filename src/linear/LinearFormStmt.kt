@@ -99,7 +99,7 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
             if (semCheckTypes()
                 && !isCompoundAssignOp(xmlAttr(stmt, AstNodeAttributeKind.Op))
                 && (xmlKind(target) == AstNodeCategory.ExprName
-                    || xmlKind(target) == AstNodeCategory.ExprMember)
+                        || xmlKind(target) == AstNodeCategory.ExprMember)
                 && xmlKind(value) != AstNodeCategory.ExprLambda
             ) {
                 val wanted: AstXmlNode = this.exprType(target)
@@ -150,11 +150,16 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
                             val declaredText: Str = semaTypeText(declared)
                             val declaredArticle: Str = tcArticleText(declared)
                             tcReport(
-                                this.out.file, xmlLine(stmt), xmlColumn(stmt),
+                                this.out.file,
+                                xmlLine(stmt),
+                                xmlColumn(stmt),
                                 `the value is @givenArticle @givenText and the function returns @declaredArticle @declaredText`
                             )
                         }
                     }
+                }
+                if (this.machine == IL_MACHINE_TASK && this.taskHasValue) {
+                    this.taskReturns.append(IlTaskReturn(retSlot, xmlLine(stmt), xmlColumn(stmt)))
                 }
                 this.emitReturn(true, retSlot)
             }
@@ -239,6 +244,14 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
 // operand. A machine's body ends its paths through the instance instead (`machineReturn`,
 // LinearFormMachine.kt).
 fun IlExtractor.emitReturn(hasValue: Bool, retSlot: Int): Unit {
+    if (this.machine == IL_MACHINE_TASK) {
+        // A task answers by its `result` field, and finishes with `tasksFinish()`.
+        if (hasValue && this.taskHasValue) {
+            this.emit(IlOpKind.SetVar, ilOps2(this.taskResultSlot, retSlot))
+        }
+        this.taskCompletion()
+        return
+    }
     if (this.machine != 0) {
         if (hasValue && this.machine == IL_MACHINE_YIELD) {
             // A machine that yields answers its values by `yield`; one a `return` carries has
@@ -271,9 +284,9 @@ fun IlExtractor.isElementBinding(stmt: *AstXmlNode): Bool {
     if (itemName == "" || this.elements.size() < 2) {
         return false
     }
-    val merges: *Dictionary<Str, Str> = *this.elements[this.elements.size() - 2]
+    val merges: *Dictionary<Str, Str> = *this.elements[this.elements.size()-2]
     val merged: *Str = merges.getPtr(itemName)
-    if (merged == null || *merged != loopName) {
+    if (merged == null || * merged != loopName) {
         return false
     }
     val slot: Int = this.scopeSlot(itemName)
@@ -1137,7 +1150,7 @@ fun ilAliasTarget(facts: *SemFacts, typeNode: AstXmlNode): AstXmlNode {
         if (xmlIsEmpty(target)) {
             break
         }
-        current = *target
+        current = * target
     }
     return current
 }
@@ -1469,8 +1482,8 @@ fun IlExtractor.nameOf(e: *AstXmlNode): Int {
         val capturedType: *AstXmlNode = this.fn.captureTypes.getPtr(name)
         if (capturedType != null) {
             // The node is read through the pointer: the table is not copied from.
-            captureNode = *capturedType
-            text = ilTypeText(capturedType)
+            captureNode = * capturedType
+                    text = ilTypeText(capturedType)
         }
         val slot: Int = this.freshSlot(text, captureNode)
         this.emit(IlOpKind.GetField, ilOps3(slot, this.selfSlot, this.poolIndex(name)))

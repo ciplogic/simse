@@ -66,6 +66,15 @@ fun ilMachineReceiverField(): Str {
 // fields, and the body with their uses through it. `resumes` are the labels the suspensions
 // resume at, `receiverSlot` the source's `this`.
 fun ilMachineUnit(il: *IlBody, resumes: *List<Int>, receiverSlot: Int): IlMachineInstance {
+    return ilMachineUnitKind(il, resumes, receiverSlot, IL_MACHINE_YIELD)
+}
+
+// The instance of a task (`IL_MACHINE_TASK`): the same fields in the frame's order, named
+// `_sm_f<id>` as the task rewrite named them, so no source name can shadow a member of the
+// runtime's `Task` (branch, status, parent, refcount, loop, ...).
+fun ilMachineUnitKind(
+    il: *IlBody, resumes: *List<Int>, receiverSlot: Int, kind: Int
+): IlMachineInstance {
     val slots: Int = il.vars.size()
     var field: List<Bool> = List<Bool>(slots, false)
     // The instance is `self`: the frame's first argument, named so (`buildFrame`).
@@ -92,15 +101,27 @@ fun ilMachineUnit(il: *IlBody, resumes: *List<Int>, receiverSlot: Int): IlMachin
     }
     ilMachineLive(il, resumes, *field)
     ilMachineHeld(il, stateSlot, *field)
-    // The names in the class. The receiver's field comes first, so a parameter named like it
-    // gives way; then, in the frame's order, a field keeps its frame name unless that is a
-    // member of the machine or an earlier field's.
+    // The names in the class. A task's are `_sm_f<id>` in the frame's order, as its
+    // statement rewrite named them; a yield machine's keep the frame's own unless that
+    // names a member of the machine or an earlier field's.
     var taken: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     taken.insert(ilMachineBranchField(), true)
     taken.insert(ilMachineCurrentField(), true)
     taken.insert(ilMachineReceiverField(), true)
     taken.insert("advance", true)
     var names: List<Str> = List<Str>(slots, "")
+    if (kind == IL_MACHINE_TASK) {
+        var id: Int = 0
+        s = 0
+        while (s < slots) {
+            if (field[s] && s != stateSlot) {
+                names[s] = "_sm_f" + id.toString()
+                id++
+            }
+            s++
+        }
+        return ilMachineRewrite(il, stateSlot, *field, *names)
+    }
     if (receiverSlot >= 0 && receiverSlot < slots && field[receiverSlot]) {
         names[receiverSlot] = ilMachineReceiverField()
     }
@@ -228,7 +249,7 @@ fun ilMachineLive(il: *IlBody, resumes: *List<Int>, field: *List<Bool>): Unit {
         }
         return
     }
-    for (label in *resumes) {
+    for (label in * resumes) {
         if (label < 0 || label >= labelAt.size() || labelAt[label] < 0) {
             continue
         }
@@ -302,7 +323,7 @@ fun ilMachineHeld(il: *IlBody, stateSlot: Int, field: *List<Bool>): Unit {
             // definition takes a slot's address (`ilMachineHold`).
             defs.clear()
             ilMachineDefsOf(il, slot, *defs)
-            for (at in *defs) {
+            for (at in * defs) {
                 val def: *IlOp = *il.ops[at]
                 val kind: IlOpKind = def.kind
                 if (kind == IlOpKind.Addr || kind == IlOpKind.FieldAddr

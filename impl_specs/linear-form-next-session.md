@@ -631,6 +631,53 @@ verifier. The design is `impl_specs/yield.md`, "How the machine is made".
   with them (the plan held it "for now": two machines carry one field more, `splitIter` two
   fewer). A local no resume reads staying a local of the step is still a later decision.
 
+
+**Step 3's slice-2 record (2026-12-28).** Landed: *a task body is lowered to the ops*. A
+`suspend fun` is lowered by the lowerer every body has (`LinearFormLower.kt`), in the frame a
+method has, with a task kit (`src/linear/LinearFormTask.kt`) writing what a body has not: a
+suspension is the child's factory `fTask(args)`, `tasksSuspendAt(handle, k)`, a `return` and
+the resume label `LTk`, then `<f>_smResult(handle)`, `tasksReleaseHandle(handle)` and a null
+handle; a `return v` stores the result field and calls `tasksFinish()` then answers; the end
+and the entry dispatcher are written last. A pass makes the instance (`MachineIl.kt`): every
+parameter and local and the result field, every suspension's handle, and the temporaries that
+are live at a resume or whose address a field holds, named `_sm_f<id>` in the frame's order
+and reached through `self`. The body then goes through the passes every body goes through,
+under the verifier. `CgTask.kt`'s `lowerTask` lowers from the syntax (`ilLowerTaskable`) and
+`emitTask` emits the unit; the returned view is refused on the form
+(`ilTaskReturnRefusal`, a taint over the ops: a place of the task's own storage, an address, a
+span conversion or a call handed one, a pack of tainted items, a store or a container read)
+at the `return`, with the rewrite's message and position.
+
+- *What went.* `Task.kt` (1,482 lines: `TskMachinery`, `linLowerAsync` and the helpers only
+  it read) and `Yield.kt` (876 lines: the walkers the task rewrite kept); `ilTaskMethod`; the
+  last caller of `Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` and
+  the statement type pass - those files stay for the last slice, with no body now going
+  through them. What the other files still read moved to their call sites (`linHasYield` and
+  `TskField`/`TskTask` to `LinearFormTask.kt`; the member reader to `LinearFormCall.kt`; the
+  literal kind to `LinearFormExpr.kt`; the named type and branch field to `ilNamedTypeNode`
+  and `ilMachineBranchField`).
+- *Held to behaviour.* The corpus 237/237 under `--verify-il` with the emission goldens off,
+  and with the for-walk off; with the goldens on, 232 byte-identical and five task cases
+  (`for-walk-counter`, `for-walk-plan`, `for-walk-suspend`, `span-place`, `span-shapes`)
+  moved, read by classification before they were pinned: field order and numbering (the
+  result field follows the parameters in the frame's order), the held rule's address fields
+  for a place an element read takes, and the for-walk's walk of a suspending loop. All five
+  diagnostic returned-view cases still fail with the rewrite's message at the `return`. The
+  compiler's own emission under `--verify-il` is clean, and the fixed point holds at 127,023
+  lines (4.31 MB).
+- *Found and closed on the way.* A task handle was left a local step: `tasksReleaseHandle`'s
+  record counts its argument as written (`writes=0`), so liveness did not see the read at the
+  resume - the handle is a field of its own (`freshTaskFieldSlot`), as the rewrite kept it;
+  the synthesized factory and accessor were not placed for the for-walk's proof - the kit
+  places them as the rewrite did (`tskPlaceProtocol`, `tskPlaceSuspension`, `tskPlaceFactory`
+  in `TaskCallees.kt`), and the walk keeps its suspending loops; the returned-view taint
+  reads a deref of a value as its address (the shape `spanOf(*list)` takes in the lowering)
+  and a pack of tainted items as tainted.
+- *What is left.* Step 3's last slice: delete the statement lowering and the type pass's
+  statement walk (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt`,
+  `linear-lowering.md`, the unstructured arms and the dead dump/extract bridges), which have
+  no caller left.
+
 ## Where the work stands
 
 The plan's order of work is in. The last commit before this file's own is `aebc972`; this file's

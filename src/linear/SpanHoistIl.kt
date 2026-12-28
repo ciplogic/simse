@@ -70,6 +70,7 @@
 // the pass reads them and, changed, as they leave it.
 
 package linear
+
 import compiler
 
 import common
@@ -217,7 +218,7 @@ fun ilSpanLoopLine(il: *IlBody, headAt: Int, jumpers: *List<List<Int>>): Int {
     }
     if (joined) {
         var at: Int = headAt + 1
-        while (at < il.ops.size() && (*il.ops[at]).kind == IlOpKind.Label) {
+        while (at < il.ops.size() && ( * il.ops[at]).kind == IlOpKind.Label) {
             at++
         }
         if (at >= il.ops.size()) {
@@ -466,7 +467,7 @@ fun ilSpanVarName(il: *IlBody, slot: Int): Str {
 fun ilSpanStateName(body: *IlSpanBody, field: Str): Str {
     val named: *Str = body.stateNames.getPtr(field)
     if (named != null) {
-        return *named
+        return * named
     }
     if (field.startsWith("_sm_f_")) {
         return field.substr(5, field.size() - 5)
@@ -590,7 +591,7 @@ fun ilSpanClosureBody(body: *IlSpanBody, op: *IlOp): *IlBody {
     var k: Int = 0
     while (k < body.closures.size() && k < body.lambdas.size()) {
         if (body.closures[k].symbol == closure.symbol && body.closures[k].line == closure.line) {
-            return *body.lambdas[k]
+            return * body.lambdas[k]
         }
         k++
     }
@@ -829,8 +830,8 @@ fun ilSpanArgBase(kind: IlOpKind): Int {
 fun ilSpanIsCall(op: *IlOp): Bool {
     val kind: IlOpKind = op.kind
     return kind == IlOpKind.Call || kind == IlOpKind.CallVoid || kind == IlOpKind.CallCtor
-        || kind == IlOpKind.CallIndirect || kind == IlOpKind.CallIndirectVoid
-        || kind == IlOpKind.SpanOf
+            || kind == IlOpKind.CallIndirect || kind == IlOpKind.CallIndirectVoid
+            || kind == IlOpKind.SpanOf
 }
 
 // Whether a callee may be given an address it could keep: proved to write nothing, a
@@ -893,13 +894,13 @@ fun ilSpanCallSafe(body: *IlSpanBody, at: Int, op: *IlOp, root: *IlSpanRoot): Bo
     var signature: Str = ""
     val proved: *Str = bpWritesNames.getPtr(name)
     if (proved != null) {
-        signature = *proved
+        signature = * proved
     } else {
         val placed: *Str = tskCalleeWrites.getPtr(name)
         if (placed == null) {
             return false
         }
-        signature = *placed
+        signature = * placed
     }
     if (signature.isEmpty()) {
         return true
@@ -964,12 +965,12 @@ fun ilSpanRebindsRoot(body: *IlSpanBody, loop: *IlSpanLoop, root: *IlSpanRoot): 
                 var rebound: Bool = false
                 while (n < named.size() && !rebound) {
                     val slot: Int = named[n]
-                if (ilOpDefines(il, op, slot)
-                    || ((op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit)
-                        && ilOperandAt(op.operands, 0) == slot)
-                ) {
-                    rebound = true
-                }
+                    if (ilOpDefines(il, op, slot)
+                        || ((op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit)
+                                && ilOperandAt(op.operands, 0) == slot)
+                    ) {
+                        rebound = true
+                    }
                     n++
                 }
                 if (rebound) {
@@ -1033,7 +1034,7 @@ fun ilSpanBoundToName(il: *IlBody, at: Int, slot: Int): Bool {
     }
     val reader: *IlOp = *il.ops[use.at]
     return reader.kind == IlOpKind.SetVar && ilOperandAt(reader.operands, 1) == use.slot
-        && ilSpanNamed(il, ilOperandAt(reader.operands, 0))
+            && ilSpanNamed(il, ilOperandAt(reader.operands, 0))
 }
 
 // Whether an op takes an address the root stands under and keeps it - into a named slot, or
@@ -1209,7 +1210,7 @@ fun ilSpanPlaceRead(body: *IlSpanBody, loop: *IlSpanLoop, root: *IlSpanRoot): Bo
                             // the reuse has not yet made one address of two reads, so the
                             // base is a temporary of its own.
                             val nested: Bool = (nextKind == IlOpKind.GetIndex || nextKind == IlOpKind.IndexAddr)
-                                && placeAt == used
+                                    && placeAt == used
                             // A field's address bound to a name: the place promotion's
                             // declaration (`val name: Str = c[i].field`), a deref of the index
                             // in the tree.
@@ -1279,7 +1280,7 @@ fun ilSpanYields(body: *IlSpanBody, loop: *IlSpanLoop): Bool {
         if (loop.inside[at]) {
             val op: *IlOp = *il.ops[at]
             if (op.kind == IlOpKind.SetField && ilOperandAt(op.operands, 0) == body.self
-                && ilPoolText(il, ilOperandAt(op.operands, 1)) == yldBranchField()
+                && ilPoolText(il, ilOperandAt(op.operands, 1)) == ilMachineBranchField()
             ) {
                 val stored: Int = ilOperandAt(op.operands, 2)
                 if (stored >= 0) {
@@ -1382,7 +1383,7 @@ fun ilSpanDecide(
     }
     val kind: AstNodeCategory = xmlKind(typeNode)
     val pointerRoot: Bool = kind == AstNodeCategory.TypePointer
-        || kind == AstNodeCategory.TypeReference
+            || kind == AstNodeCategory.TypeReference
     if (pointerRoot && !ilSpanImmobile(body, loop)) {
         return IlSpanDecision("pointer root: loop not immobile (grows call or deref write)", true, conversion)
     }
@@ -1999,7 +2000,7 @@ fun ilSpanStateFieldsOf(className: *Str): List<IlSpanStateField> {
     if (fields == null) {
         return List<IlSpanStateField>()
     }
-    return *fields
+    return * fields
 }
 
 // The field of the state a binding of this loop keeps its span in: the one recorded, else -

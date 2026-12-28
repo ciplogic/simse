@@ -175,7 +175,7 @@ fun Emitter.asyncRefuseAsValue(node: *AstXmlNode, depth: Int): Unit {
         this.fail(
             node,
             "suspend: '" + name + "' is a `suspend fun` and has no value to pass on - it lowers to a task,"
-            + " and no function of its name is left to call; call it by name"
+                    + " and no function of its name is left to call; call it by name"
         )
         return
     }
@@ -284,10 +284,12 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
         return
     }
     val className: Str = this.asyncTaskClass(fn)
-    val task: TskTask = this.lowerTask(fn, decl, facts)
+    val lowered: CgTaskLowered = this.lowerTask(fn, decl, facts)
     if (this.failed) {
         return
     }
+    val task: TskTask = lowered.task
+    val made: IlTaskMade = lowered.made
     // The span binding on the form (linear/SpanHoistIl.kt) keeps a span in a field of the
     // state where the loop suspends inside. The class is the prototype pass's and its type
     // is registered on the body pass, each before that pass walks the body: so the body is
@@ -296,7 +298,7 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     // and what it needs is added to the lowering's fields (`taskSpanFields`): written with
     // the struct, named by the registered type.
     if (!ilForWalkPlanned && (prototypeOnly || this.countingIlCalls)) {
-        this.ilSpanReadTask(fn, className, *task, facts)
+        this.ilSpanReadTask(fn, className, *task, *made, facts)
     }
     this.taskSpanFields(className, *task)
     if (prototypeOnly) {
@@ -368,11 +370,24 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     this.selfKind = NameKind.Value
     this.selfType = this.namedTypeExpr(className)
     this.curReturnType = this.asyncReturn(fn.name)
-    val info: IlFunction = this.ilTaskMethod(className, *task, this.machineDecl, facts)
-    this.dumpIlUnit(info, task.body, fn.file)
-    this.emitBodyAt(
-        info, task.body, fn.file, 1, false
-    )
+    if (ilShow()) {
+        val returnNodeDiag: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.ReturnType)
+        var hasValueDiag: Bool = !xmlIsEmpty(returnNodeDiag)
+        if (hasValueDiag && xmlKind(returnNodeDiag) == AstNodeCategory.TypeNamed
+            && xmlAttr(returnNodeDiag, AstNodeAttributeKind.Name) == "Unit"
+        ) {
+            hasValueDiag = false
+        }
+        var returnDiag: AstXmlNode = xmlEmptyNode()
+        if (hasValueDiag) {
+            returnDiag = * returnNodeDiag
+        }
+        val shown: IlTaskMade = this.ilLowerTaskable(
+            fn, decl, className, facts, hasValueDiag, returnDiag
+        )
+        this.dumpUnit(*shown.unit, facts)
+    }
+    this.emitUnit(*made.unit, *made.info, 1, false)
     this.inClosureMethod = savedClosure
     this.selfKind = savedSelfKind
     this.selfType = savedSelfType
@@ -388,10 +403,106 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     }
 }
 
-// The body lowered to a task: the fields, the `run()` body, and the frame the expression pass
-// proved. Computed per pass (the struct is written on the prototype pass, `run()` on the body
+// A task lowered: its fields and body (`TskTask`), and the unit the lowerer made and the
+// pass made the instance from (`IlTaskMade`).
+data class CgTaskLowered(var task: TskTask, var made: IlTaskMade)
+
+// A task lowered from the syntax: `ilLowerTaskable` below.
+fun Emitter.ilLowerTaskable(
+    fn: *CgFn, decl: *AstXmlNode, className: *Str, facts: *SemFacts,
+    hasValue: Bool, returnType: AstXmlNode
+): IlTaskMade {
+    var provisional: AstXmlNode = AstXmlNode(
+        AstNodeKind.DataClass, AstNodeCategory.DataClass,
+        List<AstNodeAttribute>(), Array<AstXmlNode>()
+    )
+    provisional.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, *className))
+    val info0: IlFunction = this.ilMachineFor(
+        fn, decl, className, provisional, `@className::run`, facts
+    )
+    val body: List<AstXmlNode> = xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt)
+    val reserved: List<Str> = listOf<Str>(
+        "self", "branch", "status", "parent", "refcount", "loop", "home", "orphan", "result"
+    )
+    var lowered: IlMachineBody = ilLowerMachine(
+        *info0, *body, fn.file, *reserved, IL_MACHINE_TASK, *this.asyncFns, hasValue, returnType
+    )
+    // The kit's refusals (`suspend: `) are the report, wherever they stand in the body.
+    var u: Int = 0
+    while (u < lowered.unit.body.ops.size() && !this.failed) {
+        val op: *IlOp = *lowered.unit.body.ops[u]
+        if (op.kind == IlOpKind.Unsupported
+            && ilUnsupportedText(*lowered.unit.body, op).startsWith("suspend: ")
+        ) {
+            this.ilUnsupportedFailure(*lowered.unit.body, u)
+        }
+        u++
+    }
+    if (this.failed) {
+        return IlTaskMade(
+            TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+            lowered.unit, List<IlMachineField>(), info0, -1, List<Str>()
+        )
+    }
+    // A task that answers a view must not hand out a view of its own storage.
+    val refusal: IlTaskReturnRefusal = ilTaskReturnRefusal(
+        *lowered.unit.body, *lowered.taskReturns, returnType, facts
+    )
+    if (refusal.message != "") {
+        val savedLine: Int = this.ilAtLine
+        val savedCol: Int = this.ilAtCol
+        this.ilAtLine = refusal.line
+        this.ilAtCol = refusal.col
+        var at: AstXmlNode = AstXmlNode(
+            AstNodeKind.Expr, AstNodeCategory.None, this.ilPosAttrs(), Array<AstXmlNode>()
+        )
+        this.fail(at, refusal.message)
+        this.ilAtLine = savedLine
+        this.ilAtCol = savedCol
+        return IlTaskMade(
+            TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+            lowered.unit, List<IlMachineField>(), info0, -1, List<Str>()
+        )
+    }
+    val instance: IlMachineInstance = ilMachineUnitKind(
+        *lowered.unit.body, *lowered.resumes, lowered.receiverSlot, IL_MACHINE_TASK
+    )
+    var fields: List<TskField> = List<TskField>()
+    for (*field in instance.fields) {
+        if (xmlIsEmpty(field.typeNode)) {
+            val fieldNameDiag: Str = field.name
+            this.fail(
+                decl,
+                `suspend: a value of no type ('@fieldNameDiag') would have to live in the task across a suspension`
+            )
+            return IlTaskMade(
+                TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+                lowered.unit, List<IlMachineField>(), info0, -1, List<Str>()
+            )
+        }
+        var source: Str = ""
+        if (field.slot >= 0 && field.slot < lowered.sourceNames.size()) {
+            source = lowered.sourceNames[field.slot]
+        }
+        if (source == "" && field.slot >= 0 && field.slot < lowered.unit.body.vars.size()) {
+            source = lowered.unit.body.vars[field.slot].name
+        }
+        fields.append(TskField(source, field.name, field.typeNode))
+    }
+    var info: IlFunction = info0
+    for (*field in fields) {
+        info.stateNames.insert(field.member, field.name)
+    }
+    val task: TskTask = TskTask(
+        fields, List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()
+    )
+    return IlTaskMade(task, lowered.unit, instance.fields, info, lowered.resultSlot, lowered.sourceNames)
+}
+
+// The body lowered to a task: the fields, the `run()` body, and the frame the pass made.
+// Computed per pass (the struct is written on the prototype pass, `run()` on the body
 // pass), which is the same body twice and deterministic each time.
-fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
+fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): CgTaskLowered {
     val returnNode: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.ReturnType)
     var hasValue: Bool = !xmlIsEmpty(returnNode)
     if (hasValue && xmlKind(returnNode) == AstNodeCategory.TypeNamed
@@ -405,69 +516,49 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): TskTask {
             decl,
             "suspend: a body-less `suspend` declaration has no lowering yet (the leaves arrive with the file and socket steps)"
         )
-        return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode())
+        return CgTaskLowered(
+            TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+            IlTaskMade(
+                TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+                IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>()),
+                List<IlMachineField>(), ilTaskEmptyInfo(), -1, List<Str>()
+            )
+        )
     }
     if (linHasYield(xmlChildren(body, AstNodeKind.Stmt))) {
         this.fail(
             decl,
             "suspend: a body that both yields and awaits is not supported (a `yield` returns to the consumer, an await to the scheduler: one body cannot be lowered as both)"
         )
-        return TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode())
-    }
-    val fnNameDiag: Str = fn.name
-    val reserved: List<Str> = listOf<Str>(
-        "branch", "status", "parent", "refcount", "loop", "result"
-    )
-    var lowered: List<AstXmlNode> =
-        linLowerForEmission(xmlChildren(body, AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag), *reserved)
-    // The lowering's trace for a body that becomes a task: the three stages every other body
-    // traces (`--diagnostics lowering`), since the rewrite below reads exactly these.
-    if (diagOn("lowering")) {
-        val headLowerDiag: Str = cgDiagStmts(lowered)
-        val roundsDiag: Str = linLowerLastRounds.toString()
-        var settledDiag: Str = ""
-        if (!linLowerLastSettled) {
-            settledDiag = ", which did not settle"
-        }
-        diagTrace("lowering", `fn @fnNameDiag after linLowerForEmission, @roundsDiag round(s)@settledDiag: @headLowerDiag`)
-    }
-    val semantics: SemBody = SemBody(
-        decl, fn.templateParams, xmlEmptyNode(), xmlEmptyNode(),
-        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
-    )
-    var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-    lowered = semInferTypes(lowered, facts, semantics, inferred)
-    if (diagOn("lowering")) {
-        val headInferDiag: Str = cgDiagStmts(lowered)
-        diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
-    }
-    val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, reserved)
-    if (diagOn("lowering")) {
-        val headFinalDiag: Str = cgDiagStmts(finalBody)
-        diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)
+        return CgTaskLowered(
+            TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+            IlTaskMade(
+                TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+                IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>()),
+                List<IlMachineField>(), ilTaskEmptyInfo(), -1, List<Str>()
+            )
+        )
     }
     var resultType: AstXmlNode = xmlEmptyNode()
     if (hasValue) {
         resultType = * returnNode
     }
-    val task: TskTask = linLowerAsync(decl, resultType, hasValue, *this.asyncFns, finalBody, facts, *semantics)
-    // The fourth stage: the body as the task rewrite leaves it - the dispatcher, the suspension
-    // calls with the arguments the rewrite converted, and the resume labels.
-    if (diagOn("lowering") && task.error.isEmpty()) {
-        val taskBodyDiag: Str = cgDiagStmts(task.body)
-        diagTrace("lowering", `fn @fnNameDiag after linLowerAsync @taskBodyDiag`)
+    val className: Str = this.asyncTaskClass(fn)
+    val made: IlTaskMade = this.ilLowerTaskable(fn, decl, className, facts, hasValue, resultType)
+    if (this.failed) {
+        return CgTaskLowered(made.task, made)
     }
-    if (!task.error.isEmpty()) {
-        if (xmlIsEmpty(task.errorAt)) {
-            this.fail(decl, task.error)
-        } else {
-            // A report the rewrite points at a statement of the body (a `return`): there.
-            this.fail(*task.errorAt, task.error)
-        }
-        return task
-    }
-    task.inferred = inferred
-    return task
+    return CgTaskLowered(made.task, made)
+}
+
+// An empty function context for a task that was refused before it was lowered.
+fun ilTaskEmptyInfo(): IlFunction {
+    var node: AstXmlNode = xmlEmptyNode()
+    return IlFunction(
+        node, node, "", Dictionary<Str, Str>(), node, List<Str>(), List<AstXmlNode>(), "",
+        Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(), null, List<Str>(), *ilNoTypes,
+        Dictionary<Str, Bool>(), Dictionary<Str, Str>()
+    )
 }
 
 // The task class as the type pass sees it: a data class with the task's own fields, so a
@@ -507,10 +598,10 @@ fun Emitter.taskSpanFields(className: *Str, task: *TskTask): Unit {
     for (*field in ilSpanStateFieldsOf(className)) {
         var there: Bool = false
         for (*own in task.fields) {
-            if (own.member == field.name) {
-                there = true
-            }
+        if (own.member == field.name) {
+            there = true
         }
+    }
         if (!there) {
             task.fields.append(TskField(field.name, field.name, field.typeNode))
         }
@@ -522,12 +613,13 @@ fun Emitter.taskSpanFields(className: *Str, task: *TskTask): Unit {
 // (`ilTaskMethod`, over the type registered as it is there), the unit extracted from it, and
 // the pass over that recording what the body needs of the class (`ilSpanReadBody`). Nothing
 // is written.
-fun Emitter.ilSpanReadTask(fn: *CgFn, className: *Str, task: *TskTask, facts: *SemFacts): Unit {
+fun Emitter.ilSpanReadTask(
+    fn: *CgFn, className: *Str, task: *TskTask, made: *IlTaskMade, facts: *SemFacts
+): Unit {
     val savedDecl: AstXmlNode = this.machineDecl
     this.registerTaskType(className, *task)
-    val info: IlFunction = this.ilTaskMethod(className, *task, this.machineDecl, facts)
+    ilSpanReadUnit(*made.unit, *made.info)
     this.machineDecl = savedDecl
-    ilSpanReadBody(info, task.body, fn.file)
 }
 
 // The factory: build the task, hand it the loop, fill its parameters from the call's. It does
@@ -763,7 +855,7 @@ fun cgStepBank(): Unit {
 // compile's stages and the IL's phases.
 fun cgStepReport(): Str {
     val total: Int64 = cgStepMicros[0] + cgStepMicros[1] + cgStepMicros[2] + cgStepMicros[3]
-        + cgStepMicros[4] + cgStepMicros[5] + cgStepMicros[6] + cgStepMicros[7]
+    +cgStepMicros[4] + cgStepMicros[5] + cgStepMicros[6] + cgStepMicros[7]
     val collectText: Str = (cgStepMicros[0] / 1000).toString()
     val tablesText: Str = (cgStepMicros[1] / 1000).toString()
     val typesText: Str = (cgStepMicros[2] / 1000).toString()
@@ -788,12 +880,12 @@ fun Emitter.run(): Res<Str> {
     // (`impl_specs/linear-form-plan.md`, step 7).
     val facts: SemFacts = this.collectFacts()
     val savedFacts: *SemFacts = cgSemFacts
-    cgSemFacts = *facts
-    // The protocol implementations the dispatch sets will reach must count as reached
-    // *before* the reached-name fixpoint runs (`CgProtocol.kt`): a prelude body the glue
-    // reaches calls its own callees, and the fixpoint is what pulls those in - after it,
-    // `StrView.toString` would be emitted while the `size`/`substr` it calls are not.
-    this.collectProtocolReach()
+    cgSemFacts = * facts
+            // The protocol implementations the dispatch sets will reach must count as reached
+            // *before* the reached-name fixpoint runs (`CgProtocol.kt`): a prelude body the glue
+            // reaches calls its own callees, and the fixpoint is what pulls those in - after it,
+            // `StrView.toString` would be emitted while the `size`/`substr` it calls are not.
+            this.collectProtocolReach()
     // Reachability before the coloring: `collectAsync` keeps only the suspending declarations
     // the program reaches, which is what tells a prelude `suspend fun` from one of the
     // program's own.

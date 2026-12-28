@@ -713,8 +713,8 @@ struct ns1_one_task : simse_tasks::Task {
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_peek_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     void run() override;
 };
 
@@ -733,142 +733,142 @@ struct ns1_twiceOf_task : simse_tasks::Task {
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_indexed_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
     Int _sm_f7{};
-    Span<Int> _sm_f8{};
+    Int _sm_f8{};
     RawPtr _sm_f9{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_peeking_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
     Int _sm_f7{};
-    Span<Int> _sm_f8{};
+    Int _sm_f8{};
     RawPtr _sm_f9{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_innerWhile_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
     Int _sm_f7{};
     Int _sm_f8{};
-    Span<Int> _sm_f9{};
+    Int _sm_f9{};
     RawPtr _sm_f10{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_breakAfter_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
     Int _sm_f7{};
-    Span<Int> _sm_f8{};
+    Int _sm_f8{};
     RawPtr _sm_f9{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_continueAfter_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
     Int _sm_f7{};
-    Span<Int> _sm_f8{};
+    Int _sm_f8{};
     RawPtr _sm_f9{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_earlyReturn_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
     Int _sm_f7{};
-    Span<Int> _sm_f8{};
+    Int _sm_f8{};
     RawPtr _sm_f9{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_twice_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
     Int _sm_f7{};
     Int _sm_f8{};
-    Span<Int> _sm_f9{};
-    RawPtr _sm_f10{};
+    RawPtr _sm_f9{};
+    Int _sm_f10{};
     RawPtr _sm_f11{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_setting_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
     Span_iterValues_yieldable<Int> _sm_f3{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
-    Span<Int> _sm_f7{};
+    Int _sm_f7{};
     RawPtr _sm_f8{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_valued_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
     Int _sm_f3{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
-    Span<Int> _sm_f6{};
+    Int _sm_f6{};
     RawPtr _sm_f7{};
     void run() override;
 };
 
 // stress/for-walk-suspend/src/main.kt
 struct ns1_afterLoop_task : simse_tasks::Task {
-    Int _sm_f0{};
-    List<Int>* _sm_f1{};
+    List<Int>* _sm_f0{};
+    Int _sm_f1{};
     Int _sm_f2{};
-    Int _sm_f4{};
+    Span<Int> _sm_f4{};
     Int _sm_f5{};
     Int _sm_f6{};
     Int _sm_f7{};
-    Span<Int> _sm_f8{};
+    Int _sm_f8{};
     RawPtr _sm_f9{};
     void run() override;
 };
@@ -876,35 +876,25 @@ struct ns1_afterLoop_task : simse_tasks::Task {
 // stress/for-walk-suspend/src/main.kt
 struct ns1_main_task : simse_tasks::Task {
     List<Int> _sm_f0{};
-    List<Int> _sm_f1{};
+    RawPtr _sm_f1{};
     List<Int> _sm_f2{};
-    List<Int> _sm_f3{};
+    RawPtr _sm_f3{};
     List<Int> _sm_f4{};
-    List<Int> _sm_f5{};
+    RawPtr _sm_f5{};
     List<Int> _sm_f6{};
-    List<Int> _sm_f7{};
+    RawPtr _sm_f7{};
     List<Int> _sm_f8{};
-    List<Int> _sm_f9{};
-    Int _sm_f10{};
-    Int _sm_f11{};
-    Int _sm_f12{};
-    Int _sm_f13{};
-    Int _sm_f14{};
-    Int _sm_f15{};
-    Int _sm_f16{};
-    Int _sm_f17{};
-    Int _sm_f18{};
-    Int _sm_f19{};
-    RawPtr _sm_f20{};
-    RawPtr _sm_f21{};
-    RawPtr _sm_f22{};
-    RawPtr _sm_f23{};
-    RawPtr _sm_f24{};
-    RawPtr _sm_f25{};
-    RawPtr _sm_f26{};
-    RawPtr _sm_f27{};
-    RawPtr _sm_f28{};
-    RawPtr _sm_f29{};
+    RawPtr _sm_f9{};
+    List<Int> _sm_f10{};
+    RawPtr _sm_f11{};
+    List<Int> _sm_f12{};
+    RawPtr _sm_f13{};
+    List<Int> _sm_f14{};
+    RawPtr _sm_f15{};
+    List<Int> _sm_f16{};
+    RawPtr _sm_f17{};
+    List<Int> _sm_f18{};
+    RawPtr _sm_f19{};
     void run() override;
 };
 
@@ -1355,7 +1345,7 @@ Int ns1_one_smResult(RawPtr _sm_h) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_peek_task::run() {
     if (this->branch == -1) goto LTend;
-    this->_sm_f0 = (*this->_sm_f1)[0];
+    this->_sm_f1 = (*this->_sm_f0)[0];
     simse_tasksFinish();
     return;
     LTend:;
@@ -1365,11 +1355,11 @@ void ns1_peek_task::run() {
 RawPtr ns1_peekTask(List<Int>* xs) {
     ns1_peek_task* task = new ns1_peek_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_peek_smResult(RawPtr _sm_h) {
-    return ((ns1_peek_task*) _sm_h)->_sm_f0;
+    return ((ns1_peek_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_setFirst_task::run() {
@@ -1388,7 +1378,7 @@ RawPtr ns1_setFirstTask(List<Int>* xs) {
 // stress/for-walk-suspend/src/main.kt
 void ns1_twiceOf_task::run() {
     if (this->branch == -1) goto LTend;
-    this->_sm_f0 = this->_sm_f1 * 2;
+    this->_sm_f1 = this->_sm_f0 * 2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1398,43 +1388,40 @@ void ns1_twiceOf_task::run() {
 RawPtr ns1_twiceOfTask(Int n) {
     ns1_twiceOf_task* task = new ns1_twiceOf_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = n;
+    task->_sm_f0 = n;
     return (RawPtr) task;
 }
 Int ns1_twiceOf_smResult(RawPtr _sm_h) {
-    return ((ns1_twiceOf_task*) _sm_h)->_sm_f0;
+    return ((ns1_twiceOf_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_indexed_task::run() {
-    Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11;
-    RawPtr _sm_base15, _sm_base18;
+    Span<Int> _sm_sw, _sm_base8;
+    Int _sm_base14;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f8 = _sm_base5;
-    this->_sm_f4 = -1;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
+    this->_sm_f6 = -1;
     L1:;
-    _sm_sw = this->_sm_f8;
-    _sm_base11 = this->_sm_f4 + 1;
-    this->_sm_f4 = _sm_base11;
-    if (!(_sm_base11 < _sm_sw.len)) goto L2;
-    this->_sm_f5 = this->_sm_f4;
-    this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
+    _sm_sw = this->_sm_f4;
+    _sm_base14 = this->_sm_f6 + 1;
+    this->_sm_f6 = _sm_base14;
+    if (!(_sm_base14 < _sm_sw.len)) goto L2;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_base14]);
     this->_sm_f9 = ns1_oneTask();
-    _sm_base15 = this->_sm_f9;
-    simse_tasksSuspendAt(_sm_base15, 1);
+    simse_tasksSuspendAt(this->_sm_f9, 1);
     return;
     LT1:;
-    this->_sm_f6 = ns1_one_smResult(this->_sm_f9);
-    _sm_base18 = this->_sm_f9;
-    simse_tasksReleaseHandle(_sm_base18);
+    this->_sm_f8 = ns1_one_smResult(this->_sm_f9);
+    simse_tasksReleaseHandle(this->_sm_f9);
     this->_sm_f9 = nullptr;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6 + this->_sm_f5;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 * this->_sm_f8 + this->_sm_f7;
     goto L1;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1444,45 +1431,40 @@ void ns1_indexed_task::run() {
 RawPtr ns1_indexedTask(List<Int>* xs) {
     ns1_indexed_task* task = new ns1_indexed_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_indexed_smResult(RawPtr _sm_h) {
-    return ((ns1_indexed_task*) _sm_h)->_sm_f0;
+    return ((ns1_indexed_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_peeking_task::run() {
-    Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11;
-    List<Int>* _sm_base15;
-    RawPtr _sm_base16, _sm_base19;
+    Span<Int> _sm_sw, _sm_base8;
+    Int _sm_base14;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f8 = _sm_base5;
-    this->_sm_f4 = -1;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
+    this->_sm_f6 = -1;
     L1:;
-    _sm_sw = this->_sm_f8;
-    _sm_base11 = this->_sm_f4 + 1;
-    this->_sm_f4 = _sm_base11;
-    if (!(_sm_base11 < _sm_sw.len)) goto L2;
-    this->_sm_f5 = this->_sm_f4;
-    this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
-    _sm_base15 = this->_sm_f1;
-    this->_sm_f9 = ns1_peekTask(_sm_base15);
-    _sm_base16 = this->_sm_f9;
-    simse_tasksSuspendAt(_sm_base16, 1);
+    _sm_sw = this->_sm_f4;
+    _sm_base14 = this->_sm_f6 + 1;
+    this->_sm_f6 = _sm_base14;
+    if (!(_sm_base14 < _sm_sw.len)) goto L2;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_base14]);
+    this->_sm_f9 = ns1_peekTask(this->_sm_f0);
+    simse_tasksSuspendAt(this->_sm_f9, 1);
     return;
     LT1:;
-    this->_sm_f6 = ns1_peek_smResult(this->_sm_f9);
-    _sm_base19 = this->_sm_f9;
-    simse_tasksReleaseHandle(_sm_base19);
+    this->_sm_f8 = ns1_peek_smResult(this->_sm_f9);
+    simse_tasksReleaseHandle(this->_sm_f9);
     this->_sm_f9 = nullptr;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 * this->_sm_f8;
     goto L1;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1492,50 +1474,47 @@ void ns1_peeking_task::run() {
 RawPtr ns1_peekingTask(List<Int>* xs) {
     ns1_peeking_task* task = new ns1_peeking_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_peeking_smResult(RawPtr _sm_h) {
-    return ((ns1_peeking_task*) _sm_h)->_sm_f0;
+    return ((ns1_peeking_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_innerWhile_task::run() {
-    Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11;
-    RawPtr _sm_base17, _sm_base20;
-    Bool _sm_expr2;
+    Span<Int> _sm_sw, _sm_base8;
+    Int _sm_base14;
+    Bool _sm_expr1;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f9 = _sm_base5;
-    this->_sm_f4 = -1;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
+    this->_sm_f6 = -1;
     L1:;
-    _sm_sw = this->_sm_f9;
-    _sm_base11 = this->_sm_f4 + 1;
-    this->_sm_f4 = _sm_base11;
-    _sm_expr2 = _sm_base11 < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
-    this->_sm_f5 = this->_sm_f4;
-    this->_sm_f8 = (_sm_sw.ptr[_sm_base11]);
-    this->_sm_f6 = 0;
+    _sm_sw = this->_sm_f4;
+    _sm_base14 = this->_sm_f6 + 1;
+    this->_sm_f6 = _sm_base14;
+    _sm_expr1 = _sm_base14 < _sm_sw.len;
+    if (!(_sm_expr1)) goto L2;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_base14]);
+    this->_sm_f8 = 0;
     L3:;
-    _sm_expr2 = this->_sm_f6 < this->_sm_f8;
-    if (!(_sm_expr2)) goto L1;
+    _sm_expr1 = this->_sm_f8 < this->_sm_f5;
+    if (!(_sm_expr1)) goto L1;
     this->_sm_f10 = ns1_oneTask();
-    _sm_base17 = this->_sm_f10;
-    simse_tasksSuspendAt(_sm_base17, 1);
+    simse_tasksSuspendAt(this->_sm_f10, 1);
     return;
     LT1:;
-    this->_sm_f7 = ns1_one_smResult(this->_sm_f10);
-    _sm_base20 = this->_sm_f10;
-    simse_tasksReleaseHandle(_sm_base20);
+    this->_sm_f9 = ns1_one_smResult(this->_sm_f10);
+    simse_tasksReleaseHandle(this->_sm_f10);
     this->_sm_f10 = nullptr;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f7;
-    this->_sm_f6 = this->_sm_f6 + 1;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f9;
+    this->_sm_f8 = this->_sm_f8 + 1;
     goto L3;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1545,47 +1524,44 @@ void ns1_innerWhile_task::run() {
 RawPtr ns1_innerWhileTask(List<Int>* xs) {
     ns1_innerWhile_task* task = new ns1_innerWhile_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_innerWhile_smResult(RawPtr _sm_h) {
-    return ((ns1_innerWhile_task*) _sm_h)->_sm_f0;
+    return ((ns1_innerWhile_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_breakAfter_task::run() {
-    Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11;
-    RawPtr _sm_base15, _sm_base18;
-    Bool _sm_expr2;
+    Span<Int> _sm_sw, _sm_base8;
+    Int _sm_base14;
+    Bool _sm_expr1;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f8 = _sm_base5;
-    this->_sm_f4 = -1;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
+    this->_sm_f6 = -1;
     L1:;
-    _sm_sw = this->_sm_f8;
-    _sm_base11 = this->_sm_f4 + 1;
-    this->_sm_f4 = _sm_base11;
-    _sm_expr2 = _sm_base11 < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
-    this->_sm_f5 = this->_sm_f4;
-    this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
+    _sm_sw = this->_sm_f4;
+    _sm_base14 = this->_sm_f6 + 1;
+    this->_sm_f6 = _sm_base14;
+    _sm_expr1 = _sm_base14 < _sm_sw.len;
+    if (!(_sm_expr1)) goto L2;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_base14]);
     this->_sm_f9 = ns1_oneTask();
-    _sm_base15 = this->_sm_f9;
-    simse_tasksSuspendAt(_sm_base15, 1);
+    simse_tasksSuspendAt(this->_sm_f9, 1);
     return;
     LT1:;
-    this->_sm_f6 = ns1_one_smResult(this->_sm_f9);
-    _sm_base18 = this->_sm_f9;
-    simse_tasksReleaseHandle(_sm_base18);
+    this->_sm_f8 = ns1_one_smResult(this->_sm_f9);
+    simse_tasksReleaseHandle(this->_sm_f9);
     this->_sm_f9 = nullptr;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6;
-    _sm_expr2 = this->_sm_f5 == 1;
-    if (_sm_expr2) goto L2;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 * this->_sm_f8;
+    _sm_expr1 = this->_sm_f7 == 1;
+    if (_sm_expr1) goto L2;
     goto L1;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1595,47 +1571,44 @@ void ns1_breakAfter_task::run() {
 RawPtr ns1_breakAfterTask(List<Int>* xs) {
     ns1_breakAfter_task* task = new ns1_breakAfter_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_breakAfter_smResult(RawPtr _sm_h) {
-    return ((ns1_breakAfter_task*) _sm_h)->_sm_f0;
+    return ((ns1_breakAfter_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_continueAfter_task::run() {
-    Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11;
-    RawPtr _sm_base15, _sm_base18;
-    Bool _sm_expr2;
+    Span<Int> _sm_sw, _sm_base8;
+    Int _sm_base14;
+    Bool _sm_expr1;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f8 = _sm_base5;
-    this->_sm_f4 = -1;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
+    this->_sm_f6 = -1;
     L1:;
-    _sm_sw = this->_sm_f8;
-    _sm_base11 = this->_sm_f4 + 1;
-    this->_sm_f4 = _sm_base11;
-    _sm_expr2 = _sm_base11 < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
-    this->_sm_f5 = this->_sm_f4;
-    this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
+    _sm_sw = this->_sm_f4;
+    _sm_base14 = this->_sm_f6 + 1;
+    this->_sm_f6 = _sm_base14;
+    _sm_expr1 = _sm_base14 < _sm_sw.len;
+    if (!(_sm_expr1)) goto L2;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_base14]);
     this->_sm_f9 = ns1_oneTask();
-    _sm_base15 = this->_sm_f9;
-    simse_tasksSuspendAt(_sm_base15, 1);
+    simse_tasksSuspendAt(this->_sm_f9, 1);
     return;
     LT1:;
-    this->_sm_f6 = ns1_one_smResult(this->_sm_f9);
-    _sm_base18 = this->_sm_f9;
-    simse_tasksReleaseHandle(_sm_base18);
+    this->_sm_f8 = ns1_one_smResult(this->_sm_f9);
+    simse_tasksReleaseHandle(this->_sm_f9);
     this->_sm_f9 = nullptr;
-    _sm_expr2 = this->_sm_f5 == 1;
-    if (_sm_expr2) goto L1;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6 + this->_sm_f5;
+    _sm_expr1 = this->_sm_f7 == 1;
+    if (_sm_expr1) goto L1;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 * this->_sm_f8 + this->_sm_f7;
     goto L1;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1645,51 +1618,48 @@ void ns1_continueAfter_task::run() {
 RawPtr ns1_continueAfterTask(List<Int>* xs) {
     ns1_continueAfter_task* task = new ns1_continueAfter_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_continueAfter_smResult(RawPtr _sm_h) {
-    return ((ns1_continueAfter_task*) _sm_h)->_sm_f0;
+    return ((ns1_continueAfter_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_earlyReturn_task::run() {
-    Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11;
-    RawPtr _sm_base15, _sm_base18;
-    Bool _sm_expr2;
+    Span<Int> _sm_sw, _sm_base8;
+    Int _sm_base14;
+    Bool _sm_expr1;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f8 = _sm_base5;
-    this->_sm_f4 = -1;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
+    this->_sm_f6 = -1;
     L1:;
-    _sm_sw = this->_sm_f8;
-    _sm_base11 = this->_sm_f4 + 1;
-    this->_sm_f4 = _sm_base11;
-    _sm_expr2 = _sm_base11 < _sm_sw.len;
-    if (!(_sm_expr2)) goto L2;
-    this->_sm_f5 = this->_sm_f4;
-    this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
+    _sm_sw = this->_sm_f4;
+    _sm_base14 = this->_sm_f6 + 1;
+    this->_sm_f6 = _sm_base14;
+    _sm_expr1 = _sm_base14 < _sm_sw.len;
+    if (!(_sm_expr1)) goto L2;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_base14]);
     this->_sm_f9 = ns1_oneTask();
-    _sm_base15 = this->_sm_f9;
-    simse_tasksSuspendAt(_sm_base15, 1);
+    simse_tasksSuspendAt(this->_sm_f9, 1);
     return;
     LT1:;
-    this->_sm_f6 = ns1_one_smResult(this->_sm_f9);
-    _sm_base18 = this->_sm_f9;
-    simse_tasksReleaseHandle(_sm_base18);
+    this->_sm_f8 = ns1_one_smResult(this->_sm_f9);
+    simse_tasksReleaseHandle(this->_sm_f9);
     this->_sm_f9 = nullptr;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f7 * this->_sm_f6;
-    _sm_expr2 = this->_sm_f5 == 1;
-    if (_sm_expr2) goto L3;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 * this->_sm_f8;
+    _sm_expr1 = this->_sm_f7 == 1;
+    if (_sm_expr1) goto L3;
     goto L1;
     L3:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1699,53 +1669,48 @@ void ns1_earlyReturn_task::run() {
 RawPtr ns1_earlyReturnTask(List<Int>* xs) {
     ns1_earlyReturn_task* task = new ns1_earlyReturn_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_earlyReturn_smResult(RawPtr _sm_h) {
-    return ((ns1_earlyReturn_task*) _sm_h)->_sm_f0;
+    return ((ns1_earlyReturn_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_twice_task::run() {
-    Span<Int> _sm_sw, _sm_base7;
-    Int _sm_base13;
-    RawPtr _sm_base17, _sm_base20, _sm_base24, _sm_base27;
+    Span<Int> _sm_sw, _sm_base11;
+    Int _sm_base17;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     if (this->branch == 2) goto LT2;
     this->_sm_f2 = 0;
-    _sm_base7 = simse_spanOf(this->_sm_f1);
-    this->_sm_f9 = _sm_base7;
-    this->_sm_f4 = -1;
+    _sm_base11 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base11;
+    this->_sm_f6 = -1;
     L1:;
-    _sm_sw = this->_sm_f9;
-    _sm_base13 = this->_sm_f4 + 1;
-    this->_sm_f4 = _sm_base13;
-    if (!(_sm_base13 < _sm_sw.len)) goto L2;
-    this->_sm_f5 = this->_sm_f4;
-    this->_sm_f8 = (_sm_sw.ptr[_sm_base13]);
-    this->_sm_f10 = ns1_oneTask();
-    _sm_base17 = this->_sm_f10;
-    simse_tasksSuspendAt(_sm_base17, 1);
+    _sm_sw = this->_sm_f4;
+    _sm_base17 = this->_sm_f6 + 1;
+    this->_sm_f6 = _sm_base17;
+    if (!(_sm_base17 < _sm_sw.len)) goto L2;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_base17]);
+    this->_sm_f9 = ns1_oneTask();
+    simse_tasksSuspendAt(this->_sm_f9, 1);
     return;
     LT1:;
-    this->_sm_f6 = ns1_one_smResult(this->_sm_f10);
-    _sm_base20 = this->_sm_f10;
-    simse_tasksReleaseHandle(_sm_base20);
-    this->_sm_f10 = nullptr;
-    this->_sm_f11 = ns1_twiceOfTask(this->_sm_f5);
-    _sm_base24 = this->_sm_f11;
-    simse_tasksSuspendAt(_sm_base24, 2);
+    this->_sm_f8 = ns1_one_smResult(this->_sm_f9);
+    simse_tasksReleaseHandle(this->_sm_f9);
+    this->_sm_f9 = nullptr;
+    this->_sm_f11 = ns1_twiceOfTask(this->_sm_f7);
+    simse_tasksSuspendAt(this->_sm_f11, 2);
     return;
     LT2:;
-    this->_sm_f7 = ns1_twiceOf_smResult(this->_sm_f11);
-    _sm_base27 = this->_sm_f11;
-    simse_tasksReleaseHandle(_sm_base27);
+    this->_sm_f10 = ns1_twiceOf_smResult(this->_sm_f11);
+    simse_tasksReleaseHandle(this->_sm_f11);
     this->_sm_f11 = nullptr;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f6 + this->_sm_f7;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f8 + this->_sm_f10;
     goto L1;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1755,43 +1720,38 @@ void ns1_twice_task::run() {
 RawPtr ns1_twiceTask(List<Int>* xs) {
     ns1_twice_task* task = new ns1_twice_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_twice_smResult(RawPtr _sm_h) {
-    return ((ns1_twice_task*) _sm_h)->_sm_f0;
+    return ((ns1_twice_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_setting_task::run() {
-    Span<Int> _sm_base5;
-    Span_iterValues_yieldable<Int> _sm_base7;
-    List<Int>* _sm_base15;
-    RawPtr _sm_base16, _sm_base17;
+    Span<Int> _sm_base8;
+    Span_iterValues_yieldable<Int> _sm_base10;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f7 = _sm_base5;
-    _sm_base7 = iterValues((simse_addressOf(this->_sm_f7)));
-    this->_sm_f3 = _sm_base7;
-    this->_sm_f4 = -1;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
+    _sm_base10 = iterValues((simse_addressOf(this->_sm_f4)));
+    this->_sm_f3 = _sm_base10;
+    this->_sm_f6 = -1;
     L1:;
-    if (!(tryAdvance((simse_addressOf(this->_sm_f3)), &this->_sm_f6))) goto L2;
-    this->_sm_f4 = this->_sm_f4 + 1;
-    this->_sm_f5 = this->_sm_f4;
-    _sm_base15 = this->_sm_f1;
-    this->_sm_f8 = ns1_setFirstTask(_sm_base15);
-    _sm_base16 = this->_sm_f8;
-    simse_tasksSuspendAt(_sm_base16, 1);
+    if (!(tryAdvance((simse_addressOf(this->_sm_f3)), &this->_sm_f5))) goto L2;
+    this->_sm_f6 = this->_sm_f6 + 1;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f8 = ns1_setFirstTask(this->_sm_f0);
+    simse_tasksSuspendAt(this->_sm_f8, 1);
     return;
     LT1:;
-    _sm_base17 = this->_sm_f8;
-    simse_tasksReleaseHandle(_sm_base17);
+    simse_tasksReleaseHandle(this->_sm_f8);
     this->_sm_f8 = nullptr;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f6 + this->_sm_f5;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 + this->_sm_f7;
     goto L1;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1801,44 +1761,41 @@ void ns1_setting_task::run() {
 RawPtr ns1_settingTask(List<Int>* xs) {
     ns1_setting_task* task = new ns1_setting_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_setting_smResult(RawPtr _sm_h) {
-    return ((ns1_setting_task*) _sm_h)->_sm_f0;
+    return ((ns1_setting_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_valued_task::run() {
-    Span<Int> _sm_sw, _sm_base5;
+    Span<Int> _sm_sw, _sm_base8;
     Int _sm_iw;
-    RawPtr _sm_base12, _sm_base15;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f6 = _sm_base5;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
     _sm_iw = -1;
     this->_sm_f3 = _sm_iw;
     L1:;
-    _sm_sw = this->_sm_f6;
+    _sm_sw = this->_sm_f4;
     _sm_iw = this->_sm_f3;
     _sm_iw = _sm_iw + 1;
     this->_sm_f3 = _sm_iw;
     if (!(_sm_iw < _sm_sw.len)) goto L2;
     this->_sm_f5 = (_sm_sw.ptr[_sm_iw]);
     this->_sm_f7 = ns1_oneTask();
-    _sm_base12 = this->_sm_f7;
-    simse_tasksSuspendAt(_sm_base12, 1);
+    simse_tasksSuspendAt(this->_sm_f7, 1);
     return;
     LT1:;
-    this->_sm_f4 = ns1_one_smResult(this->_sm_f7);
-    _sm_base15 = this->_sm_f7;
-    simse_tasksReleaseHandle(_sm_base15);
+    this->_sm_f6 = ns1_one_smResult(this->_sm_f7);
+    simse_tasksReleaseHandle(this->_sm_f7);
     this->_sm_f7 = nullptr;
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 * this->_sm_f4;
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5 * this->_sm_f6;
     goto L1;
     L2:;
-    this->_sm_f0 = this->_sm_f2;
+    this->_sm_f1 = this->_sm_f2;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1848,43 +1805,40 @@ void ns1_valued_task::run() {
 RawPtr ns1_valuedTask(List<Int>* xs) {
     ns1_valued_task* task = new ns1_valued_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_valued_smResult(RawPtr _sm_h) {
-    return ((ns1_valued_task*) _sm_h)->_sm_f0;
+    return ((ns1_valued_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_afterLoop_task::run() {
-    Span<Int> _sm_sw, _sm_base5;
-    Int _sm_base11;
-    RawPtr _sm_base18, _sm_base21;
+    Span<Int> _sm_sw, _sm_base8;
+    Int _sm_base14;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     this->_sm_f2 = 0;
-    _sm_base5 = simse_spanOf(this->_sm_f1);
-    this->_sm_f8 = _sm_base5;
-    this->_sm_f4 = -1;
+    _sm_base8 = simse_spanOf(this->_sm_f0);
+    this->_sm_f4 = _sm_base8;
+    this->_sm_f6 = -1;
     L1:;
-    _sm_sw = this->_sm_f8;
-    _sm_base11 = this->_sm_f4 + 1;
-    this->_sm_f4 = _sm_base11;
-    if (!(_sm_base11 < _sm_sw.len)) goto L2;
-    this->_sm_f5 = this->_sm_f4;
-    this->_sm_f7 = (_sm_sw.ptr[_sm_base11]);
-    this->_sm_f2 = this->_sm_f2 + this->_sm_f7;
+    _sm_sw = this->_sm_f4;
+    _sm_base14 = this->_sm_f6 + 1;
+    this->_sm_f6 = _sm_base14;
+    if (!(_sm_base14 < _sm_sw.len)) goto L2;
+    this->_sm_f7 = this->_sm_f6;
+    this->_sm_f5 = (_sm_sw.ptr[_sm_base14]);
+    this->_sm_f2 = this->_sm_f2 + this->_sm_f5;
     goto L1;
     L2:;
     this->_sm_f9 = ns1_oneTask();
-    _sm_base18 = this->_sm_f9;
-    simse_tasksSuspendAt(_sm_base18, 1);
+    simse_tasksSuspendAt(this->_sm_f9, 1);
     return;
     LT1:;
-    this->_sm_f6 = ns1_one_smResult(this->_sm_f9);
-    _sm_base21 = this->_sm_f9;
-    simse_tasksReleaseHandle(_sm_base21);
+    this->_sm_f8 = ns1_one_smResult(this->_sm_f9);
+    simse_tasksReleaseHandle(this->_sm_f9);
     this->_sm_f9 = nullptr;
-    this->_sm_f0 = this->_sm_f2 + this->_sm_f6;
+    this->_sm_f1 = this->_sm_f2 + this->_sm_f8;
     simse_tasksFinish();
     return;
     LTend:;
@@ -1894,25 +1848,22 @@ void ns1_afterLoop_task::run() {
 RawPtr ns1_afterLoopTask(List<Int>* xs) {
     ns1_afterLoop_task* task = new ns1_afterLoop_task();
     task->loop = &simse_tasks::taskLoop();
-    task->_sm_f1 = xs;
+    task->_sm_f0 = xs;
     return (RawPtr) task;
 }
 Int ns1_afterLoop_smResult(RawPtr _sm_h) {
-    return ((ns1_afterLoop_task*) _sm_h)->_sm_f0;
+    return ((ns1_afterLoop_task*) _sm_h)->_sm_f1;
 }
 // stress/for-walk-suspend/src/main.kt
 void ns1_main_task::run() {
     Char* __sm_catP;
     Int __sm_catC0;
-    List<Int> _sm_base23, _sm_base33, _sm_base43, _sm_base53, _sm_base63, _sm_base73, _sm_base83,
-        _sm_base93, _sm_base103, _sm_base113;
-    List<Int>* _sm_base25, * _sm_base35, * _sm_base45, * _sm_base55, * _sm_base65, * _sm_base75,
-        * _sm_base85, * _sm_base95, * _sm_base105, * _sm_base115;
-    RawPtr _sm_base27, _sm_base30, _sm_base37, _sm_base40, _sm_base47, _sm_base50, _sm_base57,
-        _sm_base60, _sm_base67, _sm_base70, _sm_base77, _sm_base80, _sm_base87, _sm_base90, _sm_base97,
-        _sm_base100, _sm_base107, _sm_base110, _sm_base117, _sm_base120;
-    Str _sm_expr3, _sm_expr6, _sm_expr9, _sm_expr12, _sm_expr15, _sm_expr18, _sm_expr21, _sm_expr24,
-        _sm_expr27, _sm_expr30;
+    List<Int> _sm_base43, _sm_base49, _sm_base55, _sm_base61, _sm_base67, _sm_base73, _sm_base79,
+        _sm_base85, _sm_base91, _sm_base97;
+    Str _sm_expr1, _sm_expr4, _sm_expr7, _sm_expr10, _sm_expr13, _sm_expr16, _sm_expr19, _sm_expr22,
+        _sm_expr25, _sm_expr28;
+    Int _sm_base1, _sm_base3, _sm_base5, _sm_base7, _sm_base9, _sm_base11, _sm_base13, _sm_base15,
+        _sm_base17, _sm_base19;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
     if (this->branch == 2) goto LT2;
@@ -1924,196 +1875,166 @@ void ns1_main_task::run() {
     if (this->branch == 8) goto LT8;
     if (this->branch == 9) goto LT9;
     if (this->branch == 10) goto LT10;
-    _sm_base23 = List<Int>{1, 2, 3};
-    this->_sm_f0 = _sm_base23;
-    _sm_base25 = simse_addressOf(this->_sm_f0);
-    this->_sm_f20 = ns1_indexedTask(_sm_base25);
-    _sm_base27 = this->_sm_f20;
-    simse_tasksSuspendAt(_sm_base27, 1);
+    _sm_base43 = List<Int>{1, 2, 3};
+    this->_sm_f0 = _sm_base43;
+    this->_sm_f1 = ns1_indexedTask(simse_addressOf(this->_sm_f0));
+    simse_tasksSuspendAt(this->_sm_f1, 1);
     return;
     LT1:;
-    this->_sm_f10 = ns1_indexed_smResult(this->_sm_f20);
-    _sm_base30 = this->_sm_f20;
-    simse_tasksReleaseHandle(_sm_base30);
-    this->_sm_f20 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f10))));
-    _sm_expr3.resize(9 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr3);
+    _sm_base1 = ns1_indexed_smResult(this->_sm_f1);
+    simse_tasksReleaseHandle(this->_sm_f1);
+    this->_sm_f1 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base1);
+    _sm_expr1.resize(9 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr1);
     std::memcpy(__sm_catP, "indexed: ", 9);
     __sm_catP = __sm_catP + 9;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f10))), __sm_catC0);
-    simse_println((_sm_expr3), stdout);
-    _sm_base33 = List<Int>{1, 2, 3};
-    this->_sm_f1 = _sm_base33;
-    _sm_base35 = simse_addressOf(this->_sm_f1);
-    this->_sm_f21 = ns1_peekingTask(_sm_base35);
-    _sm_base37 = this->_sm_f21;
-    simse_tasksSuspendAt(_sm_base37, 2);
+    strAddInt(__sm_catP, _sm_base1, __sm_catC0);
+    simse_println((_sm_expr1), stdout);
+    _sm_base49 = List<Int>{1, 2, 3};
+    this->_sm_f2 = _sm_base49;
+    this->_sm_f3 = ns1_peekingTask(simse_addressOf(this->_sm_f2));
+    simse_tasksSuspendAt(this->_sm_f3, 2);
     return;
     LT2:;
-    this->_sm_f11 = ns1_peeking_smResult(this->_sm_f21);
-    _sm_base40 = this->_sm_f21;
-    simse_tasksReleaseHandle(_sm_base40);
-    this->_sm_f21 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f11))));
-    _sm_expr6.resize(9 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr6);
+    _sm_base3 = ns1_peeking_smResult(this->_sm_f3);
+    simse_tasksReleaseHandle(this->_sm_f3);
+    this->_sm_f3 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base3);
+    _sm_expr4.resize(9 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr4);
     std::memcpy(__sm_catP, "peeking: ", 9);
     __sm_catP = __sm_catP + 9;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f11))), __sm_catC0);
-    simse_println((_sm_expr6), stdout);
-    _sm_base43 = List<Int>{1, 2, 3};
-    this->_sm_f2 = _sm_base43;
-    _sm_base45 = simse_addressOf(this->_sm_f2);
-    this->_sm_f22 = ns1_innerWhileTask(_sm_base45);
-    _sm_base47 = this->_sm_f22;
-    simse_tasksSuspendAt(_sm_base47, 3);
+    strAddInt(__sm_catP, _sm_base3, __sm_catC0);
+    simse_println((_sm_expr4), stdout);
+    _sm_base55 = List<Int>{1, 2, 3};
+    this->_sm_f4 = _sm_base55;
+    this->_sm_f5 = ns1_innerWhileTask(simse_addressOf(this->_sm_f4));
+    simse_tasksSuspendAt(this->_sm_f5, 3);
     return;
     LT3:;
-    this->_sm_f12 = ns1_innerWhile_smResult(this->_sm_f22);
-    _sm_base50 = this->_sm_f22;
-    simse_tasksReleaseHandle(_sm_base50);
-    this->_sm_f22 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f12))));
-    _sm_expr9.resize(12 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr9);
+    _sm_base5 = ns1_innerWhile_smResult(this->_sm_f5);
+    simse_tasksReleaseHandle(this->_sm_f5);
+    this->_sm_f5 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base5);
+    _sm_expr7.resize(12 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr7);
     std::memcpy(__sm_catP, "innerWhile: ", 12);
     __sm_catP = __sm_catP + 12;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f12))), __sm_catC0);
-    simse_println((_sm_expr9), stdout);
-    _sm_base53 = List<Int>{1, 2, 3};
-    this->_sm_f3 = _sm_base53;
-    _sm_base55 = simse_addressOf(this->_sm_f3);
-    this->_sm_f23 = ns1_breakAfterTask(_sm_base55);
-    _sm_base57 = this->_sm_f23;
-    simse_tasksSuspendAt(_sm_base57, 4);
+    strAddInt(__sm_catP, _sm_base5, __sm_catC0);
+    simse_println((_sm_expr7), stdout);
+    _sm_base61 = List<Int>{1, 2, 3};
+    this->_sm_f6 = _sm_base61;
+    this->_sm_f7 = ns1_breakAfterTask(simse_addressOf(this->_sm_f6));
+    simse_tasksSuspendAt(this->_sm_f7, 4);
     return;
     LT4:;
-    this->_sm_f13 = ns1_breakAfter_smResult(this->_sm_f23);
-    _sm_base60 = this->_sm_f23;
-    simse_tasksReleaseHandle(_sm_base60);
-    this->_sm_f23 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f13))));
-    _sm_expr12.resize(12 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr12);
+    _sm_base7 = ns1_breakAfter_smResult(this->_sm_f7);
+    simse_tasksReleaseHandle(this->_sm_f7);
+    this->_sm_f7 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base7);
+    _sm_expr10.resize(12 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr10);
     std::memcpy(__sm_catP, "breakAfter: ", 12);
     __sm_catP = __sm_catP + 12;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f13))), __sm_catC0);
-    simse_println((_sm_expr12), stdout);
-    _sm_base63 = List<Int>{1, 2, 3};
-    this->_sm_f4 = _sm_base63;
-    _sm_base65 = simse_addressOf(this->_sm_f4);
-    this->_sm_f24 = ns1_continueAfterTask(_sm_base65);
-    _sm_base67 = this->_sm_f24;
-    simse_tasksSuspendAt(_sm_base67, 5);
+    strAddInt(__sm_catP, _sm_base7, __sm_catC0);
+    simse_println((_sm_expr10), stdout);
+    _sm_base67 = List<Int>{1, 2, 3};
+    this->_sm_f8 = _sm_base67;
+    this->_sm_f9 = ns1_continueAfterTask(simse_addressOf(this->_sm_f8));
+    simse_tasksSuspendAt(this->_sm_f9, 5);
     return;
     LT5:;
-    this->_sm_f14 = ns1_continueAfter_smResult(this->_sm_f24);
-    _sm_base70 = this->_sm_f24;
-    simse_tasksReleaseHandle(_sm_base70);
-    this->_sm_f24 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f14))));
-    _sm_expr15.resize(15 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr15);
+    _sm_base9 = ns1_continueAfter_smResult(this->_sm_f9);
+    simse_tasksReleaseHandle(this->_sm_f9);
+    this->_sm_f9 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base9);
+    _sm_expr13.resize(15 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr13);
     std::memcpy(__sm_catP, "continueAfter: ", 15);
     __sm_catP = __sm_catP + 15;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f14))), __sm_catC0);
-    simse_println((_sm_expr15), stdout);
+    strAddInt(__sm_catP, _sm_base9, __sm_catC0);
+    simse_println((_sm_expr13), stdout);
     _sm_base73 = List<Int>{1, 2, 3};
-    this->_sm_f5 = _sm_base73;
-    _sm_base75 = simse_addressOf(this->_sm_f5);
-    this->_sm_f25 = ns1_earlyReturnTask(_sm_base75);
-    _sm_base77 = this->_sm_f25;
-    simse_tasksSuspendAt(_sm_base77, 6);
+    this->_sm_f10 = _sm_base73;
+    this->_sm_f11 = ns1_earlyReturnTask(simse_addressOf(this->_sm_f10));
+    simse_tasksSuspendAt(this->_sm_f11, 6);
     return;
     LT6:;
-    this->_sm_f15 = ns1_earlyReturn_smResult(this->_sm_f25);
-    _sm_base80 = this->_sm_f25;
-    simse_tasksReleaseHandle(_sm_base80);
-    this->_sm_f25 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f15))));
-    _sm_expr18.resize(13 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr18);
+    _sm_base11 = ns1_earlyReturn_smResult(this->_sm_f11);
+    simse_tasksReleaseHandle(this->_sm_f11);
+    this->_sm_f11 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base11);
+    _sm_expr16.resize(13 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr16);
     std::memcpy(__sm_catP, "earlyReturn: ", 13);
     __sm_catP = __sm_catP + 13;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f15))), __sm_catC0);
-    simse_println((_sm_expr18), stdout);
-    _sm_base83 = List<Int>{1, 2, 3};
-    this->_sm_f6 = _sm_base83;
-    _sm_base85 = simse_addressOf(this->_sm_f6);
-    this->_sm_f26 = ns1_twiceTask(_sm_base85);
-    _sm_base87 = this->_sm_f26;
-    simse_tasksSuspendAt(_sm_base87, 7);
+    strAddInt(__sm_catP, _sm_base11, __sm_catC0);
+    simse_println((_sm_expr16), stdout);
+    _sm_base79 = List<Int>{1, 2, 3};
+    this->_sm_f12 = _sm_base79;
+    this->_sm_f13 = ns1_twiceTask(simse_addressOf(this->_sm_f12));
+    simse_tasksSuspendAt(this->_sm_f13, 7);
     return;
     LT7:;
-    this->_sm_f16 = ns1_twice_smResult(this->_sm_f26);
-    _sm_base90 = this->_sm_f26;
-    simse_tasksReleaseHandle(_sm_base90);
-    this->_sm_f26 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f16))));
-    _sm_expr21.resize(7 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr21);
+    _sm_base13 = ns1_twice_smResult(this->_sm_f13);
+    simse_tasksReleaseHandle(this->_sm_f13);
+    this->_sm_f13 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base13);
+    _sm_expr19.resize(7 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr19);
     std::memcpy(__sm_catP, "twice: ", 7);
     __sm_catP = __sm_catP + 7;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f16))), __sm_catC0);
-    simse_println((_sm_expr21), stdout);
-    _sm_base93 = List<Int>{1, 2, 3};
-    this->_sm_f7 = _sm_base93;
-    _sm_base95 = simse_addressOf(this->_sm_f7);
-    this->_sm_f27 = ns1_settingTask(_sm_base95);
-    _sm_base97 = this->_sm_f27;
-    simse_tasksSuspendAt(_sm_base97, 8);
+    strAddInt(__sm_catP, _sm_base13, __sm_catC0);
+    simse_println((_sm_expr19), stdout);
+    _sm_base85 = List<Int>{1, 2, 3};
+    this->_sm_f14 = _sm_base85;
+    this->_sm_f15 = ns1_settingTask(simse_addressOf(this->_sm_f14));
+    simse_tasksSuspendAt(this->_sm_f15, 8);
     return;
     LT8:;
-    this->_sm_f17 = ns1_setting_smResult(this->_sm_f27);
-    _sm_base100 = this->_sm_f27;
-    simse_tasksReleaseHandle(_sm_base100);
-    this->_sm_f27 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f17))));
-    _sm_expr24.resize(9 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr24);
+    _sm_base15 = ns1_setting_smResult(this->_sm_f15);
+    simse_tasksReleaseHandle(this->_sm_f15);
+    this->_sm_f15 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base15);
+    _sm_expr22.resize(9 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr22);
     std::memcpy(__sm_catP, "setting: ", 9);
     __sm_catP = __sm_catP + 9;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f17))), __sm_catC0);
-    simse_println((_sm_expr24), stdout);
-    _sm_base103 = List<Int>{1, 2, 3};
-    this->_sm_f8 = _sm_base103;
-    _sm_base105 = simse_addressOf(this->_sm_f8);
-    this->_sm_f28 = ns1_valuedTask(_sm_base105);
-    _sm_base107 = this->_sm_f28;
-    simse_tasksSuspendAt(_sm_base107, 9);
+    strAddInt(__sm_catP, _sm_base15, __sm_catC0);
+    simse_println((_sm_expr22), stdout);
+    _sm_base91 = List<Int>{1, 2, 3};
+    this->_sm_f16 = _sm_base91;
+    this->_sm_f17 = ns1_valuedTask(simse_addressOf(this->_sm_f16));
+    simse_tasksSuspendAt(this->_sm_f17, 9);
     return;
     LT9:;
-    this->_sm_f18 = ns1_valued_smResult(this->_sm_f28);
-    _sm_base110 = this->_sm_f28;
-    simse_tasksReleaseHandle(_sm_base110);
-    this->_sm_f28 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f18))));
-    _sm_expr27.resize(8 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr27);
+    _sm_base17 = ns1_valued_smResult(this->_sm_f17);
+    simse_tasksReleaseHandle(this->_sm_f17);
+    this->_sm_f17 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base17);
+    _sm_expr25.resize(8 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr25);
     std::memcpy(__sm_catP, "valued: ", 8);
     __sm_catP = __sm_catP + 8;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f18))), __sm_catC0);
-    simse_println((_sm_expr27), stdout);
-    _sm_base113 = List<Int>{1, 2, 3};
-    this->_sm_f9 = _sm_base113;
-    _sm_base115 = simse_addressOf(this->_sm_f9);
-    this->_sm_f29 = ns1_afterLoopTask(_sm_base115);
-    _sm_base117 = this->_sm_f29;
-    simse_tasksSuspendAt(_sm_base117, 10);
+    strAddInt(__sm_catP, _sm_base17, __sm_catC0);
+    simse_println((_sm_expr25), stdout);
+    _sm_base97 = List<Int>{1, 2, 3};
+    this->_sm_f18 = _sm_base97;
+    this->_sm_f19 = ns1_afterLoopTask(simse_addressOf(this->_sm_f18));
+    simse_tasksSuspendAt(this->_sm_f19, 10);
     return;
     LT10:;
-    this->_sm_f19 = ns1_afterLoop_smResult(this->_sm_f29);
-    _sm_base120 = this->_sm_f29;
-    simse_tasksReleaseHandle(_sm_base120);
-    this->_sm_f29 = nullptr;
-    __sm_catC0 = strCountDigits(((*simse_addressOf(this->_sm_f19))));
-    _sm_expr30.resize(11 + __sm_catC0);
-    __sm_catP = simse_str_data(&_sm_expr30);
+    _sm_base19 = ns1_afterLoop_smResult(this->_sm_f19);
+    simse_tasksReleaseHandle(this->_sm_f19);
+    this->_sm_f19 = nullptr;
+    __sm_catC0 = strCountDigits(_sm_base19);
+    _sm_expr28.resize(11 + __sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr28);
     std::memcpy(__sm_catP, "afterLoop: ", 11);
     __sm_catP = __sm_catP + 11;
-    strAddInt(__sm_catP, ((*simse_addressOf(this->_sm_f19))), __sm_catC0);
-    simse_println((_sm_expr30), stdout);
+    strAddInt(__sm_catP, _sm_base19, __sm_catC0);
+    simse_println((_sm_expr28), stdout);
     LTend:;
     simse_tasksFinish();
     return;

@@ -92,7 +92,7 @@ fun IlExtractor.isStaticName(name: *Str): Bool {
 // into, and what a call through it answers. Empty for a name that is not one, and for a
 // body extracted without the facts.
 fun IlExtractor.staticTypeNode(name: Str): AstXmlNode {
-    if (this.fn.facts == null || !this.isStaticName(* name)) {
+    if (this.fn.facts == null || !this.isStaticName(*name)) {
         return xmlEmptyNode()
     }
     val declared: *AstXmlNode = this.fn.facts.statics.getPtr(name)
@@ -318,7 +318,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
         val single: AstXmlNode =
             semResolveTypeAlias(semPointee(this.exprType(receiver)), *this.fn.facts.types)
         val bare: Bool = xmlKind(single) == AstNodeCategory.TypeNamed
-            && xmlIsTypeParam(xmlAttr(single, AstNodeAttributeKind.Name), this.fn.typeParams)
+                && xmlIsTypeParam(xmlAttr(single, AstNodeAttributeKind.Name), this.fn.typeParams)
         narrow = bare
     }
     if (narrow && member && !xmlIsEmpty(receiver)) {
@@ -546,7 +546,7 @@ fun IlExtractor.nativeSpellingTarget(name: Str, slotType: AstXmlNode, argCount: 
     }
     var i: Int = 0
     while (i < overloads.size()) {
-        val ext: SemExtFact = (*overloads)[i]
+        val ext: SemExtFact = ( * overloads)[i]
         if (!xmlIsEmpty(ext.receiver) && ext.argCount == argCount) {
             val pattern: AstXmlNode = semResolveTypeAlias(ext.receiver, *this.fn.facts.types)
             if (this.receiverTakes(pattern, recv, *ext.typeParams)) {
@@ -574,7 +574,7 @@ fun IlExtractor.charSpanType(typeNode: AstXmlNode): Bool {
     }
     val element: AstXmlNode = semResolveTypeAlias(args[0], *this.fn.facts.types)
     return xmlKind(element) == AstNodeCategory.TypeNamed
-        && xmlAttr(element, AstNodeAttributeKind.Name) == "Char"
+            && xmlAttr(element, AstNodeAttributeKind.Name) == "Char"
 }
 
 // The declared operator a binary syntax spells, as its record - the emitter's rule
@@ -626,7 +626,7 @@ fun IlExtractor.operatorRecord(
     }
     // The view fallback: a string literal is a view already, a `Str` is read as one.
     val stringy: Bool = (literal.size() > 0 && literal[0] == '\"')
-        || (xmlKind(recv) == AstNodeCategory.TypeNamed
+            || (xmlKind(recv) == AstNodeCategory.TypeNamed
             && xmlAttr(recv, AstNodeAttributeKind.Name) == "Str")
     if (!stringy) {
         return -1
@@ -916,7 +916,7 @@ fun IlExtractor.loneIsList(target: *AstXmlNode, last: AstXmlNode): Bool {
     }
     val element: AstXmlNode = xmlChildPtr(list, AstNodeKind.TypeArg)
     val item: Bool = tcIsStringifyBuiltin(xmlAttr(target, AstNodeAttributeKind.Name))
-        && !xmlIsEmpty(element) && ilTypeText(element) != "Str"
+            && !xmlIsEmpty(element) && ilTypeText(element) != "Str"
     return !item
 }
 
@@ -1024,7 +1024,7 @@ fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode 
         return receiver
     }
     val isEnum: Bool = ilItemIsEnum(pointee, this)
-    if (!isEnum && yldLiteralType(*receiver) != "") {
+    if (!isEnum && ilLiteralTypeName(*receiver) != "") {
         val typeNode: AstXmlNode = this.valueType(*receiver)
         val bound: Int = this.freshSlot(this.slotTypeText(typeNode), typeNode)
         this.into(bound, *receiver)
@@ -1086,11 +1086,37 @@ fun IlExtractor.readThrough(pointeeType: *AstXmlNode, from: Int): Int {
 // The value a `Box` boxes, as a slot: `Box` reads a slot (`Box dst=Var, src=Var`), and a
 // literal is no storage - `"ab"` passed where a `&Str` is wanted boxes a *copy* of the
 // string, so the literal is written into a slot of its own type first. The slot is the
-// body's own storage, the shape the machine rewrites bind ahead of the statement by
-// signature (`yldBindAddressedLiterals`) because the box there has to survive a
-// resumption; here the frame's register is what keeps the copy alive for the call.
+// body's own storage, the shape a task's held rule keeps in a field because the box there
+// has to survive a resumption; here the frame's register is what keeps the copy alive for
+// the call.
+fun ilLiteralTypeName(e: *AstXmlNode): Str {
+    val kind: AstNodeCategory = xmlKind(e)
+    when (kind) {
+        AstNodeCategory.ExprIntLit -> {
+            return "Int"
+        }
+
+        AstNodeCategory.ExprFloatLit -> {
+            return "Float64"
+        }
+
+        AstNodeCategory.ExprStrLit -> {
+            return "Str"
+        }
+
+        AstNodeCategory.ExprCharLit -> {
+            return "Char"
+        }
+
+        AstNodeCategory.ExprBoolLit -> {
+            return "Bool"
+        }
+    }
+    return ""
+}
+
 fun IlExtractor.boxSource(arg: *AstXmlNode): Int {
-    if (yldLiteralType(arg) != "") {
+    if (ilLiteralTypeName(arg) != "") {
         val typeNode: AstXmlNode = this.valueType(arg)
         val copy: Int = this.freshSlot(this.slotTypeText(typeNode), typeNode)
         this.into(copy, arg)
