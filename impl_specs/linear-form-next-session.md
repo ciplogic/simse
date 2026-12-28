@@ -1549,6 +1549,111 @@ before any re-pin (`emitcmp.py`: the 156 emitting corpus cases and the compiler'
 C++); for `ConstGlobals` the table dump old against new. One validated commit per slice;
 `bun tools/iterate.js --full` and a bootstrap refresh at a working milestone.
 
+**Step 11's record (2026-12-28) - the escape table on the form, and its audit.** Landed at
+`287667c`: `src/linear/EscapeIl.kt` and `src/codegen/IlEscapeScan.kt` build the retention
+table from the held units' ops right after `ilConstScanForm`; `src/parser/EscapeParams.kt`
+(677 lines) and `epAnalyze` are gone. The corpus is 244/244 with the goldens on and no golden
+moved, the self-compile is clean under `--verify-il`, and the fixed point holds.
+
+- *The audit a byte-identical corpus cannot make.* No emission moved, so no test exercised a
+  verdict that changed. The two tables were dumped over the 244 cases (`--showEscape`, the
+  compiler at `0e3c96a` against `287667c`) and every row where the new table says `Clean`
+  and the old said `Escapes` was read (84 distinct rows, plus the 369 names only the new
+  table has a row for). None is a hole; each is one of four precision gains:
+  - a value parameter stored into a construction (`createUser`, `smRect`, `rangeTo`). The
+    old pass ran after `BorrowParams`, so a value parameter rewritten to `*T` read as a
+    handle, and any store of it escaped; the scan reads the declared type, and a value
+    copied into a field is a copy.
+  - an address passed on (`&c[i].name` to `takesPtr`). The old pass escaped the base at the
+    `&` wherever the address went; the provenance follows the address temporary and the
+    callee's own row decides.
+  - an implicit dereference and copy (`cursor.step(word)` on a `word: *Str`): the form
+    spells `copy(word)`, a value of its own.
+  - a machine's receiver (`iter`, `toPtrs`): `yield *this[i]` addressed it syntactically;
+    the instance lives in the caller's frame whether the pointee is a box or a slot.
+  The names only the new table carries (`get`, `append`, `sort`, the natives, the `*Task`
+  factories) are `Unknown` - the conservative kind - except the union accessors, trusted
+  by their mark as the old pass intended.
+- *Found and left: an overloaded operator is a call, and its operands are no events.* A
+  declared `plus`, `get`, `set` or `compareTo` receives its operands as a `BinaryOp`, a
+  `GetIndex`, a `SetIndex` or an `IndexAddr` operator record, and neither scan asks the
+  operator's row - the old pass read a `ExprBinary`'s children as reads, the new one has no
+  arm for the record. It takes an operator function with a handle parameter that it retains,
+  and the lowering copies most operands first (`copy(b)`), so the pointer it would keep is
+  the copy's. Left with its measure: the table is name-keyed, so making the operands events
+  would turn every `a + b` on a declared `plus` `Unknown` wherever any `plus` in the program
+  has an unproved receiver - a loss on all users for a hole with no user. The real fix is a
+  row per declaration (the record's `declAt`), which is the table's redesign, not a patch.
+
+**Step 12's reading (2026-12-28).** The migration plan's third item: *the async coloring
+reads the form.* Today `src/sema/Async.kt` (195 lines) colors by a walk of the syntax -
+`asyncCallees` spells every call's *name* (`f` or `.f`), `asyncColor` grows the colored
+names from the declared `suspend` seeds - and `CgTask.kt` reads it three ways: a
+declaration that merely shares a colored name owns the color only if its own body spells a
+colored name (`asyncOwnsDecl`, the same walk again), every call *site* in a task's body
+suspends by the name it spells (`LinearFormCall.kt:678`), and a suspending function's name
+used as a value is refused by a walk of every node of the program (`asyncRefuseAsValue`).
+
+- *The circularity the estimate missed.* The scan already asks the coloring:
+  `ilLowerForScan` lowers a colored body as a task (`IlConstScan.kt:51`), and the task
+  lowering asks `asyncFns` at each call. So the held units cannot feed the coloring as they
+  stand. The way through: the scan lowers *every* body plainly, the coloring reads the
+  calls the lowering resolved (`callTarget` - a declaration's index, exact where the name
+  walk approximates), and the colored bodies are lowered again as tasks, after it. A
+  suspending body is lowered twice; nothing else is.
+- *What the order pins.* `collectAsync` runs before the string and resource tables because
+  it reaches `simse_tasksFinish`; the reach stays early, as the one-line fact it is (an
+  emitted free function declares `suspend`). The task helpers (`addTaskHelpers`) grow
+  `this.functions` after the scan then, so `ilHeldUnits` grows with them.
+- *What exactness changes.* A third function calling the *plain* `at` of
+  `suspend-name-collision` is a task today and stays plain; a lambda's call no longer colors
+  its enclosing function (a lambda in a task is refused anyway: `unsupported type
+  '..._task::run_closure1'`, the probe at `build/s10/probe4`). Where the lowering resolves
+  nothing (`targetAt < 0` - two declarations the arity alone does not choose), the site
+  suspends by name as today.
+- *Probes.* `--showAsync` is pinned by no golden; the value refusal is
+  (`diagnostic-task-value`, `17:42` - the expression's own column, which an op must carry).
+
+**Step 12's record (2026-12-28).** Landed: *the async coloring reads the form.* The coloring
+is the held units' calls: it runs after the scan (`ilConstScanForm`), which lowered every body
+plainly, and before `ilScanTasks`, which lowers the colored bodies as the tasks they become
+(`CgTask.run`).
+
+- *What the coloring is.* The seeds are the emitted `suspend` declarations - a program's own,
+  or a prelude body the program reaches (`reachesPreludeBody`); the rule `asyncEmitted` made
+  by name, per declaration now. The fixed point colors a declaration by its own calls: a call
+  resolved to a colored declaration is the record's `declAt` - exact where the name walk
+  approximated; a call the lowering resolved nothing for (two declarations the arity alone
+  does not choose) suspends by the name it spells, a member's apart. A lambda's body is not
+  its enclosing body's (`unit.lambdas` skipped): its calls color no enclosing function.
+  `asyncFns` keeps the plain name a call site suspends by, to the owning declaration's return;
+  the answer `emitFunction` and `ilScanTasks` lower a task by is `asyncColoredAt`, per
+  declaration - `asyncMemberColored`, `asyncOwnsDecl` and the name-level walk (`sema/Async.kt`'s
+  coloring, 163 of its 195 lines) are gone, and `asyncDeclared` stays: the seed's marker. The
+  task runtime's reach is the one line the tables cannot wait for (`ilReachTaskRuntime`, where
+  `collectAsync` stood), and the task helpers grow `this.functions` and `ilHeldUnits` after
+  the scan.
+- *The value refusal reads the form.* A suspending function's name used as a value is the use
+  the lowering recorded (`noteValueName`, with where it stands: `IlBody.nameUseLines`/
+  `nameUseCols`, the expression's own position - `diagnostic-task-value`'s `17:42` exact).
+  `ilRefuseAsyncValue` reads the held units' name tables - plain bodies, machines, static
+  initializers, each with its lambdas; the prelude's are not the program's own, as the walk
+  over the syntax was not. The walk of every node (`asyncRefuseAsValue`, `asyncNamedAsValue`)
+  is gone.
+- *`--showAsync` dumps the emitter's coloring* - the driver's pre-sema block is gone (the
+  dump had been the only reader of the syntax walk). A declaration is a row now, `.name` for
+  a member; the dump runs where the coloring runs, so a program that fails before codegen
+  dumps nothing, as `--showEscape` has always.
+- *Probed, the lambda shape* (`repeat(3) { total = total + h() }` beside a `suspend fun h`):
+  the compiler before made the enclosing function a task whose closure called the missing
+  plain form - `C2039: 'run_closure1': is not a member of 'ns1_g_task'`, a cascade; this tree
+  leaves the function plain and C++ refuses the call itself (`C3861: 'ns1_h': identifier not
+  found`) - one error naming the defect where the cascade named the struct. Neither compiles.
+- *Held to behaviour.* Corpus 244/244 under `--verify-il` with the goldens on - no golden
+  moved - and 244/244 with `--no-for-walk --verify-il`. The self-compile under `--verify-il`
+  is clean (no stderr bytes) and its emission is the fixed point's own byte for byte. The
+  fixed point holds at 120,992 lines (4,080,731 bytes), from 120,857 (4,078,430 bytes).
+
 ## Where the work stands
 
 The plan's order of work is in. The last commit before this file's own is `aebc972`; this file's

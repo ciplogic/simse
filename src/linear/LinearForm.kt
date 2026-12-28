@@ -239,7 +239,13 @@ data class IlBody(
 // (`noteValueName`, the explicit instantiation), read by the spelling (`ilNameText`, the
 // generic callee) - the emitter no longer searches its tables for them.
     var namePackages: Dictionary<Str, Str>,
-    var nameSymbols: Dictionary<Str, Str>
+    var nameSymbols: Dictionary<Str, Str>,
+
+// Where each recorded name stands: the line and column of the expression that read it as a
+// value (the first use wins), so a report the form makes - a suspending function's name used
+// as a value - points where the program wrote it, as the checker's walk used to.
+    var nameUseLines: Dictionary<Str, Int>,
+    var nameUseCols: Dictionary<Str, Int>
 )
 
 // What the extractor needs to know about the body's function. A lambda (or machine-method)
@@ -521,7 +527,8 @@ fun ilEmptyBody(): IlBody {
         "", 0, "", "", List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(),
         List<IlVar>(), List<Str>(),
         List<IlMethod>(), List<Str>(), List<IlOp>(), List<Int>(), List<Int>(),
-        Dictionary<Str, Str>(), Dictionary<Str, Str>()
+        Dictionary<Str, Str>(), Dictionary<Str, Str>(),
+        Dictionary<Str, Int>(), Dictionary<Str, Int>()
     )
 }
 

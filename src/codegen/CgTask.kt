@@ -13,175 +13,368 @@ import linear
 import profiling
 import resources
 
-// The async side of the program (impl_specs/async.md): which names can suspend and what a call
-// to each answers, plus the per-callee factory/result pair the lowering calls. The coloring is
-// the driver's `--showAsync` pass, run here because the lowering is the emitter's.
+// The async side of the program (impl_specs/async.md): which functions can suspend and what a
+// call to each answers, plus the per-callee factory/result pair the lowering calls. The
+// coloring reads the form: every body the scan lowered (`ilConstScanForm`) carries the calls
+// its lowering resolved (`IlMethod.declAt`, a declaration's index), so a declaration is
+// colored by its own `suspend` seed and its own calls - per declaration, exact where the
+// name-level walk approximated. It runs after the scan (`CgTask.run`) and before `ilScanTasks`
+// lowers the colored bodies as the tasks they become.
 fun Emitter.collectAsync(): Unit {
-    var decls: List<AstXmlNode> = List<AstXmlNode>()
-    var members: List<Bool> = List<Bool>()
-    for (*input in this.inputs) {
-        asyncCollect(input.module, decls, *members)
+    val count: Int = this.functions.size()
+    var colored: List<Bool> = List<Bool>(count, false)
+    var reasons: List<Str> = List<Str>(count, "")
+    var i: Int = 0
+    var anySeed: Bool = false
+    while (i < count) {
+        val fn: *CgFn = *this.functions[i]
+        // The seed: the declaration names `suspend`, and is one the emission writes - a
+        // program's own, or a prelude body the program reaches. An unreached prelude
+        // declaration colors nothing (the rule `asyncEmitted` made by name).
+        if (asyncDeclared(*fn.decl) && (!fn.prelude || this.reachesPreludeBody(fn))) {
+            colored[i] = true
+            anySeed = true
+        }
+        i++
     }
-    var reasons: List<Str> = List<Str>()
-    val nodes: List<Str> = asyncColor(decls, reasons, *members)
-    // The member colors first, so `asyncOwnsDecl` (which reads both tables) answers the same
-    // whatever order the fixed point discovered the nodes in.
-    for (*node in nodes) {
-        // A member node colors for the ownership test alone (`asyncMemberColored`): no task
-        // lowers for it - the parser refuses `suspend` on an extension, and a method that
-        // reaches a suspension is refused where it is emitted (`emitTask`).
-        if (node.startsWith(".")) {
-            this.asyncMemberColored.insert(node.substr(1, node.size() - 1), true)
+    if (anySeed) {
+        // The fixed point: a declaration colors when one of its own calls does - resolved to
+        // a colored declaration (`IlMethod.declAt`), or, where the lowering resolved nothing
+        // (two declarations the arity alone does not choose), spelling a name a colored
+        // declaration carries, a member's apart. A lambda's body is not this body's
+        // (`unit.lambdas`): its calls color no enclosing function (a lambda in a task is
+        // refused where the task lowers).
+        var plainNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+        var memberNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+        var changed: Bool = true
+        var guard: Int = 0
+        while (changed && guard < 256) {
+            guard++
+            changed = false
+            plainNames.clear()
+            memberNames.clear()
+            i = 0
+            while (i < count) {
+                if (colored[i]) {
+                    val fn: *CgFn = *this.functions[i]
+                    if (!xmlIsEmpty(fn.receiver) || fn.isMethod) {
+                        memberNames.insert(fn.name, true)
+                    } else {
+                        plainNames.insert(fn.name, true)
+                    }
+                }
+                i++
+            }
+            i = 0
+            while (i < count) {
+                if (colored[i]) {
+                    i++
+                    continue
+                }
+                val unitPtr: *IlUnit = this.ilAsyncUnitOf(i)
+                if (unitPtr != null) {
+                    val body: *IlBody = *unitPtr.body
+                    var k: Int = 0
+                    while (k < body.ops.size()) {
+                        val op: *IlOp = *body.ops[k]
+                        val kind: IlOpKind = op.kind
+                        if (kind == IlOpKind.Call || kind == IlOpKind.CallVoid
+                            || kind == IlOpKind.SpanOf
+                        ) {
+                            val record: Int = epCallRecord(op)
+                            if (record >= 0 && record < body.methods.size()) {
+                                val method: *IlMethod = *body.methods[record]
+                                var by: Str = ""
+                                if (method.declAt >= 0 && method.declAt < count
+                                    && colored[method.declAt]
+                                ) {
+                                    val callee: *CgFn = *this.functions[method.declAt]
+                                    by = callee.name
+                                    if (!xmlIsEmpty(callee.receiver) || callee.isMethod) {
+                                        by = "." + by
+                                    }
+                                } else if (method.declAt < 0) {
+                                    if (method.kind == IlMethodKind.Method) {
+                                        if (memberNames.has(method.name)) {
+                                            by = "." + method.name
+                                        }
+                                    } else if (plainNames.has(method.name)) {
+                                        by = method.name
+                                    }
+                                }
+                                if (by != "") {
+                                    colored[i] = true
+                                    reasons[i] = by
+                                    changed = true
+                                    break
+                                }
+                            }
+                        }
+                        k++
+                    }
+                }
+                i++
+            }
         }
     }
-    for (*node in nodes) {
-        if (node.startsWith(".")) {
-            continue
+    // The tables the lowering reads. The per-declaration answer is `asyncColoredAt`; the
+    // member spelling's colors went with the name walk. `asyncFns` keeps the plain name a
+    // call site suspends by, to the owning declaration's return - the one that suspends, not
+    // the first declaration the name has (`Span<T>.at` under a user's `suspend fun at`,
+    // whose return type would be the accessor's answer).
+    i = 0
+    while (i < count) {
+        if (colored[i]) {
+            this.asyncColoredAt.insert(i, true)
+            val fn: *CgFn = *this.functions[i]
+            if (xmlIsEmpty(fn.receiver) && !fn.isMethod && !this.asyncFns.has(fn.name)) {
+                var ret: AstXmlNode = xmlChild(*fn.decl, AstNodeKind.ReturnType)
+                // `Unit` is the absence of a value: the lowering gives such a task no `result`
+                // field (`lowerTask`), so the table has to agree here or the accessor reads a
+                // field that was never declared (`suspend fun f(): Unit` - the socket server's
+                // leaves).
+                if (
+                    xmlKind(ret) == AstNodeCategory.TypeNamed
+                    && xmlAttr(ret, AstNodeAttributeKind.Name) == "Unit"
+                ) {
+                    ret = xmlEmptyNode()
+                }
+                this.asyncFns.insert(fn.name, ret)
+            }
         }
-        // Only a name some *emitted* function carries (`asyncEmitted`): a prelude declaration the
-        // program never reaches is not part of it, so it must not color anything.
-        if (!this.asyncEmitted(node)) {
-            continue
-        }
-        // The table's type is the *owning* declaration's (`asyncOwnsDecl`): the one that declares
-        // `suspend` or whose body reaches a suspension - not the first declaration the name has,
-        // which a collision puts in the prelude (`Span<T>.at` under a user's `suspend fun at`,
-        // whose `T` would be the accessor's answer).
-        var ret: AstXmlNode = xmlEmptyNode()
-        var at: Int = 0
-        for (*decl in decls) {
-        if (asyncNodeOf(decl, members[at]) != node) {
-            at++
-            continue
-        }
-        at++
-        if (!this.asyncOwnsDecl(decl)) {
-            continue
-        }
-        ret = xmlChild(decl, AstNodeKind.ReturnType)
-        break
+        i++
     }
-        // `Unit` is the absence of a value: the lowering gives such a task no `result` field
-        // (`lowerTask`), so the table has to agree here or the accessor reads a field that was
-        // never declared (`suspend fun f(): Unit` - the socket server's leaves).
-        if (
-            xmlKind(ret) == AstNodeCategory.TypeNamed
-            && xmlAttr(ret, AstNodeAttributeKind.Name) == "Unit"
-        ) {
-            ret = xmlEmptyNode()
-        }
-        this.asyncFns.insert(node, ret)
+    if (asyncShow()) {
+        this.asyncShowDump(colored, reasons)
     }
-    if (this.asyncFns.size() == 0 && this.asyncMemberColored.size() == 0) {
+    if (this.asyncFns.size() == 0 && this.asyncColoredAt.size() == 0) {
         return
     }
     // A `suspend fun` has no value: it lowers to a task, and no function of its name is left
     // to call. One named where a value is expected - handed to a function, stored, returned -
-    // reached an indirect call the name-level coloring cannot see, and C++ refused a name
-    // that is not there (`C2065`). The compiler's report, at that use.
-    for (*input in this.inputs) {
-        if (!input.prelude) {
-            // The report names the file its node is in (`fail` reads the current one).
-            this.curFile = input.fileName
-            this.asyncRefuseAsValue(input.module, 0)
+    // is the value use the lowering recorded (`noteValueName`, with where it stands); the
+    // held units are the scan's, a task's plain body among them.
+    this.ilRefuseAsyncValue()
+    if (this.failed) {
+        return
+    }
+    // The task helpers grow `this.functions`, and the held units' indexing with them: the
+    // scan sized the list before the coloring existed to append.
+    i = 0
+    while (i < count) {
+        val fn: *CgFn = *this.functions[i]
+        if (this.asyncColoredAt.has(i)) {
+            this.addTaskHelpers(fn)
         }
-        if (this.failed) {
+        i++
+    }
+    while (this.ilHeldUnits.size() < this.functions.size()) {
+        this.ilHeldUnits.append(IlHeldUnit(ilEmptyUnit(), false))
+    }
+}
+
+// The unit the scan lowered for the function, or null: a plain body's or a destructor's in
+// `ilHeldUnits`, a machine's in `ilHeldMachines`. A task has none here - `ilScanTasks` makes
+// those after this coloring - and what this reads is the task's plain body, as written.
+fun Emitter.ilAsyncUnitOf(i: Int): *IlUnit {
+    if (i >= 0 && i < this.ilHeldUnits.size()) {
+        val held: *IlHeldUnit = *this.ilHeldUnits[i]
+        if (held.ready) {
+            return *held.unit
+        }
+    }
+    val machineMade: *IlMachineMade = this.ilHeldMachines.getPtr(i)
+    if (machineMade != null) {
+        return *machineMade.unit
+    }
+    return null
+}
+
+// The task runtime's reach, before the tables that spell it (`emitResourceTable`): the
+// runtime is reached by generated calls, not by the program's own, so the reach is recorded
+// here (the rule the `main` argument list's `append` follows). A task exists only where a
+// `suspend` declaration is emitted; the coloring that lowers one runs after the scan, and
+// this fact is the one line of it the tables cannot wait for.
+fun Emitter.ilReachTaskRuntime(): Unit {
+    var i: Int = 0
+    while (i < this.functions.size()) {
+        val fn: *CgFn = *this.functions[i]
+        if (asyncDeclared(*fn.decl) && (!fn.prelude || this.reachesPreludeBody(fn))) {
+            this.referencedNames.insert("simse_tasksFinish", true)
+            return
+        }
+        i++
+    }
+}
+
+// The first value use of a colored name, over the held units the scan lowered: a plain
+// body's, a machine's, a static initializer's - each with the lambdas it lowered. The
+// prelude's units are not the program's own, as the walk over the syntax was not. The report
+// stands at the use (`IlBody.nameUseLines`/`nameUseCols`), or at the body's declaration when
+// the lowering recorded the name without a position of its own (an explicit generic callee's
+// row, `noteExplicitCallee`).
+fun Emitter.ilRefuseAsyncValue(): Unit {
+    var i: Int = 0
+    while (i < this.ilHeldUnits.size() && i < this.functions.size()) {
+        val fn: *CgFn = *this.functions[i]
+        i++
+        if (fn.prelude) {
+            continue
+        }
+        val held: *IlHeldUnit = *this.ilHeldUnits[i - 1]
+        if (!held.ready) {
+            continue
+        }
+        if (this.ilRefuseAsyncValueIn(*held.unit)) {
             return
         }
     }
-    // The task runtime is reached by generated calls, not by the program's own, so the reach
-    // is recorded here (the rule the `main` argument list's `append` follows).
-    this.referencedNames.insert("simse_tasksFinish", true)
-    val count: Int = this.functions.size()
-    var i: Int = 0
-    while (i < count) {
-        val fn: *CgFn = *this.functions[i]
-        i++
-        if (this.asyncLowersAsTask(fn)) {
-            this.addTaskHelpers(fn)
+    for (*at in this.ilHeldMachines.keys()) {
+        val fn: *CgFn = *this.functions[*at]
+        if (fn.prelude) {
+            continue
+        }
+        val made: *IlMachineMade = this.ilHeldMachines.getPtr(*at)
+        if (this.ilRefuseAsyncValueIn(*made.unit)) {
+            return
+        }
+    }
+    var g: Int = 0
+    while (g < this.ilHeldStatics.size()) {
+        val held: *IlHeldUnit = *this.ilHeldStatics[g]
+        g++
+        if (!held.ready) {
+            continue
+        }
+        if (this.fileIsPrelude(held.unit.body.file)) {
+            continue
+        }
+        if (this.ilRefuseAsyncValueIn(*held.unit)) {
+            return
         }
     }
 }
 
-// Whether `decl` is a declaration the coloring lowered as *its* task: it declares `suspend`, or
-// its own body reaches a colored node - the same walk `asyncColor` colors a node by. The
-// coloring's fixed point is name-level within each of its two spaces (a plain call's free
-// functions, a member call's methods and extensions), so a declaration that merely *shares* a
-// colored name with one that suspends is colored too; lowering that one as a task refused the
-// whole transpile inside the prelude (`Span<T>.at` under a user's `suspend fun at`:
-// `suspend: an extension function is not supported yet`, src/rtl:23). Such a declaration is the
-// plain function it was: it declares no suspension and none of its calls spells one under its
-// own name, so no task exists for it and none is built. A call *site* still suspends by the
-// name it spells (`tskIsSuspension`), which is the approximation the coloring documents - what
-// this decides is only which declarations become tasks.
-fun Emitter.asyncOwnsDecl(decl: *AstXmlNode): Bool {
-    if (asyncDeclared(decl)) {
+// One unit's bodies: the body itself, then every lambda it lowered.
+fun Emitter.ilRefuseAsyncValueIn(unit: *IlUnit): Bool {
+    if (this.ilRefuseAsyncValueBody(*unit.body)) {
         return true
     }
-    var callees: List<Str> = List<Str>()
-    var own: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
-    for (*param in xmlChildren(decl, AstNodeKind.Param)) {
-        own.insert(xmlAttr(param, AstNodeAttributeKind.Name), true)
-    }
-    asyncCallees(xmlChildPtr(decl, AstNodeKind.Body), callees, *own)
-    for (*callee in callees) {
-        if (this.asyncFns.has(callee) || this.asyncMemberColored.has(callee)) {
+    for (*lambda in unit.lambdas) {
+        if (this.ilRefuseAsyncValueBody(*lambda)) {
             return true
         }
     }
     return false
 }
 
-// Whether a function colors a node of its own and owns the color - the test `emitFunction`
-// lowers it by: a free function against the plain table (the one a call site suspends by), a
-// method or an extension against the member one, where the answer is the report that a
-// suspending body's method has no task to lower into.
-fun Emitter.asyncLowersAsTask(fn: *CgFn): Bool {
-    val member: Bool = !xmlIsEmpty(fn.receiver) || fn.isMethod
-    if (member) {
-        if (!this.asyncMemberColored.has(fn.name)) {
-            return false
-        }
-    } else {
-        if (!this.asyncFns.has(fn.name)) {
-            return false
+// One body's value uses, against the colored names.
+fun Emitter.ilRefuseAsyncValueBody(body: *IlBody): Bool {
+    var name: Str = ""
+    var line: Int = body.line
+    var col: Int = 0
+    for (*entry in body.namePackages.keys()) {
+        val n: Str = *entry
+        if (this.asyncFns.has(n)) {
+            name = n
+            val l: *Int = body.nameUseLines.getPtr(n)
+            val c: *Int = body.nameUseCols.getPtr(n)
+            if (l != null && c != null) {
+                line = *l
+                col = *c
+            }
         }
     }
-    return this.asyncOwnsDecl(*fn.decl)
-}
-
-// Whether `node` names a suspending function where a value is expected: an `ExprName` that is
-// not a call's callee, of a name the program reaches as suspending, and one the type pass
-// gives no other type (a local that shadows the name is its own).
-fun Emitter.asyncNamedAsValue(node: *AstXmlNode): Bool {
-    if (xmlKind(node) != AstNodeCategory.ExprName || node.name == AstNodeKind.Callee) {
+    if (name == "") {
+        for (*entry in body.nameSymbols.keys()) {
+            val n: Str = *entry
+            if (this.asyncFns.has(n)) {
+                name = n
+                val l: *Int = body.nameUseLines.getPtr(n)
+                val c: *Int = body.nameUseCols.getPtr(n)
+                if (l != null && c != null) {
+                    line = *l
+                    col = *c
+                }
+            }
+        }
+    }
+    if (name == "") {
         return false
     }
-    val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
-    if (!this.asyncFns.has(name)) {
-        return false
-    }
-    val named: AstXmlNode = this.cgOracleTypeIn(node, *this.reachLocalTypes)
-    return xmlIsEmpty(named) || xmlKind(named) == AstNodeCategory.TypeFunction
+    this.curFile = body.file
+    val savedLine: Int = this.ilAtLine
+    val savedCol: Int = this.ilAtCol
+    this.ilAtLine = line
+    this.ilAtCol = col
+    var at: AstXmlNode = AstXmlNode(
+        AstNodeKind.Expr, AstNodeCategory.None, this.ilPosAttrs(), Array<AstXmlNode>()
+    )
+    this.fail(
+        at,
+        "suspend: '" + name + "' is a `suspend fun` and has no value to pass on - it lowers to a task,"
+                + " and no function of its name is left to call; call it by name"
+    )
+    this.ilAtLine = savedLine
+    this.ilAtCol = savedCol
+    return true
 }
 
-// Every node of the program, for a suspending function's name used as a value.
-fun Emitter.asyncRefuseAsValue(node: *AstXmlNode, depth: Int): Unit {
-    if (depth > 128 || this.failed) {
-        return
+// Whether the file is a prelude module's: its static initializers are not the program's own,
+// as its bodies are not (`ilRefuseAsyncValue`).
+fun Emitter.fileIsPrelude(file: *Str): Bool {
+    for (*input in this.inputs) {
+        if (input.fileName == *file) {
+            return input.prelude
+        }
     }
-    if (this.asyncNamedAsValue(node)) {
-        val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
-        this.fail(
-            node,
-            "suspend: '" + name + "' is a `suspend fun` and has no value to pass on - it lowers to a task,"
-                    + " and no function of its name is left to call; call it by name"
-        )
-        return
+    return false
+}
+
+// Whether the declaration is one the coloring colored - `emitFunction` lowers it as the task
+// it becomes. The answer is per declaration (`asyncColoredAt`): one that suspends, or whose
+// own body reaches a suspension, exact where the name-level coloring refused a whole name on
+// any doubt (`Span<T>.at` under a user's `suspend fun at`, which stays the ordinary function
+// it was). A method that reaches a suspension is refused where it is emitted (`emitTask`).
+fun Emitter.asyncLowersAsTask(at: Int): Bool {
+    return this.asyncColoredAt.has(at)
+}
+
+// `--showAsync`: the colored side, each line naming the callee that carried the suspension
+// in, sorted so two runs agree byte for byte, then how much stayed synchronous. A declaration
+// is a row now (`.name` for a method or an extension, the member spelling the coloring keeps
+// apart); `async!` names one that declares `suspend`.
+fun Emitter.asyncShowDump(colored: List<Bool>, reasons: List<Str>): Unit {
+    var lines: List<Str> = List<Str>()
+    var sync: Int = 0
+    var i: Int = 0
+    while (i < this.functions.size()) {
+        val fn: *CgFn = *this.functions[i]
+        var node: Str = fn.name
+        if (!xmlIsEmpty(fn.receiver) || fn.isMethod) {
+            node = "." + node
+        }
+        if (i < colored.size() && colored[i]) {
+            var line: Str = `async! @node`
+            if (reasons[i] == "") {
+                line = line + "  (declared suspend)"
+            } else {
+                val reasonText: Str = reasons[i]
+                line = `async  @node   <- @reasonText`
+            }
+            lines.append(line)
+        } else {
+            sync++
+        }
+        i++
     }
-    for (*child in node.Children) {
-        this.asyncRefuseAsValue(child, depth + 1)
+    lines.sort(compareLessThan)
+    for (*line in lines) {
+        eprintln(*line)
     }
+    eprintln(`sync @sync declarations reach no suspension`)
+    eprintln("legend: async! is declared suspend, async is inferred from the callee it shows;"
+        + " `.name` is a member call's method, colored apart from a free function of the name")
 }
 
 // The type a call to `name` answers, or an empty node for `Unit`; an empty node for a name that
@@ -917,15 +1110,10 @@ fun Emitter.run(): Res<Str> {
     // The concat trio's reach, before `emitFunctions` decides it (`ilConcatReachScan`'s
     // header says why this cannot wait for the fusion itself).
     this.ilConcatReachScan()
-    this.collectAsync()
-    // A `suspend fun` named as a value is refused there (`asyncRefuseAsValue`).
-    if (this.failed) {
-        return Res<Str>.err(this.error)
-    }
-    if (diagOn("async")) {
-        val asyncDiag: Str = this.asyncFns.size().toString()
-        diagTrace("async", `@asyncDiag task function(s) colored`)
-    }
+    // The task runtime's reach, before the tables that spell it (`ilReachTaskRuntime`): a
+    // task exists only where a `suspend` declaration is emitted, and the coloring that lowers
+    // one runs after the scan, which lowers every body for it to read.
+    this.ilReachTaskRuntime()
     cgStepNext(CgStep.Tables)
     // The assembly phases, in order (impl_specs/generators.md): includes, support,
     // profile, types, strings, resources, forward, statics, prototypes, closures, init,
@@ -964,6 +1152,18 @@ fun Emitter.run(): Res<Str> {
         ilConstScanDecls(*input.module)
     }
     this.ilConstScanForm(facts)
+    // The coloring over the held units' calls (`collectAsync`), then the suspending bodies
+    // again as the tasks they become (`ilScanTasks`) - before the escape table, which reads a
+    // task's own unit.
+    this.collectAsync()
+    if (this.failed) {
+        return Res<Str>.err(this.error)
+    }
+    if (diagOn("async")) {
+        val asyncDiag: Str = this.asyncFns.size().toString()
+        diagTrace("async", `@asyncDiag task function(s) colored`)
+    }
+    this.ilScanTasks(facts)
     // The escape (retention) table on the form (`linear/EscapeIl.kt`), read by the stack
     // promotion during the bodies' emission: the fixpoint over the held units' ops, where
     // every body was lowered once above and no optimizer pass has touched it yet.

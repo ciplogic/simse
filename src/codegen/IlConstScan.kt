@@ -5,7 +5,9 @@
 // body the program emits (`ilConstScanUnit`). Every body is lowered here, before the
 // optimizer's constant fold first runs (`ConstIl.kt`), so the table it reads is whole; what
 // the lowerer makes of each plain body and destructor is kept in `Emitter.ilHeldUnits` and
-// handed to the body's own emission (`emitSyntaxAt`), so no body is lowered twice.
+// handed to the body's own emission (`emitSyntaxAt`), so no body is lowered twice - except a
+// suspending one, which the scan lowers as the plain body it is written as and `ilScanTasks`
+// lowers again as the task it becomes, the coloring having read the calls in between.
 
 package codegen
 
@@ -48,13 +50,9 @@ fun Emitter.ilLowerForScan(index: Int, fn: *CgFn, decl: *AstXmlNode, facts: *Sem
         val info: IlFunction = this.ilDestructorFor(fn, decl, classDecl, dtorSignature, emittedName, facts, *ilNoTypes)
         return IlScanBody(true, ilLowerUnit(*info, *body, fn.file, *reserved))
     }
-    if (this.asyncLowersAsTask(fn)) {
-        val lowered: CgTaskLowered = this.lowerTask(fn, decl, facts)
-        if (!this.failed && index >= 0) {
-            this.ilHeldTasks.insert(index, lowered)
-        }
-        return IlScanBody(false, lowered.made.unit)
-    }
+    // A suspending body is lowered as the plain body it is written as, like every other: the
+    // coloring reads the calls this lowering resolves (`collectAsync`), and the suspending
+    // bodies are lowered again as tasks after the scan (`ilScanTasks`).
     val returnNode: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.ReturnType)
     val yielding: Bool = !xmlIsEmpty(returnNode) && xmlKind(returnNode) == AstNodeCategory.TypeYield
     if (yielding) {
@@ -74,6 +72,51 @@ fun Emitter.ilLowerForScan(index: Int, fn: *CgFn, decl: *AstXmlNode, facts: *Sem
     val reserved: List<Str> = this.cgReservedNames(decl, !xmlIsEmpty(fn.receiver), mainArgs)
     val info: IlFunction = this.ilFunctionFor(fn, decl, facts, *ilNoTypes)
     return IlScanBody(true, ilLowerUnit(*info, *body, fn.file, *reserved))
+}
+
+// The suspending bodies as the tasks they become: `collectAsync` has colored them, over the
+// bodies the scan lowered. The filter is `ilConstScanFunction`'s and so is its hold on the
+// failure state - a body the task lowering refuses is reported where the emission lowers it
+// again. A task's unit is not its plain body's: the entry the scan held is given up, and the
+// task's whole lowering stands in `ilHeldTasks` under the same index.
+fun Emitter.ilScanTasks(facts: *SemFacts): Unit {
+    if (this.asyncColoredAt.size() == 0) {
+        return
+    }
+    var i: Int = 0
+    while (i < this.ilHeldUnits.size() && i < this.functions.size()) {
+        val fn: *CgFn = *this.functions[i]
+        val index: Int = i
+        i++
+        if (fn.isNative || !fn.hasBody || !this.ilHeldUnits[index].ready) {
+            continue
+        }
+        if (!this.asyncLowersAsTask(index)) {
+            continue
+        }
+        val decl: *AstXmlNode = *fn.decl
+        val savedFailed: Bool = this.failed
+        val savedError: Str = this.error
+        val savedRefusal: Str = this.ilRefusalError
+        val savedLine: Int = this.ilAtLine
+        val savedCol: Int = this.ilAtCol
+        this.failed = false
+        this.error = ""
+        this.ilRefusalError = ""
+        diagStageStart()
+        val lowered: CgTaskLowered = this.lowerTask(fn, decl, facts)
+        diagStageEnd(CompileStage.Extract)
+        val ok: Bool = !this.failed
+        this.failed = savedFailed
+        this.error = savedError
+        this.ilRefusalError = savedRefusal
+        this.ilAtLine = savedLine
+        this.ilAtCol = savedCol
+        if (ok) {
+            this.ilHeldTasks.insert(index, lowered)
+        }
+        this.ilHeldUnits[index] = IlHeldUnit(ilEmptyUnit(), false)
+    }
 }
 
 // One function's contribution to the scan; a body its lowerer refuses is skipped - the

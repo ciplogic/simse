@@ -1452,7 +1452,7 @@ fun IlExtractor.nameOf(e: *AstXmlNode): Int {
         typeText = ilTypeText(typeNode)
     }
     if (!this.fn.statics.has(name)) {
-        this.noteValueName(name)
+        this.noteValueName(name, xmlLine(e), xmlColumn(e))
     }
     val fresh: Int = this.freshSlot(typeText, typeNode)
     this.emit(IlOpKind.GetStatic, ilOps2(fresh, this.poolIndex(name)))
@@ -1462,8 +1462,10 @@ fun IlExtractor.nameOf(e: *AstXmlNode): Int {
 // A non-local name that is no static, read as a value: a top-level function or a native
 // standing as an argument. Its resolution is recorded on the body for the spelling
 // (`IlBody.namePackages`/`nameSymbols`), the answer the emitter's tables used to be
-// searched for. A name no fact answers records nothing - the raw name is what is spelled.
-fun IlExtractor.noteValueName(name: Str): Unit {
+// searched for; where it stands is recorded beside it (`IlBody.nameUseLines`/`nameUseCols`),
+// for the report a suspending function's name used as a value makes. A name no fact answers
+// records nothing - the raw name is what is spelled.
+fun IlExtractor.noteValueName(name: Str, line: Int, col: Int): Unit {
     if (this.out.namePackages.has(name) || this.out.nameSymbols.has(name)) {
         return
     }
@@ -1473,10 +1475,14 @@ fun IlExtractor.noteValueName(name: Str): Unit {
     val pkg: *Str = this.fn.facts.functionPackages.getPtr(name)
     if (pkg != null && *pkg != "") {
         this.out.namePackages.insert(name, *pkg)
+        this.out.nameUseLines.insert(name, line)
+        this.out.nameUseCols.insert(name, col)
         return
     }
     val symbol: *Str = this.fn.facts.nativeSymbols.getPtr(name)
     if (symbol != null) {
         this.out.nameSymbols.insert(name, *symbol)
+        this.out.nameUseLines.insert(name, line)
+        this.out.nameUseCols.insert(name, col)
     }
 }

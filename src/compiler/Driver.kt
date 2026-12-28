@@ -282,7 +282,6 @@ fun main(args: List<Str>): Int {
     var extraRoots: List<Str> = List<Str>()
     var extraTrees: List<Bool> = List<Bool>()
     var preludeExplicit: Bool = false
-    var showAsync: Bool = false
 
     var i: Int = 0
     while (i < args.size()) {
@@ -391,8 +390,10 @@ fun main(args: List<Str>): Int {
                 epSetShow(true)
             }
 
+            // The async coloring's dump, asked of the emitter once it has colored over the
+            // held units (`CgTask.kt`, `collectAsync`).
             "--showAsync" -> {
-                showAsync = true
+                asyncSetShow(true)
             }
 
             "--profile" -> {
@@ -631,25 +632,6 @@ fun main(args: List<Str>): Int {
     }
 
     driverStageNext(DriverStage.Rewrite)
-
-    // `--showAsync`: the coloring the machine lowering will act on (src/sema/Async.kt). It
-    // runs *before* sema so the dump is available while the lowering is still being built: a
-    // program that calls a suspending function has no task to run yet, so it does not compile,
-    // and the dump is how the inference is checked in the meantime.
-    if (showAsync) {
-        var asyncFunctions: List<AstXmlNode> = List<AstXmlNode>()
-        var asyncMembers: List<Bool> = List<Bool>()
-        for (*preludeModule in preludeModules) {
-            asyncCollect(preludeModule, asyncFunctions, *asyncMembers)
-        }
-        for (*mod in modules) {
-            asyncCollect(mod, asyncFunctions, *asyncMembers)
-        }
-        var asyncReasons: List<Str> = List<Str>()
-        val asyncNodes: List<Str> = asyncColor(asyncFunctions, asyncReasons, *asyncMembers)
-        asyncDump(asyncFunctions, asyncNodes, asyncReasons, *asyncMembers)
-        return 0
-    }
 
     // `x!!` is expanded before sema sees the tree (src/parser/Propagate.kt), so nothing past the
     // parser has an operator to know about. It runs once, here, because a lambda's failures

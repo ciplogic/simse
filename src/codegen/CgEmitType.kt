@@ -1480,25 +1480,6 @@ fun Emitter.reachesPreludeBody(fn: *CgFn): Bool {
     return !this.preludeReceiverNamed(name)
 }
 
-// Whether any function named `name` is one `emitFunctions` will actually write: a program's own
-// declaration always, a prelude one only when the program reaches its body. The coloring uses
-// this so a prelude `suspend fun` a program never calls (`tasksSpawn`) does not pull the task
-// runtime in just by being declared `suspend`.
-fun Emitter.asyncEmitted(name: *Str): Bool {
-    for (*fn in this.functions) {
-        if (fn.name != *name) {
-            continue
-        }
-        if (!fn.prelude) {
-            return true
-        }
-        if (this.reachesPreludeBody(fn)) {
-            return true
-        }
-    }
-    return false
-}
-
 // Whether any prelude body of `name` has its receiver's type referenced: the per-overload
 // half of the rule above, which tells `List`'s `iter` from `Span`'s.
 fun Emitter.preludeReceiverNamed(name: *Str): Bool {
