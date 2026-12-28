@@ -100,10 +100,12 @@ fun Analyzer.localsLeaveScope(): Unit {
 
 // A name used where no scope binds it. A local this body declares later, or declared in a
 // block that has ended, is not what it means; whether anything else does is the next
-// question, and when nothing does the emitter and C++ have their say, as before (the
-// linear-form plan's step 12) - unless it is a field of the enclosing class named bare,
-// which is the compiler's report (`checkBareField`).
-fun Analyzer.checkLocalInScope(expr: *AstXmlNode): Unit {
+// question (`checkBareField`, then `moduleAnswers`), and when nothing does the name is the
+// compiler's report now - before, the emitter and C++ had their say, as the linear-form
+// plan's step 12 left it. A callee stands in a position the call check owns
+// (`analyzeCall`'s unknown-function, and the builtins and generated helpers it excludes),
+// so in a callee the name keeps the scope diagnostics alone.
+fun Analyzer.checkLocalInScope(expr: *AstXmlNode, inCallee: Bool): Unit {
     if (this.bodyDepth == 0) {
         return
     }
@@ -116,7 +118,16 @@ fun Analyzer.checkLocalInScope(expr: *AstXmlNode): Unit {
     }
     val later: Bool = this.laterLocals.has(name)
     if (!later && !this.deadLocals.has(name)) {
-        this.checkBareField(name, expr)
+        if (this.checkBareField(name, expr)) {
+            return
+        }
+        if (inCallee) {
+            return
+        }
+        if (this.moduleAnswers(*name, expr) || semaIsBuiltinType(name) || semaIsBuiltinCall(name)) {
+            return
+        }
+        this.diagUnknownName(name, xmlLine(expr), xmlColumn(expr))
         return
     }
     if (this.moduleAnswers(*name, expr)) {
@@ -145,26 +156,28 @@ fun Analyzer.checkLocalInScope(expr: *AstXmlNode): Unit {
 // method's) or the receiver's (an extension's); a builtin receiver declares no fields, and
 // the name stays C++'s as before. In a lambda nested in the body the receiver is out of
 // reach, and the report says that and the lambda's own way out, a pointer bound outside it.
-fun Analyzer.checkBareField(name: Str, expr: *AstXmlNode) {
+// Answers whether the name is settled - reported here, or answered by something else:
+// false leaves it to the caller's question (`checkLocalInScope`, the unknown-name report).
+fun Analyzer.checkBareField(name: Str, expr: *AstXmlNode): Bool {
     val self: Opt<ValueBinding> = this.lookupValue("this")
     if (!self.hasValue()) {
-        return
+        return false
     }
     val selfType: AstXmlNode = self.value().type
     if (xmlKind(selfType) != AstNodeCategory.TypeNamed) {
-        return
+        return false
     }
     val typeName: Str = xmlAttr(*selfType, AstNodeAttributeKind.Name)
     val decl: *AstXmlNode = this.types.getPtr(typeName)
     if (decl == null) {
-        return
+        return false
     }
     for (*field in semAllFields(*this.types, *decl)) {
         if (xmlAttr(field, AstNodeAttributeKind.Name) != name) {
             continue
         }
         if (this.moduleAnswers(*name, expr)) {
-            return
+            return true
         }
         if (this.bodyDepth > 1) {
             // The lambda's own body (`beginBody` has two callers): `this` is not reached
@@ -173,22 +186,42 @@ fun Analyzer.checkBareField(name: Str, expr: *AstXmlNode) {
                 xmlLine(expr), xmlColumn(expr),
                 `'@name' is a field of '@typeName': a lambda cannot reach 'this' - bind a pointer outside it ('var p: *@typeName = *this') and write 'p.@name'`
             )
-            return
+            return true
         }
         this.diag(
             xmlLine(expr), xmlColumn(expr),
             `'@name' is a field of '@typeName': a method names its fields through 'this' ('this.@name')`
         )
-        return
+        return true
     }
+    return false
 }
 
 
+// Whether ANY package declares a file-level static of the bare name (`globalStatics`,
+// keyed `pkg|name` like the functions): a static read resolves program-wide at emission
+// (`GetStatic`), so a cross-file `var` answers for its name the same a val's oracle type
+// does.
+fun Analyzer.declaresStaticAnywhere(name: *Str): Bool {
+    val keys: List<Str> = this.globalStatics.keys()
+    for (*key in keys) {
+        val bar: Int = key.lastIndexOf("|")
+        if (bar >= 0 && key.substr(bar + 1, -1) == name) {
+            return true
+        }
+    }
+    return false
+}
+
 // Whether the module declares a name no scope binds: a function (a bare call resolves
-// program-wide, so any package's), a type this file sees or a type parameter, or - asked of
-// the type oracle - a file-level val or an enum's own name.
+// program-wide, so any package's), a file-level static (a bare static read resolves
+// program-wide too), a type this file sees or a type parameter, or - asked of the type
+// oracle - a file-level val or an enum's own name.
 fun Analyzer.moduleAnswers(name: *Str, expr: *AstXmlNode): Bool {
     if (this.declaresFunctionAnywhere(name)) {
+        return true
+    }
+    if (this.declaresStaticAnywhere(name)) {
         return true
     }
     if (this.types.has(*name) || this.typeParamVisible(name)) {

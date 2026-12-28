@@ -882,6 +882,26 @@ fun Analyzer.diagUnknownFunction(name: *Str, line: Int, column: Int): Unit {
     this.diag(line, column, message)
 }
 
+// A bare name read as a value that nothing answers - no local or field in scope, no
+// function any package declares, no type or type parameter, no file-level val or enum name
+// by the oracle (`checkLocalInScope` asks all of these first): before, the emitter spelled
+// the name into the C++ and the "undeclared identifier" surfaced there, rows away from the
+// source. Suggestions come from the declared functions and the visible types, the same
+// closest-name rule the unknown function and the unknown type hint by.
+fun Analyzer.diagUnknownName(name: Str, line: Int, column: Int): Unit {
+    var message: Str = `unknown name '@name'`
+    var candidates: List<Str> = this.declaredFunctionNames()
+    val typeNames: List<Str> = this.types.keys()
+    for (*typeName in typeNames) {
+        candidates.append(typeName)
+    }
+    val closest: Str = semaClosestName(name, *candidates)
+    if (closest != "") {
+        message = diagHint(message, `the closest declared name is '@closest'`)
+    }
+    this.diag(line, column, message)
+}
+
 fun Analyzer.checkTypeName(name: *Str, line: Int, column: Int): Unit {
     if (semaIsBuiltinType(name) || this.types.has(name) || this.typeParamVisible(name)) {
         return

@@ -1023,7 +1023,13 @@ fun Analyzer.analyzeCall(expr: *AstXmlNode, boxed: Bool): Unit {
     this.expandResOptMember(expr)
     val callee: *AstXmlNode = xmlChildPtr(expr, AstNodeKind.Callee)
     if (!xmlIsEmpty(callee)) {
-        this.analyzeExpr(callee)
+        // A name callee keeps the scope diagnostics and leaves the unknown-name report to
+        // the call check (`checkLocalInScope`'s inCallee).
+        if (xmlKind(callee) == AstNodeCategory.ExprName) {
+            this.checkLocalInScope(callee, true)
+        } else {
+            this.analyzeExpr(callee)
+        }
     }
     // The pointer walk is deliberate: `xmlChildren` would hand the checker *copies* of the
     // arguments, and a rewrite of one (a `union class` tag comparison, say) would be dropped
@@ -1052,7 +1058,7 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
 
         AstNodeCategory.ExprName -> {
             // A local used before its declaration, or after its block (`SemaLocals.kt`).
-            this.checkLocalInScope(expr)
+            this.checkLocalInScope(expr, false)
             return
         }
 
@@ -1118,11 +1124,19 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
             if (!xmlIsEmpty(lhs)) {
                 this.analyzeExpr(lhs)
             }
+            val op: Str = xmlAttr(expr, AstNodeAttributeKind.Op)
             val rhs: *AstXmlNode = xmlChildPtr(expr, AstNodeKind.Rhs)
             if (!xmlIsEmpty(rhs)) {
-                this.analyzeExpr(rhs)
+                // The right side of a comparison is the union-tag test's territory
+                // (`expandUnionTagTest` qualifies a bare arm name and reports a wrong one,
+                // and a `when` label stands here by the desugar): the walk keeps the scope
+                // diagnostics and leaves the unknown-name report.
+                if ((op == "==" || op == "!=") && xmlKind(rhs) == AstNodeCategory.ExprName) {
+                    this.checkLocalInScope(rhs, true)
+                } else {
+                    this.analyzeExpr(rhs)
+                }
             }
-            val op: Str = xmlAttr(expr, AstNodeAttributeKind.Op)
             if ((op == "==" || op == "!=") && !xmlIsEmpty(lhs) && !xmlIsEmpty(rhs)) {
                 this.expandUnionTagTest(expr, lhs, rhs)
             }

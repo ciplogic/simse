@@ -1125,7 +1125,12 @@ under `--verify-il`, the second with the walk off).
   val or a type answers for is not this, as before. In a lambda the receiver is out of reach
   (`this` there is its own report), so the report names the lambda's way out, a pointer bound
   outside it - the first cut offered `this.x`, which the checker refuses there. A name that
-  resolves to nothing at all is still cl.exe's. Nothing in the corpus or the compiler's own
+  resolves to nothing at all was cl.exe's until 2026-12-28: a bare name read as a value is
+  the compiler's report now (`unknown name 'x'`, the closest declared name hinted;
+  `checkLocalInScope`'s fall through `moduleAnswers` - functions, file-level statics,
+  types, the oracle's vals - to `diagUnknownName`; `stress/diagnostic-unknown-name`), and
+  a comparison's right side stays the union-tag test's (`expandUnionTagTest` qualifies a
+  bare arm name and reports a wrong one). Nothing in the corpus or the compiler's own
   sources held one: the corpus's emission is byte-identical, 152 cases of 152, and no golden
   moves. The compiler's own C++ is 129,979 lines. `stress/diagnostic-bare-field` pins the
   method, the answered names and the lambda.

@@ -1,0 +1,4 @@
+stress/diagnostic-unknown-name/src/main.kt:9:13: error: unknown name 'twicee'
+9 |     println(twicee)
+  |     println(^
+hint: the closest declared name is 'twice'

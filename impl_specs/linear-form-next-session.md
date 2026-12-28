@@ -1261,6 +1261,70 @@ workaround's comment gone with it.
   bytes), and the fixed point holds at 123,478 lines (4,180,545 bytes), from 123,289 lines
   (4,175,484 bytes).
 
+**Step 7's reading (2026-12-28).** The small open item: *a plain name that resolves to
+nothing is silent.* The probe: `zzz(3)` is refused by name (`unknown function 'zzz'`, the
+closest-name hint beside it), and `b.nothere` on a `Box` (`Box has no member 'nothere'`) -
+but `println(zzz)`, a bare name read as a value that nothing answers, compiles clean and
+spells `(zzz)` raw into the C++ (`simse_println((zzz), stdout)`): cl.exe's `C2065`, rows
+away from the source.
+
+- *Where it falls through.* `checkLocalInScope` (`SemaLocals.kt`) is the checker's arm for
+  every bare-name expression: not a local in scope, not a compiler-named `_sm_` slot, not a
+  local declared later ("used before its declaration"), not one whose block ended ("not in
+  scope here") - and then `checkBareField`, which reports only the field of the enclosing
+  class named bare. When it declines, nothing reports: the deliberate "the emitter and C++
+  have their say, as before (the linear-form plan's step 12)".
+- *The check's own question exists.* `moduleAnswers` - a function any package declares (a
+  bare call resolves program-wide), a type or a type parameter, and, by the oracle, a
+  file-level val or an enum's own name. `analyzeExpr`'s call arm handles the callee itself
+  and returns - a callee never reaches `checkLocalInScope`, so `zzz(3)` keeps its one
+  diagnostic and the new report cannot double it.
+- *What the report must not break.* A name the emitter knows and the checker's tables do
+  not: the generated task helpers (`isTaskFactoryName` is the call check's own exclusion) -
+  but as a bare *value* the program was broken before this (the C++ refused it), so the
+  report is the better answer, and the corpus and the self-compile judge. Valid programs
+  emit byte-identically: the check only refuses, so no golden can move; the compiler's own
+  C++ moves by the check's own source lines alone.
+
+*The slice.* `checkBareField` answers whether it reported; the fall-through asks
+`moduleAnswers` and reports `unknown name` with the same closest-name hint the unknown
+function and the unknown type give. `stress/diagnostic-unknown-name` pins it.
+
+**Step 7's record (2026-12-28).** Landed: *a plain name that resolves to nothing is
+refused by name.* The checker's arm for a bare-name expression (`checkLocalInScope`) asks
+its questions in order - a local in scope, a compiler-named `_sm_` slot, a local declared
+later or one whose block ended - then `checkBareField` (the field named bare in a method,
+`Bool` now), then `moduleAnswers`, and reports `unknown name '<x>'` with the closest
+declared name hinted, over the declared functions and the visible types
+(`diagUnknownName`, beside the unknown-function's).
+
+- *What the reading's probe said, after.* `println(zzz)` is refused at the name
+  (`unknown name 'zzz'`); `zzz(3)` keeps its one diagnostic (`unknown function`, the call
+  check's own - a callee reaches the scope check by `analyzeCall`'s walk and leaves the
+  report to it, `inCallee`); `b.nothere` keeps the member report; a callable value, a
+  builtin conversion and `print`/`println` compile (`semaIsBuiltinType`/`semaIsBuiltinCall`
+  in the gate).
+- *Two legitimate shapes the first cut refused, both answers the checker already held.*
+  A cross-file `var` static (`Driver.kt` reading VerifyIl.kt's `ilVerifyReports`): the
+  oracle answers a file-level *val* only, and the statics table (`globalStatics`) was the
+  answer - `declaresStaticAnywhere`, the bare-name scan `declaresFunctionAnywhere` makes.
+  A `when` arm's bare label (`Members ->` in jsonnode): the desugar builds
+  `<subject> == <label>`, the union-tag test (`expandUnionTagTest`) qualifies a bare arm
+  name and reports a wrong one - its territory, so a comparison's right side keeps the
+  scope diagnostics and leaves the report (`inCallee` again), and a `when` label is
+  silent as before.
+- *The two-build rule's cost, met twice.* The running compiler carries the previous
+  build's check: once it refuses the tree, every later build fails on the self-transpile
+  and the binary goes stale. Each iteration staged from the published bootstrap
+  (`./build.bat --cpp ../simse_bootstrap/builds/simse_bootstrap.cpp --exe simse.exe`),
+  built once, probed.
+- *Held to behaviour.* Valid programs emit byte-identically: the check only refuses, and
+  no golden moved. Corpus **243/243** under `--verify-il` with the goldens on, and 243/243
+  with `--no-for-walk --verify-il` (`stress/diagnostic-unknown-name` the new case: a bare
+  read beside its close cousin, the hint pinned); the self-compile under `--verify-il` is
+  clean (no stderr bytes), and the fixed point holds at 120,622 lines (4,075,551 bytes),
+  from 120,483 lines (4,070,938 bytes) - the check's own source the only change.
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison
@@ -2052,11 +2116,12 @@ Found beside them, and closed: a member chain longer than the fold's depth bound
 (`887dd3a`, `stress/deep-member-chain`); `List.getPtr` is refused with `insert` (`9bf40bc`);
 `stress/read-lines`'s hard-coded path is gone (`8de6c0b`).
 
-Still open, and small: the compiler's time is square in a body's nesting depth; a plain name
-that resolves to nothing is silent (a member call is refused since `9bf40bc`) - a field named
-bare in a class method was one, and cl.exe refused the file, until 2026-12-25
-(`checkBareField`, `stress/diagnostic-bare-field`; `ai/language.md`'s class example spelled
-it so, and spells `this.` now); a resource
+Still open, and small: the compiler's time is square in a body's nesting depth. Closed
+2026-12-28 (the plan's step 7): a plain name that resolves to nothing - a member call is
+refused since `9bf40bc`, a field named bare in a class method since 2026-12-25
+(`checkBareField`, `stress/diagnostic-bare-field`; `ai/language.md`'s class example spells
+`this.` now) - the bare value read is refused by name now too
+(`diagUnknownName`, `stress/diagnostic-unknown-name`). A resource
 section is reached by name - `reserve` is two natives in the prelude, `Str.reserve` and
 `List<T>.reserve`, so every program that builds a string spells the `liststorage` section's
 fifteen lines. Harmless, and the reason thirty-three goldens moved at `9bf40bc`; whoever

@@ -8357,6 +8357,20 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the stricter check. The corpus is 226 cases, 53 with an emission golden. Verified:
   `bun tools/stress.js` - **226/226** with the emission goldens under `--verify-il`, and with the
   walk off; the self-compile under the verifier, no finding; the bootstrap fixed point holds.
+- **A bare name read as a value that nothing answers is refused at the name** (2026-12-28; the
+  scope check's fall-through, `checkLocalInScope` -> `moduleAnswers` -> `diagUnknownName` in
+  `src/sema/SemaLocals.kt`/`SemaCollect.kt`; `stress/diagnostic-unknown-name`). Unknown calls
+  (`unknown function`, the hint beside it) and unknown members were the compiler's reports; a
+  bare value read was C++'s (`C2065`, rows away from the source). The fall-through asks what
+  `moduleAnswers` holds - a function any package declares, a file-level static
+  (`declaresStaticAnywhere`, the cross-file `var` the oracle's val-only answer missed), a type
+  or type parameter, the oracle's file-level vals - and reports `unknown name 'x'`, the closest
+  declared name hinted, the builtins (`Int(x)`, `print`) excluded as the emitter's own
+  spellings. A comparison's right side stays the union-tag test's (`expandUnionTagTest`
+  qualifies a bare arm name and reports a wrong one), so a `when` label keeps its shape.
+  Valid programs emit byte-identically - the check only refuses; no golden moved. Verified:
+  corpus **243/243** both passes under `--verify-il`, the self-compile under the verifier
+  clean, the bootstrap fixed point holds at 120,622 lines (4,075,551 bytes).
 - **An enum's member report names the way its value prints** (2026-12-22; the type check's enum
   branch, `tcCheckMemberCall`; the tenth found item of `impl_specs/linear-form-next-session.md`,
   closed; `stress/diagnostic-enum-tostring`). A member call on an enum value the language has
