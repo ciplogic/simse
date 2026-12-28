@@ -276,7 +276,13 @@ fun dictionaryOf<K, V>(): Dictionary<K, V>
 @SmGen("res", "dictops", "simse_dict_getPtr")
 borrow fun getPtr<K, V>(this: Dictionary<K, V>, key: K): *V
 
-@SmGen("res", "dictops", "simse_dict_get")
+// `d.get(key)`: the value for `key`, or an empty `Opt` when absent. A native in its own
+// section, not in `dictops`: a section's text is spelled whole, and this signature's `Opt`
+// spelled the Opt machinery into every program that reached `dictops` for `insert` or
+// `contains` - the same unsplitting `liststorage` got. (A *body* over `getPtr` was tried
+// and refused: a generic member body does not resolve at the lowering, and the call fell
+// to the C++ container's own `get`, which does not exist.)
+@SmGen("res", "dictget", "simse_dict_get")
 borrow fun get<K, V>(this: Dictionary<K, V>, key: K): Opt<V>
 
 @SmGen("res", "dictops", "simse_dict_has")
@@ -813,8 +819,26 @@ fun Str.toInt(): Opt<Int> {
     return simse_optSome<Int>(big)
 }
 
-@SmGen("res", "strops", "simse_str_toFloat")
-borrow fun toFloat(this: Str): Opt<Float64>
+// `Str.tryToFloat(text, *out)` parses the whole text into `*out` and answers whether it
+// parsed; failure (or a non-empty trailing remainder) answers false and writes nothing.
+// `std::strtod`, because libstdc++ did not ship floating-point `from_chars` until GCC 14
+// and the language must build on GCC 12 (docs/building-on-linux.md). A native in `strops`
+// with no `Opt` in its signature: a section's text is spelled whole, and this section is
+// every string-building program's.
+@SmGen("res", "strops", "simse_str_tryToFloat")
+borrow fun tryToFloat(this: Str, out: *Float64): Bool
+
+// `Str.toFloat()`: the `Opt`-returning parse, a body over `tryToFloat` - reached (and
+// spelling its `Opt` return) only where a program actually parses a float. The receiver
+// is the dot form, the extension bodies' (`fun Str.toInt()`); the `this:` form is the
+// natives' declaration, and a body in it does not resolve at the lowering.
+fun Str.toFloat(): Opt<Float64> {
+    var value: Float64 = 0
+    if (this.tryToFloat(value)) {
+        return simse_optSome<Float64>(value)
+    }
+    return simse_optNone<Float64>()
+}
 
 // The `Char` predicates, written in the language: each is a byte-range test (or one of the
 // two checks), so the borrow-cleanliness is *proved* from the body

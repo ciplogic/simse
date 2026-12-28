@@ -352,7 +352,7 @@ Int simse_lenOf(const SmallVector<T, N>& self);
 
 Char simse_str_charAt(const Str& self, Int index);
 
-Opt<Float64> simse_str_toFloat(const Str& self);
+Bool simse_str_tryToFloat(const Str& self, Float64* out);
 
 void simse_str_initByValue(Str& self, const Str& value);
 
@@ -370,9 +370,6 @@ Dictionary<K, V> simse_dictionaryOf();
 
 template <class K, class V>
 V* simse_dict_getPtr(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
-
-template <class K, class V>
-Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
 
 template <class K, class V>
 Bool simse_dict_has(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
@@ -793,16 +790,15 @@ inline Char simse_str_charAt(const Str& self, Int index) {
     return (Char) self[index];
 }
 
-inline Opt<Float64> simse_str_toFloat(const Str& self) {
-    if (self.empty()) return Opt<Float64>();
+inline Bool simse_str_tryToFloat(const Str& self, Float64* out) {
+    if (self.empty()) return false;
     const char* begin = self.data();
     char* end = nullptr;
     errno = 0;
     const Float64 value = std::strtod(begin, &end);
-    if (end != begin + self.size() || errno == ERANGE) return Opt<Float64>();
-    Opt<Float64> result;
-    result.setValue(value);
-    return result;
+    if (end != begin + self.size() || errno == ERANGE) return false;
+    *out = value;
+    return true;
 }
 
 inline void simse_str_initByValue(Str& self, const Str& value) {
@@ -826,15 +822,6 @@ inline Dictionary<K, V> simse_dictionaryOf() {
 template <class K, class V>
 inline V* simse_dict_getPtr(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
     return self.valuePtr(key);
-}
-
-template <class K, class V>
-inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
-    const V* found = simse_dict_getPtr(self, key);
-    if (found == nullptr) return Opt<V>();
-    Opt<V> result;
-    result.setValue(*found);
-    return result;
 }
 
 template <class K, class V>

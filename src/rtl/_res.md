@@ -337,8 +337,8 @@ forward:
 // The list's two storage operations (`src/rtl/rtl.kt`). `clear` empties the list and keeps
 // its capacity - a list a walk rebuilds between rounds does not drop the buffer it grew;
 // `reserve` is the hint `Str.reserve` is, a count the storage grows once towards. A section
-// is reached by *name*, and `reserve` is also `Str.reserve`'s (`listops`), so a program that
-// formats a string spells this section's fifteen lines without calling either of these.
+// is reached by its declarations' *symbols*, so a program spells this section only when it
+// calls one of these two.
 template <class T>
 void simse_list_clear(List<T>& self);
 template <class T>
@@ -385,10 +385,6 @@ Dictionary<K, V> simse_dictionaryOf();
 // the next `insert`/`remove`/`clear` on that dictionary.
 template <class K, class V>
 V* simse_dict_getPtr(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
-
-// `d.get(key)`: the value for `key`, or an empty `Opt` when absent.
-template <class K, class V>
-Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
 
 // `d.has(key)`: whether `key` is present.
 template <class K, class V>
@@ -444,15 +440,6 @@ inline Dictionary<K, V> simse_dictionaryOf() {
 template <class K, class V>
 inline V* simse_dict_getPtr(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
     return self.valuePtr(key);
-}
-
-template <class K, class V>
-inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
-    const V* found = simse_dict_getPtr(self, key);
-    if (found == nullptr) return Opt<V>();
-    Opt<V> result;
-    result.setValue(*found);
-    return result;
 }
 
 template <class K, class V>
@@ -514,6 +501,29 @@ inline void simse_list_sort(List<T>& self, F less) {
 }
 ```
 
+!dictget
+====
+forward:
+```cpp
+// `d.get(key)`: the value for `key`, or an empty `Opt` when absent - a copy out of the
+// place `simse_dict_getPtr` reads. A section of its own, not in `dictops`: a section's
+// text is spelled whole, and this signature's `Opt` spelled the Opt machinery into every
+// program that reached `dictops` for `insert` or `contains`.
+template <class K, class V>
+Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
+```
+bodies:
+```cpp
+template <class K, class V>
+inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
+    const V* found = simse_dict_getPtr(self, key);
+    if (found == nullptr) return Opt<V>();
+    Opt<V> result;
+    result.setValue(*found);
+    return result;
+}
+```
+
 !strops
 ====
 forward:
@@ -529,8 +539,8 @@ forward:
 //
 // `Str` is the inline `SmString` (smstring.hpp): every size, length and index here is the
 // language's `Int` (`int32_t`), including `Str::npos`, which is `-1`. Index/range errors
-// are unchecked where the underlying operation is unchecked; the `Opt`-returning
-// conversions never throw.
+// are unchecked where the underlying operation is unchecked; the parsing conversions never
+// throw.
 //
 // What is a byte loop is Simse (src/rtl/rtl.kt: `trim`, `substr`, `startsWith`/`endsWith`,
 // case folding, the `Char` predicates, `find`/`lastIndexOf` and `findFrom` over the memory
@@ -546,11 +556,13 @@ forward:
 // `index`, unchecked, no bounds test.
 Char simse_str_charAt(const Str& self, Int index);
 
-// `Str.toFloat()` parses the whole string; failure (or a non-empty trailing remainder)
-// yields `Opt.none()`. No exceptions; `std::strtod`, because libstdc++ did not ship
-// floating-point `from_chars` until GCC 14 and the language must build on GCC 12
-// (docs/building-on-linux.md).
-Opt<Float64> simse_str_toFloat(const Str& self);
+// `Str.tryToFloat(text, *out)` parses the whole text into `*out` and answers whether it
+// parsed; failure (or a non-empty trailing remainder) answers false and writes nothing.
+// No exceptions; `std::strtod`, because libstdc++ did not ship floating-point `from_chars`
+// until GCC 14 and the language must build on GCC 12 (docs/building-on-linux.md). The
+// `Opt`-returning `toFloat` is Simse (src/rtl/rtl.kt), a body over this - so this section's
+// text names no `Opt`, and a program that never parses a float spells none of it.
+Bool simse_str_tryToFloat(const Str& self, Float64* out);
 
 // `Str.initByValue(value)`: the `initByValue` convention for `Str` (src/rtl/rtl.kt),
 // setting the receiver in place. The empty form is a Simse method (an empty body).
@@ -569,16 +581,15 @@ inline Char simse_str_charAt(const Str& self, Int index) {
     return (Char) self[index];
 }
 
-inline Opt<Float64> simse_str_toFloat(const Str& self) {
-    if (self.empty()) return Opt<Float64>();
+inline Bool simse_str_tryToFloat(const Str& self, Float64* out) {
+    if (self.empty()) return false;
     const char* begin = self.data();
     char* end = nullptr;
     errno = 0;
     const Float64 value = std::strtod(begin, &end);
-    if (end != begin + self.size() || errno == ERANGE) return Opt<Float64>();
-    Opt<Float64> result;
-    result.setValue(value);
-    return result;
+    if (end != begin + self.size() || errno == ERANGE) return false;
+    *out = value;
+    return true;
 }
 
 inline void simse_str_initByValue(Str& self, const Str& value) {

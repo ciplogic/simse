@@ -9,10 +9,6 @@ void simse_strTableDecode(const char* pool, const Int* starts, const Int* length
 
 template <class T>
 struct Span;
-template <class T>
-struct Opt;
-template <class T>
-struct Res;
 struct ns1_Point;
 // src/rtl
 SIMSE_PACK_PUSH
@@ -22,276 +18,6 @@ struct Span {
     Int len;
 };
 SIMSE_PACK_POP
-// src/rtl
-enum class SmOptTypes { None, Value };
-inline SmOptTypes simse_SmOptTypes_fromInt(Int value) { return (SmOptTypes) value; }
-// src/rtl
-SIMSE_PACK_PUSH
-template <Bool SmManaged, class T> struct SmOptStorage;
-template <class T> struct SmOptStorage<false, T> {
-    SmOptTypes _type = SmOptTypes::None;
-    union {
-        T Value;
-    };
-    SmOptStorage() {}
-    void setValue(T value) {
-        _type = SmOptTypes::Value;
-        Value = std::move(value);
-    }
-    void setNone() {
-        _type = SmOptTypes::None;
-    }
-};
-template <class T> struct SmOptStorage<true, T> {
-    SmOptTypes _type = SmOptTypes::None;
-    union {
-        T Value;
-    };
-    SmOptStorage() {}
-    SmOptStorage(const SmOptStorage& other) { this->copyFrom(other); }
-    SmOptStorage(SmOptStorage&& other) noexcept { this->moveFrom(other); }
-    ~SmOptStorage() { this->destroyActive(); }
-    SmOptStorage& operator=(const SmOptStorage& other) {
-        if (this != &other) {
-            this->destroyActive();
-            this->copyFrom(other);
-        }
-        return *this;
-    }
-    SmOptStorage& operator=(SmOptStorage&& other) noexcept {
-        if (this != &other) {
-            this->destroyActive();
-            this->moveFrom(other);
-        }
-        return *this;
-    }
-    void destroyActive() {
-        switch (this->_type) {
-            case SmOptTypes::Value: simse_destroy(this->Value); break;
-            default: break;
-        }
-        this->_type = SmOptTypes::None;
-    }
-    void copyFrom(const SmOptStorage& other) {
-        switch (other._type) {
-            case SmOptTypes::Value: ::new ((void *) &this->Value) T(other.Value); this->_type = SmOptTypes::Value; break;
-            default: break;
-        }
-    }
-    void moveFrom(SmOptStorage& other) {
-        switch (other._type) {
-            case SmOptTypes::Value: ::new ((void *) &this->Value) T(std::move(other.Value)); this->_type = SmOptTypes::Value; break;
-            default: break;
-        }
-    }
-    void setValue(T value) {
-        if (_type == SmOptTypes::Value) {
-            Value = std::move(value);
-            return;
-        }
-        this->destroyActive();
-        _type = SmOptTypes::Value;
-        ::new ((void *) &Value) T(std::move(value));
-    }
-    void setNone() {
-        this->destroyActive();
-    }
-};
-template <class T>
-struct Opt : SmOptStorage<SmUnionManaged<T>, T> {
-};
-SIMSE_PACK_POP
-template <class T>
-inline Bool operator==(const Opt<T>& self, SmOptTypes tag) { return self._type == tag; }
-template <class T>
-inline Bool operator==(const Opt<T>* self, SmOptTypes tag) { return self->_type == tag; }
-template <class T>
-inline Bool operator!=(const Opt<T>& self, SmOptTypes tag) { return self._type != tag; }
-template <class T>
-inline Bool operator!=(const Opt<T>* self, SmOptTypes tag) { return self->_type != tag; }
-template <class T>
-inline SmOptTypes getTypeOf(Opt<T>* self) {
-    return self->_type;
-}
-template <class T>
-inline Bool isOfType(Opt<T>* self, SmOptTypes typeToCheck) {
-    return self->_type == typeToCheck;
-}
-template <class T>
-inline void setNone(Opt<T>* self) {
-    self->setNone();
-}
-template <class T>
-inline void initByValue(Opt<T>* self) {
-    self->setNone();
-}
-template <class T>
-inline void setValue(Opt<T>* self, T value) {
-    self->setValue(std::move(value));
-}
-template <class T>
-inline T* getValue(Opt<T>* self) {
-    if (self->_type == SmOptTypes::Value) {
-        return &self->Value;
-    }
-    return nullptr;
-}
-template <class T>
-inline void initByValue(Opt<T>* self, T value) {
-    self->setValue(std::move(value));
-}
-// src/rtl
-enum class SmResTypes { None, Value, Error };
-inline SmResTypes simse_SmResTypes_fromInt(Int value) { return (SmResTypes) value; }
-// src/rtl
-SIMSE_PACK_PUSH
-template <Bool SmManaged, class T> struct SmResStorage;
-template <class T> struct SmResStorage<false, T> {
-    SmResTypes _type = SmResTypes::None;
-    union {
-        T Value;
-        Str Error;
-    };
-    SmResStorage() {}
-    void setValue(T value) {
-        _type = SmResTypes::Value;
-        Value = std::move(value);
-    }
-    void setError(Str value) {
-        _type = SmResTypes::Error;
-        Error = std::move(value);
-    }
-    void setNone() {
-        _type = SmResTypes::None;
-    }
-};
-template <class T> struct SmResStorage<true, T> {
-    SmResTypes _type = SmResTypes::None;
-    union {
-        T Value;
-        Str Error;
-    };
-    SmResStorage() {}
-    SmResStorage(const SmResStorage& other) { this->copyFrom(other); }
-    SmResStorage(SmResStorage&& other) noexcept { this->moveFrom(other); }
-    ~SmResStorage() { this->destroyActive(); }
-    SmResStorage& operator=(const SmResStorage& other) {
-        if (this != &other) {
-            this->destroyActive();
-            this->copyFrom(other);
-        }
-        return *this;
-    }
-    SmResStorage& operator=(SmResStorage&& other) noexcept {
-        if (this != &other) {
-            this->destroyActive();
-            this->moveFrom(other);
-        }
-        return *this;
-    }
-    void destroyActive() {
-        switch (this->_type) {
-            case SmResTypes::Value: simse_destroy(this->Value); break;
-            case SmResTypes::Error: simse_destroy(this->Error); break;
-            default: break;
-        }
-        this->_type = SmResTypes::None;
-    }
-    void copyFrom(const SmResStorage& other) {
-        switch (other._type) {
-            case SmResTypes::Value: ::new ((void *) &this->Value) T(other.Value); this->_type = SmResTypes::Value; break;
-            case SmResTypes::Error: ::new ((void *) &this->Error) Str(other.Error); this->_type = SmResTypes::Error; break;
-            default: break;
-        }
-    }
-    void moveFrom(SmResStorage& other) {
-        switch (other._type) {
-            case SmResTypes::Value: ::new ((void *) &this->Value) T(std::move(other.Value)); this->_type = SmResTypes::Value; break;
-            case SmResTypes::Error: ::new ((void *) &this->Error) Str(std::move(other.Error)); this->_type = SmResTypes::Error; break;
-            default: break;
-        }
-    }
-    void setValue(T value) {
-        if (_type == SmResTypes::Value) {
-            Value = std::move(value);
-            return;
-        }
-        this->destroyActive();
-        _type = SmResTypes::Value;
-        ::new ((void *) &Value) T(std::move(value));
-    }
-    void setError(Str value) {
-        if (_type == SmResTypes::Error) {
-            Error = std::move(value);
-            return;
-        }
-        this->destroyActive();
-        _type = SmResTypes::Error;
-        ::new ((void *) &Error) Str(std::move(value));
-    }
-    void setNone() {
-        this->destroyActive();
-    }
-};
-template <class T>
-struct Res : SmResStorage<SmUnionManaged<T, Str>, T> {
-};
-SIMSE_PACK_POP
-template <class T>
-inline Bool operator==(const Res<T>& self, SmResTypes tag) { return self._type == tag; }
-template <class T>
-inline Bool operator==(const Res<T>* self, SmResTypes tag) { return self->_type == tag; }
-template <class T>
-inline Bool operator!=(const Res<T>& self, SmResTypes tag) { return self._type != tag; }
-template <class T>
-inline Bool operator!=(const Res<T>* self, SmResTypes tag) { return self->_type != tag; }
-template <class T>
-inline SmResTypes getTypeOf(Res<T>* self) {
-    return self->_type;
-}
-template <class T>
-inline Bool isOfType(Res<T>* self, SmResTypes typeToCheck) {
-    return self->_type == typeToCheck;
-}
-template <class T>
-inline void setNone(Res<T>* self) {
-    self->setNone();
-}
-template <class T>
-inline void initByValue(Res<T>* self) {
-    self->setNone();
-}
-template <class T>
-inline void setValue(Res<T>* self, T value) {
-    self->setValue(std::move(value));
-}
-template <class T>
-inline T* getValue(Res<T>* self) {
-    if (self->_type == SmResTypes::Value) {
-        return &self->Value;
-    }
-    return nullptr;
-}
-template <class T>
-inline void initByValue(Res<T>* self, T value) {
-    self->setValue(std::move(value));
-}
-template <class T>
-inline void setError(Res<T>* self, Str value) {
-    self->setError(std::move(value));
-}
-template <class T>
-inline Str* getError(Res<T>* self) {
-    if (self->_type == SmResTypes::Error) {
-        return &self->Error;
-    }
-    return nullptr;
-}
-template <class T>
-requires (!std::is_same_v<Str, T>)
-inline void initByValue(Res<T>* self, Str value) {
-    self->setError(std::move(value));
-}
 // stress/lambda-infer/src/main.kt
 SIMSE_PACK_PUSH
 struct ns1_Point {
@@ -370,9 +96,6 @@ template <class K, class V>
 V* simse_dict_getPtr(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
 
 template <class K, class V>
-Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
-
-template <class K, class V>
 Bool simse_dict_has(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
 
 template <class K, class V>
@@ -404,6 +127,9 @@ Int simse_lenOf(const Str& self);
 template <class T, int N>
 Int simse_lenOf(const SmallVector<T, N>& self);
 
+template <class K, class V>
+Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key);
+
 #include <cerrno>
 #include <cstddef>
 #include <cstdlib>
@@ -412,7 +138,7 @@ Int simse_lenOf(const SmallVector<T, N>& self);
 
 Char simse_str_charAt(const Str& self, Int index);
 
-Opt<Float64> simse_str_toFloat(const Str& self);
+Bool simse_str_tryToFloat(const Str& self, Float64* out);
 
 void simse_str_initByValue(Str& self, const Str& value);
 
@@ -492,24 +218,6 @@ template <class T>
 T get(Span<T>* self, Int index);
 template <class T>
 void set(Span<T>* self, Int index, T value);
-template <class T>
-Bool simse_optHasValue(Opt<T>* self);
-template <class T>
-T simse_optValue(Opt<T>* self);
-template <class T>
-Bool simse_resHasValue(Res<T>* self);
-template <class T>
-T simse_resValue(Res<T>* self);
-template <class T>
-Str simse_resError(Res<T>* self);
-template <class T>
-Opt<T> simse_optSome(T value);
-template <class T>
-Opt<T> simse_optNone();
-template <class T>
-Res<T> simse_resOk(T value);
-template <class T>
-Res<T> simse_resErr(Str* message);
 Bool contains(Str* self, Char value);
 Bool contains(Str* self, Str value);
 template <class T>
@@ -518,7 +226,6 @@ template <class T>
 Bool contains(Array<T>* self, T value);
 template <class K, class V>
 Bool contains(Dictionary<K, V>* self, K key);
-void initByValue(Str* self);
 Int strCountDigits(Int64 value);
 void strAddInt(Char* target, Int64 value, Int count);
 Span<Char> strBoolView(Bool value);
@@ -584,61 +291,6 @@ template <class T>
 void set(Span<T>* self, Int index, T value) {
     self->ptr[index] = value;
 }
-template <class T>
-Bool simse_optHasValue(Opt<T>* self) {
-    return isOfType(self, SmOptTypes::Value);
-}
-template <class T>
-T simse_optValue(Opt<T>* self) {
-    T _sm_expr1;
-    _sm_expr1 = self->Value;
-    return _sm_expr1;
-}
-template <class T>
-Bool simse_resHasValue(Res<T>* self) {
-    return isOfType(self, SmResTypes::Value);
-}
-template <class T>
-T simse_resValue(Res<T>* self) {
-    T _sm_expr1;
-    _sm_expr1 = self->Value;
-    return _sm_expr1;
-}
-template <class T>
-Str simse_resError(Res<T>* self) {
-    Str _sm_expr1;
-    _sm_expr1 = self->Error;
-    return _sm_expr1;
-}
-template <class T>
-Opt<T> simse_optSome(T value) {
-    Opt<T> result;
-    initByValue(simse_addressOf(result));
-    setValue(simse_addressOf(result), value);
-    return result;
-}
-template <class T>
-Opt<T> simse_optNone() {
-    Opt<T> result;
-    initByValue(simse_addressOf(result));
-    return result;
-}
-template <class T>
-Res<T> simse_resOk(T value) {
-    Res<T> result;
-    initByValue(simse_addressOf(result));
-    setValue(simse_addressOf(result), value);
-    return result;
-}
-template <class T>
-Res<T> simse_resErr(Str* message) {
-    Str _sm_base1;
-    Res<T> result;
-    initByValue(simse_addressOf(result));
-    _sm_base1 = *(message);
-    setError(simse_addressOf(result), _sm_base1);
-    return result;
-}
 Bool contains(Str* self, Char value) {
     Int i, len;
     Bool _sm_expr1;
@@ -694,8 +346,6 @@ Bool contains(Array<T>* self, T value) {
 template <class K, class V>
 Bool contains(Dictionary<K, V>* self, K key) {
     return simse_dict_has((*self), key);
-}
-void initByValue(Str* self) {
 }
 Int strCountDigits(Int64 value) {
     Bool _sm_expr1;
@@ -1032,15 +682,6 @@ inline V* simse_dict_getPtr(const Dictionary<K, V>& self, const std::type_identi
 }
 
 template <class K, class V>
-inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
-    const V* found = simse_dict_getPtr(self, key);
-    if (found == nullptr) return Opt<V>();
-    Opt<V> result;
-    result.setValue(*found);
-    return result;
-}
-
-template <class K, class V>
 inline Bool simse_dict_has(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
     return simse_dict_getPtr(self, key) != nullptr;
 }
@@ -1107,20 +748,28 @@ inline Int simse_lenOf(const SmallVector<T, N>& self) {
     return self.size();
 }
 
+template <class K, class V>
+inline Opt<V> simse_dict_get(const Dictionary<K, V>& self, const std::type_identity_t<K>& key) {
+    const V* found = simse_dict_getPtr(self, key);
+    if (found == nullptr) return Opt<V>();
+    Opt<V> result;
+    result.setValue(*found);
+    return result;
+}
+
 inline Char simse_str_charAt(const Str& self, Int index) {
     return (Char) self[index];
 }
 
-inline Opt<Float64> simse_str_toFloat(const Str& self) {
-    if (self.empty()) return Opt<Float64>();
+inline Bool simse_str_tryToFloat(const Str& self, Float64* out) {
+    if (self.empty()) return false;
     const char* begin = self.data();
     char* end = nullptr;
     errno = 0;
     const Float64 value = std::strtod(begin, &end);
-    if (end != begin + self.size() || errno == ERANGE) return Opt<Float64>();
-    Opt<Float64> result;
-    result.setValue(value);
-    return result;
+    if (end != begin + self.size() || errno == ERANGE) return false;
+    *out = value;
+    return true;
 }
 
 inline void simse_str_initByValue(Str& self, const Str& value) {

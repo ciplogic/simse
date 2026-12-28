@@ -52,7 +52,8 @@ Two places emitted C++ that would not build on a non-MSVC toolchain; both are fi
    `#ifdef _WIN32` split: `LoadLibraryA`/`GetProcAddress` on Windows, `dlopen`/`dlsym` from
    `<dlfcn.h>` elsewhere. The compiler itself uses no `native` binding, so this only affects
    user programs — but it is what made the emitted `native` text portable.
-2. **`Str.toFloat()`** (`src/rtl/_res.md`, the `strops` section). It used
+2. **`Str.toFloat()`** (`src/rtl/_res.md`, the `strops` section; the native is
+   `simse_str_tryToFloat`, TryParse-shaped, and `toFloat()` is a prelude body over it). It used
    `std::from_chars` on a `double`, which libstdc++ did not implement until GCC 14. It now
    uses `std::strtod` (with `errno`/`ERANGE` checked), keeping the same "whole string must be a
    number" contract on GCC 12. Integer `toInt` keeps `std::from_chars` (GCC 11+).

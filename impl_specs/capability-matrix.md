@@ -8371,6 +8371,26 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Valid programs emit byte-identically - the check only refuses; no golden moved. Verified:
   corpus **243/243** both passes under `--verify-il`, the self-compile under the verifier
   clean, the bootstrap fixed point holds at 120,622 lines (4,075,551 bytes).
+- **A resource section is reached by its symbols, and its text is not an `Opt` coupling**
+  (2026-12-28; the section loop of `collectProgramNames` and the receiver-typed symbol in
+  `collectNames`, `src/codegen/CgEmitType.kt`; `Str.tryToFloat`/`toFloat` and the `dictget`
+  section, `src/rtl/rtl.kt`/`_res.md`; `stress/smgen-cpp` names the new symbol; the record
+  is `impl_specs/linear-form-next-session.md`, "Step 8's record"). The section loop took a
+  declaration's language *name*, so `Str.reserve` (`listops`) reached `liststorage` for
+  every string-building program. Symbol-first, that exposed the real coupling: a section's
+  text is spelled whole, and `strops`' `simse_str_toFloat` and `dictops`' `simse_dict_get`
+  named `Opt` in their signatures, so every program that spelled either section spelled
+  the Opt/Res machinery - 110 corpus cases carried 350 lines each they never used. On the
+  owner's word the float parse is TryParse-shaped: `Bool simse_str_tryToFloat(const Str&,
+  Float64*)` is the native and `toFloat()` a prelude body over it, so `Opt` is spelled only
+  where a program parses a float; `get` keeps its native in a section of its own. **Found on
+  the way:** an extension body's receiver is the dot form (`fun Str.toFloat()`), and a
+  pointer parameter takes the local directly (`f(value)` spells `&value`; `&value` written
+  is the counted reference, a box the callee writes through and loses). **Measured:** the
+  corpus's emission 233,050 to 204,694 lines over the 159 emitting cases (-12%); 81 cases
+  move by the Opt/Res block alone, each read; 31 goldens re-pinned. Verified: corpus
+  **243/243** both passes under `--verify-il`, the self-compile under the verifier clean,
+  the bootstrap fixed point holds at 120,694 lines (4,078,161 bytes).
 - **An enum's member report names the way its value prints** (2026-12-22; the type check's enum
   branch, `tcCheckMemberCall`; the tenth found item of `impl_specs/linear-form-next-session.md`,
   closed; `stress/diagnostic-enum-tostring`). A member call on an enum value the language has

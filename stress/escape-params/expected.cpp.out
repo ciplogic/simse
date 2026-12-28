@@ -338,7 +338,7 @@ static struct __SmStringTableInitType {
 
 Char simse_str_charAt(const Str& self, Int index);
 
-Opt<Float64> simse_str_toFloat(const Str& self);
+Bool simse_str_tryToFloat(const Str& self, Float64* out);
 
 void simse_str_initByValue(Str& self, const Str& value);
 
@@ -690,16 +690,15 @@ inline Char simse_str_charAt(const Str& self, Int index) {
     return (Char) self[index];
 }
 
-inline Opt<Float64> simse_str_toFloat(const Str& self) {
-    if (self.empty()) return Opt<Float64>();
+inline Bool simse_str_tryToFloat(const Str& self, Float64* out) {
+    if (self.empty()) return false;
     const char* begin = self.data();
     char* end = nullptr;
     errno = 0;
     const Float64 value = std::strtod(begin, &end);
-    if (end != begin + self.size() || errno == ERANGE) return Opt<Float64>();
-    Opt<Float64> result;
-    result.setValue(value);
-    return result;
+    if (end != begin + self.size() || errno == ERANGE) return false;
+    *out = value;
+    return true;
 }
 
 inline void simse_str_initByValue(Str& self, const Str& value) {

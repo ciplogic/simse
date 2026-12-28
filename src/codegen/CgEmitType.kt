@@ -1270,10 +1270,32 @@ fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit
         }
         if (!dropped && xmlKind(callee) == AstNodeCategory.ExprMember) {
             val recv: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
-            if (xmlKind(recv) == AstNodeCategory.ExprName) {
-                val symbol: Str = this.staticCallSymbol(
-                    xmlAttr(recv, AstNodeAttributeKind.Name), name
-                )
+            if (!xmlIsEmpty(recv)) {
+                // The receiver-typed symbol the call reaches: a type name receiver
+                // (`Resources.get`) as before; a local from the walk's own type map; any
+                // other receiver expression answers the oracle (`cgOracleTypeIn`, the walk
+                // reads no frame). An extension native's name is in no flat map, so this is
+                // the only record of which section its call means - and the section loop
+                // reads symbols, not names (`reserve` is two declarations').
+                var symbol: Str = ""
+                if (xmlKind(recv) == AstNodeCategory.ExprName) {
+                    val localType: *AstXmlNode = this.reachLocalTypes.getPtr(
+                        xmlAttr(recv, AstNodeAttributeKind.Name)
+                    )
+                    if (localType != null) {
+                        symbol = this.staticCallSymbol(this.outerTypeName(*localType), name)
+                    }
+                    if (symbol == "") {
+                        symbol = this.staticCallSymbol(
+                            xmlAttr(recv, AstNodeAttributeKind.Name), name
+                        )
+                    }
+                } else {
+                    val recvType: AstXmlNode = this.cgOracleTypeIn(recv, *this.reachLocalTypes)
+                    if (!xmlIsEmpty(recvType)) {
+                        symbol = this.staticCallSymbol(this.outerTypeName(recvType), name)
+                    }
+                }
                 if (symbol != "") {
                     names.insert(symbol, true)
                 }
@@ -1579,6 +1601,7 @@ fun Emitter.collectProgramNames(): Unit {
         changed = false
         val namesBefore: Int = this.referencedNames.size()
         val typesBefore: Int = this.referencedTypes.size()
+        val sectionsBefore: Int = reachedSections.size()
         // The ported `Opt`/`Res` members and builders are declared under collision-safe
         // names (src/rtl/optres.kt). A call inside a `return (...)` block is mapped only at
         // emission, too late for the prelude-body rule, so a named union pulls its whole
@@ -1631,10 +1654,18 @@ fun Emitter.collectProgramNames(): Unit {
             if (section == "") {
                 continue
             }
-            if (this.referencedNames.has(fn.name) || this.referencedNames.has(symbol)) {
-                if (!reachedSections.has(section)) {
+            // A declaration with an explicit symbol is reached by that symbol, as the
+            // declaration's own reach below is: a section is spelled whole, and the name
+            // alone would spell it into every program that calls an unrelated declaration
+            // of the name - `reserve` is also `Str.reserve`'s (`listops`), so a program
+            // that formats a string spelled this section without calling either of its
+            // functions (`src/rtl/_res.md`, `!liststorage`).
+            if (symbol != "") {
+                if (this.referencedNames.has(symbol)) {
                     reachedSections.insert(section, true)
                 }
+            } else if (this.referencedNames.has(fn.name)) {
+                reachedSections.insert(section, true)
             }
         }
         // A body's template calls stand from its first round (`cgReachHoldCount`): the plan
@@ -1675,18 +1706,33 @@ fun Emitter.collectProgramNames(): Unit {
             } else {
                 reachedName = this.referencedNames.has(fn.name)
             }
+            var bySection: Bool = false
             if (!reachedName) {
                 if (xmlAttr(fn.decl, AstNodeAttributeKind.Generator) == "res") {
                     val section: Str = cgGeneratorArg(
                         xmlAttr(fn.decl, AstNodeAttributeKind.GeneratorArgs), 0
                     )
-                    if (section != "") {
-                        reachedName = reachedSections.has(section)
+                    if (section != "" && reachedSections.has(section)) {
+                        reachedName = true
+                        bySection = true
                     }
                 }
             }
             if (!reachedName) {
                 continue
+            }
+            // A section is spelled whole once any of its declarations is reached, and its
+            // text names types beyond the reached declaration's own signature (`strops`'s
+            // `toFloat` returns `Opt`, and a `Str` a program never parses spells with it):
+            // the reached declaration marks its section, and the fixpoint reaches the
+            // section's siblings - whose signatures' types the spelling needs - next round.
+            if (!bySection && xmlAttr(fn.decl, AstNodeAttributeKind.Generator) == "res") {
+                val section: Str = cgGeneratorArg(
+                    xmlAttr(fn.decl, AstNodeAttributeKind.GeneratorArgs), 0
+                )
+                if (section != "") {
+                    reachedSections.insert(section, true)
+                }
             }
             this.collectTypeNames(fn.receiver)
             this.collectTypeNames(xmlChildPtr(fn.decl, AstNodeKind.ReturnType))
@@ -1697,6 +1743,7 @@ fun Emitter.collectProgramNames(): Unit {
         }
         if (this.referencedNames.size() != namesBefore
             || this.referencedTypes.size() != typesBefore
+            || reachedSections.size() != sectionsBefore
         ) {
             changed = true
         }

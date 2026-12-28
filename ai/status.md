@@ -137,7 +137,16 @@ under `--verify-il`, the second with the walk off).
   the scan and reads the held units' `namePackages`/`nameSymbols`, the syntax walk
   (`sretMarkValueUses`) is gone - so a local's read no longer keeps a same-named function
   by-value (25 names on the compiler's tree take the out-parameter ABI now), and
-  `litTextDenotes`'s escape runs are `run` again.
+  `litTextDenotes`'s escape runs are `run` again. Step 7 is in: a bare name read as a
+  value that nothing answers is refused at the name (`unknown name 'x'`, the closest
+  declared name hinted; `stress/diagnostic-unknown-name`). Step 8 is in: a resource
+  section is reached by its declarations' *symbols*, not their names (`collectNames`
+  records a member call's receiver-typed symbol), and a section's text is no longer an
+  `Opt` coupling - the float parse is TryParse-shaped (`Str.tryToFloat(*out): Bool` the
+  native, `toFloat(): Opt<Float64>` a body over it), `Dictionary.get` a section of its
+  own (`dictget`) - so the Opt machinery is spelled only where a program uses it: the
+  corpus's emission 12% smaller (233,050 -> 204,694 lines), the `liststorage` section
+  gone from every string-building program.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

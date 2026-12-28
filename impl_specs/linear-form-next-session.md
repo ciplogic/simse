@@ -1325,6 +1325,76 @@ declared name hinted, over the declared functions and the visible types
   clean (no stderr bytes), and the fixed point holds at 120,622 lines (4,075,551 bytes),
   from 120,483 lines (4,070,938 bytes) - the check's own source the only change.
 
+**Step 8's reading (2026-12-28).** The small open item: *a resource section is reached by
+name.* The defect's own comment stands in the section it describes (`src/rtl/_res.md`,
+`!liststorage`): "A section is reached by *name*, and `reserve` is also `Str.reserve`'s
+(`listops`), so a program that formats a string spells this section's fifteen lines without
+calling either of these."
+
+- *The mechanism.* `collectNames` records a call's language name (`reserve`) and, for a
+  name receiver, the receiver-typed symbol beside it (`staticCallSymbol`); the section-reach
+  loop (`CgEmitType.kt`) marks a section reached when any of its res declarations has its
+  language name *or* its symbol referenced - so `Str.reserve(count)` alone reaches
+  `liststorage`, where `List.reserve` and `List.clear` are the whole section. The
+  declaration's own reach, just below the loop, is already symbol-first
+  (`HasNativeSymbol`): the section loop is the one place still name-based.
+- *The fix.* The section loop reads the same rule: a declaration with an explicit symbol
+  (`cgGeneratorArg(genArgs, 1)`) is reached by that symbol, the language name only when it
+  carries none. `liststorage` then needs `simse_list_clear`/`simse_list_reserve` named -
+  which a name-receiver call records (`staticCallSymbol`), and the flat map cannot be
+  asked for (`reserve` is an extension native, so the flat map skips it deliberately).
+- *The count.* No `.reserve(`/`.clear(` call on a non-name receiver exists in the corpus,
+  the compiler's own sources or the modules - the one shape that could lose its section
+  without losing its call does not exist; the harness's compile is the net for any the
+  reading missed. `simse_list_append`/`simse_listOf` are in `listops`, so the programs that
+  use lists keep nothing they did not use: the win is the string-building program that
+  never calls either liststorage function.
+
+*The slice.* The section loop goes symbol-first; `!liststorage`'s comment is made true.
+
+**Step 8's record (2026-12-28).** Landed: *a resource section is reached by its symbols,
+and the Opt machinery is spelled only where a program uses it.* Three parts, the last two
+found by the first.
+
+- *The section loop is symbol-first* (`collectProgramNames`, `CgEmitType.kt`): a `res`
+  declaration with an explicit symbol reaches its section by that symbol, the language name
+  only when it carries none - the rule the declaration's own reach below it already made.
+  `collectNames` records the receiver-typed symbol of a member call on a *local* or an
+  *expression* receiver too (`reachLocalTypes`, else `cgOracleTypeIn`), which it recorded
+  only for a type-name receiver (`Resources.get`): an extension native's name is in no flat
+  map, so the symbol is the one record of which section a call means. A reached
+  declaration marks its section, so the fixpoint reaches the section's siblings and their
+  signatures' types (`sectionsBefore` in the change test).
+- *What that exposed, and the TryParse.* With sections reached by symbol, 110 corpus
+  cases lost a uniform 350 lines - the `Opt`/`Res` machinery - and one did not compile:
+  `strops`' text names `Opt<Float64>` in `simse_str_toFloat`'s signature, and `dictops`'s
+  in `simse_dict_get`'s, so a section's text *is* the coupling: every string-building
+  program spelled `strops` (and so the Opt machinery) without parsing a float, and every
+  `insert`/`contains` user spelled it without a `get`. The owner's word: a TryParse shape,
+  a version without `Opt`. So: `Str.tryToFloat(*out): Bool` is the native (`strops`,
+  `std::strtod`, no `Opt` in its signature), and `toFloat(): Opt<Float64>` is a body over
+  it, reached - and spelling its `Opt` - only where a program parses a float. `get` keeps
+  its native and its signature, in a section of its own (`dictget`, the `liststorage`
+  split again): a body over `getPtr` was tried and refused - a generic member body does not
+  resolve at the lowering, and the call fell to the C++ container's own `get`.
+- *Found on the way.* An extension body's receiver is the dot form (`fun Str.toFloat()`):
+  in the natives' `this:` form the call falls to the C++ member (`'toFloat': not a member of
+  'SmString'`). A pointer parameter takes the local *directly* (`this.tryToFloat(value)`):
+  the argument converts against the parameter and spells `&value`, where `&value` written
+  is the counted reference, spelled a `makeRef` box the native wrote through and lost.
+  `stress/smgen-cpp` names the new symbol (`simse_str_tryToFloat`, its `parse` through a
+  `*Float64`), and pins that reaching `strops` spells no `Opt`.
+- *The emission.* The corpus 233,050 -> 204,694 lines over the 159 emitting cases
+  (-28,356, -12%): 81 cases move by the Opt/Res block alone, each read (a structural
+  compare beyond the block and the two natives: identical); `liststorage` leaves the
+  string-building cases; 31 goldens re-pinned (27 from the compare, 4 whose old goldens
+  carried dead `struct Opt;`/`Res` forwards). The compiler's own C++ 120,622 -> 120,694
+  lines (4,078,161 bytes): `toFloat`'s body and `dictget`'s text.
+- *Held to behaviour.* Corpus 243/243 under `--verify-il` with the goldens on, and 243/243
+  with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean (no
+  stderr bytes), and the fixed point holds at 120,694 lines (4,078,161 bytes), from
+  120,622 lines (4,075,551 bytes).
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison
@@ -2122,10 +2192,14 @@ refused since `9bf40bc`, a field named bare in a class method since 2026-12-25
 (`checkBareField`, `stress/diagnostic-bare-field`; `ai/language.md`'s class example spells
 `this.` now) - the bare value read is refused by name now too
 (`diagUnknownName`, `stress/diagnostic-unknown-name`). A resource
-section is reached by name - `reserve` is two natives in the prelude, `Str.reserve` and
-`List<T>.reserve`, so every program that builds a string spells the `liststorage` section's
-fifteen lines. Harmless, and the reason thirty-three goldens moved at `9bf40bc`; whoever
-splits a section again should know it. And two met at the interpolation items (2026-12-23,
+section is reached by its declarations' symbols, not their names (2026-12-28, step 8; the
+defect: `reserve` is two natives in the prelude, `Str.reserve` and `List<T>.reserve`, so
+every program that built a string spelled the `liststorage` section's fifteen lines), and
+a section's text is a coupling: `strops`' `toFloat` and `dictops`' `get` named `Opt` in
+their signatures, so every string-building program spelled the Opt machinery - the parse
+is TryParse-shaped now (`tryToFloat`, a body over it for the `Opt`), `get` a section of its
+own, and the corpus's emission is 12% smaller. Whoever splits a section again should know
+both. And two met at the interpolation items (2026-12-23,
 under "What is left"), on the flag's path: a separator hidden in an escape, closed
 2026-12-25, and `Str + Char`, left. A third met at that fix: the out-parameter set counts a
 local's read as a held function (under "What is left").
