@@ -506,7 +506,7 @@ fun Emitter.ilTaskLowered(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): CgTas
     if (this.structAt >= 0) {
         val held: *CgTaskLowered = this.ilHeldTasks.getPtr(this.structAt)
         if (held != null) {
-            return *held
+            return * held
         }
     }
     val lowered: CgTaskLowered = this.lowerTask(fn, decl, facts)
@@ -964,6 +964,10 @@ fun Emitter.run(): Res<Str> {
         ilConstScanDecls(*input.module)
     }
     this.ilConstScanForm(facts)
+    // The escape (retention) table on the form (`linear/EscapeIl.kt`), read by the stack
+    // promotion during the bodies' emission: the fixpoint over the held units' ops, where
+    // every body was lowered once above and no optimizer pass has touched it yet.
+    this.ilEscapeScan()
     // The out-parameter set reads the held bodies' value names (`collectSretFns`), so it
     // follows the scan that lowers them. Nothing between the collection (`collect`) and
     // here reads the set; its consumers - the prototypes, the statics, the bodies - are

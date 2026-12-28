@@ -13,6 +13,7 @@ import lex
 import parser
 import sema
 import codegen
+import linear
 import common
 import errors
 import io
@@ -362,7 +363,7 @@ fun main(args: List<Str>): Int {
                 semSetCheckTypes(false)
             }
 
-            // The escape-parameter optimization off (src/parser/EscapeParams.kt): no analysis, so
+            // The escape-parameter optimization off (linear/EscapeIl.kt): no analysis, so
             // the promotion keeps only its structural rules and `print`/`println` are not mapped.
             "--no-escape" -> {
                 epSetNoEscape(true)
@@ -385,7 +386,7 @@ fun main(args: List<Str>): Int {
             }
 
             // The escape-parameter decision for every name the analysis weighed, on stderr
-            // (`src/parser/EscapeParams.kt`).
+            // (`src/linear/EscapeIl.kt`).
             "--showEscape" -> {
                 epSetShow(true)
             }
@@ -512,7 +513,9 @@ fun main(args: List<Str>): Int {
             eprintln("simse: prelude not found: " + resolvedPrelude)
             return 2
         } else {
-            eprintln(`simse: prelude not found: @resolvedPrelude (run from the project's root, or name it with --prelude <dir>)`)
+            eprintln(
+                `simse: prelude not found: @resolvedPrelude (run from the project's root, or name it with --prelude <dir>)`
+            )
             return 2
         }
     }
@@ -713,10 +716,9 @@ fun main(args: List<Str>): Int {
     val borrowed: BpRewrite = bpBorrowParams(preludeModules, modules, *cppTexts)
     preludeModules = borrowed.prelude
     modules = borrowed.modules
-    // Escape parameters (src/parser/EscapeParams.kt, impl_specs/escape-analysis.md): the
-    // per-parameter retention facts the stack promotion reads (linear/PromoteRefs.kt). It runs
-    // on the rewritten modules, so a parameter the borrow pass made a `*T` is one entry here.
-    epAnalyze(preludeModules, modules)
+    // The escape (retention) table is built on the linear form during codegen
+    // (`linear/EscapeIl.kt`, `codegen/IlEscapeScan.kt`), after every body is lowered once and
+    // before the stack promotion's emission reads it (`linear/PromoteRefs.kt`).
     // The prelude is emitted from the merged node, so it is rebuilt from the rewritten modules.
     mergedPrelude = driverNewModule()
     for (*pre in preludeModules) {
@@ -730,12 +732,7 @@ fun main(args: List<Str>): Int {
             eprintln(*borrowLine)
         }
     }
-    if (epShow() || diagOn("escape")) {
-        val escapeLines: List<Str> = epReportLines()
-        for (*escapeLine in escapeLines) {
-            eprintln(*escapeLine)
-        }
-    }
+
 
     // Compilation-wide name/type resolution over the prelude and every module.
     var semaInputs: List<SemaInput> = List<SemaInput>()
@@ -799,7 +796,9 @@ fun main(args: List<Str>): Int {
     }
     if (ilVerifyReported()) {
         val countText: Str = ilVerifyReports.toString()
-        eprintln(`internal: the IL verifier found @countText problem(s) a pass created (--verify-il, src/linear/VerifyIl.kt)`)
+        eprintln(
+            `internal: the IL verifier found @countText problem(s) a pass created (--verify-il, src/linear/VerifyIl.kt)`
+        )
         return 1
     }
     if (semCheckTypes()) {

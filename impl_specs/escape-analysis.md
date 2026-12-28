@@ -2,7 +2,7 @@
 
 Status: **all three landed** - refcount promotion (`src/linear/PromoteRefs.kt`), a proof-of-concept
 auto-borrow (`src/parser/BorrowParams.kt`), and the escape-parameter analysis the promotion's
-call rules read (`src/parser/EscapeParams.kt`); what is deliberately left out is named in each
+call rules read (`src/linear/EscapeIl.kt`); what is deliberately left out is named in each
 section. This is the architecture for the things the language should do by itself, without
 asking an author to write `*`:
 
@@ -42,7 +42,7 @@ is not, marks it. The rules, and why each is one:
 | use | escapes? | why |
 | --- | --- | --- |
 | a base of `x.f`, `x[i]`, `&x.f`, `&x[i]` (`GetField`/`SetField`/`GetIndex`/`SetIndex`/`FieldAddr`/`IndexAddr`, the base operand) | no | the emitter auto-derefs a `&T` and a `*T` to the same `x->f` |
-| a receiver of a call whose receiver is a **value** parameter (`T* self`) | no | `receiverArg` unwraps a `&T` with `.get()` and passes a `*T` as it is - unless the escape analysis proved the callee retains the receiver (`EscapeParams.kt`) |
+| a receiver of a call whose receiver is a **value** parameter (`T* self`) | no | `receiverArg` unwraps a `&T` with `.get()` and passes a `*T` as it is - unless the escape analysis proved the callee retains the receiver (`linear/EscapeIl.kt`) |
 | an argument of a call whose parameter is `*T` or a value `T` | no | automatic dereference reads through / takes the address - unless the analysis proved the parameter retains it |
 | `*x` (`Deref`) | **yes** | `*` on a `&T` is `.get()`; on a `*T` it is the value - a different meaning |
 | an argument of a call whose parameter is `&T` | yes | a raw pointer cannot become a counted reference |
@@ -86,7 +86,7 @@ A slot `c` is promoted when:
     emitter's `T* self`, which a raw pointer already is. A counted-reference receiver is the handle
     itself and refuses. `IlMethod.recvIsValue` carries the distinction, recorded once per method in
     `IlExtractor.methodIndex` - and the escape analysis must not have proved the callee retains the
-    receiver (`EscapeParams.kt`);
+    receiver (`linear/EscapeIl.kt`);
   - the argument of `print`/`println` - mapped as borrows by the escape analysis;
 - its payload type declares no `unInit` and is a named type the facts know, `TypeNamed` or
   `TypeGeneric` (a `CallCtor` payload becomes a fresh temporary, so a destructor would run twice;
@@ -146,9 +146,12 @@ that could have been a stack value, never a dangling pointer.
 
 ## The escape-parameter analysis (landed)
 
-`src/parser/EscapeParams.kt`, run from the driver right after `BorrowParams` - the same whole-program,
-before-sema shape, and the piece the promotion's call rules read (`linear/PromoteRefs.kt`). The
-question is *retention*, not writes: may the callee keep what a parameter refers to past the call?
+`src/linear/EscapeIl.kt`, built once during codegen (`src/codegen/IlEscapeScan.kt`, right after
+`ilConstScanForm`) over the ops of every held unit - the whole-program table the promotion's call
+rules read (`linear/PromoteRefs.kt`). It was a pre-sema scan of the syntax
+(`src/parser/EscapeParams.kt`; deleted); the fixpoint is the same and the per-body scan is now a
+walk over the lineally lowered units. The question is *retention*, not writes: may the callee keep
+what a parameter refers to past the call?
 The answer is three states per `(name, index)` - a method's receiver is index 0, so a call's operand
 positions map straight onto it:
 
@@ -161,7 +164,16 @@ positions map straight onto it:
   mark, a recursive cycle. The promotion keeps its structural rules for Unknown.
 
 A member read is *not* an escape: `return u.Value` copies the arm, and only `&p.f`, `*p.f` and the
-`*` spellings derive the base's address. A write through a parameter is not one either.
+`*` spellings derive the base's address. A write through a parameter is not one either. On the
+form the scan keeps a per-slot *provenance*: an address derivation (`Addr`, `FieldAddr`,
+`IndexAddr`, `Box`, a handle `Deref`) roots at the parameter, while a value read (`GetField`,
+`GetIndex`, arithmetic, a call result) drops the root - the copy is the caller's value, not its
+storage. A store hands a parameter out when the stored value is address-derived or its declared
+type is a handle (a value copy of a value parameter stores nothing retained); a call argument
+whose slot is rooted at the parameter adds an event, which the round resolves against the
+callee's own row. Machine and task units carry the instance's `self` in slot 0, so their declared
+parameters are mapped to tree indices with a shift of one; a capture is by the closures' source
+names.
 
 The fixpoint grows from below like `bpInferReads` - a name joins Clean only when every declaration
 of it voted clean in one round, and neither set ever loses a member - so a cycle is never assumed
@@ -392,7 +404,7 @@ run through their twins in the self-transpile.
    `--no-escape`.
 6. **Escape parameters are their own whole-program pass, not a flag on the borrow fixpoint.**
    Retention and read-only-ness are different properties - `xs.append(1)` writes through its
-   receiver without retaining it - so the promotion reads a second table (`EscapeParams.kt`), grown
+   receiver without retaining it - so the promotion reads a second table (`linear/EscapeIl.kt`), grown
    from below like the first.
 7. **`print`/`println` are borrows, and unmarked natives are `Unknown`.** The builtins have no
    declaration to mark, so the analysis maps them (`epBuiltinBorrow`); a body-less `@SmGen` native

@@ -5537,7 +5537,7 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
 
 - **Step 2 of the EA plan: `print`/`println` trusted by the borrow fixpoint.** The
   emitter-spelled builtins are seeded into `reads` (`bpBorrowBuiltins`, the borrow twin
-  of `EscapeParams.epBuiltinBorrow`), so a body that only prints alongside reads is no
+  of `linear/EscapeIl.kt`'s `epBuiltinBorrow`), so a body that only prints alongside reads is no
   longer borrow-dirty through them. Two guards the roll-out earned: `main` is skipped in
   `bpPurConsider` (its argv-form ABI is built-in; with `println` trusted, `main` proved
   for the first time and the rewrite broke the built-in signature — `bpConsider` already
@@ -9333,3 +9333,21 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   The compiler's own C++ is 123,289 lines (4,175,484 bytes); the fixed point holds. The
   self-compile under `--verify-il` is clean. Verified: `bun tools/stress.js` - **242/242**
   with the emission goldens under `--verify-il`, and with the walk off.
+
+- **The escape (retention) analysis moves onto the form** (2026-12-28;
+  `src/linear/EscapeIl.kt`, `src/codegen/IlEscapeScan.kt`, `CgTask.kt`, `Driver.kt`,
+  `PromoteRefs.kt`, `BorrowParams.kt`; `src/parser/EscapeParams.kt` deleted). The pre-sema
+  syntax walk is gone: the same name-keyed fixpoint grows from below over the ops of the
+  held units `ilConstScanForm` already lowered. Each unit's scan keeps per-slot provenance
+  (an address derivation `Addr`/`FieldAddr`/`IndexAddr`/`Box`/handle `Deref` roots at the
+  declaration parameter; a value read `GetField`/`GetIndex`/arithmetic drops the root), so
+  call arguments and stores/returns/captures map to the right tree parameter (receiver 0,
+  `<this:>` extensions and machine/task `self` slot-1 shifts preserved). The declared
+  handle type (`&T`/`*T`/`PList`/bare type parameter) decides the store rule, so a value
+  copy of a value parameter no longer escapes (the old tree pass escaped every stored
+  parameter); implicit borrow addresses are no longer mistaken for explicit `&`/`*`.
+  `--showEscape`/`--diagnostics escape`/`--no-escape` and `print`/`println` borrow
+  mapping are unchanged. Emission is byte-identical over the 244-case corpus, both passes
+  with `--verify-il`; the self-compile under `--verify-il` is clean and the fixed point
+  holds. Verified: `bun tools/stress.js` - **244/244** with the emission goldens under
+  `--verify-il`, and with the walk off (`--no-for-walk`).

@@ -26,7 +26,7 @@
 // a `return`, a second definition, a receiver declared as a counted reference, a `Box` whose source
 // is read elsewhere, and - for the in-place `CallCtor` only - a payload whose type declares `unInit`
 // (a fresh stack value would run its destructor twice) all stay a box. The call positions the *escape
-// analysis* (`parser/EscapeParams.kt`, `--showEscape`) proves retain the value are refusals too: a
+// analysis* (`linear/EscapeIl.kt`, `--showEscape`) proves retain the value are refusals too: a
 // receiver whose method hands `this` out, and the `*T` address a retaining parameter receives
 // (`argEscape`). `print`/`println` are mapped as borrows there, so `print(x)` on a `&Str` both
 // promotes and reads through. An unmodeled use therefore costs an allocation, never correctness. The
@@ -38,7 +38,6 @@ import compiler
 
 import common
 import sema
-import parser
 
 // Whether operand `j` of `op` is a base the emitter spells the same way for a `&T` and a `*T`:
 // `x.f`, `x.f = v`, `&x.f`, `x[i]`, `x[i] = v`, `&x[i]` - the base operand of each.
@@ -58,7 +57,7 @@ fun ilPromoteIsBase(op: *IlOp, j: Int): Bool {
 // Whether operand `j` of `op` is a position a counted reference and a promoted raw pointer spell
 // the same way: a base, a `*c` an address was taken of, a copy of the pointee, or a call position
 // that only reads - the `print`/`println` builtins' argument (mapped as borrows by
-// `parser/EscapeParams.kt`), or a method's receiver when the analysis has not proved the callee
+// `linear/EscapeIl.kt`), or a method's receiver when the analysis has not proved the callee
 // retains it.
 fun ilPromoteUseSafe(il: *IlBody, op: *IlOp, j: Int, argEscape: *List<Bool>): Bool {
     if (ilPromoteIsBase(op, j)) {

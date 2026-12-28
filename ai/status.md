@@ -154,7 +154,12 @@ under `--verify-il`, the second with the walk off).
   `this:`-form body over the container's natives resolves at its call sites, chains off
   its result, and iterates `this` (`stress/extension-this-generic`). Found and left: the
   dot form for *generics* (`fun List.firstOr<T>`) is refused inside its own body and at
-  the call - a third hole, in the parser's receiver or the unifier.
+  the call - a third hole, in the parser's receiver or the unifier. The escape
+  (retention) analysis is on the form too: `src/parser/EscapeParams.kt` is deleted, and
+  `src/linear/EscapeIl.kt` + `src/codegen/IlEscapeScan.kt` build the same name-keyed
+  fixpoint from the held units' ops after `ilConstScanForm`, with per-slot provenance
+  from address derivations and handle-aware stores; the corpus is 244/244 byte-identical
+  and the fixed point holds.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

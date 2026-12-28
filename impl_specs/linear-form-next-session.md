@@ -1610,11 +1610,19 @@ Measured as each lands: the corpus's 151 cases that emit, against the compiler b
 | 3 | the jump cleanup: a jump through a label that only jumps, a run of labels, a jump to the next label, code after a `goto` or a `return`, a label nothing targets | `threadJumps`, `foldLabels` | deleted; 247,353 lines, as they were - 146 cases identical, 5 renumbered; one golden; 129,667 lines |
 | 4 | constants and branches: the expression folds, a local written once with a literal, a file-level constant, a branch on a literal | `foldAll`, `foldConst`, `foldBranch`, `FoldGlobals` | deleted; 247,036 lines against 247,353 (111 cases identical, 40 moved: 35 smaller, 5 as long), eleven goldens read and re-pinned; 129,509 lines |
 | 5 | the folder goes - `linOptimizeBody`, the machine's re-clean (`emitMachine`), the `Optimize` stage of the finishing's loop | the rest | deleted; the corpus byte-identical, 151 of 151, no golden moved; 129,275 lines |
+| 6 | the escape (retention) fixpoint, `src/linear/EscapeIl.kt`, driven by `src/codegen/IlEscapeScan.kt` right after `ilConstScanForm` over the held units | `EscapeParams.kt` | deleted; the corpus 244/244 byte-identical with the walk on and off, no golden moved; the self-compile under `--verify-il` is clean and the fixed point holds |
 
-Escape analysis is not on the list: `epAnalyze` runs on the raw tree, before the lowering
-(`src/parser/EscapeParams.kt`), and its consumer, the reference promotion, has been on the form
-all along. The statement lowering itself (`linLowerBody`, `Simplify.kt`,
-`ExpressionLowering.kt`) went in step 3 ("Step 3's slice-3 record" above).
+Escape analysis moved onto the form in the same push (2026-12-28): `epAnalyze` and
+`src/parser/EscapeParams.kt` are gone, the retention fixpoint is `src/linear/EscapeIl.kt`, and its
+inputs are the declarations plus the held units' ops (`src/codegen/IlEscapeScan.kt`,
+`Emitter.ilHeldUnits`/`ilHeldMachines`/`ilHeldTasks`). The scan tracks each slot's provenance from
+the parameter it roots at (address derivations keep the root, value reads drop it) so a call
+argument, store, return or capture lands on the right declaration parameter; the declared handle
+types still decide the store rule, and the receiver/`this:`/machine slot indexing is preserved.
+The old table's trailing-Unknown row length quirk no longer hides parameters (rows keep the
+declared width; `epKindAt` reads the same either way). The statement lowering itself
+(`linLowerBody`, `Simplify.kt`, `ExpressionLowering.kt`) went in step 3 ("Step 3's slice-3 record"
+above).
 
 ## What is left
 
