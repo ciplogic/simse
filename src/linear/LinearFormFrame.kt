@@ -179,7 +179,13 @@ fun IlExtractor.varIndex(name: *Str): Int {
 // the lowering's `_sm_expr<n>` was (`IlVarKind.Expression`: declared at the top with the
 // frame, and a declaration the local merge shares). Typed, since an untyped one is the
 // extractor's temporary, which folds at its use (`freshSlot` with no type).
+// A name the frame already holds is never taken, though the source may write one of the
+// family (`var _sm_base7: Int`): the flat frame answers for a name (`varIndex`), so a
+// temporary of a local's name *was* that local, and a call the temporary named went to it.
 fun IlExtractor.freshExprSlot(typeNode: *AstXmlNode): Int {
+    while (this.varAt.has("_sm_expr" + ilIntText(this.nextExpr))) {
+        this.nextExpr++
+    }
     val slot: Int = this.addVar(
         "_sm_expr" + ilIntText(this.nextExpr), ilTypeText(typeNode),
         IlVarKind.Expression, typeNode
@@ -191,6 +197,10 @@ fun IlExtractor.freshExprSlot(typeNode: *AstXmlNode): Int {
 }
 
 fun IlExtractor.freshSlot(typeText: *Str, typeNode: *AstXmlNode): Int {
+    // As `freshExprSlot`: the next name of the family the frame does not hold.
+    while (this.varAt.has("_sm_base" + ilIntText(this.nextBase))) {
+        this.nextBase++
+    }
     val slot: Int = this.addVar(
         "_sm_base" + ilIntText(this.nextBase), typeText,
         IlVarKind.Temp, typeNode

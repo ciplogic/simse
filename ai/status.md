@@ -1291,8 +1291,19 @@ under `--verify-il`, the second with the walk off).
   A body with no value answers `Unit`, as the callable it converts to says; where a value is
   wanted the refusal stands, at the argument. Nothing that compiled moves: the corpus is 237/237
   both ways, the 54 goldens byte-identical. The compiler's own C++ 128,850 -> 128,854 lines.
-- The single amalgamated translation unit is 4.38 MB of C++ (128,854 lines, measured
-  December 2026 after a lambda with no value given reaches a callable that answers Unit;
+- **The slot minter never takes a name the frame holds** (2026-12-28; `freshSlot`,
+  `freshExprSlot`, `src/linear/LinearFormFrame.kt`). The two named a temporary
+  `_sm_base<n>`/`_sm_expr<n>` from a counter without asking the frame, and a source may write one
+  of the family. With `var _sm_base7: Int` in the body a temporary took its name; the flat frame
+  answers for a name (`varIndex`), so a call the temporary named wrote the local - `fs[0](5)`
+  answered `5` for `1005`, silently, or `C2371` where the types differed. The minter takes the
+  next name of its family the frame does not hold. Found by the adversarial review of the
+  machine's move to the ops, where the pass makes a field of what a name denotes. Nothing that
+  compiled moves: the corpus is 237/237 both ways, the 54 goldens byte-identical. The compiler's
+  own C++ 128,854 -> 128,883 lines.
+- The single amalgamated translation unit is 4.38 MB of C++ (128,883 lines, measured
+  December 2026 after the slot minter never takes a name the frame holds; 4.38 MB, 128,854
+  lines, measured December 2026 after a lambda with no value given reaches a callable that answers Unit;
   4.38 MB, 128,850 lines, measured December 2026 after an argument the rules cannot name is typed by the frame, and packed; 4.37 MB, 128,579
   lines, measured December 2026 after the lowerer lowers three shapes the statement path
   lowered for a machine; 4.37 MB, 128,400 lines, measured

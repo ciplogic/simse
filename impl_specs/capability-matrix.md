@@ -8967,3 +8967,12 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   stands where a value is wanted. The compiler's own C++ 128,850 -> 128,854 lines (4.38 MB).
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+- **The slot minter never takes a name the frame holds** (2026-12-28; `freshSlot`,
+  `freshExprSlot`, `src/linear/LinearFormFrame.kt`). `freshSlot` and `freshExprSlot` named a
+  temporary from a counter without asking the frame, and a source may write one of the family
+  (`var _sm_base7: Int`): the flat frame answers for a name, so a call the temporary named wrote
+  the local - `fs[0](5)` answered `5` for `1005`, silently, on the compiler before. The minter
+  takes the next name the frame does not hold. Found by the adversarial review of the machine's
+  move to the ops. The compiler's own C++ 128,854 -> 128,883 lines (4.38 MB).
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.
