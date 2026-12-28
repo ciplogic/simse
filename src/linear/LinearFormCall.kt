@@ -791,7 +791,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             callName, IlMethodKind.Function, -1, returnType,
             this.callValueType(dst, e, returnType, xmlEmptyNode()), argTypes, true, targetPackage, nativeSymbol,
             ilWritesOf(callName, argTypes, this.out, target), ilCallGrows(callName, target), placesMask,
-            surface, -1, -1, ilCallUnplaced(callName, xmlKind(callee), surface)
+            surface, targetAt, -1, ilCallUnplaced(callName, xmlKind(callee), surface)
         )
     )
     i = 0

@@ -207,16 +207,6 @@ fun Emitter.ilMachineCallArgs(
 // static call's), a plain name, or a member of a receiver.
 fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXmlNode): Str {
     val callee: IlVal = v.kids[0]
-    // The IL resolution's own package, when the lowering carried one: a name several
-    // packages declare is two C++ functions, and first-collected is not always the call's.
-    // A construction carries no record (`b` -1) and no package.
-    var callPackage: Str = ""
-    if (v.b >= 0) {
-        val method: *IlMethod = *il.methods[v.b]
-        if (method.kind == IlMethodKind.Function && method.packageName != "" && method.symbol == "") {
-            callPackage = method.packageName
-        }
-    }
     when (callee.kind) {
         IlValKind.Generic -> {
             var args: List<Str> = List<Str>()
@@ -293,7 +283,26 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 return `@name(@valueArgsText)`
             }
             val argVals: List<IlVal> = ilCallArgs(v)
-            val target: AstXmlNode = this.findFunction(name, argVals.size())
+            // The declaration the extraction chose (`IlMethod.declAt`), else the lookup for a
+            // record that names none.
+            var method: *IlMethod = null
+            if (v.b >= 0 && v.b < il.methods.size()) {
+                method = *il.methods[v.b]
+            }
+            var target: AstXmlNode = xmlEmptyNode()
+            if (method != null && method.kind == IlMethodKind.Function && method.declAt >= 0
+                && method.declAt < this.functions.size()
+            ) {
+                val fn: *CgFn = *this.functions[method.declAt]
+                target = fn.decl
+            } else {
+                if (diagOn("il") && method != null && method.kind == IlMethodKind.Function
+                    && !this.dataClassNames.has(name)
+                ) {
+                    diagTrace("il", `il fallback: findFunction '@name'`)
+                }
+                target = this.findFunction(name, argVals.size())
+            }
             var args: List<Str> = List<Str>()
             val targetParams: List<AstXmlNode> = xmlChildren(target, AstNodeKind.Param)
             val targetReceiver: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Receiver)
@@ -331,15 +340,52 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                     args.append(argText)
                 }
             }
-            val nativeOpt: Opt<Str> = this.nativeSymbols.get(name)
-            val hasPlainFunction: Bool = this.plainFunctionNames.has(name)
-            var resolvedPackage: Str = this.functionPackage(name)
-            if (callPackage != "") {
-                resolvedPackage = callPackage
-            }
-            var calleeName: Str = this.qualify(resolvedPackage, name)
-            if (!hasPlainFunction && nativeOpt.hasValue()) {
-                calleeName = nativeOpt.value()
+            // The callee the record names: its symbol for a resolved native, its package for
+            // a resolved declaration; the table lookups are the fallback for a record that
+            // names none.
+            var calleeName: Str = ""
+            if (method != null && method.symbol != "") {
+                calleeName = method.symbol
+            } else {
+                var resolvedPackage: Str = ""
+                var namedDecl: Bool = false
+                if (method != null && method.kind == IlMethodKind.Function
+                    && (method.packageName != ""
+                            || (method.declAt >= 0 && method.declAt < this.functions.size()))
+                ) {
+                    resolvedPackage = method.packageName
+                    namedDecl = true
+                } else {
+                    if (diagOn("il") && method != null && method.kind == IlMethodKind.Function
+                        && !this.dataClassNames.has(name)
+                    ) {
+                        diagTrace("il", `il fallback: functionPackage '@name'`)
+                    }
+                    resolvedPackage = this.functionPackage(name)
+                }
+                calleeName = this.qualify(resolvedPackage, name)
+                var nativeLookup: Bool = true
+                if (namedDecl && method != null && method.declAt >= 0
+                    && method.declAt < this.functions.size()
+                ) {
+                    val fn: *CgFn = *this.functions[method.declAt]
+                    if (!fn.isNative) {
+                        nativeLookup = false
+                    }
+                } else {
+                    nativeLookup = !this.plainFunctionNames.has(name)
+                }
+                if (nativeLookup) {
+                    val nativeOpt: Opt<Str> = this.nativeSymbols.get(name)
+                    if (nativeOpt.hasValue()) {
+                        if (diagOn("il") && method != null && method.kind == IlMethodKind.Function
+                            && !this.dataClassNames.has(name)
+                        ) {
+                            diagTrace("il", `il fallback: nativeSymbols '@name'`)
+                        }
+                        calleeName = nativeOpt.value()
+                    }
+                }
             }
             if (this.dataClassNames.has(name)) {
                 if (this.unionConstructionUnsupported(name, v)) {

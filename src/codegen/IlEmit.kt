@@ -93,15 +93,38 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
         }
         return ""
     }
+    // A resolved native names its own symbol: its ABI is the declaration's, never the
+    // by-value name lookup below.
+    if (method.symbol != "") {
+        if (this.sretFns.has(method.symbol)) {
+            return method.symbol
+        }
+        return ""
+    }
     // The method's own package, when the resolution carried one: a name several packages
     // declare is two C++ functions, and only the resolved one's sret-ness applies
     // (`xmlSkipMisc` over a cursor returns a Res - sret; over a parser it is Unit - not).
-    if (method.packageName != "") {
+    // A resolved declaration is the record's answer even when its package is the empty one
+    // (the prelude): the name lookup below is only for a record that names none.
+    var named: Bool = method.packageName != ""
+    if (method.kind == IlMethodKind.Function && method.staticBase < 0 && method.declAt >= 0
+        && method.declAt < this.functions.size()
+    ) {
+        named = true
+    }
+    if (named) {
         val ownKey: Str = this.qualify(method.packageName, method.name)
         if (this.sretFns.has(ownKey)) {
             return ownKey
         }
         return ""
+    }
+    if (diagOn("il") && method.kind == IlMethodKind.Function && method.staticBase < 0
+        && method.name != "println" && method.name != "print"
+        && !this.dataClassNames.has(method.name)
+    ) {
+        val sretName: Str = method.name
+        diagTrace("il", `il fallback: sret functionPackage '@sretName'`)
     }
     val fnKey: Str = this.qualify(this.functionPackage(method.name), method.name)
     if (this.sretFns.has(fnKey)) {

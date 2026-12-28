@@ -9101,3 +9101,20 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   122,012 -> 122,017 lines (4,134,144 -> 4,134,402 bytes).
   Verified: `bun tools/stress.js` - **240/240** with the emission goldens under
   `--verify-il`, and with the walk off; the bootstrap fixed point holds.
+
+- **The plain call's record answers the spelling** (2026-12-28; `LinearFormCall.kt`,
+  `IlPrintCall.kt`, `IlEmit.kt`; the record is `impl_specs/linear-form-next-session.md`,
+  "Step 4's slice-2 record"). `LinearFormCall.kt` now puts the resolved declaration's index
+  into `IlMethod.declAt` on plain function call records; `IlPrintCall.kt`'s `Name` arm
+  reads the declaration for parameter types and receiver, `IlMethod.symbol` for a resolved
+  native and `IlMethod.packageName` for a resolved declaration (including an empty prelude
+  package; `ilSretKey` reads the symbol and package first too). The
+  `findFunction`/`functionPackage`/`nativeSymbols` lookups remain counted fallbacks: over
+  the 240 corpus cases and the 13 compiler roots the `--diagnostics il` fallback lines
+  count `findFunction` 1,286 (60 compiler), `functionPackage` 1,040 (60), `nativeSymbols`
+  1,445 (862), and `ilSretKey`'s `functionPackage` 786 (60) - scalar/`Str` conversions and
+  generated task helpers have no declaration, and `@SmGen` natives keep their symbol in
+  the emitter table (`spanOf` is 854 compiler hits). No golden moved; the compiler's own
+  C++ 122,017 -> 122,273 lines (4,134,402 -> 4,142,531 bytes). The self-compile under
+  `--verify-il` is clean and the fixed point holds. Verified: `bun tools/stress.js` -
+  **240/240** with the emission goldens under `--verify-il`, and with the walk off.

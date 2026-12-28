@@ -880,6 +880,33 @@ pointer indexing, and the checker types an index expression.*
   self-compile under `--verify-il` is clean (no stderr bytes), and the fixed point holds at
   122,017 lines (4,134,402 bytes), from 122,012 lines (4,134,144 bytes).
 
+**Step 4's slice-2 record (2026-12-28).** Landed: *the plain call's record answers the
+spelling.*
+
+- *What changed.* `LinearFormCall.kt` passes `targetAt` as `declAt` on the plain function
+  record (a resolved native already carries its `symbol` and `packageName`).
+  `IlPrintCall.kt`'s `IlValKind.Name` arm reads `this.functions[method.declAt]` for the
+  parameter types and receiver and `method.symbol`/`method.packageName` for the callee;
+  `functionPackage`, `plainFunctionNames` and `nativeSymbols` are the fallbacks only when
+  the record names none (no declaration, or an empty prelude package with no declaration).
+  `IlEmit.kt`'s `ilSretKey` reads the record's `symbol` and resolved package/declaration
+  before its `functionPackage` fallback.
+- *The counts over the corpus and the compiler's own tree* (the `--diagnostics il`
+  fallback lines, 240 cases and the 13 compiler roots): `findFunction` 1,286 (compiler
+  60), `functionPackage` 1,040 (compiler 60), `nativeSymbols` 1,445 (compiler 862), and
+  `ilSretKey`'s `functionPackage` 786 (compiler 60). They are not zero, so every lookup
+  stays as a counted fallback: the compiler-tree `findFunction`/`functionPackage` hits are
+  the built-in scalar/`Str` conversions (`Int`, `Char`, `Int64`, `Str`), which have no
+  declaration; the corpus adds those plus the generated task factory/accessor calls
+  (`<f>Task`, `<f>_smResult`, no declaration in the facts); `nativeSymbols` is needed for
+  `@SmGen` natives whose symbol lives in the emitter's table rather than on the
+  declaration (`spanOf` alone is 854 compiler hits); and `ilSretKey`'s fallback is left
+  for callable values and static calls.
+- *Held to behaviour.* Corpus 240/240 under `--verify-il` with the goldens on, and 240/240
+  with `--no-for-walk --verify-il`; no golden moved. The self-compile under `--verify-il`
+  is clean (no stderr bytes), and the fixed point holds at 122,273 lines (4,142,531 bytes),
+  from 122,017 lines (4,134,402 bytes).
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison
