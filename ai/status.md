@@ -106,7 +106,7 @@ under `--verify-il`, the second with the walk off).
   (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070 lines),
   the statement type pass (`semInferTypes`), the unstructured extraction
   (`ilExtractUnit`/`emitBodyAt`), `cgLowerWhere`/`cgDiagStmts`, `--diagnostics lowering` and
-  `impl_specs/linear-lowering.md` are deleted. Step 4's first four slices are in: the
+  `impl_specs/linear-lowering.md` are deleted. Step 4's first five slices are in: the
   span's direct store is built-in pointer indexing (`IlEmit.kt`, the `SetIndex` arm) and
   the checker types an index expression (`SemaCall.kt`), so `Span<Box>` writes with a
   pointee `get` compile and nested getter writes report the author's diagnostic; the
@@ -114,11 +114,14 @@ under `--verify-il`, the second with the walk off).
   `IlPrintCall.kt`, `IlEmit.kt`'s `ilSretKey`); constructions
   (`IlMethodKind.Constructor`), static calls and native extensions are spelled from their
   records (`nativeRecvHandle`, `SemExtFact.symbol`, `SemFacts.nativeSymbols`;
-  `dataClassNames` and `ilFindNativeExt` are gone); and a name used as a value carries
+  `dataClassNames` and `ilFindNativeExt` are gone); a name used as a value carries
   its resolution on the body (`IlBody.namePackages`/`nameSymbols`, `noteValueName`,
-  `ilNameText`), so the emitter no longer searches its package/symbol tables for it.
-  The remaining lookups are counted fallbacks. What is left of the owner's list is
-  step 4's rest: `ConstGlobals.kt`, the spelling's remaining lookups by name, and
+  `ilNameText`), so the emitter no longer searches its package/symbol tables for it; and
+  the constant globals are decided on the form (`IlConstScan.kt`, `ConstGlobals.kt`): the
+  AST body walk and its `bound`/`borrowed`/`handleFns` rules are gone, every emitted body
+  is lowered once before the first fold and its unit kept for its own emission
+  (`Emitter.ilHeldUnits`). The remaining lookups are counted fallbacks. What is left of
+  the owner's list is step 4's rest: the spelling's remaining lookups by name and
   `tools/_foldscan.mjs`.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`

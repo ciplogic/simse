@@ -172,7 +172,7 @@ fun Emitter.cgStaticInitBody(
     this.dumpIl(*fn, *decl, stmts, facts, *reserved)
     this.line(1, "{")
     this.emitSyntaxAt(
-        this.ilFunctionFor(*fn, *decl, facts, *ilNoTypes), stmts, file, *reserved, 2, measure
+        this.ilFunctionFor(*fn, *decl, facts, *ilNoTypes), stmts, file, *reserved, 2, measure, -1
     )
     this.line(1, "}")
 }

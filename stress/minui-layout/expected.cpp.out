@@ -3692,7 +3692,7 @@ Bool ns2_uiIsOpen(ns2_Ui* ui) {
 void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool vsync) {
     ns2_Ui ui;
     Int _sm_expr1, _sm_expr2, _sm_expr8, _sm_base11, windowFlags, _sm_base13, _sm_base14, rendererFlags,
-        _sm_expr16, _sm_expr35;
+        _sm_expr16, _sm_base19, _sm_base20, _sm_expr35, _sm_base30;
     ns2_Color _sm_expr3, _sm_expr49;
     ns2_UiEvent _sm_expr4;
     Bool _sm_expr7;
@@ -3755,7 +3755,9 @@ void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool 
     return;
     L10:;
     _sm_expr21 = ui.renderer;
-    _sm_expr9 = __sm_native_SDL_CreateTexture(_sm_expr21, ns2_SDL_PIXELFORMAT_ARGB8888, ns2_SDL_TEXTUREACCESS_STREAMING, size.width, size.height);
+    _sm_base19 = 372645892;
+    _sm_base20 = 1;
+    _sm_expr9 = __sm_native_SDL_CreateTexture(_sm_expr21, _sm_base19, _sm_base20, size.width, size.height);
     ui.texture = _sm_expr9;
     _sm_expr13 = ui.texture;
     _sm_expr7 = _sm_expr13 == nullptr;
@@ -3803,7 +3805,8 @@ void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool 
     _sm_expr46 = ui.paint;
     __sm_native_sk_paint_set_antialias(_sm_expr46, true);
     _sm_expr47 = ui.paint;
-    __sm_native_sk_paint_set_style(_sm_expr47, ns2_SK_STYLE_FILL);
+    _sm_base30 = 0;
+    __sm_native_sk_paint_set_style(_sm_expr47, _sm_base30);
     _sm_expr48 = &ui;
     _sm_expr49 = ui.background;
     ns2_uiClear(_sm_expr48, _sm_expr49);
@@ -3910,7 +3913,7 @@ void ns2_uiPresent(ns2_Ui* ui) {
 // modules/minui/ui.kt
 Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
     Bool _sm_expr1;
-    Int _sm_expr3, _sm_expr29;
+    Int _sm_expr3, _sm_base2, _sm_base3, _sm_expr29;
     RawPtr _sm_expr6, _sm_expr10, _sm_expr11, _sm_expr13, _sm_expr22, _sm_expr23, _sm_expr34;
     ns2_SkImageInfo info;
     ns2_SkImageInfo* _sm_expr27;
@@ -3940,7 +3943,9 @@ Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
     __sm_native_SDL_DestroyTexture(_sm_expr11);
     L6:;
     _sm_expr13 = ui->renderer;
-    _sm_expr10 = __sm_native_SDL_CreateTexture(_sm_expr13, ns2_SDL_PIXELFORMAT_ARGB8888, ns2_SDL_TEXTUREACCESS_STREAMING, size.width, size.height);
+    _sm_base2 = 372645892;
+    _sm_base3 = 1;
+    _sm_expr10 = __sm_native_SDL_CreateTexture(_sm_expr13, _sm_base2, _sm_base3, size.width, size.height);
     ui->texture = _sm_expr10;
     _sm_expr3 = size.width;
     ui->width = _sm_expr3;
@@ -3980,7 +3985,7 @@ Bool ns2_uiScreenshot(ns2_Ui* ui, Str path) {
     Bool _sm_expr1;
     RawPtr _sm_expr2, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr12, _sm_expr15;
     Int8* _sm_expr3, * readback;
-    Int _sm_expr5;
+    Int _sm_expr5, _sm_base6;
     _sm_expr1 = ns2_uiIsOpen(ui);
     if (_sm_expr1) goto L2;
     return false;
@@ -4002,7 +4007,8 @@ Bool ns2_uiScreenshot(ns2_Ui* ui, Str path) {
     return false;
     L4:;
     _sm_expr12 = ui->renderer;
-    _sm_expr5 = __sm_native_SDL_RenderReadPixels(_sm_expr12, nullptr, ns2_SDL_PIXELFORMAT_ARGB8888, readback, ui->width * 4);
+    _sm_base6 = 372645892;
+    _sm_expr5 = __sm_native_SDL_RenderReadPixels(_sm_expr12, nullptr, _sm_base6, readback, ui->width * 4);
     _sm_expr15 = ui->renderer;
     __sm_native_SDL_RenderPresent(_sm_expr15);
     _sm_expr1 = _sm_expr5 != 0;
@@ -4227,11 +4233,13 @@ void ns2_uiClear(ns2_Ui* ui, ns2_Color color) {
 // modules/minui/ui.kt
 void ns2_uiFill(ns2_Ui* ui, ns2_Rect rect, ns2_Color color) {
     RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr14;
+    Int _sm_base1;
     Int8* _sm_expr5;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
     _sm_expr3 = ui->paint;
-    __sm_native_sk_paint_set_style(_sm_expr3, ns2_SK_STYLE_FILL);
+    _sm_base1 = 0;
+    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
     _sm_expr4 = ui->canvas;
     _sm_expr5 = simse_ui_rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
     _sm_expr14 = ui->paint;
@@ -4240,11 +4248,13 @@ void ns2_uiFill(ns2_Ui* ui, ns2_Rect rect, ns2_Color color) {
 // modules/minui/ui.kt
 void ns2_uiRoundFill(ns2_Ui* ui, ns2_Rect rect, Int radius, ns2_Color color) {
     RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr14;
+    Int _sm_base1;
     Int8* _sm_expr5;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
     _sm_expr3 = ui->paint;
-    __sm_native_sk_paint_set_style(_sm_expr3, ns2_SK_STYLE_FILL);
+    _sm_base1 = 0;
+    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
     _sm_expr4 = ui->canvas;
     _sm_expr5 = simse_ui_rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
     _sm_expr14 = ui->paint;
@@ -4253,11 +4263,13 @@ void ns2_uiRoundFill(ns2_Ui* ui, ns2_Rect rect, Int radius, ns2_Color color) {
 // modules/minui/ui.kt
 void ns2_uiOutline(ns2_Ui* ui, ns2_Rect rect, ns2_Color color) {
     RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr15, _sm_expr16;
+    Int _sm_base1, _sm_base2;
     Int8* _sm_expr6;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
     _sm_expr3 = ui->paint;
-    __sm_native_sk_paint_set_style(_sm_expr3, ns2_SK_STYLE_STROKE);
+    _sm_base1 = 1;
+    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
     _sm_expr4 = ui->paint;
     __sm_native_sk_paint_set_stroke_width(_sm_expr4, 1);
     _sm_expr5 = ui->canvas;
@@ -4265,32 +4277,37 @@ void ns2_uiOutline(ns2_Ui* ui, ns2_Rect rect, ns2_Color color) {
     _sm_expr15 = ui->paint;
     __sm_native_sk_canvas_draw_rect(_sm_expr5, _sm_expr6, _sm_expr15);
     _sm_expr16 = ui->paint;
-    __sm_native_sk_paint_set_style(_sm_expr16, ns2_SK_STYLE_FILL);
+    _sm_base2 = 0;
+    __sm_native_sk_paint_set_style(_sm_expr16, _sm_base2);
 }
 // modules/minui/ui.kt
 void ns2_uiLine(ns2_Ui* ui, Int x0, Int y0, Int x1, Int y1, ns2_Color color) {
     RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7;
+    Int _sm_base1, _sm_base2;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
     _sm_expr3 = ui->paint;
-    __sm_native_sk_paint_set_style(_sm_expr3, ns2_SK_STYLE_STROKE);
+    _sm_base1 = 1;
+    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
     _sm_expr4 = ui->paint;
     __sm_native_sk_paint_set_stroke_width(_sm_expr4, 1);
     _sm_expr5 = ui->canvas;
     _sm_expr6 = ui->paint;
     __sm_native_sk_canvas_draw_line(_sm_expr5, x0, y0, x1, y1, _sm_expr6);
     _sm_expr7 = ui->paint;
-    __sm_native_sk_paint_set_style(_sm_expr7, ns2_SK_STYLE_FILL);
+    _sm_base2 = 0;
+    __sm_native_sk_paint_set_style(_sm_expr7, _sm_base2);
 }
 // modules/minui/ui.kt
 void ns2_uiCircle(ns2_Ui* ui, Int centerX, Int centerY, ns2_Color color) {
-    Int radius;
+    Int radius, _sm_base1;
     RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5;
     radius = 7;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
     _sm_expr3 = ui->paint;
-    __sm_native_sk_paint_set_style(_sm_expr3, ns2_SK_STYLE_FILL);
+    _sm_base1 = 0;
+    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
     _sm_expr4 = ui->canvas;
     _sm_expr5 = ui->paint;
     __sm_native_sk_canvas_draw_circle(_sm_expr4, centerX, centerY, radius, _sm_expr5);
@@ -4298,11 +4315,13 @@ void ns2_uiCircle(ns2_Ui* ui, Int centerX, Int centerY, ns2_Color color) {
 // modules/minui/ui.kt
 void ns2_uiPie(ns2_Ui* ui, ns2_Rect rect, Int startDegrees, Int sweepDegrees, ns2_Color color) {
     RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr14;
+    Int _sm_base1;
     Int8* _sm_expr5;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
     _sm_expr3 = ui->paint;
-    __sm_native_sk_paint_set_style(_sm_expr3, ns2_SK_STYLE_FILL);
+    _sm_base1 = 0;
+    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
     _sm_expr4 = ui->canvas;
     _sm_expr5 = simse_ui_rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
     _sm_expr14 = ui->paint;
@@ -4340,6 +4359,7 @@ Bool ns2_uiLoadFont(ns2_Ui* ui, Str family, Int size, Int boldSize) {
 // modules/minui/ui.kt
 RawPtr ns2_uiMakeFont(RawPtr face, Int size, Bool bold) {
     RawPtr font;
+    Int _sm_base3;
     font = __sm_native_sk_font_new_with_values(face, size, 1.0, 0.0);
     if (font == nullptr) goto L1;
     goto L2;
@@ -4347,7 +4367,8 @@ RawPtr ns2_uiMakeFont(RawPtr face, Int size, Bool bold) {
     return nullptr;
     L2:;
     __sm_native_sk_font_set_subpixel(font, false);
-    __sm_native_sk_font_set_edging(font, ns2_SK_FONT_EDGING_ANTIALIAS);
+    _sm_base3 = 1;
+    __sm_native_sk_font_set_edging(font, _sm_base3);
     if (bold) goto L3;
     goto L4;
     L3:;
@@ -4358,7 +4379,7 @@ RawPtr ns2_uiMakeFont(RawPtr face, Int size, Bool bold) {
 // modules/minui/ui.kt
 void ns2_uiText(ns2_Ui* ui, Int x, Int baselineY, Str text, ns2_Color color, Bool bold) {
     RawPtr font, _sm_expr2, _sm_expr4, _sm_expr6;
-    Int _sm_expr5;
+    Int _sm_expr5, _sm_base2;
     font = ui->font;
     if (bold) goto L1;
     goto L2;
@@ -4374,14 +4395,15 @@ void ns2_uiText(ns2_Ui* ui, Int x, Int baselineY, Str text, ns2_Color color, Boo
     __sm_native_sk_paint_set_color(_sm_expr2, ns2_colorArgb(color));
     _sm_expr4 = ui->canvas;
     _sm_expr5 = simse_lenOf(text);
+    _sm_base2 = 0;
     _sm_expr6 = ui->paint;
-    __sm_native_sk_canvas_draw_simple_text(_sm_expr4, text, _sm_expr5, ns2_SK_ENCODING_UTF8, x, baselineY, font, _sm_expr6);
+    __sm_native_sk_canvas_draw_simple_text(_sm_expr4, text, _sm_expr5, _sm_base2, x, baselineY, font, _sm_expr6);
 }
 // modules/minui/ui.kt
 Int ns2_uiTextWidth(ns2_Ui* ui, Str text, Bool bold) {
     RawPtr font, _sm_expr3;
     Float32 width;
-    Int _sm_expr2;
+    Int _sm_expr2, _sm_base2;
     font = ui->font;
     if (bold) goto L1;
     goto L2;
@@ -4394,8 +4416,9 @@ Int ns2_uiTextWidth(ns2_Ui* ui, Str text, Bool bold) {
     return 0;
     L4:;
     _sm_expr2 = simse_lenOf(text);
+    _sm_base2 = 0;
     _sm_expr3 = ui->paint;
-    width = __sm_native_sk_font_measure_text(font, text, _sm_expr2, ns2_SK_ENCODING_UTF8, nullptr, _sm_expr3);
+    width = __sm_native_sk_font_measure_text(font, text, _sm_expr2, _sm_base2, nullptr, _sm_expr3);
     return width + 0.5;
 }
 // modules/minui/ui.kt
@@ -4449,7 +4472,7 @@ Bool ns2_uiLoadSheet(ns2_Ui* ui, Str path, Int cell) {
 void ns2_uiSprite(ns2_Ui* ui, Int index, ns2_Rect rect) {
     Bool _sm_expr1;
     RawPtr _sm_expr2, _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr33;
-    Int _sm_expr4, columns, _sm_expr6, column, row;
+    Int _sm_expr4, columns, _sm_expr6, column, row, _sm_base2;
     Int8* _sm_expr11, * _sm_expr24;
     _sm_expr2 = ui->sheet;
     _sm_expr1 = _sm_expr2 == nullptr;
@@ -4473,7 +4496,8 @@ void ns2_uiSprite(ns2_Ui* ui, Int index, ns2_Rect rect) {
     column = index % columns;
     row = index / columns;
     _sm_expr8 = ui->paint;
-    __sm_native_sk_paint_set_filter_quality(_sm_expr8, ns2_SK_FILTER_QUALITY_NONE);
+    _sm_base2 = 0;
+    __sm_native_sk_paint_set_filter_quality(_sm_expr8, _sm_base2);
     _sm_expr9 = ui->canvas;
     _sm_expr10 = ui->sheet;
     _sm_expr4 = ui->cell;

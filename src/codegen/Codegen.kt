@@ -408,7 +408,12 @@ data class Emitter(
 // The calls the planned forms' IL still makes (`ilCountUnitCallsTo`, ForWalkIl.kt), by
 // callee name, filled only while `countingIlCalls` is on.
     var ilCallsSeen: Dictionary<Str, Int>,
-    var countingIlCalls: Bool
+    var countingIlCalls: Bool,
+
+// The bodies the constant-global scan lowered (`IlConstScan.kt`), by index into
+// `functions`: a plain body or destructor is lowered once, before the table is built, and
+// its own emission takes the form from here (`emitSyntaxAt`).
+    var ilHeldUnits: List<IlHeldUnit>
 ) {
 }
 
@@ -484,7 +489,8 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         Dictionary<Str, Int>(),
         Dictionary<Str, Int>(),
         Dictionary<Str, Int>(),
-        false
+        false,
+        List<IlHeldUnit>()
     )
 }
 

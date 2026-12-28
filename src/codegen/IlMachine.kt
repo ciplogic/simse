@@ -598,8 +598,18 @@ fun Emitter.ilFuseConcatUnit(unit: *IlUnit): Unit {
 // local's frame name keeps off.
 fun Emitter.emitSyntaxAt(
     info: *IlFunction, body: *List<AstXmlNode>, file: *Str, reserved: *List<Str>,
-    level: Int, measure: Bool
+    level: Int, measure: Bool, cacheAt: Int
 ): Unit {
+    // The form the constant-global scan already lowered for this function
+    // (`ilHeldUnits`), taken once: a body is not extracted twice.
+    if (cacheAt >= 0 && cacheAt < this.ilHeldUnits.size()) {
+        val held: *IlHeldUnit = *this.ilHeldUnits[cacheAt]
+        if (held.ready) {
+            held.ready = false
+            this.emitUnit(*held.unit, info, level, measure)
+            return
+        }
+    }
     diagStageStart()
     val unit: IlUnit = ilLowerUnit(info, body, file, reserved)
     diagStageEnd(CompileStage.Extract)

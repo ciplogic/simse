@@ -310,6 +310,14 @@ data class IlUnit(
     var closures: List<IlClosure>
 )
 
+// One body the constant-global scan lowered (`IlConstScan.kt`), kept for its own emission
+// (`emitSyntaxAt` takes it once): the body is not extracted twice. `ready` false where
+// nothing is held - the body is lowered at its place as before.
+data class IlHeldUnit(
+    var unit: IlUnit,
+    var ready: Bool
+)
+
 // One entry per opcode: its operands' kinds in order (`"Var,Text,Var,Var"`). A trailing
 // `...` means the kind before it repeats; rows are in `IlOpKind` order.
 data class IlSignature(
@@ -513,6 +521,10 @@ fun ilEmptyBody(): IlBody {
         List<IlMethod>(), List<Str>(), List<IlOp>(), List<Int>(), List<Int>(),
         Dictionary<Str, Str>(), Dictionary<Str, Str>()
     )
+}
+
+fun ilEmptyUnit(): IlUnit {
+    return IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>())
 }
 
 // The empty semantic context an extractor's cache starts as; `bodyContext` fills it in on

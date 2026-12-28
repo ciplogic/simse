@@ -616,6 +616,10 @@ fun ilFoldOp(il: *IlBody, op: *IlOp): Opt<IlOp> {
             return ()
         }
         val entry: IlConstGlobal = * found
+        if (diagOn("codegen")) {
+            val foldName: Str = il.pool[name]
+            diagTrace("codegen", `const global: folded '@foldName'`)
+        }
         return (IlOp(IlOpKind.SetVar, ilOps2(dst, ilLiteral(il, entry.text))))
     }
     return ()

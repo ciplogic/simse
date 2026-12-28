@@ -850,6 +850,11 @@ shape is rare.
   fold and run the passes from the cache, so nothing lowers twice (`planProgramBodies`
   already dry-lowers every definition when the walk is on and can be subsumed). Choose
   (a) only if its measured cost is acceptable on the compiler's own roots; otherwise (b).
+  *Landed as a hybrid of (b)*: every emitted body is lowered once before the first fold,
+  and each plain body's and destructor's unit is held for its own emission
+  (`Emitter.ilHeldUnits`); the machines, tasks and static initializers lower at the scan
+  and again at their place (small counts). Measured on the compiler's own roots, emission
+  2,210 -> 2,265 ms (+2.5%), against +72% for a dry pass alone (refused).
   Before flipping, compare the new table against the old syntax table over the corpus
   through a temporary dump: they must agree; then the walk goes and `ConstGlobals.kt` is
   down to the candidate ring and the builder. `--diagnostics time` banks the scan.
@@ -968,6 +973,39 @@ resolution on the body.*
   `--verify-il` is clean (no stderr bytes), and the fixed point holds at 122,719 lines
   (4,157,211 bytes), from 122,633 lines (4,154,081 bytes). The remaining `--diagnostics
   il` fallbacks are unchanged (total 3,149).
+
+**Step 4's slice-5 record (2026-12-28).** Landed: *the constant globals are decided on
+the form.*
+
+- *The reading.* Over the corpus and the compiler's own roots: 17 programs declare a
+  candidate (179 candidates), the syntax walk's table kept 108 of them (7 programs) and the
+  fold fired 113 times (the compiler: 4 constants - `ilFoldDepth`, `cgStaticInitSymbol`,
+  `simseVersion`, `kIlDeclWidth` - and 9 folds; the corpus's `statics*` and the three
+  `minui-*` cases the rest). The syntax walk itself took ~12 ms on the compiler roots.
+- *What changed.* The candidates are the module-level declarations alone (`ilConstScanDecls`
+  -> `ilConstCandidate`); whether one stays constant is read off the ops of every body the
+  program emits: `SetStatic` writes the name (pool operand 0), `GetStaticAddr` takes its
+  address (pool operand 1 - a method's receiver and a handle argument alike), a `GetStatic`
+  alone is a read; a static initializer's own top-level `SetStatic`s are its initializers,
+  not writes. `bound`, `borrowed`, `handleFns` and the AST body walk are deleted;
+  `ilConstGlobalsBuild` keeps only `written` and `addressed`. `IlConstScan.kt` lowers every
+  emitted body before the optimizer's first fold, keeping each plain body's and
+  destructor's unit in `Emitter.ilHeldUnits` for its own `emitSyntaxAt` (nothing is
+  lowered twice); machines, tasks and static initializers lower at the scan and again at
+  their place.
+- *The table against the syntax walk's.* They differ in 30 names over the corpus and the
+  compiler: the form keeps what the name-based rules refused (`bound` was a local's or a
+  parameter's name anywhere: `budget` in `statics-member`, `N`, `self`, `IL_MACHINE_YIELD`,
+  `IL_MACHINE_TASK`, the SDL/SK constants of `minui-*`), and refuses `EditPrintable` (its
+  index read is a `GetStaticAddr`, the address taken). On the form 10 programs keep 132
+  constants and the fold fires 191 times (compiler: 6 constants, 29 folds). One golden
+  moved: `stress/minui-layout` - a folded constant writes a typed temporary
+  (`_sm_base19 = 372645892;`) by the literal-`SetVar` rule (`ilFoldTypeAgrees`), the same
+  values, same stdout; classified and re-pinned.
+- *Held to behaviour.* Corpus 241/241 under `--verify-il` with the goldens on, and 241/241
+  with `--no-for-walk --verify-il`. The self-compile under `--verify-il` is clean (no
+  stderr bytes), and the fixed point holds at 123,021 lines (4,168,486 bytes), from 122,719
+  lines (4,157,211 bytes).
 
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr

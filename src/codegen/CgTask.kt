@@ -909,17 +909,6 @@ fun Emitter.run(): Res<Str> {
         val asyncDiag: Str = this.asyncFns.size().toString()
         diagTrace("async", `@asyncDiag task function(s) colored`)
     }
-    // The program's constant globals (`linear/ConstGlobals.kt`), a property of the whole
-    // program: declarations first (the borrow rule asks which functions take a handle
-    // parameter), then bodies. The form's constant fold reads the table (`ConstIl.kt`).
-    ilConstGlobalsReset()
-    for (*input in this.inputs) {
-        ilConstScanDecls(*input.module)
-    }
-    for (*input in this.inputs) {
-        ilConstScanBodies(*input.module)
-    }
-    ilConstGlobalsBuild()
     cgStepNext(CgStep.Tables)
     // The assembly phases, in order (impl_specs/generators.md): includes, support,
     // profile, types, strings, resources, forward, statics, prototypes, closures, init,
@@ -948,6 +937,16 @@ fun Emitter.run(): Res<Str> {
     // anything depends on the reach: the types, the statics, the prototypes. The literals
     // are pooled and sorted above, which a definition's text reads. Its time is the bodies'.
     cgStepNext(CgStep.Bodies)
+    // The program's constant globals (`linear/ConstGlobals.kt`), read off the lowered ops of
+    // every body (`ilConstScanForm`, IlConstScan.kt): each body is lowered once, here,
+    // before the optimizer's constant fold first reads the table (`ConstIl.kt`), and a plain
+    // body's form is kept for its own emission (`Emitter.ilHeldUnits`). One table per
+    // program: a property of the whole.
+    ilConstGlobalsReset()
+    for (*input in this.inputs) {
+        ilConstScanDecls(*input.module)
+    }
+    this.ilConstScanForm(facts)
     this.planProgramBodies(facts)
     if (this.failed) {
         return Res<Str>.err(this.error)

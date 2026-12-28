@@ -597,7 +597,9 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
         eprintln(printIlUnit(unit))
     }
     this.dumpIl(fn, decl, *body, facts, *reserved)
-    this.emitSyntaxAt(this.ilFunctionFor(fn, decl, facts, *ilNoTypes), *body, fn.file, *reserved, 1, true)
+    this.emitSyntaxAt(
+        this.ilFunctionFor(fn, decl, facts, *ilNoTypes), *body, fn.file, *reserved, 1, true, this.structAt
+    )
     if (this.failed) {
         return
     }
@@ -659,7 +661,9 @@ fun Emitter.emitFreshTwin(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, protot
     this.curTwinOut = "_sm_out"
     val reserved: List<Str> = this.cgReservedNames(decl, false, false)
     val body: List<AstXmlNode> = xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt)
-    this.emitSyntaxAt(this.ilFunctionFor(fn, decl, facts, *ilNoTypes), *body, fn.file, *reserved, 1, true)
+    this.emitSyntaxAt(
+        this.ilFunctionFor(fn, decl, facts, *ilNoTypes), *body, fn.file, *reserved, 1, true, -1
+    )
     this.curTwinOut = ""
     if (this.failed) {
         return
@@ -885,7 +889,7 @@ fun Emitter.emitUninit(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototype
     // The destructor's emitted symbol is the body's cache key.
     this.emitSyntaxAt(
         this.ilDestructorFor(fn, decl, classDecl, dtorSignature, emittedName, facts, *ilNoTypes),
-        *body, fn.file, *reserved, 1, false
+        *body, fn.file, *reserved, 1, false, this.structAt
     )
     this.inClosureMethod = savedClosure
     this.selfKind = savedSelfKind

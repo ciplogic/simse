@@ -9164,3 +9164,28 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   C++ 122,633 -> 122,719 lines (4,154,081 -> 4,157,211 bytes). The self-compile under
   `--verify-il` is clean and the fixed point holds. Verified: `bun tools/stress.js` -
   **241/241** with the emission goldens under `--verify-il`, and with the walk off.
+
+- **The constant globals are decided on the form** (2026-12-28; `IlConstScan.kt`,
+  `ConstGlobals.kt`, `ConstIl.kt`, `LinearForm.kt`, `Codegen.kt`, `CgTask.kt`,
+  `IlMachine.kt`, `CgEmitFn.kt`, `CgEmitType.kt`; the record is
+  `impl_specs/linear-form-next-session.md`, "Step 4's slice-5 record"). The candidate
+  globals stay the module-level declarations (`ilConstCandidate`); whether one stays
+  constant is now read off the lowered ops of every emitted body - `SetStatic` writes the
+  name, `GetStaticAddr` takes its address (a method's receiver and a handle argument
+  alike), a `GetStatic` alone is a read - so the AST body walk and its name-based
+  `bound`/`borrowed`/`handleFns` dictionaries are deleted. `IlConstScan.kt` lowers every
+  emitted body before the optimizer's first constant fold and keeps each plain body's and
+  destructor's unit in `Emitter.ilHeldUnits` for its own `emitSyntaxAt`; nothing is
+  lowered twice. Measured on the compiler's own roots interleaved with the previous
+  compiler: emission 2,210 -> 2,265 ms (+2.5%) - a dry pass without the cache was +72%
+  and was refused. The form's table differs from the syntax walk's in 30 names (it keeps
+  what the name-based rules refused - `budget`, `N`, `self`, `IL_MACHINE_YIELD`,
+  `IL_MACHINE_TASK`, the SDL/SK constants of `minui-*` - and refuses `EditPrintable`,
+  whose index read is a `GetStaticAddr`); on the form 10 programs keep 132 constants and
+  the fold fires 191 times (compiler: 6 constants, 29 folds). One golden moved,
+  `stress/minui-layout`, classified: a folded constant writes a typed temporary
+  (`_sm_base19 = 372645892;`) by the literal-`SetVar` rule, the same values, same stdout;
+  re-pinned. No program's output changed; the compiler's own C++ 122,719 -> 123,021 lines
+  (4,157,211 -> 4,168,486 bytes). The self-compile under `--verify-il` is clean and the
+  fixed point holds. Verified: `bun tools/stress.js` - **241/241** with the emission
+  goldens under `--verify-il`, and with the walk off.
