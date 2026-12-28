@@ -1,9 +1,8 @@
 // TypeInfer.kt
 //
-// A semantic step on a *lowered* body (impl_specs/linear-lowering.md): after lowering, it
-// types every declaration the lowering introduced - and any unannotated `val`/`var` - so
-// the emitter never has to guess one or fall back to `auto`. It is not a reifier: a type
-// parameter in scope is a good type to spell. An empty `AstXmlNode` is "no/unknown type".
+// The type rules: expression types against a frame, and the call and return types
+// (`TypeInferCall.kt`). It is not a reifier: a type parameter in scope is a good type to
+// spell. An empty `AstXmlNode` is "no/unknown type".
 
 package sema
 import compiler
@@ -117,10 +116,9 @@ fun semOne(node: *AstXmlNode): List<AstXmlNode> {
 }
 
 // The same node with every child whose role is `role` replaced, in order, by
-// `replacements`. The lowering's `exprReplaceRole`, which this package cannot import. The
+// `replacements`. The form's `exprReplaceRole`, which this package cannot import. The
 // children are walked as places (`for (*child in ...)`, the `for` rewrite's span walk): the
-// copy this used to take was one `AstXmlNode` per child, attributes included, on a path the
-// type pass walks heavily.
+// copy this used to take was one `AstXmlNode` per child, attributes included.
 fun semReplaceRole(like: *AstXmlNode, role: AstNodeKind, replacements: *List<AstXmlNode>): AstXmlNode {
     var kids: List<AstXmlNode> = List<AstXmlNode>()
     var seen: Int = 0
@@ -141,15 +139,6 @@ fun semReplaceRole(like: *AstXmlNode, role: AstNodeKind, replacements: *List<Ast
     return AstXmlNode(like.name, like.kind, copy(like.attributes), kids.toArray())
 }
 
-// The declaration with a leading `Type` child, like a parsed `val x: T = ...`.
-fun semWithType(decl: *AstXmlNode, typeNode: *AstXmlNode): AstXmlNode {
-    var kids: List<AstXmlNode> = List<AstXmlNode>()
-    kids.append(typeNode)
-    for (child in decl.Children.iterOf().where((c: *AstXmlNode) -> c.name != AstNodeKind.Type)) {
-        kids.append(child)
-    }
-    return AstXmlNode(decl.name, decl.kind, copy(decl.attributes), kids.toArray())
-}
 
 // Whether an integer literal's magnitude does not fit an `Int32` (an `Int64` literal):
 // decimal by digit count, hexadecimal by value, the one rule `litIntLiteralIsInt64` spells
@@ -792,8 +781,8 @@ fun semFnFact(
 // The C++ class a `..T` machine *is* (impl_specs/yield.md): the emitter names it after
 // the creating function, prefixed with the receiver's outer type name for an extension,
 // qualified by the function's package (`List<T>.iter` is `List_iter_yieldable`). Building
-// the name at the call site is what makes the slot spellable and lets `linHoistSlots`
-// hoist the machine's storage: the type stays a `TypeYield` (name in `Name`, template args
+// the name at the call site is what makes the slot spellable and lets the lowerer hoist
+// the machine's storage: the type stays a `TypeYield` (name in `Name`, template args
 // in `TypeArg`, package in `Package`) so every `..T` rule still sees the category it knows.
 
 // The outer name of a type, ignoring handles and arguments (`*List<Int>` is `List`); the
@@ -986,21 +975,16 @@ data class SemBody(
     var captures: Dictionary<Str, AstXmlNode>
 )
 
-// The empty outermost scope (`semInferTypes` seeds the frame into its own pushed scope):
+// The empty outermost scope (`semTypeOfExpr` seeds the frame into its own pushed scope):
 // a shared, never written dictionary, so `lookup` always has one to read.
 val semNoScope: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
 
-// Both the facts and the body are borrowed, not copied: a body is annotated once per
-// function, and copying the program tables per body would dominate the run.
+// Both the facts and the body are borrowed, not copied: copying the program tables per
+// question would dominate the run.
 data class SemInfer(
     var facts: *SemFacts,
     var body: *SemBody,
     var scopes: List<Dictionary<Str, AstXmlNode>>,
-
-// The flat record of every binding the pass proved, whatever a declaration can spell (a
-// machine is `..T`, which `Stmt.type` never carries). A frame is keyed by name, so this is
-// what the backend seeds a body's frame from.
-    var types: Dictionary<Str, AstXmlNode>,
 
 // The *outermost* scope, borrowed from the caller (`typeOf`): re-seeding the extractor's
 // frame into a scope copied the whole frame per question. Read after the pushed scopes, so
@@ -1010,64 +994,8 @@ data class SemInfer(
 }
 
 
-// Fills in the type of every untyped `VarDecl` in `body` the pass can prove; others come
-// back as they are. `inferred` receives every proven name, including ones a C++
-// declaration cannot spell (`..T`), which the frame still needs (see `SemInfer.types`).
-fun semInferTypes(
-    body: *List<AstXmlNode>, facts: *SemFacts, ctx: *SemBody,
-    inferred: *Dictionary<Str, AstXmlNode>
-): List<AstXmlNode> {
-    diagStageStart()
-    val lowered: List<AstXmlNode> = semInferTypesInner(body, facts, ctx, inferred)
-    diagStageEnd(CompileStage.Infer)
-    return lowered
-}
-
-fun semInferTypesInner(
-    body: *List<AstXmlNode>, facts: *SemFacts, ctx: *SemBody,
-    inferred: *Dictionary<Str, AstXmlNode>
-): List<AstXmlNode> {
-    val infer: SemInfer = SemInfer(
-        facts, ctx, List<Dictionary<Str, AstXmlNode>>(), Dictionary<Str, AstXmlNode>(), *semNoScope
-    )
-    infer.pushScope()
-    val params: List<AstXmlNode> = xmlChildren(ctx.decl, AstNodeKind.Param)
-    var i: Int = 0
-    for (*param in params) {
-        val paramType: *AstXmlNode = xmlChildPtr(param, AstNodeKind.Type)
-        if (!xmlIsEmpty(paramType)) {
-            infer.mark(xmlAttr(param, AstNodeAttributeKind.Name), paramType)
-        }
-    }
-    // A lambda's frame: its parameters (a type may come from the callable type it is used
-    // against), then its captures, which are closure fields.
-    i = 0
-    while (i < ctx.paramNames.size()) {
-        if (i < ctx.paramTypes.size() && !xmlIsEmpty(ctx.paramTypes[i])) {
-            infer.mark(ctx.paramNames[i], ctx.paramTypes[i])
-        }
-        i++
-    }
-    val captureNames: List<Str> = ctx.captures.keys()
-    i = 0
-    while (i < captureNames.size()) {
-        infer.mark(captureNames[i], ctx.captures.getPtr(captureNames[i]))
-        i++
-    }
-    val out: List<AstXmlNode> = infer.stmts(body)
-    infer.popScope()
-    val proven: List<Str> = infer.types.keys()
-    i = 0
-    while (i < proven.size()) {
-        val provenType: *AstXmlNode = infer.types.getPtr(proven[i])
-        inferred.insert(proven[i], *provenType)
-        i++
-    }
-    return out
-}
-
-// The type of one expression, with the names in scope given explicitly: the same rules the
-// pass applies to a whole body, asked about a single node.
+// The type of one expression, with the names in scope given explicitly: the rules asked
+// about a single node.
 //
 // The IL extractor needs this: its flat frame's synthesized slots (the place behind a read,
 // a value it must declare) have no source declaration to take a type from, and a type per
@@ -1077,7 +1005,7 @@ fun semTypeOfExpr(
 ): AstXmlNode {
     // The frame is seeded at the entry points, not the constructor.
     val infer: SemInfer = SemInfer(
-        facts, ctx, List<Dictionary<Str, AstXmlNode>>(), Dictionary<Str, AstXmlNode>(), *semNoScope
+        facts, ctx, List<Dictionary<Str, AstXmlNode>>(), *semNoScope
     )
     infer.pushScope()
     // A parameter the frame already names is a local's: the lowerer's frame is the body's
@@ -1119,7 +1047,7 @@ fun semTypeOfBinary(
 ): AstXmlNode {
     // The frame is seeded at the entry points, not the constructor.
     val infer: SemInfer = SemInfer(
-        facts, ctx, List<Dictionary<Str, AstXmlNode>>(), Dictionary<Str, AstXmlNode>(), *semNoScope
+        facts, ctx, List<Dictionary<Str, AstXmlNode>>(), *semNoScope
     )
     return infer.binaryFromTypes(op, lhsType, rhsType)
 }

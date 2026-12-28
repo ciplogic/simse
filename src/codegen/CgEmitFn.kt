@@ -362,7 +362,7 @@ fun Emitter.gatherTypeNames(node: *AstXmlNode, out: *Dictionary<Str, Bool>): Boo
 }
 
 // The names a body's own C++ scope already has, which a hoisted declaration may not
-// collide with (`linFinishForEmission`'s `reserved`).
+// collide with (the lowerer's `reserved`).
 fun Emitter.cgReservedNames(decl: *AstXmlNode, hasSelf: Bool, argv: Bool): List<Str> {
     var names: List<Str> = List<Str>()
     if (hasSelf) {
@@ -898,53 +898,4 @@ fun Emitter.emitUninit(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototype
         return
     }
     this.line(0, "}")
-}
-
-// ---- the diagnostics trace (--diagnostics, Diagnostics.kt) --------------------------------
-//
-// One statement list, compactly: up to six statements as `<kind>(name,init=<kind>)`, the
-// head of a body at a stage boundary. The `lowering` topic prints one of these per stage, so
-// a statement that changes shape between two stages is visible by diffing the lines.
-
-fun cgDiagStmt(stmt: *AstXmlNode): Str {
-    val kindText: Str = xmlKindText(xmlKind(stmt))
-    val name: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
-    if (xmlKind(stmt) == AstNodeCategory.StmtVarDecl) {
-        val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
-        var initText: Str = "-"
-        if (!xmlIsEmpty(init)) {
-            initText = xmlKindText(xmlKind(init))
-        }
-        val kidsText: Str = stmt.Children.count().toString()
-        return `@kindText(@name,init=@initText,kids=@kidsText)`
-    }
-    if (xmlKind(stmt) == AstNodeCategory.StmtWhile) {
-        val cond: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Cond)
-        var condText: Str = "-"
-        if (!xmlIsEmpty(cond)) {
-            condText = xmlKindText(xmlKind(cond))
-        }
-        return `@kindText(cond=@condText)`
-    }
-    if (name != "") {
-        return `@kindText(@name)`
-    }
-    return kindText
-}
-
-fun cgDiagStmts(body: List<AstXmlNode>): Str {
-    var out: Str = "["
-    var i: Int = 0
-    while (i < body.size() && i < 6) {
-        if (i > 0) {
-            out = out + "; "
-        }
-        out = out + cgDiagStmt(body[i])
-        i++
-    }
-    if (body.size() > 6) {
-        val rest: Int = body.size() - 6
-        out = out + "; +" + rest.toString() + " more"
-    }
-    return out + "]"
 }

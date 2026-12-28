@@ -149,18 +149,17 @@ fun IlExtractor.scopeSlot(name: *Str): Int {
 }
 
 // The slot a name means, where the extraction stands: the innermost scope that binds it
-// (`LinearFormLower.kt`). A body in the label form is flat - every declaration is one the
-// frame already holds, so its frame names answer too. A compiler-made name (`_sm_`) answers
-// from the frame in either form: a slot's own spelling reaches a synthesized node through
-// it. Any other name no scope binds is one the body met free - a file-level val, a function -
-// and is remembered as that (`frameNameFor`).
+// (`LinearFormLower.kt`). A compiler-made name (`_sm_`) answers from the flat frame: a
+// slot's own spelling reaches a synthesized node through it. Any other name no scope binds
+// is one the body met free - a file-level val, a function - and is remembered as that
+// (`frameNameFor`).
 fun IlExtractor.varIndex(name: *Str): Int {
     val scoped: Int = this.scopeSlot(name)
     if (scoped >= 0) {
         return scoped
     }
     val wanted: Str = name
-    if (!this.structured || wanted.startsWith("_sm_")) {
+    if (wanted.startsWith("_sm_")) {
         val flat: *Int = this.varAt.getPtr(name)
         if (flat != null) {
             return * flat
@@ -170,7 +169,7 @@ fun IlExtractor.varIndex(name: *Str): Int {
     // binds is a local of another block's, gone, or a file-level name, and the receiver's
     // slot keeps its name for either. A body with no receiver has no such slot, and its
     // `self` is a name like any other.
-    if (this.structured && wanted != "this" && (wanted != "self" || this.selfSlot < 0)) {
+    if (wanted != "this" && (wanted != "self" || this.selfSlot < 0)) {
         this.noteFreeName(wanted)
     }
     return -1
@@ -234,14 +233,7 @@ fun IlExtractor.frameAdd(name: *Str, typeNode: *AstXmlNode): Unit {
     if (xmlIsEmpty(typeNode)) {
         return
     }
-    if (this.structured) {
-        this.frameNamesStale = true
-        return
-    }
-    if (this.frameNamesStale) {
-        return
-    }
-    this.frameNames.insert(name, typeNode)
+    this.frameNamesStale = true
 }
 
 // The borrowed context every question about this body is asked with; written once, on the
@@ -277,39 +269,28 @@ fun IlExtractor.bodyContext(): *SemBody {
 fun IlExtractor.frameTypes(): *Dictionary<Str, AstXmlNode> {
     if (this.frameNamesStale) {
         this.frameNames.clear()
-        if (this.structured) {
-            var s: Int = 0
-            while (s < this.out.vars.size()) {
-                if (this.out.vars[s].name.startsWith("_sm_")) {
-                    val own: AstXmlNode = ilVarType(this.out, s)
-                    if (!xmlIsEmpty(own)) {
-                        this.frameNames.insert(this.out.vars[s].name, own)
-                    }
+        var s: Int = 0
+        while (s < this.out.vars.size()) {
+            if (this.out.vars[s].name.startsWith("_sm_")) {
+                val own: AstXmlNode = ilVarType(this.out, s)
+                if (!xmlIsEmpty(own)) {
+                    this.frameNames.insert(this.out.vars[s].name, own)
                 }
-                s++
             }
-            var depth: Int = 0
-            while (depth < this.scopes.size()) {
-                val scope: *Dictionary<Str, Int> = *this.scopes[depth]
-                val names: List<Str> = scope.keys()
-                for (sourceName in names) {
-                    val at: *Int = scope.getPtr(sourceName)
-                    val typeNode: AstXmlNode = ilVarType(this.out, *at)
-                    if (!xmlIsEmpty(typeNode)) {
-                        this.frameNames.insert(sourceName, typeNode)
-                    }
-                }
-                depth++
-            }
-        } else {
-            var i: Int = 0
-            while (i < this.out.vars.size()) {
-                val typeNode: AstXmlNode = ilVarType(this.out, i)
+            s++
+        }
+        var depth: Int = 0
+        while (depth < this.scopes.size()) {
+            val scope: *Dictionary<Str, Int> = *this.scopes[depth]
+            val names: List<Str> = scope.keys()
+            for (sourceName in names) {
+                val at: *Int = scope.getPtr(sourceName)
+                val typeNode: AstXmlNode = ilVarType(this.out, *at)
                 if (!xmlIsEmpty(typeNode)) {
-                    this.frameNames.insert(this.out.vars[i].name, typeNode)
+                    this.frameNames.insert(sourceName, typeNode)
                 }
-                i++
             }
+            depth++
         }
         this.frameNamesStale = false
     }

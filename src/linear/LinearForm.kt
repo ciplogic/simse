@@ -12,8 +12,8 @@ import compiler
 import common
 import sema
 
-// `Expression` is the lowering's own storage (`_sm_expr<n>`, `simse_sw_<n>`); `Temp` is the
-// extractor's, for a position the statements did not hold in a slot. A `Temp` the type rules
+// `Expression` is the lowerer's own storage (`_sm_expr<n>`, `simse_sw_<n>`); `Temp` is the
+// extractor's, for a position the lowering holds in no slot. A `Temp` the type rules
 // can name hoists with the frame; one they cannot stays untyped and its single use folds it.
 enum class IlVarKind {
     Argument,
@@ -340,15 +340,12 @@ data class IlExtractor(
     var frameNamesStale: Bool,
     var lastArgWasPlace: Bool,
 
-// The lowerer's (LinearFormLower.kt). `structured` says the body is the parser's own -
-// statements read straight to ops, a name resolved through the scopes - and not the label
-// form a machine's rewrite hands over. `scopes` is a stack of a source name to its slot,
+// The lowerer's (LinearFormLower.kt). `scopes` is a stack of a source name to its slot,
 // innermost last; `declaredIn` the names each list declares at its own level (the rename's
 // rule: a list nested in another gives way); `elements`, per list, a `for` template's out
 // slot by the loop variable its binding merges into; `freeNames` the names met where no
 // scope binds them; `reserved` what the body's C++ scope already declares. The counters
 // number the lowerer's expression slots and its labels, per body.
-    var structured: Bool,
     var scopes: List<Dictionary<Str, Int>>,
     var declaredIn: List<Dictionary<Str, Bool>>,
     var elements: List<Dictionary<Str, Str>>,
@@ -389,7 +386,7 @@ data class IlExtractor(
 // scope declares and a local may not collide with.
 fun ilNewExtractor(
     fn: *IlFunction, unit: *IlUnit, closureCounter: *Int, context: *SemBody,
-    structured: Bool, reserved: *List<Str>
+    reserved: *List<Str>
 ): IlExtractor {
     var taken: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (word in reserved) {
@@ -407,7 +404,7 @@ fun ilNewExtractor(
         Dictionary<Str, Int>(), Dictionary<Str, Int>(),
         Dictionary<Str, Int>(), 1, 0, 0, List<Int>(), List<Int>(),
         *context, false, Dictionary<Str, AstXmlNode>(), true, false,
-        structured, scopes, declared, elements, Dictionary<Str, Bool>(), taken, 1, 1, "", "", -1,
+        scopes, declared, elements, Dictionary<Str, Bool>(), taken, 1, 1, "", "", -1,
         0, -1, 0, List<Int>(),
         Dictionary<Str, AstXmlNode>(), false, xmlEmptyNode(), -1, List<IlTaskReturn>(), List<Str>()
     )
@@ -513,28 +510,6 @@ fun ilEmptySemantics(): SemBody {
     )
 }
 
-// The opcode for a `StmtIfTrue`/`StmtIfFalse` category (the lowering's two jump forms).
-fun ilCategoryName(kind: AstNodeCategory): IlOpKind {
-    if (kind == AstNodeCategory.StmtIfTrue) {
-        return IlOpKind.IfTrue
-    }
-    return IlOpKind.IfFalse
-}
-
-// The IL of one body in the label form - what a machine's rewrite hands over
-// (`src/linear/Yield.kt`, `Task.kt`): the body plus the lambdas it constructs. Closure
-// symbols are numbered per *unit*, so a lambda inside a lambda still gets its own name.
-fun ilExtractUnit(fn: *IlFunction, body: *List<AstXmlNode>, file: *Str): IlUnit {
-    var unit: IlUnit = IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>())
-    var counter: Int = 1
-    // Type context the extractor fills in on first use, borrowed as `unit` and `counter` are.
-    var context: SemBody = ilEmptySemantics()
-    var extractor: IlExtractor = ilNewExtractor(fn, *unit, *counter, *context, false, List<Str>())
-    extractor.begin(file)
-    val extracted: IlBody = extractor.run(body)
-    unit.body = extracted
-    return unit
-}
 
 // The IL of one body the parser wrote: lowered from the syntax straight to ops, in one pass
 // (LinearFormLower.kt) - the structured statements to labels, every value that is not one
@@ -547,7 +522,7 @@ fun ilLowerUnit(
     var unit: IlUnit = IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>())
     var counter: Int = 1
     var context: SemBody = ilEmptySemantics()
-    var extractor: IlExtractor = ilNewExtractor(fn, *unit, *counter, *context, true, reserved)
+    var extractor: IlExtractor = ilNewExtractor(fn, *unit, *counter, *context, reserved)
     extractor.begin(file)
     val lowered: IlBody = extractor.loweredRun(body)
     unit.body = lowered

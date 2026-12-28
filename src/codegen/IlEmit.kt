@@ -757,7 +757,7 @@ fun ilUnsupportedInternal(what: *Str): Bool {
 // One refusal, reported: the author's fails here - the message with its hint, positioned at
 // the op's own statement (`impl_specs/linear-form-plan.md`, step 2) - and the reason string
 // keeps the old `unsupported:` spelling for the caller's classification; the compiler's
-// travels bare, for `emitBodyAt` to name the body, since a gap in the compiler is nobody's
+// travels bare, for `emitUnit` to name the body, since a gap in the compiler is nobody's
 // mistake to fix at a line.
 fun Emitter.ilUnsupportedFailure(il: *IlBody, opIndex: Int): Str {
     val what: Str = ilUnsupportedText(il, *il.ops[opIndex])
@@ -772,7 +772,7 @@ fun Emitter.ilUnsupportedFailure(il: *IlBody, opIndex: Int): Str {
     if (opIndex < il.cols.size()) {
         col = il.cols[opIndex]
     }
-    // The report is formed here, where the op's position is: `emitBodyAt` would position
+    // The report is formed here, where the op's position is: `emitUnit` would position
     // the raw reason at the declaration, because `ilEmitOpsChecked` rolls the fail state
     // back. The full line travels on `ilRefusalError`, which the rollback does not touch.
     this.ilAtLine = line

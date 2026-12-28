@@ -1,23 +1,21 @@
 # The linear IL
 
-The form `impl_specs/linear-lowering.md` builds is already *almost* an instruction list:
-control flow is labels, gotos and conditional jumps, every value position is one operation
-deep, and every declaration sits once at the top of the body (slot hoisting). What is left
-that is not linear: a statement is still a small tree (`Assign` holds a target *path* and a
-value, `Call` a callee and N arguments, `IfTrue` a condition), and a lambda is an expression
-with a body inside it. The IL removes both, so a later optimization reads one instruction at
-a time. The model is Smali's (`.method` / `.registers` / `.local` / `const-string` next to the
-`invoke-*` family).
+The form is built from the syntax in one pass and is an instruction list: control flow is
+labels, gotos and conditional jumps, every value position is one operation deep, and every
+declaration sits once at the top of the body - or stays an `auto` where its type cannot be
+spelled. A later optimization reads one instruction at a time. The model is Smali's
+(`.method` / `.registers` / `.local` / `const-string` next to the `invoke-*` family).
 
 Status: **implemented, and the only codegen.** `src/linear/LinearForm.kt` holds the model
-(projection, printer, dump flag) and `src/codegen/IlCodeGen.kt` the backend
-(`emitIlBodyText` / `ilEmitOps` / `emitClosureClass`); the tables, operand kinds and
-instruction list below are what the code does. `--showLinearRepresentation` dumps the IL; the
-statement emitter and its `--linearCodegen` / `--statementsCodegen` flags are deleted, so what
-the IL cannot spell is a hard error, not a fallback. "What the corpus says" is the measured
-state over the whole compiler. Since 2026-12-26 a body the parser wrote is lowered straight
-to the form ("Lowering from the syntax", below); the label form this file opens with is a
-machine's alone.
+and the extractor's entry (`ilLowerUnit`); `src/linear/LinearFormLower.kt` lowers a body's
+statements to ops; `src/codegen/IlCodeGen.kt` is the backend (`emitIlBodyText` /
+`ilEmitOps` / `emitClosureClass`); the tables, operand kinds and instruction list below are
+what the code does. `--showLinearRepresentation` dumps the IL; the statement emitter and its
+`--linearCodegen` / `--statementsCodegen` flags are deleted, so what the IL cannot spell is a
+hard error, not a fallback. "What the corpus says" is the measured state over the whole
+compiler. Every body is lowered straight from the syntax ("Lowering from the syntax",
+below) - a function, a lambda, a file initializer, a machine's method, a task's `run`; the
+statement lowering and the type pass over statements are gone.
 
 ## Body
 
@@ -27,7 +25,7 @@ IlBody {
     types:   List<Str>          # every type this body mentions
     vars:    List<IlVar>        # the frame
     pool:    List<Str>          # text: string literals, field names, operators
-    inferred: Map<Str, Type>    # what the *type pass* proved for every name
+    inferred: Map<Str, Type>    # what the lowerer proved for every name
     methods: List<IlMethod>     # every callee this body calls
     labels:  List<Str>          # label names; an operand indexes this
     ops:     List<IlOp>         # the instructions
@@ -39,8 +37,8 @@ IlMethod { name: Str; kind: IlMethodKind; argCount: Int; staticBase: Int;
            returnType: Int; argTypes: List<Int> }
 IlOp     { kind: IlOpKind; operands: List<Int> }
 
-IlVarKind    = Argument | Local | Expression
-IlMethodKind = Function | Method | Native | Constructor
+IlVarKind    = Argument | Local | Expression | Temp
+IlMethodKind = Function | Method | Constructor
 IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the table below
 ```
 
@@ -48,18 +46,17 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
   variable *i* - the frame is the calling convention, and a call's operands are
   already in the callee's order.
 - **`Local` is a variable the program wrote** (`var`/`val`); **`Expression` is storage
-  the lowering introduced** (`_sm_expr<n>`, `simse_sw_<n>`, the closure slot of a
-  lambda). The kind is what a later liveness/slot-reuse pass leans on: an
-  `Expression` slot is not observable, a `Local` is.
+  the lowerer introduced** (`_sm_expr<n>`, `simse_sw_<n>`, the closure slot of a
+  lambda); `Temp` is the extractor's untyped temporary. The kind is what a later
+  liveness/slot-reuse pass leans on: an `Expression` slot is not observable, a `Local` is.
 - **Types are canonical text**, fully qualified and spelled the language's way:
   `rtl_Str`, `ns1_Point`, `rtl_SmallVector<Int, 4>`, handles as `&T` / `*T`, type
   parameters symbolic (`Box<T>`). The backend reads the index, the dump reads the text.
-- **A name is unique in the table.** The frame is flat, so shadowing is resolved
-  before the IL, by the lowering's rename (`linRenameShadowed`, the first step of the
-  lowering, `impl_specs/linear-lowering.md`): a declaration answers from where it
-  stands, so a use before it is what the enclosing scopes bind; the dump may keep the
-  original name. In a body lowered from the syntax ("Lowering from the syntax") the
-  lowerer's frame name does it (`frameNameFor`), to the same spelling.
+- **A name is unique in the table.** The frame is flat, so shadowing is resolved before
+  the IL, by the lowerer's frame name (`frameNameFor`): a declaration answers from where
+  it stands, so a use before it is what the enclosing scopes bind, and a declaration
+  whose name the frame cannot hold is spelled `_sm_<name>_<n>`; the dump may keep the
+  original name.
 - **Text is a pool index**: a string literal, a field name, an operator spelling
   (`"+"`), a native's symbol. A callee is **not** here - it has its own table (below) -
   so a call operand is never ambiguous with a string.
@@ -92,19 +89,19 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
   the backend switches on the enum and never compares text. An instruction the
   extractor cannot build is `IlOpKind::Unsupported` - a value in the enum, not a
   missing string.
-- **The IL infers nothing.** Every slot has the type the type pass gave it, and the
+- **The IL infers nothing.** Every slot has the type the type rules gave it, and the
   backend decides spelling from those types (`+` on two `Str`s is an append,
   `simse_addressOf(x)` vs `x.get()` follows `*T` vs `&T`): that is a *lookup*, not an
   inference. What the IL needs instead is a **verifier** - operand counts and kinds
   from the signature table, jump targets in range, a call's argument count against its
   `IlMethod`, a `BinaryOp` whose operand types make sense.
-- **`inferred` is the type pass's whole record, and it says more than `vars` does.** A
+- **`inferred` is the lowerer's whole record, and it says more than `vars` does.** A
   slot holding a state machine is `..T`, a type a *declaration* is never written with
   (the emitted C++ types it `auto`, and `src/linear/LinearFormMachine.kt` relies on that to
   refuse a `for` over a machine inside a yielding body), so `vars[i].typeIndex` is `?` for it. The frame
   still has to know: a `for` wraps what it iterates in `iter()` and on a machine that wrap
   is the *identity*, a decision only the receiver's type can make (`impl_specs/for.md`). So
-  the body carries what the pass proved, and a backend seeds its spelling frame from it -
+  the body carries what the lowerer proved, and a backend seeds its spelling frame from it -
   declared slot types seeded after and winning, since they are the spelled ones
   (`ilSeedFrameTypes`).
 - **`Label` is an instruction**, so a label's position *is* its position in `ops`, and
@@ -131,11 +128,11 @@ extractor over the body's function record, and `loweredRun` (`src/linear/LinearF
 reads its statements to ops. No statement stage runs before it - no rounds, no peephole over
 statements, no hoisting pass, no type pass over statements: what those did is done here, once,
 as each statement is met, and what it leaves the form's passes take ("The optimizer on the
-form"). The callers are `emitSyntaxAt` (`src/codegen/IlMachine.kt`): a function, its
-fresh-handle twin, a destructor, a file's initializers, and the lambdas inside them. Two
-callers are left to the older way, where the body arrives in the label form and
-`ilExtractUnit` reads it (`emitBodyAt`, the stages in `impl_specs/linear-lowering.md`): a
-machine's methods and a task's `run`.
+form"). Every body is lowered so: a function, its fresh-handle twin, a destructor, a file's
+initializers and the lambdas inside them enter by `emitSyntaxAt` (`src/codegen/IlMachine.kt`);
+a yielding body's methods by `ilLowerYieldable`/`emitMachineLowered` (`IlMachine.kt`,
+`LinearFormMachine.kt`); a task's `run` by `ilLowerTaskable`/`emitTask` (`src/codegen/CgTask.kt`,
+`LinearFormTask.kt`). The statement lowering and the type pass over statements are deleted.
 
 **Scopes.** A stack of scopes, each a source name to its slot; `varIndex` answers through
 it, innermost first, and an argument is in scope from the first statement while a local is
@@ -158,13 +155,13 @@ slot is renamed in the frame alone, since every op names a slot by its index
 (`stress/local-after-block`, where the old path read a stale local for a file-level name).
 
 **What the type rules see.** The lowerer asks the rules (`semTypeOfExpr`) what a value's type
-is, as the type pass did, and the frame it hands them (`frameTypes`) is rebuilt from the
+is, and the frame it hands them (`frameTypes`) is rebuilt from the
 scopes by the *source* names - a local is in it from its declaration to the end of its block
 - and, by their own frame names, the compiler-named slots (a synthesized expression names its
 slot by that name; a spelled-over local, `_sm_x_2`, sits in no scope under it). So a local in
 scope shadows a parameter of the same name for the rules as it does in the source.
 
-**Statements.** The shapes are `linear-lowering.md`'s, as ops:
+**Statements.** The shapes, as ops:
 
 - `if (c) T else E` - `lowerIf`: the condition chooses between two labels
   (`lowerCondition`), the arms follow each behind its own, and the then-arm jumps past the
@@ -178,7 +175,8 @@ scope shadows a parameter of the same name for the rules as it does in the sourc
   it can. Any other condition is one leaf.
 - A short-circuit in a *value* is the jump shape (`lowerShortCircuit`): one `_sm_expr<n>`
   slot written from each operand of the chain and a guard jump after every operand but the
-  last.
+  last - `||` decided by a true operand, `&&` by a false one, a nested chain of the same
+  operator sharing the slot and the end label; the last operand's value is the expression's.
 - A block is a scope of its own - unless it is the construction a parenthesized `return`
   desugars to, which lowers to the `Return` (`lowerCtorBlock`).
 - Three shapes the parser makes are recognized before they lower: that block; a
@@ -199,9 +197,38 @@ of the body and assigned where the declaration stood, so evaluation order does n
 other keeps an `auto` where it stands, the one place a value is inlined at its use.
 `var x = T(a)` is the construction convention: declared empty, set by `T.initByValue`.
 
+**Labels and temporaries.** Labels are `L<n>` from 1, one counter per body, never reused;
+a value short-circuit's slot and a value's temporary are `_sm_expr<n>` of the same body. The
+exact numbers are not a contract - the corpus asks only that a run is reproducible. A branch
+keeps the condition it was given: nothing inverts a jump.
+
+**Types the rules decide.** A type parameter in scope is spelled symbolically (the C++ is a
+template; nothing is reified at lowering). A type is written only when every name in it is a
+type parameter in scope, a declared type or an RTL type (`semSpellable`), so `*Unit` is
+`RawPtr` while bare `Unit` stays unspellable; anything else keeps an `auto` where it stands.
+A lambda and a `null` initializer are left to their position - the expected callable type and
+the expected type - and `&x`, `*x`, `copy(x)` are typed as the rules' own answers. A proven
+type is kept even where it cannot be spelled (a machine's `..T`): it travels in
+`IlBody.inferredTypes` for the passes that ask by name, while a declaration leaves it out.
+A type is a node with a role, so a type lifted out of a declaration and put back somewhere
+else is re-rooted (`semReRole`).
+
+**Aliases and lambdas.** Every alias walk shares one resolver, `semResolveTypeAlias`
+(`sema/TypeInfer.kt`): a generic alias carries its arguments into the target (`Row<Int>` is
+`List<Int>`), and a call's resolution unifies both sides through their alias chains. A
+lambda's body is lowered with its own frame (`lambdaOf`, `src/linear/LinearFormCall.kt`): its
+omitted parameter types are proved by `semInferLambdaParams` (`sema/LambdaInfer.kt` - a
+pass-through argument, a member call's receiver or its arguments, a field's one owner; every
+arity-matching declaration must agree), and the lambda's annotations and its body's proved
+answer must agree with the callable position it is used against, a disagreement travelling
+on `IlClosure.error` to the emitter's report at the lambda
+(`stress/diagnostic-lambda-contract`, `stress/lambda-infer`). A `Unit` on either side is the
+supported drop-the-value shape and is not compared.
+
 **What it costs.** The compiler's own roots, release, both compilers in one sitting: the
 emission 3,149 → 2,348 ms and its bodies 3,018 → 2,209. The three statement stages were 1,203
-ms and are 2 (the 19 machine bodies); the lowering from the syntax, timed under `extraction`,
+ms at the lowerer's landing and 2 ms before they were deleted (the 19 machine bodies); the
+lowering from the syntax, timed under `extraction`,
 is 1,013 against 614 - it types every declaration it makes and resolves every name through
 the scopes - and the passes after it are as they were. The compiler's own C++ is 128,094
 lines against 128,006. The goldens moved (50 of the 54, re-pinned): a branch's position and
@@ -234,7 +261,7 @@ constant (`Value`): what a verifier and a backend need, nothing more.
 constant, never an expression, and every slot a body uses is declared by the frame
 (`Declare`) with a type: a value position the statements did not hold in a slot of its own (a
 read's base, a call's receiver, a borrow's operand) gets one from the extractor, typed by the
-same rules the type pass uses (`sema::typeOfExpr`), and the declaration joins the frame at the
+same rules (`sema::typeOfExpr`), and the declaration joins the frame at the
 top of the instruction list. So `attributes[i].size()` is three instructions, never one
 expression:
 
@@ -515,11 +542,9 @@ function's two calls are left alone however alike they look.
 The optimizer is on the form. The passes that optimized the lowered statements moved onto
 the instruction list one at a time, and each was deleted from the statements once its twin
 here held - measured, as the plan's rule has it (`impl_specs/linear-form-plan.md`, "What this
-plan does not do") - and with the last of them `src/optimizations/` is gone: the finishing's
-loop (`linFinishForEmission`, `src/linear/SimplifyNames.kt`) keeps its hoisting, its peephole
-and its flattening, and a machine's methods are not re-cleaned before emission (what the
-re-clean took out, the jump cleanup and the dead stores take; with it gone the corpus's
-emission is byte-identical, 151 cases of 151). What a pass asks of a body is its facts
+plan does not do") - and with the last of them `src/optimizations/` and the statement
+lowering are gone (what the jump cleanup and the dead stores take, the finishing's re-clean
+took before them; with it gone the corpus's emission is byte-identical, 151 cases of 151). What a pass asks of a body is its facts
 (`src/linear/OptimizeIl.kt`,
 `IlFacts`): per instruction the slots it reads and the slots it writes, and the block it falls
 in - the run between a boundary and the next, a boundary being a label or a jump, so no jump
@@ -530,8 +555,8 @@ unless every read of that address spends it in place, in the block it was taken 
 checked like the others under `--verify-il`, and the `time` topic times them together.
 
 - **The jump cleanup: every jump lands where it ends** (`src/linear/JumpsIl.kt`) - the
-  statement optimizer's `threadJumps` and `foldLabels` and the peephole's two passes
-  (`Simplify.kt`), and the first of the passes on the form: right after the extraction, before
+  statement optimizer's `threadJumps` and `foldLabels` and the peephole's two passes, and
+  the first of the passes on the form: right after the extraction, before
   the dead stores, the span binding and the for-walk, so they read a body whose jumps land
   where they end and whose labels are the ones a jump names. A jump to `L` lands on the first
   label of the run `L` stands in, or, when a `goto T` follows the run, wherever `T` lands; every
@@ -798,7 +823,7 @@ deferred). `&lambda` rides the existing `Box`, i.e. `std::make_shared<Class>(ins
 | # | Item | State | Blocks |
 | --- | --- | --- | --- |
 | 1 | Every slot has a spelled type | **done for the frame**: the extractor asks `sema::typeOfExpr` for the slots it synthesizes, so 1,611 of the compiler's 1,636 are declared with the frame and 25 stay `?` (a shape with no type of its own, such as a bare `null`), which a backend folds at its single use | - |
-| 2 | Shadowed source names become unique frame entries | **done**: the lowerer's frame name is unique in a body (`frameNameFor`, "Lowering from the syntax"); a machine's label form still goes through `linRenameShadowed` | - |
+| 2 | Shadowed source names become unique frame entries | **done**: the lowerer's frame name is unique in a body (`frameNameFor`, "Lowering from the syntax") | - |
 | 3 | Borrow-of-temporary becomes an owned slot | work, small | codegen |
 | 4 | Paths become address instructions (`IndexAddr`/`FieldAddr`) | **done**: 949 `FieldAddr`, 216 `IndexAddr`, 9 `GetStaticAddr` - declared `*T` slots the instructions read by name | - |
 | 5 | Lambdas become closure classes + an `invoke` method | **done**: the closure is computed, the class carries it as fields, the method is the lambda's own `IlBody` | - |
@@ -878,11 +903,10 @@ machine's body is just another IL body - `stress/yield`), and `iter`
    its spelling depends on the expected type (`Opt<T>()` vs `nullptr`) and the destination slot
    is where the IL has that type for certain.
 8. **Declarations: a prologue, or a `Declare` instruction?** *Decided: a `Declare`
-   instruction* (`Declare dst=Var`), and the *prologue too*: `hoistSlots` moves every
-   declaration to the top of the body and turns its initializer into an assignment where it
-   stood, so a body has one scope and the emitted code is a prologue by construction
-   (`impl_specs/linear-lowering.md`, "Slot hoisting: one scope per body"). The `Declare` op
-   is what is left for the slots that *stay* in place - the ones the type pass could not spell
-   in full, where `auto x;` is not a declaration. A backend folds `Declare` + the next
+   instruction* (`Declare dst=Var`), and the *prologue too*: the lowerer declares a spellable
+   slot at the top of the body and turns its initializer into an assignment where it stood,
+   so a body has one scope and the emitted code is a prologue by construction. The `Declare`
+   op is what is left for the slots that *stay* in place - the ones a type cannot spell in
+   full, where `auto x;` is not a declaration. A backend folds `Declare` + the next
    instruction when that instruction writes the slot it declared (`ilWritesDestination`), which
    is how a declaration with an initializer stays one line.

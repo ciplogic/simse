@@ -40,16 +40,19 @@ rewrite its statements - the form has no yield or suspend op (its 37 kinds end a
 inside one - still go through the stages above. *Since step 2* ("Step 2's record" below)
 the spelling rebuilds none of it: a value printer reads the ops (`src/codegen/IlPrint.kt`),
 and the node builders, the old expression printers and the emitter's bridge to the type
-oracle are gone.
+oracle are gone. *Since step 3* ("Step 3's slice-3 record" below) the stages and the machines'
+statement rewrites are gone too: every body is lowered by `ilLowerUnit` - with a kit for a
+machine (`LinearFormMachine.kt`) or a task (`LinearFormTask.kt`) - and the instance is made
+from the ops (`MachineIl.kt`).
 
 **Where the old code is**, by what it costs to replace it, smallest first:
 
 | still on statements or on nodes | lines | the replacement, on the form |
 | --- | --- | --- |
-| the statement lowering: `Linear.kt` 495, `Simplify.kt` 405, `SimplifyNames.kt` 602, `ExpressionLowering.kt` 470; `impl_specs/linear-lowering.md` 582; `--diagnostics lowering` | 2,070 | the extractor lowers a body from the syntax straight to ops, in one pass; the form's own jump cleanup (`JumpsIl.kt`), constants (`ConstIl.kt`), dead stores and the local merge do what the peephole and the hoisting did. **Done for every plain body (step 1)**; what is left is the two machine callers, step 3 |
-| the type pass over statements (`semInferTypes`, at the six callers) | its statement walk | the lowerer types the slots it makes - the extractor already keeps a body's types (`IlBody.types`) |
+| the statement lowering: `Linear.kt` 494, `Simplify.kt` 405, `SimplifyNames.kt` 602, `ExpressionLowering.kt` 470; `impl_specs/linear-lowering.md` 593; `--diagnostics lowering` | 1,971 + 593 | the extractor lowers a body from the syntax straight to ops, in one pass; the form's own jump cleanup (`JumpsIl.kt`), constants (`ConstIl.kt`), dead stores and the local merge do what the peephole and the hoisting did. **Done (steps 1 and 3)** |
+| the type pass over statements (`semInferTypes`, at the six callers) | its statement walk | the lowerer types the slots it makes - the extractor already keeps a body's types (`IlBody.types`). **Done (step 3)** |
 | the spelling through rebuilt nodes, and the old expression printers it calls: `CgExpr.kt` 435, `CgCall.kt` 968, `CgResolve.kt` 602 | 2,000 and the node rebuilding | the ops spelled to C++ directly: a value printer over slots, literals and ops, a call spelled from its record. **Done (step 2)** |
-| yield and suspend as statement rewrites: `Yield.kt` 1,522, `Task.kt` 1,482, the statement side of `CgTask.kt` 944 | 3,000 | a `Yield` op on the form, and the machine made from the ops after the lowering - a slot live across a yield becomes a field, the dispatcher is labels - as the for-walk's rewrite already works (`ForWalkRewrite.kt`) |
+| yield and suspend as statement rewrites: `Yield.kt` 1,522, `Task.kt` 1,482, the statement side of `CgTask.kt` 944 | 3,000 | a `Yield` op on the form, and the machine made from the ops after the lowering - a slot live across a yield becomes a field, the dispatcher is labels - as the for-walk's rewrite already works (`ForWalkRewrite.kt`). **Done (step 3, slices 1 and 2)** |
 | `ConstGlobals.kt`'s walk of the syntax for a constant global | 263 | `SetStatic`, `GetStaticAddr` and the callee records say who writes or takes a global |
 
 The front end stays what it is - the parser, the sema's names and checks, the emission of
@@ -678,6 +681,33 @@ at the `return`, with the rewrite's message and position.
   `linear-lowering.md`, the unstructured arms and the dead dump/extract bridges), which have
   no caller left.
 
+**Step 3's slice-3 record (2026-12-28).** Landed: *the statement stages go*. Every body is
+now lowered by the one lowerer: a plain body by `ilLowerUnit` (`LinearFormLower.kt`), a
+machine's method by the kit in `LinearFormMachine.kt` and the pass `MachineIl.kt`, a task's
+`run` by `LinearFormTask.kt`; no body arrives in the label form and nothing extracts one.
+
+- *What went.* `Linear.kt` (494 lines), `Simplify.kt` (405), `SimplifyNames.kt` (602) and
+  `ExpressionLowering.kt` (470) - 1,971 lines; `semInferTypes` and its statement walk
+  (`TypeInferExpr.kt` and `TypeInfer.kt`: `stmts`, `stmt`, `destructureStmt`,
+  `markCtorFallback`, `isCtorCall`, `isCtorReturn`, `isInitByValueCtor`, `isUnionClassType`,
+  `isInitByValueType`, `declarable`, `SemInfer.spellable`, `resolveTypeAliases`,
+  `semWithType`); the unstructured extraction (`ilExtractUnit`, `IlExtractor.structured`,
+  `dumpIlUnit`, `emitBodyAt`, `ilSpanReadBody`); the dead diagnostic pieces (`cgLowerWhere`,
+  `cgDiagStmt`/`cgDiagStmts`, the `lowering` topic, the rounds and finishing reports and the
+  `Lower`/`Infer`/`Finish` time slots); the dead statement arms the old label form read
+  (`StmtLabel`, `StmtGoto`, `StmtIfTrue`/`StmtIfFalse`, `ilCategoryName`);
+  `impl_specs/linear-lowering.md` (593 lines), its still-true shapes moved to `linear-il.md`
+  ("Lowering from the syntax": labels and temporaries, the types the rules decide, aliases
+  and lambdas). The node helpers the form still builds nodes with move to
+  `src/linear/LinearFormNode.kt` (`linStmt`, `linRole`, `linName`, `linContainsShortCircuit`,
+  `linIsDecomposable`, `exprIsVoidCall`, `exprIsShortCircuit`, `exprLike`, `exprReplaceRole`).
+  A lambda's body is lowered straight from the syntax (`ilLambdaStatements`, `frameTypes`),
+  and its `SemBody` is kept only for `lambdaReturnOf`.
+- *Held to behaviour.* The corpus 237/237 under `--verify-il` with the emission goldens on,
+  and 237/237 with `--no-for-walk --verify-il`; no golden moved. The self-compile under
+  `--verify-il` is clean (no stderr bytes), and the fixed point holds at 122,012 lines
+  (4,134,144 bytes), from 127,023 lines (4,312,044 bytes) at slice 2.
+
 ## Where the work stands
 
 The plan's order of work is in. The last commit before this file's own is `aebc972`; this file's
@@ -743,8 +773,7 @@ Measured as each lands: the corpus's 151 cases that emit, against the compiler b
 Escape analysis is not on the list: `epAnalyze` runs on the raw tree, before the lowering
 (`src/parser/EscapeParams.kt`), and its consumer, the reference promotion, has been on the form
 all along. The statement lowering itself (`linLowerBody`, `Simplify.kt`,
-`ExpressionLowering.kt`) is not either: it goes when the extractor lowers a body directly,
-which is a plan of its own.
+`ExpressionLowering.kt`) went in step 3 ("Step 3's slice-3 record" above).
 
 ## What is left
 

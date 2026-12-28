@@ -2,7 +2,7 @@
 //
 // The parameter types a lambda's own body can prove for the parameters it omitted - the
 // `val f = { s -> ... }` shape, where no expected callable type and no annotation names them
-// (impl_specs/linear-lowering.md's last recorded gap). Three constraint sites, each a refusal
+// (impl_specs/linear-il.md's lowering). Three constraint sites, each a refusal
 // rather than a guess, because a Simse closure is monomorphic: it cannot stand for a
 // polymorphic function, so an ambiguous parameter stays untyped and the emitter's own
 // diagnostic answers for it.

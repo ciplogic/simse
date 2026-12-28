@@ -18,7 +18,7 @@
 // `IlFunction.stateNames`.
 //
 // The pass reads the body as extracted, before the concat fusion, the reference promotion and
-// the pure-call reuse (`emitBodyAt`), as the for-walk does: an element read twice is two
+// the pure-call reuse (`emitUnit`), as the for-walk does: an element read twice is two
 // reads here, each with a temporary of its own.
 //
 // The rewrite (`ilSpanApply`) takes what the tree's does, an element read whole in an
@@ -49,7 +49,7 @@
 //   the lowering lifts it into the state, for every loop of a flattened body. The form's
 //   class is the prototype pass's and its type is registered on the body pass, each before
 //   that pass walks the body - so the task's emitter reads the body before either, once
-//   (`ilSpanReadBody`), and adds the fields it needs to the lowering's. A loop that does not
+//   (`ilSpanReadTask`), and adds the fields it needs to the lowering's. A loop that does not
 //   suspend keeps a local, a machine's included: a yield inside a loop makes it no candidate,
 //   and without one the loop is run out within one call of the method. A lambda's state has
 //   no field to add, and a body the emitter has not read takes the conversion before each
@@ -426,7 +426,7 @@ fun ilSpanNamed(il: *IlBody, slot: Int): Bool {
 // The name the program wrote a slot as. The lowering gives a declaration that shares its
 // name with one the body already met another - `_sm_<name>_<n>`, the counter after an
 // underscore, a shape none of the names the compiler makes for itself has
-// (`SimRenamer.shadowName`, SimplifyNames.kt) - and the tree read the body before that, by
+// (`frameNameFor`, LinearFormLower.kt) - and the tree read the body before that, by
 // the program's names: a decision names the root as the program wrote it, and the `_sm_`
 // refusal stays the template's and the receiver's.
 fun ilSpanSourceName(name: Str): Str {
@@ -1977,8 +1977,8 @@ fun ilSpanDeadBases(body: *IlSpanBody, bases: *List<Int>): List<Int> {
 // a local does not live across a suspension. The tree's binding has the field for free - a
 // `val` before the loop, which the lowering lifts into the state. The form's class is the
 // prototype pass's and its type is registered on the body pass, each before the body pass
-// walks the body, so the task's emitter reads the body before either (`Emitter.ilSpanReadTask`
-// → `ilSpanReadBody`) - once, wherever that comes first: the prototype pass with the walk
+// the body, so the task's emitter reads the body before either (`Emitter.ilSpanReadTask`) -
+// once, wherever that comes first: the prototype pass with the walk
 // off, the for-walk's planning stage with it on - and adds what the reading needs to the
 // lowering's fields (`Emitter.taskSpanFields`). The reading opens the class's record here,
 // with a field or without one: a body pass keeps a span in a field only of a class that was
@@ -2061,15 +2061,6 @@ fun ilSpanReadUnit(unit: *IlUnit, info: *IlFunction): Unit {
     ilSpanReading = saved
 }
 
-// The reading over a body the task's emitter has lowered: the unit as `emitBodyAt` extracts
-// it, then the pass over that (`Emitter.ilSpanReadTask`).
-fun ilSpanReadBody(info: *IlFunction, body: *List<AstXmlNode>, file: *Str): Unit {
-    if (bpNoBorrow()) {
-        return
-    }
-    val unit: IlUnit = ilExtractUnit(info, body, file)
-    ilSpanReadUnit(*unit, info)
-}
 
 // The rewrites made, each where it was decided. A binding: a fresh local, the conversion
 // and what it reads before the loop's header label, the taken ops' base replaced by the slot
@@ -2276,7 +2267,7 @@ fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
                     }
                     var taken: Int = -1
                     if (reads.size() > 0) {
-                        // The reading (`ilSpanReadBody`) leaves no trace and spends no number:
+                        // The reading (`ilSpanReadUnit`) leaves no trace and spends no number:
                         // the body pass, over the same ops, does both.
                         if (!ilSpanReading) {
                             if (decision.fallback) {

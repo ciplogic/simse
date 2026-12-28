@@ -128,11 +128,7 @@ fun driverStageReport(): Str {
     val stageText: Str = diagStageReport()
     // What the body pass spends outside a body's stages: closures, signatures, twins.
     val restText: Str = ((driverBodiesMicros() - diagStageTotal()) / 1000).toString()
-    val roundsText: Str = linLowerRoundsReport()
-    // The finishing's loop, the largest of a body's stages (impl_specs/linear-form-plan.md,
-    // step 13): what it runs, and what comes of it.
-    val finishText: Str = linFinishReport()
-    return `stages in ms: reading and parsing=@readText, generators=@generateText, rewrites before the analysis=@rewriteText, analysis=@analyzeText, emission=@emitText | @stepsText | @stageText; the rest of the body pass=@restText | @roundsText | @finishText`
+    return `stages in ms: reading and parsing=@readText, generators=@generateText, rewrites before the analysis=@rewriteText, analysis=@analyzeText, emission=@emitText | @stepsText | @stageText; the rest of the body pass=@restText`
 }
 
 fun driverParseFile(fileName: *Str): Res<AstXmlNode> {
@@ -420,7 +416,7 @@ fun main(args: List<Str>): Int {
             }
 
             // --diagnostics <topics>: per-stage trace on stderr, comma-separated
-            // (`sema`, `lowering`, `il`, `codegen`, `all`). Off unless asked for.
+            // (`sema`, `il`, `codegen`, `all`). Off unless asked for.
             "--diagnostics" -> {
                 if (i + 1 >= args.size()) {
                     eprintln("simse: --diagnostics requires a topic list")
@@ -784,14 +780,6 @@ fun main(args: List<Str>): Int {
 
     driverStageNext(DriverStage.Emit)
     val emitted: Res<Str> = emitProgram(cgInputs, resourceStored)
-    if (linUnsettled.size() > 0) {
-        // Read before the emission's own report: a body the lowering left unfinished is the
-        // first thing to fix, whatever the emitter then made of it.
-        val unsettledText: Str = linUnsettled.size().toString()
-        val whereText: Str = linUnsettledReport()
-        eprintln(`internal: the lowering of @unsettledText body(ies) did not settle - a stage answers changed over a body that stays as it is (src/linear/Linear.kt): @whereText`)
-        return 1
-    }
     if (!emitted.isOk()) {
         eprintln(diagRender(emitted.Error))
         return 1

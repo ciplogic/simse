@@ -729,7 +729,7 @@ fun semaForElementBinding(stmt: *AstXmlNode, machineName: Str): Str {
 // The `for` template's element binding in its *machine* form - `val x = _sm_item<n>`, the
 // initializer naming the out slot itself - answers that slot's name, empty for any other
 // statement. What reads it is the lowering's last pass, which folds the binding into its
-// slot (`linMergeForElements`, impl_specs/linear-form-plan.md step 6). The template
+// slot (`bindLoopElement`, src/linear/LinearFormLower.kt). The template
 // stamps the binding (`ForTemplate = "binding"`); a binding whose initializer was
 // rewritten - the pointer wrap's, an index or a place - is no longer this shape.
 fun semaForElementSlot(stmt: *AstXmlNode): Str {

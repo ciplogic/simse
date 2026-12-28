@@ -1,7 +1,7 @@
 // JumpsIl.kt
 //
 // The jump cleanup on the form - the statement optimizer's `threadJumps` and `foldLabels`
-// and the peephole's two passes (`Simplify.kt`), as one pass over the instruction list:
+// and the peephole's two passes, as one pass over the instruction list:
 //
 //   goto L8;  ...  L8:;  goto L1;   ->   goto L1;  ...
 //   L14:;  L12:;  L9:;             ->   L14:;

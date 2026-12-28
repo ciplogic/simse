@@ -1,7 +1,7 @@
 // IlCodeGen.kt
 //
 // The instruction-list backend: the IL's own types and the walks that turn a body's
-// instruction list into C++ text (`emitBodyAt`). The IL is the only codegen, and an
+// instruction list into C++ text (`emitUnit`). The IL is the only codegen, and an
 // instruction it cannot spell is a hard error, never a fallback (impl_specs/linear-il.md).
 // The walks are `Emitter` extension functions: a split file cannot reopen the class.
 
@@ -60,18 +60,6 @@ fun Emitter.dumpIl(fn: *CgFn, decl: *AstXmlNode, body: *List<AstXmlNode>, facts:
         return
     }
     this.dumpSyntaxUnit(this.ilFunctionFor(fn, decl, facts, *ilNoTypes), body, fn.file, reserved)
-}
-
-// The same for a body in the label form whose function record the caller built - a task's
-// `run`, a machine's method (src/codegen/CgTask.kt, IlMachine.kt). Every body goes through
-// `emitUnit`, and every body is dumped: a flattened one too, where a pass that reads loops
-// (the for-walk, the span binding) meets its hardest shapes.
-fun Emitter.dumpIlUnit(info: *IlFunction, body: *List<AstXmlNode>, file: *Str): Unit {
-    if (!ilShow()) {
-        return
-    }
-    var unit: IlUnit = ilExtractUnit(info, body, file)
-    this.dumpUnit(*unit, info.facts)
 }
 
 // The same for a body the parser wrote.
@@ -161,6 +149,7 @@ fun Emitter.ilFunctionFor(
     }
     return info
 }
+
 
 // The extractor's view of a destructor body: like a machine method's, there is no `self`
 // parameter - `this` is C++'s - so the class travels as `closureSymbol`/`selfDecl` and the

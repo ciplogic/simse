@@ -9054,3 +9054,28 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   point holds.
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+
+- **The statement stages are deleted** (2026-12-28; `src/linear/LinearFormNode.kt`,
+  `LinearFormCall.kt`, `LinearFormFrame.kt`, `LinearFormStmt.kt`; `src/sema/TypeInfer.kt`,
+  `TypeInferExpr.kt`; `src/codegen/`, `src/compiler/`; the record is `impl_specs/linear-form-next-session.md`,
+  "Step 3's slice-3 record"). The last slice of step 3: every body is now lowered by the
+  one lowerer - a plain body by `ilLowerUnit`, a machine's method by `LinearFormMachine.kt`
+  and `MachineIl.kt`, a task's `run` by `LinearFormTask.kt` - so nothing goes through the
+  statement lowering or the type pass over statements. **Deleted:** `Linear.kt` (494
+  lines), `Simplify.kt` (405), `SimplifyNames.kt` (602), `ExpressionLowering.kt` (470),
+  1,971 lines in all; `semInferTypes` and its statement walk (`stmts`, `stmt`,
+  `destructureStmt`, `markCtorFallback`, `isCtorCall`, `isCtorReturn`, `isInitByValueCtor`,
+  `isUnionClassType`, `isInitByValueType`, `declarable`, `SemInfer.spellable`,
+  `resolveTypeAliases`, `semWithType`); the unstructured extraction (`ilExtractUnit`,
+  `IlExtractor.structured`, `dumpIlUnit`, `emitBodyAt`, `ilSpanReadBody`); the dead
+  diagnostics (`cgLowerWhere`, `cgDiagStmt`/`cgDiagStmts`, the `lowering` topic, the
+  rounds/finishing reports, the `Lower`/`Infer`/`Finish` time slots); the label-form arms
+  (`StmtLabel`, `StmtGoto`, `StmtIfTrue`/`StmtIfFalse`, `ilCategoryName`); and
+  `impl_specs/linear-lowering.md` (593 lines), its still-true shapes moved to
+  `linear-il.md`. The node helpers the form still uses are in `LinearFormNode.kt`;
+  a lambda's body is lowered straight from the syntax. **Held to behaviour:** the corpus
+  237/237 under `--verify-il` with the emission goldens on, and 237/237 with
+  `--no-for-walk --verify-il`; no golden moved. The self-compile under `--verify-il` is
+  clean, and the fixed point is 127,023 -> 122,012 lines (4,312,044 -> 4,134,144 bytes).
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

@@ -21,68 +21,14 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
     this.col = xmlColumn(stmt)
     val kind: AstNodeCategory = xmlKind(stmt)
     when (kind) {
-        AstNodeCategory.StmtLabel -> {
-            this.emit(IlOpKind.Label, ilOps1(this.labelIndex(xmlAttr(stmt, AstNodeAttributeKind.Name))))
-            return
-        }
-
-        AstNodeCategory.StmtGoto -> {
-            this.emit(IlOpKind.Goto, ilOps1(this.labelIndex(xmlAttr(stmt, AstNodeAttributeKind.Name))))
-            return
-        }
-
-        AstNodeCategory.StmtIfTrue, AstNodeCategory.StmtIfFalse -> {
-            val cond: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Cond)
-            this.emit(
-                ilCategoryName(kind), ilOps2(
-                    this.operandOf(cond),
-                    this.labelIndex(xmlAttr(stmt, AstNodeAttributeKind.Name))
-                )
-            )
-            return
-        }
-
         AstNodeCategory.StmtVarDecl -> {
-            if (this.structured) {
-                // The parser's declaration: typed and placed as it is lowered. A `for`'s
-                // element binding is the out slot itself, named for the loop variable where
-                // the template declared the slot (`bindLoopElement`): nothing is left to lower.
-                if (this.isElementBinding(stmt)) {
-                    return
-                }
-                this.lowerDecl(stmt)
+            // The parser's declaration: typed and placed as it is lowered. A `for`'s
+            // element binding is the out slot itself, named for the loop variable where
+            // the template declared the slot (`bindLoopElement`): nothing is left to lower.
+            if (this.isElementBinding(stmt)) {
                 return
             }
-            val typeNode: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Type)
-            var typeText: Str = "?"
-            if (!xmlIsEmpty(typeNode)) {
-                typeText = ilTypeText(typeNode)
-            }
-            val name: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
-            var slotKind: IlVarKind = IlVarKind.Local
-            if (linIsSlotName(name)) {
-                slotKind = IlVarKind.Expression
-            }
-            val slot: Int = this.addVar(name, typeText, slotKind, typeNode)
-            this.bindName(name, slot)
-            val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
-            if (xmlIsEmpty(init)) {
-                this.emit(IlOpKind.Declare, ilOps1(slot))
-            } else {
-                this.emit(IlOpKind.DeclareInit, ilOps1(slot))
-                if (xmlAttr(stmt, AstNodeAttributeKind.InitByValue) == "true") {
-                    // `var x = T(a)`, a construction: the default-built `x` is set by
-                    // `T.initByValue` (the type pass marks the declaration).
-                    val setter: AstXmlNode = this.ilInitByValueStmt(name, init)
-                    if (xmlIsEmpty(setter)) {
-                        this.into(slot, init)
-                    } else {
-                        this.call(-1, setter)
-                    }
-                } else {
-                    this.into(slot, init)
-                }
-            }
+            this.lowerDecl(stmt)
             return
         }
 
@@ -178,50 +124,35 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
         }
 
         AstNodeCategory.StmtBlock -> {
-            // The block's statements, walked as places (`for (*child in ...)` is the span walk
-            // `spanOfArray(...).iter()` spells): the copy this used to build was one of the
-            // extractor's largest list sources, and every `AstXmlNode` copied deep-copies its
-            // attributes.
-            val container: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Body)
-            if (this.structured) {
-                // The parser's block: a scope of its own - unless it is the construction a
-                // parenthesized `return` desugars to, which collapses to the return
-                // (`lowerCtorBlock`).
-                if (this.lowerCtorBlock(stmt)) {
-                    return
-                }
-                this.lowerBranch(container)
+            // The parser's block: a scope of its own - unless it is the construction a
+            // parenthesized `return` desugars to, which collapses to the return
+            // (`lowerCtorBlock`).
+            if (this.lowerCtorBlock(stmt)) {
                 return
             }
-            for (*child in container.Children) {
-                this.statement(child)
-            }
+            this.lowerBranch(xmlChildPtr(stmt, AstNodeKind.Body))
             return
         }
 
         AstNodeCategory.StmtIf -> {
-            if (this.structured) {
-                this.lowerIf(stmt)
-                return
-            }
+            this.lowerIf(stmt)
+            return
         }
 
         AstNodeCategory.StmtWhile -> {
-            if (this.structured) {
-                this.lowerWhile(stmt)
-                return
-            }
+            this.lowerWhile(stmt)
+            return
         }
 
         AstNodeCategory.StmtBreak, AstNodeCategory.StmtContinue -> {
             // A jump to the innermost loop's end, or to its condition. Sema is the only place
-            // that checks the legality: in the label form neither reaches the extractor, and
-            // a parser's statement outside every loop is not a program that got this far.
+            // that checks the legality: a parser's statement outside every loop is not a
+            // program that got this far.
             var target: Str = this.breakTo
             if (xmlKind(stmt) == AstNodeCategory.StmtContinue) {
                 target = this.continueTo
             }
-            if (this.structured && target != "") {
+            if (target != "") {
                 this.emit(IlOpKind.Goto, ilOps1(this.labelIndex(target)))
                 return
             }
@@ -788,16 +719,8 @@ fun IlExtractor.operandOf(expr: *AstXmlNode): Int {
         AstNodeCategory.ExprCall, AstNodeCategory.ExprBinary,
         AstNodeCategory.ExprUnary, AstNodeCategory.ExprRef,
         AstNodeCategory.ExprDeref, AstNodeCategory.ExprCopy -> {
-            if (this.structured) {
-                // The parser's expression, as deep as it was written (`lowerValue`).
-                return this.lowerValue(expr)
-            }
-            // A value the body does not hold in a slot: the extractor makes one and the *type rules*
-            // type it, so the instruction names a declared slot instead of inlining the expression.
-            val typeNode: AstXmlNode = this.valueType(expr)
-            val slot: Int = this.freshSlot(this.slotTypeText(typeNode), typeNode)
-            this.into(slot, expr)
-            return slot
+            // The parser's expression, as deep as it was written (`lowerValue`).
+            return this.lowerValue(expr)
         }
 
         AstNodeCategory.ExprLambda -> {
@@ -899,7 +822,7 @@ fun IlExtractor.ilTypeElementStore(recv: *AstXmlNode, value: *AstXmlNode, slot: 
 // one statement per expression did. A synthesized node carries no position (0), and the
 // position stands.
 fun IlExtractor.into(slot: Int, e: *AstXmlNode): Unit {
-    if (!this.structured || xmlLine(e) <= 0) {
+    if (xmlLine(e) <= 0) {
         this.intoAt(slot, e)
         return
     }
@@ -911,7 +834,7 @@ fun IlExtractor.into(slot: Int, e: *AstXmlNode): Unit {
 }
 
 fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
-    if (this.structured && exprIsShortCircuit(e)) {
+    if (exprIsShortCircuit(e)) {
         // A short-circuit in a value position: its operands are evaluated conditionally, so
         // it is the jump shape, written into the slot (`lowerShortCircuit`).
         this.emit(IlOpKind.SetVar, ilOps2(slot, this.lowerShortCircuit(e)))

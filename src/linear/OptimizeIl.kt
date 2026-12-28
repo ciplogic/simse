@@ -8,7 +8,7 @@
 // flattening, and a machine's methods are not re-cleaned.
 //
 // A pass stands among the form's own - the span binding, the for-walk, the concat fusion, the
-// reference promotion and the reuse - in the emitter's order (`emitBodyAt`,
+// reference promotion and the reuse - in the emitter's order (`emitUnit`,
 // src/codegen/IlMachine.kt), and is checked like one of them under `--verify-il`
 // (src/linear/VerifyIl.kt), by the stage's name.
 //

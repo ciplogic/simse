@@ -73,7 +73,7 @@ fun ilLowerMachine(
     var unit: IlUnit = IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>())
     var counter: Int = 1
     var context: SemBody = ilEmptySemantics()
-    var extractor: IlExtractor = ilNewExtractor(fn, *unit, *counter, *context, true, reserved)
+    var extractor: IlExtractor = ilNewExtractor(fn, *unit, *counter, *context, reserved)
     extractor.machine = kind
     extractor.asyncFns = * asyncFns
             extractor.taskHasValue = hasValue

@@ -14,17 +14,16 @@
 //     `_sm_<name>_<n>` in the frame alone (`frameNameFor`).
 //   - `if`, `while`, `break` and `continue` are labels and jumps; a short-circuit condition
 //     is a jump per leaf.
-//   - a declaration is typed as the type pass typed it and placed as the hoisting placed it
-//     (`lowerOneDecl`); the three statement shapes the type pass rewrote are recognized
-//     before they lower: the `_sm_ctor` block a parenthesized `return` desugars to, a
-//     destructuring bind, and a `for`'s element binding, which is its slot.
+//   - a declaration is typed by the rules and placed with the frame (`lowerOneDecl`); the
+//     three statement shapes the parser makes are recognized before they lower: the
+//     `_sm_ctor` block a parenthesized `return` desugars to, a destructuring bind, and a
+//     `for`'s element binding, which is its slot.
 //   - a value that is not one operation is the lowerer's expression slot (`freshExprSlot`),
 //     typed by the rules; a short-circuit in a value position is one slot and a guard jump
 //     per operand but the last.
 //
-// Extension methods on `IlExtractor` (LinearForm.kt). A body in the label form - what a
-// machine's rewrite hands over (`Yield.kt`, `Task.kt`) - is not lowered here: the extractor
-// reads it as it stands (`LinearFormStmt.kt`).
+// Extension methods on `IlExtractor` (LinearForm.kt). Every body is lowered here; there is
+// no label form left to read.
 
 package linear
 
@@ -718,7 +717,7 @@ fun IlExtractor.typeValueFromFrame(slot: Int, expr: *AstXmlNode): Unit {
 // is one slot written from each operand of the chain and a guard jump past the rest after
 // every operand but the last - `||` decided by a true one, `&&` by a false one; the last
 // operand's value is the expression's. The shape the statement lowering wrote
-// (`ExpressionLowering.lowerShortCircuit`), as ops.
+// (`lowerShortCircuit`), as ops.
 fun IlExtractor.lowerShortCircuit(e: *AstXmlNode): Int {
     val line: Int = this.line
     val column: Int = this.col

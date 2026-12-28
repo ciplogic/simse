@@ -611,7 +611,7 @@ fun Emitter.taskSpanFields(className: *Str, task: *TskTask): Unit {
 // The prototype pass - or the for-walk's planning stage - reads a task's `run()` before its
 // class is written and its type registered: the frame as the body pass makes it
 // (`ilTaskMethod`, over the type registered as it is there), the unit extracted from it, and
-// the pass over that recording what the body needs of the class (`ilSpanReadBody`). Nothing
+// the pass over that recording what the body needs of the class (`ilSpanReadUnit`). Nothing
 // is written.
 fun Emitter.ilSpanReadTask(
     fn: *CgFn, className: *Str, task: *TskTask, made: *IlTaskMade, facts: *SemFacts

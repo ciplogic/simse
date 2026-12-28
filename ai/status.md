@@ -97,20 +97,18 @@ under `--verify-il`, the second with the walk off).
 - **The old code that is not the form's goes** - the owner's priority of 2026-12-26, after
   the form was finished and two fold rules were added to it (an expression slot and a call's
   result fold; `--diagnostics il` says why any other does not): *reasonable replacements, not
-  one-to-one optimizations*. What still runs on statements or on syntax nodes: the statement
-  lowering (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070
-  lines) and the type pass over statements - in the tree for no body now, and deleted by
-  step 3's last slice. The
-  plan, its order and its rules of the game are in `impl_specs/linear-form-next-session.md`,
-  "The next session". The finishing of the lowered syntax alone is a third of the compile
-  (below, under `--diagnostics time`). Step 1 is in: a body goes from the syntax to the ops
-  (below), and the statement stages run for a machine's bodies alone. Step 2 is in: the
-  spelling is a value printer over the ops (below), and the node builders, the old
-  expression printers and the oracle bridge at emission are gone. Step 3's first slice is
-  in: a yielding body is lowered to the ops (below), a kit writing the suspension and a
-  pass making the instance, and `Yield.kt`'s rewrite is gone. Step 3's second slice is in:
-  a task's body is lowered to the ops (below), `Task.kt` and the rest of `Yield.kt` are
-  gone, and the statement stages have no caller.
+  one-to-one optimizations*. The plan, its order and its rules of the game are in
+  `impl_specs/linear-form-next-session.md`, "The next session". Step 1 is in: a body goes
+  from the syntax to the ops (below). Step 2 is in: the spelling is a value printer over the
+  ops (below), and the node builders, the old expression printers and the oracle bridge at
+  emission are gone. Step 3 is in: a yielding body (`LinearFormMachine.kt`, `MachineIl.kt`)
+  and a task's `run` (`LinearFormTask.kt`) are lowered to the ops, and the statement lowering
+  (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070 lines),
+  the statement type pass (`semInferTypes`), the unstructured extraction
+  (`ilExtractUnit`/`emitBodyAt`), `cgLowerWhere`/`cgDiagStmts`, `--diagnostics lowering` and
+  `impl_specs/linear-lowering.md` are deleted. What is left of the owner's list is step 4:
+  `ConstGlobals.kt`, the spelling's remaining lookups by name, and the open span-write
+  refusal (`IlEmit.kt`, the `SetIndex` arm).
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from
@@ -191,9 +189,9 @@ under `--verify-il`, the second with the walk off).
   the parameter plus nothing, a block's `val total = 40` was folded into the outer
   `total`'s constant, and a file-level val or a function was rejected where a local of
   its name was declared later (`stress/local-scope` pins the shapes: eight errors before,
-  the expected nine lines now). The rename answers from where a declaration stands, and it
-  runs at the front of the lowering, before the rounds that fold by name
-  (`impl_specs/linear-lowering.md`). A local read before its declaration, or after its
+  the expected nine lines now). The lowerer answers from where a declaration stands, as it
+  reads the body, and names the frame slot (`impl_specs/linear-il.md`, "Lowering from the
+  syntax"). A local read before its declaration, or after its
   block, is the checker's report now (`src/sema/SemaLocals.kt`;
   `stress/diagnostic-use-before-declaration`, `stress/diagnostic-use-after-block`):
   *'b' is used before its declaration: a local is visible only from its declaration
@@ -380,7 +378,7 @@ under `--verify-il`, the second with the walk off).
 - The finishing is the largest of a body's stages, and the `time` topic reads its loop (step
   13's first commit). Three byte-identical commits since take it down by about a third, each
   measured as alternating release pairs on the compiler's own roots: the outer loop
-  (`src/linear/SimplifyNames.kt`) runs the peephole, the flattening and the optimizer again only
+  (`src/linear/SimplifyNames.kt`, since deleted) runs the peephole, the flattening and the optimizer again only
   when what they read moved or a guard stopped them (`LinProgress.Bounded`) - 17%;
   `linOptimizeBody` (`src/optimizations/Optimize.kt`) carries a reads/writes fact table over its
   passes, runs a pass again only when a pass that wrote what it reads moved, and reports

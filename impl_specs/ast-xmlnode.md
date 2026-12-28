@@ -47,9 +47,9 @@ that corresponds to a source construct with a position carries `line` and
 - declarations: `Module`, `Import`, `DataClass`, `Enum`, `TypeAlias`, `Function`;
 - statements: `Stmt.VarDecl`, `Stmt.Assign`, `Stmt.If`, `Stmt.While`,
   `Stmt.Return`, `Stmt.Break`, `Stmt.Continue`, `Stmt.ExprStmt`;
-- linear forms (produced only by the lowering pass, `impl_specs/linear-lowering.md`,
-  never by the parser): `Stmt.Label`, `Stmt.Goto`, `Stmt.IfTrue`, `Stmt.IfFalse`,
-  `Stmt.Block`;
+- linear forms the old statement lowering made, kept in the schema and no longer
+  produced: `Stmt.Label`, `Stmt.Goto`, `Stmt.IfTrue`, `Stmt.IfFalse`; `Stmt.Block` is
+  still what the parser makes for an explicit `{ ... }` block;
 - expressions: `Expr.` plus `IntLit`, `FloatLit`, `StrLit`, `CharLit`, `BoolLit`,
   `NullLit`, `Name`, `GenericName`, `Member`, `Call`, `Index`, `Unary`, `Binary`,
   `Lambda`, `Ref`, `Deref`, `Copy`;
@@ -102,13 +102,15 @@ use role names:
 - `Stmt.Break`, `Stmt.Continue` - no children.
 - `Stmt.ExprStmt` - child `Expr`.
 
-After the linear lowering pass (`impl_specs/linear-lowering.md`) a body contains
-only these statement forms:
+The statement lowering that rewrote a body into these forms is deleted; the lowerer reads
+the parser's structured statements straight to the IL's ops (`impl_specs/linear-il.md`,
+"Lowering from the syntax"). What it produced:
 
 - `Stmt.Label` - attribute `name` (the label text).
 - `Stmt.Goto` - attribute `name` (the jump target).
 - `Stmt.IfTrue`/`Stmt.IfFalse` - attribute `name` (the jump target), child `Cond`.
-- `Stmt.Block` - child `Body` (a container of statements), emitted as `{ ... }`.
+- `Stmt.Block` - child `Body` (a container of statements), emitted as `{ ... }` - still
+  the parser's explicit block.
 - the plain statements above (VarDecl, Assign, Return, ExprStmt).
 
 ## Expressions

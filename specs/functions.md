@@ -451,7 +451,7 @@ subject against a value per arm; an ownerless `when` is not a form of it.
 - `when` is a statement, not an expression: it does not produce a value.
 
 Everything below the surface is an `if`/`else` chain, which is what the parser builds
-(`impl_specs/linear-lowering.md`):
+(`impl_specs/linear-il.md`, "Lowering from the syntax"):
 
 ```text
 when (kind) {            var _sm_when1 = kind

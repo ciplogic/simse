@@ -105,21 +105,17 @@ three hundred operands in one sum, two hundred calls in calls, two hundred `if`s
 
 `--diagnostics <topics>` is the one flag for tracing the compiler through its stages: a
 comma-separated topic list - `driver`, `parse`, `gen`, `borrow`, `escape`, `sema`,
-`async`, `lowering`, `il`, `walk`, `codegen`, `time`, or `all` - prints per-stage lines on stderr.
+`async`, `il`, `walk`, `codegen`, `time`, or `all` - prints per-stage lines on stderr.
 `time` prints one line at the end, in milliseconds: the compile's stages (reading and
 parsing, generators, the rewrites before the analysis, analysis, emission), the
 emission's steps (collection, tables, types, statics, prototypes, initializers, bodies,
 generators), a body's stages (the lowering from the syntax - timed under `extraction` - then
-the IL's optimizer, concat fusion, reference promotion, pure-call reuse and spelling), what the
-body pass spends outside them, and the statement stages a *machine's* bodies still go through
-(lowering, type inference, finishing: their rounds over their bodies, and the finishing's
-loop - near zero on a program without a machine). It is the way to time a compile-time change, since the whole
+the IL's optimizer, concat fusion, reference promotion, pure-call reuse and spelling), and
+what the body pass spends outside them. It is the way to time a compile-time change, since the whole
 build's wall time moves by a few per cent between two layouts of the same source. The
 `sema` topic names every rewrite (which `for` was span-converted, promoted,
 place-promoted or refused and why); `borrow`/`escape` bridge to
-what `--showBorrow`/`--showEscape` report; `lowering` prints, for a body in the label form (a
-machine's), its statement head after every linear stage, and how many rounds the stages took
-over that body; `il`
+what `--showBorrow`/`--showEscape` report; `il`
 counts and dumps the lowered IL, and with its counts says why a typed temporary does not
 fold - one line per reason, most of a program's slots under a handful (`not folded, <n>:
 <reason>`), the reading a new fold rule is ranked by; `walk` prints, for every `for` a body
@@ -142,8 +138,8 @@ nothing.
 
 ```sh
 ./simse.exe --root src --root modules -o a.cpp --showLinearRepresentation 2> il.txt   # the IL of every body
-./simse.exe --root my/src -o a.cpp --diagnostics sema,lowering,il 2> diag.txt         # per-stage trace: sema,
-                                                                                      # lowering, il, codegen, all
+./simse.exe --root my/src -o a.cpp --diagnostics sema,il 2> diag.txt                 # per-stage trace: sema,
+                                                                                      # il, codegen, all
 ./simse.exe --root examples/async/src --module modules/io --showAsync   # suspension coloring
 ./simse.exe --root src --root modules -o a.cpp --showBorrow 2> borrow.txt             # per-candidate borrow decisions (prelude first)
 ./simse.exe --root src --root modules -o a.cpp --showEscape 2> escape.txt             # per-name escape-parameter kinds (prelude + modules)

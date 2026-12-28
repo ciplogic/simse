@@ -5,7 +5,7 @@
 // scopes and walks a body in order. A name used before the declaration of a local of that
 // name, or after the block that declared it, is reported here - unless the module answers for
 // the name (a function, a file-level val, a type), since that is what the use says then, and
-// the renamer keeps the local apart (`linRenameShadowed`, `src/linear/SimplifyNames.kt`).
+// the lowerer keeps the local apart (`frameNameFor`, `src/linear/LinearFormLower.kt`).
 //
 // Extension methods on `Analyzer` (`Sema.kt`). The tables are the analyzer's fields.
 

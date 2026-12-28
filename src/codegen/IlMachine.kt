@@ -591,17 +591,8 @@ fun Emitter.ilFuseConcatUnit(unit: *IlUnit): Unit {
 }
 
 // A body is emitted from its instruction list - the IL is the *only* codegen
-// (impl_specs/linear-il.md). One it cannot spell is an extractor bug, so it fails. This is
-// the entry for a body in the label form, what a machine's rewrite hands over; a body the
-// parser wrote enters by `emitSyntaxAt`.
-fun Emitter.emitBodyAt(info: *IlFunction, body: *List<AstXmlNode>, file: *Str, level: Int, measure: Bool): Unit {
-    diagStageStart()
-    val unit: IlUnit = ilExtractUnit(info, body, file)
-    diagStageEnd(CompileStage.Extract)
-    this.emitUnit(*unit, info, level, measure)
-}
-
-// A body the parser wrote: lowered from the syntax straight to ops
+// (impl_specs/linear-il.md). One it cannot spell is an extractor bug, so it fails. A body
+// the parser wrote enters by `emitSyntaxAt`: lowered from the syntax straight to ops
 // (`ilLowerUnit`, src/linear/LinearFormLower.kt), then emitted as every body is. `reserved`
 // is what the emitter declares in the body's C++ scope (its parameters, `self`), which a
 // local's frame name keeps off.
