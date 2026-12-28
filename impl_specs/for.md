@@ -360,8 +360,8 @@ a *machine* is its own identity for `iterValues`, so `for (x in m)` iterates `m`
 
 - The machine's shape and lowering rules are in `impl_specs/yield.md` (`<fn>_yieldable`
   carrying the arguments, `_sm_for<n>` typed by `semMachineType`, the receiver field
-  `_sm_self` / `linear::yieldReceiverField`, `emitMachine`, the dispatcher's `C2362` placement,
-  `ExpressionLowering`'s `StmtYield`).
+  `_sm_self` / `ilMachineReceiverField`, `emitMachineLowered`, the dispatcher's `C2362` placement,
+  the kit's `yield` arm in `LinearFormMachine.kt`).
 - **the wrap is a member call** (`source.iterValues()`): the type pass binds a receiver function's
   type parameter from the receiver (`memberReturn` -> `bindTypes`), so the loop variable is
   typed; a plain `iterValues(source)` would leave it untyped. `Yield` patterns unify and bind

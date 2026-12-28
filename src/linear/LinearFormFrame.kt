@@ -374,10 +374,15 @@ fun IlExtractor.begin(file: *Str): Unit {
 
 fun IlExtractor.run(body: *List<AstXmlNode>): IlBody {
     this.stmts(body)
-    // The extractor's own slots are the body's registers: a typed one is declared once at
-    // the top of the instruction list, so the frame is flat and no jump crosses a
-    // declaration. An untyped one keeps its declaration in front of the instruction that
-    // first writes it.
+    return this.settle()
+}
+
+// The frame made flat, once the statements are read: the extractor's own slots are the
+// body's registers: a typed one is declared once at the top of the instruction list, so the
+// frame is flat and no jump crosses a declaration. An untyped one keeps its declaration in
+// front of the instruction that first writes it. (A machine's body reads its statements,
+// wraps them, and settles - `LinearFormMachine.kt`.)
+fun IlExtractor.settle(): IlBody {
     if (this.hoisted.size() > 0) {
         var ops: List<IlOp> = List<IlOp>()
         var lines: List<Int> = List<Int>()

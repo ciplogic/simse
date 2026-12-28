@@ -882,6 +882,58 @@ fun ilVerifyBaseline(unit: *IlUnit): List<List<Str>> {
     return baseline
 }
 
+// A machine's step as the field pass left it (`MachineIl.kt`): a lowering slot the step reads
+// after a resume, before any write of that step, stayed a local of the step - and is empty
+// when the step is entered again. The analysis finds it as a read no write reaches on every
+// path (a resuming `return` is no slot's edge), but in the body as extracted that finding is
+// the form's own: every later stage is measured against it, and none reports it. So it is
+// asked here, once, of the baseline. A body with a dispatcher is a machine's; a key with no
+// dot names a slot; a parameter is the caller's. The fields are not asked - the factory fills
+// them (`ilVerifyNeverWritten`).
+fun ilVerifyMachineStep(unit: *IlUnit, baseline: *List<List<Str>>): Unit {
+    val il: *IlBody = *unit.body
+    val dispatch: IlVerifyDispatch = ilVerifyDispatch(il)
+    if (dispatch.stateSlot < 0) {
+        return
+    }
+    val symbol: Str = il.symbol
+    var own: List<Str> = baseline[0]
+    for (key in own) {
+        val colon: Int = key.indexOf(":")
+        if (colon < 0) {
+            continue
+        }
+        val name: Str = key.substr(0, colon)
+        val lineText: Str = key.substr(colon + 1, key.size() - colon - 1)
+        if (name.indexOf(".") >= 0 || lineText == "*") {
+            continue
+        }
+        var slot: Int = -1
+        var s: Int = 0
+        while (s < il.vars.size() && slot < 0) {
+            if (il.vars[s].name == name) {
+                slot = s
+            }
+            s++
+        }
+        if (slot < 0) {
+            continue
+        }
+        val kind: IlVarKind = il.vars[slot].kind
+        if (kind == IlVarKind.Argument) {
+            continue
+        }
+        if (ilVerifySeenFirst(`@symbol|@key|the machine's step`)) {
+            ilVerifyReports++
+            if (ilVerifyReports <= 40) {
+                eprintln(
+                    `verify-il: '@symbol' line @lineText: '@name' is read after a resume before any write in that step - the machine's step`
+                )
+            }
+        }
+    }
+}
+
 // A finding's key with any line at all: `<name>:*`.
 fun ilVerifyAnyLine(key: Str): Str {
     val colon: Int = key.indexOf(":")

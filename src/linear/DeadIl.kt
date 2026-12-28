@@ -196,7 +196,7 @@ fun ilDropDead(il: *IlBody): Bool {
 }
 
 // The fields of a machine no body of it reads, as keys (`<class>|<field>`): recorded when
-// the machine runs, after every method of it is extracted once (`Emitter.emitMachine`) - a
+// the machine runs, after every method of it is extracted once (`Emitter.emitMachineLowered`) - a
 // read is a `GetField` or a `FieldAddr` naming the field, in the method or in a lambda of
 // it, whatever its base (a name read anywhere is read). `current` is never among them:
 // `tryAdvance` reads it behind the form's back. The class leaves the fields out, the factory

@@ -617,15 +617,15 @@ struct ns1_List_everyNth_yieldable {
 };
 
 Bool advance(ns1_List_everyNth_yieldable* self) {
-    Int _sm_expr1;
+    Int _sm_expr2;
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     self->i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*self->_sm_self));
-    if (!(self->i < _sm_expr1)) goto L2;
-    _sm_expr1 = (*self->_sm_self)[self->i];
-    self->current = _sm_expr1;
+    _sm_expr2 = simse_lenOf((*self->_sm_self));
+    if (!(self->i < _sm_expr2)) goto L2;
+    _sm_expr2 = (*self->_sm_self)[self->i];
+    self->current = _sm_expr2;
     self->branch = 1;
     return true;
     LY1:;

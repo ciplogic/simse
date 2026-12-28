@@ -83,22 +83,350 @@ fun Emitter.closureFail(closure: *IlClosure, message: *Str): Unit {
     this.fail(node, message)
 }
 
+// ---- A machine, lowered from the syntax (LinearFormMachine.kt, MachineIl.kt) ---------------
+
+// A machine lowered from the syntax: the method's unit, with every field's use through the
+// instance; the fields; and the function context the unit was lowered in.
+data class IlMachineMade(var unit: IlUnit, var fields: List<IlMachineField>, var info: IlFunction)
+
+// The field each parameter of a machine's function is in the instance, keyed by the class
+// and the parameter's own name: the factory fills the instance from its parameters.
+var ilMachineParamFields: Dictionary<Str, Str> = Dictionary<Str, Str>()
+
+// A machine's method as the lowerer's body context: the instance is the frame's `self` - the
+// class as `closureSymbol`, its declaration as `selfDecl` - the source's receiver a
+// parameter named as the source names it (`this`), then the declaration's parameters, and
+// what a plain function's context carries (`ilFunctionFor`). No types proved ahead: the
+// lowerer types as it goes.
+fun Emitter.ilMachineFor(
+    fn: *CgFn, decl: *AstXmlNode, className: *Str, selfDecl: AstXmlNode, symbol: Str,
+    facts: *SemFacts
+): IlFunction {
+    var info: IlFunction = IlFunction(
+        decl, fn.receiver, symbol,
+        Dictionary<Str, Str>(), selfDecl, List<Str>(), List<AstXmlNode>(),
+        *className, Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
+        facts, fn.templateParams, *ilNoTypes,
+        Dictionary<Str, Bool>(), Dictionary<Str, Str>()
+    )
+    if (!xmlIsEmpty(fn.receiver)) {
+        info.paramNames.append("this")
+        info.paramTypes.append(ilReceiverTypeNode(fn.receiver))
+    }
+    val params: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Param)
+    for (*param in params) {
+        val paramType: *AstXmlNode = xmlChildPtr(param, AstNodeKind.Type)
+        info.paramNames.append(xmlAttr(param, AstNodeAttributeKind.Name))
+        if (xmlIsEmpty(paramType)) {
+            info.paramTypes.append(xmlEmptyNode())
+        } else {
+            info.paramTypes.append(*paramType)
+        }
+    }
+    for (*entry in this.statics) {
+        val typeNode: *AstXmlNode = xmlChildPtr(entry.decl, AstNodeKind.Type)
+        if (!xmlIsEmpty(typeNode)) {
+            info.statics.insert(
+                xmlAttr(entry.decl, AstNodeAttributeKind.Name),
+                ilTypeText(typeNode)
+            )
+        }
+    }
+    return info
+}
+
+// Whether op `at` is the kit's refusal: an `Unsupported` whose text says `yield:`, as the
+// three the kit writes do - a `this` parameter that is not the receiver, a slot with no type
+// (`LinearFormMachine.kt`), a `return` with a value (`emitReturn`). It is the kit's wherever
+// it stands, a dead run included: a field is a member of a class, and is declared by its
+// type. Any other refusal - a shape the lowerer has no arm for - is the body's own, as in any
+// body: reported where it is spelled, and gone with the dead run it stands in. The prefix is
+// the kit's own: the task's kit refuses with `suspend: ` (`Task.kt`), and the pass that takes
+// its bodies asks for that prefix here.
+fun ilIsMachineRefusal(il: *IlBody, at: Int): Bool {
+    val op: IlOp = *il.ops[at]
+    return op.kind == IlOpKind.Unsupported && ilUnsupportedText(il, op).startsWith("yield: ")
+}
+
+// A yielding function's machine: its `advance` lowered from the syntax, and the instance
+// made from the ops.
+fun Emitter.ilLowerYieldable(
+    fn: *CgFn, decl: *AstXmlNode, className: *Str, facts: *SemFacts
+): IlMachineMade {
+    // The class is not registered yet - its fields are what the pass decides. The lowerer
+    // needs to know only that the body is a method's: a declaration of the class with no
+    // fields says so. The body's symbol is the class's own: a lambda in the body is named
+    // after it (`<class>_closure<n>`, `lambdaOf`), at namespace scope, as the statement
+    // rewrite stamped it.
+    var provisional: AstXmlNode = AstXmlNode(
+        AstNodeKind.DataClass, AstNodeCategory.DataClass, List<AstNodeAttribute>(), Array<AstXmlNode>()
+    )
+    provisional.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, *className))
+    var info: IlFunction = this.ilMachineFor(fn, decl, className, provisional, *className, facts)
+    val body: List<AstXmlNode> = xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt)
+    // No local may be named the frame's `self` or the instance's own fields.
+    val reserved: List<Str> = listOf<Str>(
+        "self", ilMachineBranchField(), ilMachineCurrentField(), ilMachineReceiverField()
+    )
+    val lowered: IlMachineBody = ilLowerMachine(*info, *body, fn.file, *reserved, IL_MACHINE_YIELD)
+    // The kit's refusal, when it made one, is the report. It is taken here, before the pass
+    // and the printer read the body: what the kit refused - a slot with no type - is to the
+    // printer an internal error, and one that stands earlier in the body than the refusal.
+    var u: Int = 0
+    while (u < lowered.unit.body.ops.size() && !this.failed) {
+        if (ilIsMachineRefusal(*lowered.unit.body, u)) {
+            this.ilUnsupportedFailure(*lowered.unit.body, u)
+        }
+        u++
+    }
+    if (this.failed) {
+        return IlMachineMade(lowered.unit, List<IlMachineField>(), info)
+    }
+    val instance: IlMachineInstance = ilMachineUnit(
+        *lowered.unit.body, *lowered.resumes, lowered.receiverSlot
+    )
+    for (*field in instance.fields) {
+        if (xmlIsEmpty(field.typeNode)) {
+            // The lowering's own temporary, live at a resume or held by a field, that the
+            // rules could not type: a field is declared by its type, so this is refused
+            // rather than written `/*unsupported*/`.
+            val fieldNameDiag: Str = field.name
+            this.fail(decl, `yield: a value of no type ('@fieldNameDiag') would have to live in the machine across a yield`)
+            break
+        }
+    }
+    for (*field in instance.fields) {
+        if (lowered.unit.body.vars[field.slot].kind == IlVarKind.Argument) {
+            val source: Str = lowered.unit.body.vars[field.slot].name
+            ilMachineParamFields.insert(`@className|@source`, *field.name)
+        }
+    }
+    return IlMachineMade(lowered.unit, instance.fields, info)
+}
+
+// The field a parameter of a machine's function is in the instance, keyed by the class
+// and the parameter's own name: the factory fills the instance from its parameters. A
+// field keeps the frame's name unless that names a member of the machine or an earlier
+// field (`ilMachineFieldName`); every parameter the pass made a field of is in the table.
+fun ilMachineParamField(className: *Str, name: Str): Str {
+    val found: *Str = ilMachineParamFields.getPtr(`@className|@name`)
+    if (found != null) {
+        return * found
+    }
+    return name
+}
+
+// The machine is a class the type pass never saw, so its fields are registered as a data
+// class here for the spelling helpers: the branch and the current value the method's own,
+// then what the pass made.
+fun Emitter.registerMachineType(
+    className: *Str, fields: *List<IlMachineField>, elementType: *AstXmlNode
+): Unit {
+    var declNode: AstXmlNode =
+        AstXmlNode(AstNodeKind.DataClass, AstNodeCategory.DataClass, List<AstNodeAttribute>(), Array<AstXmlNode>())
+    declNode.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, *className))
+    var branchType: AstXmlNode = ilNamedTypeNode("Int")
+    this.addMachineFieldNode(*declNode, "branch", *branchType)
+    this.addMachineFieldNode(*declNode, "current", *elementType)
+    for (*field in fields) {
+        this.addMachineFieldNode(*declNode, *field.name, field.typeNode)
+    }
+    this.types.insert(*className, declNode)
+    this.machineDecl = declNode
+}
+
+fun Emitter.addMachineFieldNode(declNode: *AstXmlNode, name: Str, typeNode: *AstXmlNode): Unit {
+    var fieldNode: AstXmlNode =
+        AstXmlNode(AstNodeKind.Field, AstNodeCategory.None, List<AstNodeAttribute>(), Array<AstXmlNode>())
+    fieldNode.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
+    xmlAddChild(fieldNode, this.renameRole(typeNode, AstNodeKind.Type))
+    xmlAddChild(declNode, this.renameRole(fieldNode, AstNodeKind.Field))
+}
+
+// The machine lowered from the syntax: its class, then the method that advances it.
+fun Emitter.emitMachineLowered(
+    fn: *CgFn, decl: *AstXmlNode, className: *Str, elementType: *AstXmlNode,
+    made: *IlMachineMade, facts: *SemFacts
+): Unit {
+    this.sourceComment(decl)
+    this.registerMachineType(className, *made.fields, elementType)
+    // A generic function's machine is a class template: its fields are typed with the
+    // function's type parameters, so they are declared where used (impl_specs/yield.md).
+    // A machine receiver adds its own class parameter to both (`fnTemplateParams`).
+    val tmplParams: List<Str> = this.fnTemplateParams(fn)
+    // The closures the advance body constructs. The machine struct holds them *by value* (a
+    // lambda local is a field), and the machine is emitted in the prototypes section - before
+    // the `closures` section renders - so each class is defined right here, on the fly, with
+    // its invoke declared: the struct that carries it and the body that calls it both see a
+    // complete type. The later `emitClosureClasses` skips the marked structs.
+    val savedClosureTable: Dictionary<Str, Str> = this.closureTypes
+    var dryClosures: List<IlClosure> = List<IlClosure>()
+    // And what the body answers for the whole class: a field no method reads, in no lambda of
+    // one either, is left out of the struct below and out of the factory (`emitYieldable`),
+    // and its stores are taken out of the method (`ilDropDeadFieldStores`). Asked by name,
+    // whatever the base. Recorded on the planning stage's run too.
+    var fieldReads: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
+    ilRecordFieldReads(*made.unit, *fieldReads)
+    for (*held in made.unit.closures) {
+        dryClosures.append(*held)
+    }
+    for (*field in made.fields) {
+        if (field.name != "current" && !fieldReads.has(field.name)) {
+            ilMachineDeadFields.insert(*className + "|" + field.name, true)
+        }
+    }
+    var dryTable: Dictionary<Str, Str> = Dictionary<Str, Str>()
+    for (*held in dryClosures) {
+        dryTable.insert(held.symbol, this.ilClosureTypeText(held))
+    }
+    this.closureTypes = dryTable
+    for (*held in dryClosures) {
+        if (this.emittedClosures.has(held.symbol)) {
+            continue
+        }
+        val structText: IlText = this.emitClosureStruct(held)
+        if (!structText.ok) {
+            this.closureFail(held, structText.reason)
+            this.closureTypes = savedClosureTable
+            return
+        }
+        this.sections.appendText(structText.text)
+        if (!this.sections.dry) {
+            // Dry, the planning stage wrote none of them: the prototype pass will.
+            this.emittedClosures.insert(held.symbol, true)
+        }
+    }
+    val tmpl: Str = this.templateClause(tmplParams)
+    // The class carries the values that cross a yield and nothing else: the method that
+    // advances it is a free *extension* function below (`advance(M* self)`), so the class is
+    // an ordinary data class.
+    if (tmpl != "") {
+        this.line(0, tmpl)
+    }
+    this.line(0, `struct @className {`)
+    this.line(1, "Int branch{};")
+    val elemTypeText: Str = this.type(elementType)
+    if (this.failed) {
+        return
+    }
+    val currentNameText: Str = "current"
+    this.line(1, `@elemTypeText @currentNameText{};`)
+    for (*field in made.fields) {
+        if (this.cgWalkedFieldDead(className, *field.name)) {
+            // A `for` the walk rewrote kept its machine in this field, and builds none now.
+            // Registered still (`registerMachineType`): the stores the rewrite takes out were
+            // read. Where that loop holds a yield, the walk's counter is kept in the field
+            // across it: an `Int`.
+            if (this.cgWalkedCounterField(className, *field.name)) {
+                val counterNameText: Str = field.name
+                this.line(1, `Int @counterNameText{};`)
+            }
+            continue
+        }
+        if (ilMachineDeadFields.has(*className + "|" + field.name)) {
+            // No body of the machine reads it.
+            continue
+        }
+        // A field holding a closure spells the class the way the closure table says it
+        // (`ns1_gen_closure1<T>` for a generic machine's) - the class is the lowering's,
+        // not a declared type the type dictionary knows.
+        var typeText2: Str = this.type(field.typeNode)
+        val closureText: Opt<Str> = this.ilClosureTypeOfNodeOpt(field.typeNode)
+        if (closureText.hasValue()) {
+            typeText2 = closureText.value()
+        }
+        val fieldNameText2: Str = field.name
+        this.line(1, `@typeText2 @fieldNameText2{};`)
+        if (this.failed) {
+            return
+        }
+    }
+    this.line(0, "};")
+    this.line(0, "")
+    this.closureTypes = savedClosureTable
+    // A generic machine's class is a template, so its use as a *type* carries the
+    // parameters: `List_iter_yieldable<T>* self`.
+    var classTypeText: Str = *className
+    if (tmplParams.size() > 0) {
+        val cgJoinText: Str = cgJoin(tmplParams, ", ")
+        classTypeText = `@className<@cgJoinText>`
+    }
+    if (tmpl != "") {
+        this.line(0, tmpl)
+    }
+    this.line(0, `Bool advance(@classTypeText* self) {`)
+    // An extension function: the receiver is a `self` parameter (`M*`), so the machine's
+    // fields are reached through `self->`, exactly as any receiver function's are.
+    val savedClosure: Bool = this.inClosureMethod
+    val savedSelfKind: NameKind = this.selfKind
+    val savedSelfType: AstXmlNode = this.selfType
+    val savedReturn: AstXmlNode = this.curReturnType
+    val savedKinds: Dictionary<Str, NameKind> = this.nameKinds
+    val savedTypes: Dictionary<Str, AstXmlNode> = this.localTypes
+    this.inClosureMethod = false
+    this.selfKind = NameKind.Value
+    var classType: AstXmlNode =
+        AstXmlNode(AstNodeKind.Type, AstNodeCategory.TypeNamed, List<AstNodeAttribute>(), Array<AstXmlNode>())
+    classType.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, *className))
+    this.selfType = classType
+    this.curReturnType = elementType
+    // The body is the unit the lowerer made and the pass rewrote, through the same passes as
+    // any other; its function context now names the registered class.
+    val info: IlFunction = this.ilMachineFor(
+        fn, decl, className, this.machineDecl, *className, facts
+    )
+    if (ilShow()) {
+        // `--showLinearRepresentation`: the method as a run without the flag emits it - a
+        // second lowering, its own unit, as `dumpSyntaxUnit` lowers one (`IlCodeGen.kt`).
+        // Never the unit about to be emitted: the dump runs the optimizer, the fusion, the
+        // promotion, the reuse and the merge on what it is given, and a body passed through
+        // them twice is not the one `emitUnit` reads.
+        val shown: IlMachineMade = this.ilLowerYieldable(fn, decl, className, facts)
+        this.dumpUnit(*shown.unit, facts)
+    }
+    this.emitUnit(*made.unit, *info, 1, false)
+    this.inClosureMethod = savedClosure
+    this.selfKind = savedSelfKind
+    this.selfType = savedSelfType
+    this.curReturnType = savedReturn
+    this.nameKinds = savedKinds
+    this.localTypes = savedTypes
+    if (this.failed) {
+        return
+    }
+    this.line(0, "}")
+    this.line(0, "")
+    // The one-method surface the `Yieldable` protocol names (`tryAdvance(current:
+    // *TItem): Bool`): step, and when there is an element write it through the caller's
+    // slot - the callee hands the element out instead of exposing a `current` field. A
+    // wrapper over the machine's own step: `advance`/`current` stay the ABI the parse-time
+    // `for` desugar reads, and every authored machine-receiver body calls this one
+    // (`modules/linq`, `toValues`).
+    if (tmpl != "") {
+        this.line(0, tmpl)
+    }
+    this.line(0, `Bool tryAdvance(@classTypeText* self, @elemTypeText* out) {`)
+    this.line(1, "if (!advance(self)) {")
+    this.line(2, "return false;")
+    this.line(1, "}")
+    this.line(1, "*out = self->current;")
+    this.line(1, "return true;")
+    this.line(0, "}")
+    this.line(0, "")
+}
+
 // A yielding function, emitted as the state machine it was lowered to
 // (impl_specs/yield.md). It builds a machine on the stack and returns it by value, so a
 // local iterator is a local struct; `&evens(n)` boxes a copy.
 fun Emitter.emitYieldable(
-    fn: *
-    CgFn,
-    decl: *
-    AstXmlNode,
+    fn: *CgFn,
+    decl: *AstXmlNode,
     className: *Str,
     classType: *Str,
     prototypeOnly: Bool,
     selfK: NameKind,
-    selfTypePtr: *
-    AstXmlNode,
-    facts: *
-    SemFacts
+    selfTypePtr: *AstXmlNode,
+    facts: *SemFacts
 ): Unit {
     val returnNode: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.ReturnType)
     val elementType: *AstXmlNode = xmlChildPtr(returnNode, AstNodeKind.Inner)
@@ -115,61 +443,16 @@ fun Emitter.emitYieldable(
     // for-walk's rewrites in the methods, the fields they leave dead, and the calls.
     val planning: Bool = this.countingIlCalls
     if (!this.emittedYieldables.has(className)) {
-        // The linear body first: `yield` is a *lowering* and trades on the control flow
-        // being labels and gotos (impl_specs/yield.md).
-        val fnNameDiag: Str = fn.name
-        // The machine's method storage is the machine's fields (`this->`). These names
-        // are reserved: a local of any of them would alias the machine's own.
-        val machineReserved: List<Str> = listOf<Str>("current", "branch", "_sm_self")
-        var lowered: List<AstXmlNode> =
-            linLowerForEmission(
-                xmlChildren(xmlChildPtr(decl, AstNodeKind.Body), AstNodeKind.Stmt), cgLowerWhere(fn, fnNameDiag),
-                *machineReserved
-            )
-        // The lowering's trace for a body that becomes a machine: the three stages every
-        // other body traces (`--diagnostics lowering`), since the rewrite below reads exactly
-        // these.
-        if (diagOn("lowering")) {
-            val headLowerDiag: Str = cgDiagStmts(lowered)
-            val roundsDiag: Str = linLowerLastRounds.toString()
-            var settledDiag: Str = ""
-            if (!linLowerLastSettled) {
-                settledDiag = ", which did not settle"
-            }
-            diagTrace("lowering", `fn @fnNameDiag after linLowerForEmission, @roundsDiag round(s)@settledDiag: @headLowerDiag`)
-        }
-        val semantics: SemBody = SemBody(
-            decl, fn.templateParams, selfTypePtr, xmlEmptyNode(),
-            List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
-        )
-        // This map is the machine's methods' frame too: the lowering rewrites the
-        // statements in place, so the names the pass proved are the names they carry.
-        var inferred: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-        lowered = semInferTypes(lowered, facts, semantics, inferred)
-        if (diagOn("lowering")) {
-            val headInferDiag: Str = cgDiagStmts(lowered)
-            diagTrace("lowering", `fn @fnNameDiag after semInferTypes @headInferDiag`)
-        }
-        val finalBody: List<AstXmlNode> = linFinishForEmission(lowered, machineReserved)
-        if (diagOn("lowering")) {
-            val headFinalDiag: Str = cgDiagStmts(finalBody)
-            diagTrace("lowering", `fn @fnNameDiag after linFinishForEmission @headFinalDiag`)
-        }
-        // The lambda classes first: a lambda local is about to become a field, and a field
-        // needs the class as a name (`yldStampClosures`).
-        yldStampClosures(finalBody, className)
-        val machine: Yielded = linLowerYield(decl, elementType, finalBody, "advance", facts)
-        if (!machine.error.isEmpty()) {
-            this.fail(decl, machine.error)
+        val made: IlMachineMade = this.ilLowerYieldable(fn, decl, className, facts)
+        if (this.failed) {
             return
         }
         if (!planning) {
-            // The machine's fields hold machines by value, so its struct is written after the
-            // functions that make them (`structWaits`) - which may be later in the pass. A
-            // field the walk left dead is left out of the class (`emitMachine`), and waits
-            // for nothing.
-            var waits: Bool = false
-            for (*field in machine.fields) {
+            // The machine's fields hold machines by value, so its struct is written after
+            // the functions that make them (`structWaits`); a field the walk left dead is
+            // left out of the class (`emitMachineLowered`), and waits for nothing.
+            var waits: Bool = this.holdsUnwrittenMachine(elementType)
+            for (*field in made.fields) {
                 if (!this.cgWalkedFieldDead(className, *field.name)
                     && this.holdsUnwrittenMachine(field.typeNode)
                 ) {
@@ -182,7 +465,7 @@ fun Emitter.emitYieldable(
             this.emittedYieldables.insert(className, true)
         }
         this.sections.dry = planning
-        this.emitMachine(fn, decl, className, elementType, machine, facts, inferred)
+        this.emitMachineLowered(fn, decl, className, elementType, *made, facts)
         this.sections.dry = false
         if (this.failed) {
             return
@@ -209,27 +492,27 @@ fun Emitter.emitYieldable(
     val cgJoinText2: Str = cgJoin(factoryParams, ", ")
     this.line(0, `@factory(@cgJoinText2) {`)
     this.line(1, classType + " machine{};")
-    // A field no body of the machine reads is not in the class (`emitMachine`): nothing is
-    // stored into it here either.
+    // A field no body of the machine reads is not in the class (`emitMachineLowered`):
+    // nothing is stored into it here either.
     val declared: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Param)
     for (*param in declared) {
         val name: Str = xmlAttr(param, AstNodeAttributeKind.Name)
-        // The field carries a mangled name when the parameter's own would collide with a
-        // machine member (`linear::yldFieldName`), the same rule the body rewrite uses.
-        val yldFieldNameText: Str = yldFieldName(name)
-        if (!ilMachineDeadFields.has(*className + "|" + yldFieldNameText)) {
-            this.line(1, `machine.@yldFieldNameText = @name;`)
+        // The field carries another name than the parameter's when the parameter's own is a
+        // member of the machine (`ilMachineFieldName`): the same rule the pass named it by.
+        val paramFieldText: Str = ilMachineParamField(className, name)
+        if (!ilMachineDeadFields.has(*className + "|" + paramFieldText)) {
+            this.line(1, `machine.@paramFieldText = @name;`)
         }
     }
     if (!xmlIsEmpty(xmlChildPtr(decl, AstNodeKind.Receiver))
-        && !ilMachineDeadFields.has(*className + "|" + yldReceiverField())
+        && !ilMachineDeadFields.has(*className + "|" + ilMachineReceiverField())
     ) {
         // An extension function's receiver crosses a yield like any other value, so it is
-        // a field the factory fills from its own `self` (`yldReceiverField`).
-        val yldReceiverFieldText: Str = yldReceiverField()
-        this.line(1, `machine.@yldReceiverFieldText = self;`)
+        // a field the factory fills from its own `self` (`ilMachineReceiverField`).
+        val receiverFieldText: Str = ilMachineReceiverField()
+        this.line(1, `machine.@receiverFieldText = self;`)
     }
-    if (!ilMachineDeadFields.has(*className + "|" + yldBranchField())) {
+    if (!ilMachineDeadFields.has(*className + "|" + ilMachineBranchField())) {
         this.line(1, "machine.branch = 0;")
     }
     this.line(1, "return machine;")
@@ -268,272 +551,12 @@ fun Emitter.parameterList(fn: *CgFn, decl: *AstXmlNode): List<Str> {
     return params
 }
 
-// The machine is a class the type pass never saw, so its fields are registered as a data
-// class here for the spelling helpers. A receiver field is a *pointer* (`T* self`), so
-// `this._sm_self.size()` reaches through it; the frame, not this table, decides names.
-fun Emitter.registerMachineType(className: *Str, machine: *Yielded): Unit {
-    var declNode: AstXmlNode =
-        AstXmlNode(AstNodeKind.DataClass, AstNodeCategory.DataClass, List<AstNodeAttribute>(), Array<AstXmlNode>())
-    declNode.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, className))
-    for (*field in machine.fields) {
-        var fieldNode: AstXmlNode =
-            AstXmlNode(AstNodeKind.Field, AstNodeCategory.None, List<AstNodeAttribute>(), Array<AstXmlNode>())
-        fieldNode.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, field.name))
-        xmlAddChild(fieldNode, this.renameRole(field.typeNode, AstNodeKind.Type))
-        xmlAddChild(declNode, this.renameRole(fieldNode, AstNodeKind.Field))
-    }
-    this.types.insert(className, declNode)
-    this.machineDecl = declNode
-}
-
-// The machine: its fields, then one method per way of advancing it.
-fun Emitter.emitMachine(
-    fn: *CgFn, decl: *AstXmlNode, className: *Str, elementType: *AstXmlNode,
-    machine: *Yielded, facts: *SemFacts, inferred: *Dictionary<Str, AstXmlNode>
-): Unit {
-    this.sourceComment(decl)
-    this.registerMachineType(className, machine)
-    // A machine's methods are the lowering's output (linear/Yield.kt): they are not finished
-    // as an authored body is, and nothing here re-cleans them. What there is to fold in one - a
-    // jump through a suspend point's trampoline (`LYk: goto Lx`), the label it orphans and the
-    // unreachable `goto` it guarded (a `C4102` if it stayed) - the jump cleanup takes on the
-    // form, before the body is emitted (src/linear/JumpsIl.kt), and the dead stores after it
-    // (src/linear/DeadIl.kt).
-    // A generic function's machine is a class template: its fields are typed with the
-    // function's type parameters, so they are declared where used (impl_specs/yield.md).
-    // A machine receiver adds its own class parameter to both (`fnTemplateParams`).
-    val tmplParams: List<Str> = this.fnTemplateParams(fn)
-    // The closures the advance body constructs, learned by extracting it once before
-    // anything is written. The machine struct holds them *by value* (a lambda local is a
-    // field), and the machine is emitted in the prototypes section - before the `closures`
-    // section renders - so each class is defined right here, on the fly, with its invoke
-    // declared: the struct that carries it and the body that calls it both see a complete
-    // type. The later `emitClosureClasses` (over the really extracted body) skips the marked
-    // structs and writes the invoke definitions into `closures`.
-    val savedClosureTable: Dictionary<Str, Str> = this.closureTypes
-    var dryClosures: List<IlClosure> = List<IlClosure>()
-    // And what the same extraction answers for the whole class: a field no method reads, in
-    // no lambda of one either, is left out of the struct below and out of the factory
-    // (`emitYieldable`), and its stores are taken out of the methods as each is extracted
-    // (`ilDropDeadFieldStores`). Asked by name, whatever the base: a name read anywhere is
-    // read. Recorded on the planning stage's run too, which comes before any body is written.
-    var fieldReads: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
-    for (*method in machine.methods) {
-        val dryInfo: IlFunction =
-            this.ilMachineMethod(className, method, this.machineDecl, facts, inferred, tmplParams)
-        val dryUnit: IlUnit = ilExtractUnit(dryInfo, method.body, fn.file)
-        ilRecordFieldReads(*dryUnit, *fieldReads)
-        for (*held in dryUnit.closures) {
-            dryClosures.append(*held)
-        }
-    }
-    for (*field in machine.fields) {
-        if (field.name != yldCurrentField() && !fieldReads.has(field.name)) {
-            ilMachineDeadFields.insert(*className + "|" + field.name, true)
-        }
-    }
-    var dryTable: Dictionary<Str, Str> = Dictionary<Str, Str>()
-    for (*held in dryClosures) {
-        dryTable.insert(held.symbol, this.ilClosureTypeText(held))
-    }
-    this.closureTypes = dryTable
-    for (*held in dryClosures) {
-        if (this.emittedClosures.has(held.symbol)) {
-            continue
-        }
-        val structText: IlText = this.emitClosureStruct(held)
-        if (!structText.ok) {
-            this.closureFail(held, structText.reason)
-            this.closureTypes = savedClosureTable
-            return
-        }
-        this.sections.appendText(structText.text)
-        if (!this.sections.dry) {
-            // Dry, the planning stage wrote none of them: the prototype pass will.
-            this.emittedClosures.insert(held.symbol, true)
-        }
-    }
-    val tmpl: Str = this.templateClause(tmplParams)
-    // The class carries the values that cross a yield and nothing else: the method that
-    // advances it is a free *extension* function below (`advance(M* self)`), the shape a
-    // lambda's call has (`<sym>_invoke`), so the class is an ordinary data class.
-    if (tmpl != "") {
-        this.line(0, tmpl)
-    }
-    this.line(0, `struct @className {`)
-    for (*field in machine.fields) {
-        if (this.cgWalkedFieldDead(className, *field.name)) {
-            // A `for` the walk rewrote kept its machine in this field, and builds none now.
-            // Registered still (`registerMachineType`): the methods' extraction reads the
-            // store the rewrite then takes out. Where that loop holds a yield, the walk's
-            // counter is kept in the field across it: an `Int`.
-            if (this.cgWalkedCounterField(className, *field.name)) {
-                val counterNameText: Str = field.name
-                this.line(1, `Int @counterNameText{};`)
-            }
-            continue
-        }
-        if (ilMachineDeadFields.has(*className + "|" + field.name)) {
-            // No body of the machine reads it (the dry extraction above). Registered still.
-            continue
-        }
-        if (xmlIsEmpty(field.typeNode)) {
-            val fieldNameText: Str = field.name
-            this.fail(decl, `yield: the field '@fieldNameText' has no type`)
-            return
-        }
-        // A field holding a closure spells the class the way the closure table says it
-        // (`ns1_feed_closure1<T>` for a generic machine's) - the class is the lowering's,
-        // not a declared type the type dictionary knows.
-        var typeText2: Str = this.type(field.typeNode)
-        val closureText: Opt<Str> = this.ilClosureTypeOfNodeOpt(field.typeNode)
-        if (closureText.hasValue()) {
-            typeText2 = closureText.value()
-        }
-        val fieldNameText2: Str = field.name
-        this.line(1, `@typeText2 @fieldNameText2{};`)
-        if (this.failed) {
-            return
-        }
-    }
-    this.line(0, "};")
-    this.line(0, "")
-    this.closureTypes = savedClosureTable
-    // A generic machine's class is a template, so its use as a *type* carries the
-    // parameters: `List_iter_yieldable<T>* self`.
-    var classTypeText: Str = className
-    if (tmplParams.size() > 0) {
-        val cgJoinText: Str = cgJoin(tmplParams, ", ")
-        classTypeText = `@className<@cgJoinText>`
-    }
-    for (*method in machine.methods) {
-        // The receiver rides first, the way every receiver function's `self` does.
-        var params: List<Str> = List<Str>()
-        params.append(`@classTypeText* self`)
-        for (*param in method.params) {
-        val typeText3: Str = this.type(param.typeNode)
-        val paramNameText: Str = param.name
-        params.append(`@typeText3 @paramNameText`)
-        if (this.failed) {
-            return
-        }
-    }
-        // `advance()` answers whether there was a value; `value()` hands out the element.
-        var result: Str = this.type(elementType)
-        if (method.name == "advance") {
-            result = "Bool"
-        }
-        val methodNameText: Str = method.name
-        val cgJoinText3: Str = cgJoin(params, ", ")
-        if (tmpl != "") {
-            this.line(0, tmpl)
-        }
-        this.line(0, `@result @methodNameText(@cgJoinText3) {`)
-        // An extension function: the receiver is a `self` parameter (`M*`), so the machine's
-        // fields are reached through `self->`, exactly as any receiver function's are.
-        val savedClosure: Bool = this.inClosureMethod
-        val savedSelfKind: NameKind = this.selfKind
-        val savedSelfType: AstXmlNode = this.selfType
-        val savedReturn: AstXmlNode = this.curReturnType
-        val savedKinds: Dictionary<Str, NameKind> = this.nameKinds
-        val savedTypes: Dictionary<Str, AstXmlNode> = this.localTypes
-        this.inClosureMethod = false
-        this.selfKind = NameKind.Value
-        var classType: AstXmlNode =
-            AstXmlNode(AstNodeKind.Type, AstNodeCategory.TypeNamed, List<AstNodeAttribute>(), Array<AstXmlNode>())
-        classType.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, className))
-        this.selfType = classType
-        this.curReturnType = elementType
-        // The method's own parameters tell a pointer receiver from a value one.
-        for (*param in method.params) {
-        if (!xmlIsEmpty(param.typeNode)) {
-            this.nameKinds.insert(param.name, this.kindOf(param.typeNode))
-            this.localTypes.insert(param.name, param.typeNode)
-        }
-    }
-        // The body goes through the same two paths as any other, with the machine's frame:
-        // its fields are read and written through `self`, as a lambda body reads captures.
-        val info: IlFunction = this.ilMachineMethod(
-            className, method, this.machineDecl, facts, inferred, tmplParams
-        )
-        this.dumpIlUnit(info, method.body, fn.file)
-        this.emitBodyAt(info, method.body, fn.file, 1, false)
-        this.inClosureMethod = savedClosure
-        this.selfKind = savedSelfKind
-        this.selfType = savedSelfType
-        this.curReturnType = savedReturn
-        this.nameKinds = savedKinds
-        this.localTypes = savedTypes
-        if (this.failed) {
-            return
-        }
-        this.line(0, "}")
-        this.line(0, "")
-    }
-    // The one-method surface the `Yieldable` protocol names (`tryAdvance(current:
-    // *TItem): Bool`): step, and when there is an element write it through the caller's
-    // slot - the callee hands the element out instead of exposing a `current` field. A
-    // wrapper over the lowering's own step for now: `advance`/`current` stay the ABI the
-    // parse-time `for` desugar reads (it cannot spell `TItem` before types exist), and
-    // every authored machine-receiver body calls this one (`modules/linq`,
-    // `toValues`). The copy is the one the desugar's `val v = ...current` always made.
-    val elemTypeText: Str = this.type(elementType)
-    if (this.failed) {
-        return
-    }
-    if (tmpl != "") {
-        this.line(0, tmpl)
-    }
-    this.line(0, `Bool tryAdvance(@classTypeText* self, @elemTypeText* out) {`)
-    this.line(1, "if (!advance(self)) {")
-    this.line(2, "return false;")
-    this.line(1, "}")
-    this.line(1, "*out = self->current;")
-    this.line(1, "return true;")
-    this.line(0, "}")
-    this.line(0, "")
-}
-
-// A machine method as the extractor's body context: no declaration, the method's
-// parameters, and - like a lambda - a class reached through `this`. Its fields are not
-// captures (the lowering already spelled every field access as `this.x`), so a parameter
-// sharing a field's name resolves to the parameter; the class travels as `selfDecl`. The
-// machine's own type parameters travel as the body's (`fn.typeParams`): a lambda inside
-// the body takes them as its closure class's template parameters.
-fun Emitter.ilMachineMethod(
-    className: *Str, method: *YldMethod, selfDecl: *AstXmlNode, facts: *SemFacts,
-    inferred: *Dictionary<Str, AstXmlNode>, templateParams: List<Str>
-): IlFunction {
-    val methodNameText2: Str = method.name
-    var info: IlFunction = IlFunction(
-        xmlEmptyNode(), xmlEmptyNode(),
-        `@className::@methodNameText2`, Dictionary<Str, Str>(),
-        selfDecl, List<Str>(), List<AstXmlNode>(), className,
-        Dictionary<Str, Bool>(), Dictionary<Str, AstXmlNode>(),
-        facts, templateParams, inferred,
-        Dictionary<Str, Bool>(), Dictionary<Str, Str>()
-    )
-    var i: Int = 0
-    for (*param in method.params) {
-        info.paramNames.append(param.name)
-        info.paramTypes.append(param.typeNode)
-    }
-    i = 0
-    for (*entry in this.statics) {
-        val typeNode: *AstXmlNode = xmlChildPtr(entry.decl, AstNodeKind.Type)
-        if (!xmlIsEmpty(typeNode)) {
-            info.statics.insert(xmlAttr(entry.decl, AstNodeAttributeKind.Name), ilTypeText(typeNode))
-        }
-    }
-    return info
-}
-
 // A task method as the extractor's body context: the `run()` of a lowered `suspend` body. Like a
 // machine's method there is no declaration and the class travels as `selfDecl`, so `this.<field>`
 // resolves to the task's own storage; the protocol is free functions (`tasks*`), so no header field
 // or member is named by the body.
 //
-// `task` is a *pointer* for the same reason `ilMachineMethod`'s `method` is: `IlFunction.inferredTypes`
+// `task` is a *pointer* for the same reason a machine method's record is: `IlFunction.inferredTypes`
 // is a pointer into `task.inferred`, and a by-value parameter would make that address dangle the
 // moment this returns (a stack-use-after-scope the extractor then reads - `stress/suspend` pinned
 // it).
@@ -631,10 +654,13 @@ fun Emitter.emitUnit(unit: *IlUnit, info: *IlFunction, level: Int, measure: Bool
         ilForLoopsTrace(unit)
     }
     // The pass checks (`--verify-il`, src/linear/VerifyIl.kt): the form's own findings are
-    // taken as extracted, and each pass answers for any it adds.
+    // taken as extracted, and each pass answers for any it adds. One of the form's own is
+    // still a pass's: a machine's step comes from the field pass, and a slot it reads after
+    // a resume is that pass's finding (`ilVerifyMachineStep`).
     var baseline: List<List<Str>> = List<List<Str>>()
     if (ilVerify()) {
         baseline = ilVerifyBaseline(unit)
+        ilVerifyMachineStep(unit, *baseline)
     }
     // The optimizer on the form (src/linear/OptimizeIl.kt), a round of the jump cleanup
     // (src/linear/JumpsIl.kt), the constants and the branches (src/linear/ConstIl.kt) and the
@@ -721,9 +747,9 @@ fun Emitter.emitUnit(unit: *IlUnit, info: *IlFunction, level: Int, measure: Bool
         }
     }
     if (this.sections.dry) {
-        // The planning stage, a machine's method (`emitMachine`): its text and its closures
-        // are the prototype pass's, written with the class. What the plan wanted of the body
-        // is above - the for-walk's rewrites, and the calls.
+        // The planning stage, a machine's method (`emitMachineLowered`): its text and its
+        // closures are the prototype pass's, written with the class. What the plan wanted of
+        // the body is above - the for-walk's rewrites, and the calls.
         return
     }
     diagStageStart()

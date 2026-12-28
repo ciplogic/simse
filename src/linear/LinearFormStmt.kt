@@ -112,13 +112,13 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
         AstNodeCategory.StmtReturn -> {
             val value: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Value)
             if (xmlIsEmpty(value)) {
-                this.emit(IlOpKind.ReturnVoid, List<Int>())
+                this.emitReturn(false, -1)
             } else if (this.isUnitValue(value)) {
                 // `return println(x)` (or any call that answers nothing): the call is the
                 // statement and the return answers nothing - a `void` slot is not a value
                 // the emitter can declare.
                 this.call(-1, value)
-                this.emit(IlOpKind.ReturnVoid, List<Int>())
+                this.emitReturn(false, -1)
             } else {
                 val retSlot: Int = this.operandOf(value)
                 // `return null`: the declared return type is the place the value fills. A
@@ -156,7 +156,7 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
                         }
                     }
                 }
-                this.emit(IlOpKind.Return, ilOps1(retSlot))
+                this.emitReturn(true, retSlot)
             }
             return
         }
@@ -223,8 +223,40 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
             this.unsupported("structured statement reached the IL")
             return
         }
+
+        AstNodeCategory.StmtYield -> {
+            // A machine's suspension (`LinearFormMachine.kt`); in any other body it is not
+            // a program that got this far.
+            if (this.machine != 0 && this.lowerYield(stmt)) {
+                return
+            }
+        }
     }
     this.unsupported("statement")
+}
+
+// The end of a path: `retSlot` the value returned when `hasValue`, a slot or a literal's
+// operand. A machine's body ends its paths through the instance instead (`machineReturn`,
+// LinearFormMachine.kt).
+fun IlExtractor.emitReturn(hasValue: Bool, retSlot: Int): Unit {
+    if (this.machine != 0) {
+        if (hasValue && this.machine == IL_MACHINE_YIELD) {
+            // A machine that yields answers its values by `yield`; one a `return` carries has
+            // nowhere to go, and dropping it would hide a mistake. Every valued path meets
+            // here - the constructor sugar's among them (`lowerCtorBlock`).
+            this.unsupported(
+                "yield: a `return` with a value in a machine that yields: the value has nowhere to go - `yield` it, or write `return` to finish the machine"
+            )
+            return
+        }
+        this.machineReturn(hasValue, retSlot)
+        return
+    }
+    if (!hasValue) {
+        this.emit(IlOpKind.ReturnVoid, List<Int>())
+    } else {
+        this.emit(IlOpKind.Return, ilOps1(retSlot))
+    }
 }
 
 // Whether the statement is a `for` template's element binding that lowered to its slot: the
@@ -1445,6 +1477,11 @@ fun IlExtractor.nameOf(e: *AstXmlNode): Int {
         return slot
     }
     if (name == "this") {
+        // In a machine's body the receiver is its own slot (`LinearFormMachine.kt`): `self`
+        // there is the instance.
+        if (this.receiverSlot >= 0) {
+            return this.receiverSlot
+        }
         // By its slot, never by the name `self`: a local the program calls `self` shadows
         // that name wherever it is in scope.
         if (this.selfSlot >= 0) {

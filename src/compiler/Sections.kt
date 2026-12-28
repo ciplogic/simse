@@ -31,7 +31,7 @@ data class CapturedWrite(
 // `dry` no write is kept at all: the planning stage runs a definition whose text is another
 // pass's to write - a machine's class and its methods, which the prototype pass writes where
 // the class is - and wants of it only what the run finds out, the for-walk's rewrites and
-// the calls (`Emitter.emitMachine`).
+// the calls (`Emitter.emitMachineLowered`).
 data class Sections(
     var sections: List<NamedSection>,
 

@@ -444,8 +444,8 @@ val n = identity<Int>(7);   ->  Int n = identity<Int>(7);
 - **A proven type is returned even when it cannot be spelled.** A name holding a
   state machine is `..T`, which the emitted C++ writes `auto`; `Stmt.type` keeps its
   other meaning ("a type a declaration can be written with"), so it stays out of the
-  declaration - `src/linear/Yield.kt` relies on that to reject a `for` over a machine
-  crossing a `yield`. The frame still needs it, so the pass reports every binding it
+  declaration - `src/linear/LinearFormMachine.kt` relies on that to refuse a `for` over a
+  machine inside a yielding body. The frame still needs it, so the pass reports every binding it
   proved and the IL carries them (`impl_specs/linear-il.md`).
 
 In the compiler's own output the pass types **every declaration it can see** - the three gaps

@@ -497,6 +497,140 @@ kit's `yield` arm: a three-line machine (`build/flip/s3/mach1`), `stress/machine
 `stress/yield-for` under `--no-for-walk` (the loop step the walk refuses is the shape above),
 then the compiler's own nine.
 
+**Step 3's slice-1 record (2026-12-28).** Landed: *a yielding body is lowered to the ops*. A
+function that yields is lowered by the lowerer every body has (`LinearFormLower.kt`) in the
+frame a method has - `self` the instance, the source's `this` a parameter - with a kit writing
+what a body has not (`src/linear/LinearFormMachine.kt`: a `yield` is a store, a branch number,
+a `return` and the resumption label; the end; the dispatcher, built last) and a pass making
+the instance (`src/linear/MachineIl.kt`: which slots are fields - every parameter and local, a
+temporary live at a resume, one whose address a field's definition keeps - and every use of
+them through `self`). Then the body is any other's: the passes of `emitUnit`, under the
+verifier. The design is `impl_specs/yield.md`, "How the machine is made".
+
+- *What went.* The yield's statement rewrite: `Yield.kt` 1,522 -> 876 lines (the record, the
+  machinery, the closure stamper, the suspend point and its expansion, the field naming);
+  `emitMachine`, the old `registerMachineType` and `ilMachineMethod` (`IlMachine.kt`, 784 ->
+  810); the stamp branch of `lambdaOf`. The three statement stages have one caller left, a
+  task's `run`. What stays in `Yield.kt` is what has a caller: the walkers `Task.kt` reads,
+  the literal binder, `yldBranchField` (the span binding), `yldMember` (a task lambda's
+  capture fallback), `linHasYield`. The kit is 242 lines and the pass 755, new.
+- *Where it leaves the plan.* Not a `Yield` op that a pass expands, as the plan itself
+  corrects - and not a switch beside the old path either: `--machine-old` lived in the working
+  tree for the slice and was not committed, every program of the old path taken by the new one
+  before it went. A field keeps its frame name (`ilMachineFieldName` gives way only to the
+  machine's own members and to an earlier field), where the rewrite wrote `_sm_f_<name>` for
+  every one. A read is typed where a reader decides by a slot's type - the receiver of a wrap,
+  a concatenation's item - and untyped where the op takes the slot's *place*, so that the
+  address lands on the field itself. The kit's three refusals are taken before the pass reads
+  the body (`ilIsMachineRefusal`: they say `yield:`), wherever they stand, as the rewrite
+  refused them; any other refusal is the body's own as in any body - reported where it is
+  spelled, and gone with the dead run it stands in.
+- *Held to behaviour.* The corpus: 237/237 under `--verify-il` with the emission goldens off,
+  and with the for-walk off. With the goldens on, 227 byte-identical and ten machine cases
+  moved, each read by classification before it was pinned: two by compiler-made names and
+  declaration order alone (`collections`, `machines`); four with a field the rewrite had not -
+  a literal bound for a pointer parameter (`0 until n`), the address an index reads through -
+  beside renumbered temporaries (`for-walk-counter`, `for-walk-plan`, `minui-layout`,
+  `span-place`); `span-shapes`, whose machines index the list where the statement lowering
+  bound a span, the file's span numbers moving by one and two; `yield-block`, whose store of a
+  `Str` is the copy itself; `yield-lambda`, whose temporaries are declared in the loop's block
+  and whose call goes through a typed copy of the callee; `yieldable-receiver`, which keeps
+  two fewer fields in `splitIter` and writes `take`'s test as a positive jump. No statement in
+  any of them computes anything different. The compiler's own emission and the compiler
+  before's differ in 28 hunks, all in the nine machines; the fixed point holds at
+  129886 lines.
+- *The adversarial review* - a second agent, seven rounds, every decision put to it before the
+  code moved, with probes of its own - and a third hunting, old against new: 155 programs in
+  three configurations (plain, `--verify-il`, `--no-for-walk`), then a systematic sweep of the
+  class below. Round 1: `DeclareInit` names its slot alone (so the op fills nothing and is a
+  declaration); the mask position was off by the receiver; the dispatcher's tests read into
+  one slot and answer into one, so each folds at its use; the three refusals with the
+  rewrite's messages; typed reads. Round 2: a machine's lambda is named `<class>_closure<n>`
+  from the frame's own symbol; the box copy-in gone (it had replaced an operand with a
+  temporary the rewrite read again); field names unique; a `return` with a value refused at
+  the statement; the verifier's check of a step (`ilVerifyMachineStep`). Round 3: a bare-name
+  statement after the last `return` was refused where a plain function takes it - the scan
+  for the kit's refusals took every `Unsupported` op, dead ones too; nine doc blocks of the
+  deleted rewrite left in `Yield.kt`, one of them false; one more per-slot read past its
+  marks. Its two questions answered by measurement: the liveness rule stays (nothing reaches
+  it; the verifier guards it, and a task's kit will need it), and the held rule is the one
+  blind spot the verifier cannot see - it tracks values, not addresses. Round 4, on the
+  finished slice: the slot minter named a temporary from a counter without asking the frame,
+  and a source may write one of the family; a lambda with no value given was refused where a
+  `Unit`-answering callable is wanted; the kit's refusals are told by their prefix, a seam the
+  task's kit takes (`suspend: `). Round 5, on the pack rule the hunter's finding led to
+  (below): no must; that the handle road loses nothing of the plain loop's, and three
+  sentences for this record. Round 6, after the hunter's next sweep showed that rule still
+  refused a machine the compiler before ran (`listOf(f(1))`: its type pass typed the call):
+  the question grew from the pack to the argument - an argument's type is read frame first -
+  and the review found no must, naming the member and index legs as the remaining instance
+  of the class; they were taken in the same change. Round 7, on the value roads typing a
+  slot after the lowering: no must; `into` itself never types one, because the place rules
+  want an untyped slot (`&a.f` must land on the field, not on a typed copy).
+- *Found by the hunter, closed before this landed.* An untyped local was an internal error
+  (`var v = null; v = 5; yield v`): refused at the local now, with the rewrite's message and
+  a better position than the rewrite's. A flaky `&x`: a per-slot table read past its marks
+  where the pass had added a slot. And three shapes the statement rewrite lowered and the
+  lowerer does not - each already wrong in a plain function on the compiler before, so each
+  was fixed in the lowerer first, in its own commit (`e705671`): a binary over a call through
+  a local lambda (the lambda answered `void`), a call whose callee is an expression
+  (`fs[0](5)` answered its argument), a lambda local passed to a callable parameter (refused).
+  Its sweep of the class then ran 59 shapes, each as a plain function and as a machine,
+  through the compiler before and this tree: 44 agree, 6 confirm the fixes, 1 is a win the
+  other way (below), 9 are wrong on the compiler before in both forms (below), and 1 is a
+  finding - `yield "f=${f(1)}"`, an interpolation item that calls a lambda local, `C2664`.
+  It was wrong in a plain function on the compiler before too: the lone argument of a pack
+  parameter, whose type the rules cannot name, passed as it stood because `packStart`
+  answered "as they are" for it. A pack rule closed it, and the hunter's next sweep (47
+  programs, four quadrants) held that rule byte for byte to the compiler before's machine
+  path - and found the one shape it did not take: `listOf(f(1))` in a *machine* ran on the
+  compiler before's rewrite path, whose type pass typed the call, and the tree refused it.
+  So the question grew to the argument itself. An argument's type is read frame first now
+  (`argumentType`): a call through a local by its callee's own type, a binary, a member read
+  or an index over such operands by the rules' own arms over their answers; the pack's
+  decision, the `listOf` literal's element, a generic callee's bindings and the argument
+  conversion read it, a lone list argument at `listOf` is the list itself and types its
+  destination, and a value slot the rules left untyped is typed after the lowering by the
+  same question (`typeValueFromFrame`: `g(1)[0]` was `?`, and an interpolation's item of it
+  printed unfilled). Three commits of their own, with the review's two of round 4: that
+  (`73289fd`), a lambda with no value given reaching a `Unit`-answering callable (`4795fa2`), the
+  minter (`15eadb7`). **Left, and refused by the compiler before in both forms:** a `for` over
+  a list whose literal holds such an item (`val xs = listOf(7, f(1)); for (x in xs)`) - the
+  parser's `for` desugar asks the analyzer for the list's type, gets none, leaves
+  `xs.iterValues()` unrewritten, and the loop reaches the emitter as a machine with no class
+  (`unsupported: a machine's type has no class to spell`, at the function's line); the
+  analyzer is not the lowerer's. (Its sweep also noted a null-returning callable dereferenced
+  in a machine: it compiles and crashes at run time now, as it always did in a plain
+  function, where the compiler before's machine refused it by accident of C++.) A packing
+  call skips the member-call check, as every packing call does - a class that predates this
+  lowering.
+- *Found, and the other way round:* a `select`/`where` chain drained inside a yielding body
+  (`xs.iter().select(...).where(...).toList()`) does not compile on the compiler before
+  (`C3861`) and runs on this one - the statement rewrite lost the call's target where the
+  lowerer keeps it. A lambda nested two deep runs here and is refused by the compiler
+  before's machine (the sweep's `L04`: `15`). Chained calls through calls (`make()(7)`,
+  `pick()(8)`, `d(3)(4)`) answer `70`, `80`, `304` where the compiler before printed `7`,
+  `8`, `4` - the indexed callee of `e705671`. And the argument family compiles in plain
+  functions where the compiler before refused it: `listOf(f(1))`, `first<T>(f(1))`,
+  `listOf(f(3).x)`, `"x=${g(3)[1]}"`. A lambda nested inside another captures only
+  what the enclosing closure's frame carries (`C2065`), on the compiler before too, in a
+  plain function alike (`impl_specs/yield.md`, Status).
+- *Wrong on both, and left:* nine shapes of the sweep that the compiler before and this tree
+  answer alike, in a plain function and in a machine - the lambda's capture boundary (above);
+  `if`/`else` and `when` as expressions refused; `!x || y` at an initializer's or a `yield`'s
+  start; `h == null` on a `&Int`; an `Opt` argument into a machine; `Str +=` in a machine's
+  loop; an indexed `for` with a `continue`/`break` and `out += x` over a `List<Str>`; a lambda
+  re-bound across a loop's iterations; an extension machine's lambda capturing
+  `val self = this`; and two found on the way, after the sweeps - a lambda local shadowing a
+  top-level function (`C3861`, `C2593`), and a function bound to a local and called where an
+  element is inferred (`val g = twice; listOf(g(4))`, the named refusal). None is this
+  slice's; each is a plain function's on the compiler before.
+- *Not held:* the emission (above); which temporary is a field - the held rule keeps a
+  literal's slot and an index's base object that the rewrite left locals of the step, and
+  leaves `slice`'s by-value count a local that the rewrite made a field; the count of fields
+  with them (the plan held it "for now": two machines carry one field more, `splitIter` two
+  fewer). A local no resume reads staying a local of the step is still a later decision.
+
 ## Where the work stands
 
 The plan's order of work is in. The last commit before this file's own is `aebc972`; this file's

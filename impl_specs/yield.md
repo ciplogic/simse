@@ -1,8 +1,11 @@
 # `yield`: a state machine, produced by lowering
 
-`yield` is **not a semantic feature**. The parser produces one statement kind for it, and
-everything else is a *rewrite*, so nothing in sema, the type pass or the emitter knows what
-a yield is:
+`yield` is **not a semantic feature**. The parser produces one statement kind for it, and the
+lowerer writes the suspension as the operations of a state machine, so nothing in sema or the
+type pass knows what a yield is. A function that yields is lowered as any body is - straight
+to the typed linear IL - with a small kit writing the three things a machine has and a body
+has not (`src/linear/LinearFormMachine.kt`); a pass then makes the instance, deciding which
+slots of the frame live in it and rewriting their uses through it (`src/linear/MachineIl.kt`):
 
 ```text
 fun everyOther(n: Int): ..Int {        struct ns1_everyOther_yieldable {
@@ -56,182 +59,136 @@ and both `CgFn.machineSuffix` and `SemFnFact.machineSuffix` carry it, so the str
 defines is the class a slot spells; `SemInfer.memberReturn` prefers the candidate whose
 parameters the arguments can reach, which is what picks `Char` for `splitIter(';')`.
 
-## Where the rewrite runs, and why there
+## How the machine is made
 
-**On the linear body** - after `lowerForEmission` (control flow is already labels and gotos,
-`if`/`while` are gone, the yielded value is one operand) and after the type pass (a local has
-the type its field needs), in `linear::lowerYield` (`src/linear/Yield.kt`):
+The body is the parser's own, lowered straight to ops by the lowerer every body has
+(`LinearFormLower.kt`) in the frame a method has: the instance is the frame's `self`, and the
+source's `this` is a parameter named as the source names it (`ilMachineFor`). Three things are
+the kit's (`LinearFormMachine.kt`), written as the body is lowered:
 
-1. **The fields** are `branch`, `current`, the receiver of an extension function, then the
-   parameters and every local the body declares - except the lowering's own storage
-   (`isSlotName`), which is per-statement and re-initialised on every entry, so it stays a
-   local of the method, *unless it has to be a field after all* (the next section: a field
-   holds its address, or it is live across a suspension).
-2. **The dispatcher** is a chain of conditional jumps: `if (branch == -1) goto LYend;` then
-   `if (branch == n) goto LYn;` for every yield. Branch `0` falls through, so it is the start.
-   There is no `switch`: a `when` is already an `if`/`else` chain by this stage.
-3. **`yield e`** becomes a named marker, `sm_suspend_point(n, e)`, which `YldMachinery.method`
-   then expands to `current = e; branch = n; return true; LYn:;` - the label *is* the
-   resumption point. Keeping the suspension distinct from what it lowers to
-   (`linear::yldSuspendPoint` / `yldExpandSuspend`) means the control flow around it and the
-   suspension itself are lowered separately, so the shape a suspend point takes lives in one
-   place and a later pass can see where a body suspends before those points become gotos.
-4. **A `return`**, or the end of the body, finishes the machine:
-   `branch = -1; return false;` - `yield break`.
-5. **A reference of a field** - read or written - is `this.<name>`, so a name that lives
-   across a yield lives in the instance. A body name that would collide with one of the
-   machine's own members is emitted under a mangled one (`linear::yieldFieldName`,
-   `_sm_f_current`): `branch`, `current`, the receiver field and `advance` are the machine's.
-6. **A block the hoisting leaves behind** (a local it could not move - a construction the
-   backend routes through `initByValue`, a lambda) is walked *into*, not past: its statements
-   are collected as fields like any other scope's, its suspend points expand where they stand
-   (`yldExpandSuspend` recurses), and the resumption label the dispatcher jumps to is the one
-   the block holds. Legal C++, because the rewrite has made every user local a field by then -
-   the block declares only the lowering's bare slots, and a jump may cross an uninitialized
-   declaration. The container convention is the parser's (`yldContainerStmts`): statements sit
-   *under* a `Body` child, named `Stmt` - asking for the child by name answers the container
-   node itself, which is what this walk used to do, and a block's contents were invisible to
-   the machinery. `stress/yield-block` pins the construction crossing a yield (emission
-   golden).
+1. **`yield e`** is `self->current = e; self->branch = n; return true; LYn:;` - four ops, the
+   label *is* the resumption point, and `n` counts the yields in source order. The value is
+   evaluated before them, as any operand is.
+2. **A `return`**, or the end of the body, finishes the machine: `self->branch = -1; return
+   false;` - `yield break`. A `return` *with a value* is refused at the statement: a machine
+   answers its values by `yield`, and one a `return` carries has nowhere to go. (The statement
+   rewrite refused it too, by the way: the value became an expression statement, and "an
+   expression statement must be a call" was the report.) A bare `return` and a `Unit`-valued
+   one (`return println(x)`) finish the machine.
+3. **The dispatcher** is built last, when the count of suspensions is known, and spliced in
+   after the frame's declarations: `b = self->branch; if (b == -1) goto LYend;` then
+   `if (b == n) goto LYn;` for every yield - a chain, no `switch`, each test reading the field
+   into a slot of its own so that it is spelled in place (`if (self->branch == 1) goto LY1;`).
+   Branch `0` matches no test and falls through: it is the start. The end is tested first, so a
+   finished machine is finished whatever it is told to resume at; `LYend` is the body's own
+   end. The optimizer then merges `LYend` into the label the body's last path already ends at,
+   and a resumption label into the one it jumps to (`LY1:; goto L1;`), which is why the emitted
+   method names fewer labels than there are suspensions.
 
-### The slots that become fields: two reasons
+Then the instance - the next section - and then the passes every body goes through
+(`emitUnit`: the optimizer, the span binding, the for-walk, the concat fusion, the reference
+promotion, the pure-call reuse, the local merge), each answering to the verifier under
+`--verify-il`.
 
-The exception in step 1 holds while a slot is one statement's temporary. Two things break
-that, and both went wrong quietly for as long as the rewrites have existed - this one and the
-task lowering that mirrors it (`impl_specs/async.md`). The corpus never met either, because
-every `yield` and every suspension sat in a `while`, whose index is a declared local.
+**Refusals**, each with the statement rewrite's message: a parameter or a local the lowerer
+could not type - a field is declared by its type - (`yield: the local 'x' has no type to make
+a field of`; for a `for` over a machine a call creates, the hint to collect the values into a
+`List` first), and a parameter written `this` other than a leading one
+(`fun f(n: Int, this: Int)`), which cannot be a field.
 
-**A slot a field holds the address of.** A `for`'s iterator is a declared local
-(`_sm_for<n>`), so a field, and it keeps the *address* of what it iterates - a span machine is
-made over the span `spanOf(src)` left in a slot - and reads it on every resume, after the step
-that made the span has returned. `for (x in xs) { yield x }` over `[true, false]` answered
-`true, true`; a list made in the loop's header gave garbage; the indexed form crashed; and the
-task lowering answered 29890 for `total(4) = 6`. Nothing in the body's own code reads that
-span, which is why liveness cannot find it.
+### The instance: which slots are fields
 
-So a slot is a field when a field holds its address (`yldHeldSlots`, one rule for both
-rewrites), and - a span being made from the list it views - when a field holds the address of
-what *it* was made from, all the way down:
+The class carries `branch`, `current`, then - in the frame's order:
 
+- **every parameter and every local the source wrote**, those with a type. Whatever a resume
+  reads: this is what the statement rewrite made, and the corpus and the compiler's own tree
+  measure it well.
+- **a lowering temporary that is live where a suspension resumes** - read there before any
+  write of the next step reaches it. Liveness over the ops, backwards to a fixed point
+  (`ilMachineLive`): a temporary is a local of the step, and the step is entered again at the
+  label. Nothing reaches this rule today. With it disabled, the corpus in both configurations
+  and every shape tried on top (a range loop with a yield, a list walk, loops two deep, a
+  string built across yields, a lambda made per iteration) transpile and run the same: on this
+  path everything that crosses a resume is a declared local or a held temporary (next). It
+  stays for the shape the lowering does not make yet, and the verifier guards it: a lowering
+  slot the step reads after a resume is the analysis's own finding ("is read where no write
+  reaches it on every path" - a resuming `return` is no slot's edge), which for a machine's
+  step is reported rather than taken as the form's own (`ilVerifyMachineStep`), and a later
+  pass that makes one is reported at that pass like any other.
+- **a temporary whose address a field's definition keeps** (`ilMachineHeld`): a field holding
+  the address of a step-local dangles after the step returns. A worklist over definitions,
+  seeded by the stores into fields, that keeps a slot whose *storage* an op reaches: a
+  receiver a method call addresses (a value receiver is passed as `T* self`), an object a
+  field or an index is read or written through, the source of an address (`Addr`), of a box
+  (`Box`), of a deref over a value, an argument the call's record names a place or fills
+  (`places`, `writes`), or whose parameter is declared `*T` - and a copy is followed to what it
+  was made from, all the way down. This reads the record's own masks, where the statement
+  rewrite over-approximated (a receiver, and any argument that was a name or `&name`): the
+  `Int` count that `slice` takes by value is a local of the step now, not a field of
+  `splitIter`'s machine. And a literal bound for a pointer parameter, which the rewrite bound
+  to a local of the step, is a field here (`0 until n`, `stress/for-walk-counter`).
+  `stress/yield-span` pins the shapes: a view yielded from a list made in the loop, a slice of
+  it, a call's result, two loops deep, a literal.
+
+  Two rules the statement rewrite needed are not rules here. A `yield`'s store into `current`
+  is a store like any other in the IL (`SetField`), and seeds the worklist with the rest. A
+  literal bound to a pointer parameter is a slot the lowerer makes (`convertArgument`), which
+  the held rule then keeps; the rewrite had to bind it to a declared local ahead of its
+  statement.
+
+A field keeps its frame name unless that names a member of the machine or an earlier field:
+`branch`, `current`, `_sm_self` and `advance` give way as `_sm_f_<name>`
+(`ilMachineFieldName`). The receiver's field, `_sm_self`, is named first, so a parameter named
+like it gives way too.
+
+### How a field is used
+
+The pass rewrites every use of a field through `self`:
+
+```text
+a definition          t = <op>;   self->f = t        (a plain copy is the store itself)
+a receiver, an object   a = &self->f, and `a` where the slot stood
+a place or a storage    an untyped read, inlined at the use: `&self->item` where the call's
+                       record says `places`, `*self->p`, `makeRef<...>(self->x)` for a box
+any other read          a typed read of the field's type: a scalar or a handle is inlined
+                       (`self->i`), a record is a named copy (`_sm_base13 = self->source;`)
+a call through it       the callable copied into a typed slot, and the call's record renamed
+                       to it (`k = self->keep; k(item)`)
 ```
-_sm_expr1 = List<Int>{10, 20, 30};     the list owns the storage       a field
-_sm_expr2 = spanOf(_sm_expr1);         the span views it               a field
-_sm_base3 = _sm_expr2.iterValues();    keeps `&_sm_expr2`
-_sm_for4  = _sm_base3;                 a declared local: a field
-```
 
-A copy (`_sm_for4 = _sm_base3`) holds what the value held, not the value's own address, so
-the copy's source is *followed* - its definitions are read as the copy's - and not kept:
-`_sm_base3` stays a local. An address is recognised without asking what the callee does with
-it: the receiver of a member call, and an argument that is a name or `&name`, the two
-spellings that reach a `*T` parameter (a bare `Int` name is addressed into a `*Int` parameter
-too, which is why a scalar is not exempt). That keeps a little more than is needed - the
-`Int` count that `slice` takes by value is a field of `Str.splitIter`'s machine now - and
-never less. The exact answer is each argument's conversion on the call record
-(`impl_specs/linear-form-plan.md`, step 8), which these rewrites run too early to read.
+A read is typed because two readers decide by a slot's type. The printer does (`ilReceiverArg`
+passes a pointer-typed receiver as the value it holds, and so does the wrap that reads a
+machine behind a pointer), and so does the concat fusion, which runs after the field pass and
+writes an interpolation item's digits by its type: `"n=$n"` with `n` a field. The statement
+rewrite's extraction produced the same shape - scalars and handles in place, records as named
+copies - which is the shape those passes were written against. A call's callee is typed and
+*not* inlined because the printer names a callee by the slot its record names, and a field has
+no name of its own in the method: the copy is the form the lowerer makes for a capture that a
+lambda calls.
 
-The iterator's address is taken into the instance that is stepped, because a machine is
-stepped in place from its first entry: `for` copies the source before the first step, and the
-body's initialization runs on the copy. A started machine is not copied under a name, since
-`..T` cannot be written in a declaration.
-
-**A slot that is live across a suspension.** The step returns at a suspension and re-enters
-after it, so a slot written before it and read after it on some path is not there any more.
-Under `--for-walk` the prelude turns a range `for` into an index loop that leaves exactly
-that:
-
-```
-L1:;  _sm_expr1 = self->to;  ...  _sm_expr1 = i;  i++;  add = one();   <- suspends
-LT1:; sum = sum + _sm_expr1 * add;                                   <- reads it
-```
-
-`suspend fun total(n: Int)` with that loop answered 512 for 6 - found by the commit loop's
-second pass, which runs the corpus with the walk on, after the first pass had passed. And it
-is not only loops: a plain temporary made before a suspension and read after it
-(`pairOf(g(7), one())`, `one()` the suspending call) read a dead frame too. `yldLiveSlots`
-is liveness over the statement list, the labels for the jumps: what each statement reads
-before it writes on some path from it on, and a slot live *into* a resume point is a field.
-A compound assignment (`x += e`, `i++` - one statement in the parser) reads what it writes,
-and the walk reads that read too. That one the correctness review found, and nothing
-reaches it as the tree stands - counted, with a print in the new branch, over the
-compiler's own tree and the whole corpus in both configurations: no compound assignment
-takes a slot for its target (164 take a declared local, in the corpus alone), and a
-declared local is a field whatever the walk says. It would have been a silent miscompile
-the day a pass folded `x = x + e` into `x += e` on one. The test is the extraction's own
-(`isCompoundAssignOp`), since the lowering writes an assignment with no `Op` at all
-(`linAssign`) and that one is plain.
-
-**The store the rewrite makes itself.** Both rules read the stores the body makes, and one
-store is made after them: a `yield`'s value goes to the machine's `current`. Nothing seeded
-it, so a view yielded straight out of a temporary left `current` holding the address of a
-local of a step that had returned - `yield spanOf(listOf(i, i + 10))` lists the span's list
-in a slot, the span in another, and the consumer crashed, or read whatever was in that frame
-(`0:128 1:128 2:128`, `stress/yield-span`). A `yield` is read as the definition of one more
-field now (`yldStoredName`): what it stores is followed like any copy, and what that was made
-from is kept.
-
-**A literal.** The one storage none of the three rules could name. A view yielded from a
-*literal* - `yield spanOfStr("wxyz")` - printed `4`, then whatever was in the frame: the
-rewrite sees a call whose argument is a literal, and there is no slot to keep, because the
-storage is made after the rewrite, by the IL's frame (`_sm_base<n>`, `LinearFormFrame.kt`), as
-a local of the step.
-
-The frame makes that storage for one shape of argument, a literal bound to a pointer
-parameter (`convertArgument`), and the callee's declaration says which positions those are -
-the same facts the frame reads. So before the fields are collected, a body that is about to
-become a machine or a task has every such literal bound to a declared local ahead of the
-statement it stands in (`yldBindAddressedLiterals`), and a declared local is a field by the
-first rule. The test asks nothing about what the callee does with the address, the rule
-`yldAddressedSlots` follows: more than is needed, never less. The binding is made where the
-literal's statement is, at any depth of the body, because a declared local is a field
-wherever it is declared - so a loop writes the field again at every iteration, and nothing is
-hoisted. (Binding the lowering's slot instead, as a top-level declaration, was probed first:
-it repairs the plain shape, and the loop's does not compile, the slot being declared inside a
-scope around the loop's setup.)
-
-The literal is bound wherever its statement is, not only in a `yield`'s own value, because the
-store reads its value through copies: through a declared local of the view (`val v: StrView =
-spanOfStr("wxyz"); yield v`) the view was as dead as the literal, the local having been a
-field all along - and so was a view of it held across a suspension in a task, which shares
-the pass (`impl_specs/async.md`).
-
-In all of these a slot the type pass could not type stays the local it was: there is no field
-to make of it.
-
-`stress/yield-for` pins thirteen shapes in both configurations of the loop - a list the caller
-owns, a list made in the header, a range, the indexed form, two loops, a suspension in some of
-the iterations, a loop in a loop, a machine, a loop that completes before the yield, a
-value short-circuit as the yielded value (`stress/short-circuit-value`), and the task
-lowering's three - and fails on the previous compiler at its first line. `stress/yield-span`
-pins ten shapes of a yielded view - a list made in the loop, a slice of it, a call's result,
-two loops deep, the `while` form (whose list was a field all along), a literal, a literal
-through a declared local, a literal inside a loop, one two loops deep behind a condition, and
-the literal bound by hand to a `val` first, which is what this page used to tell the
-programmer to do - and answers `0:128 1:128 2:128` on the previous compiler, and `4:` followed
-by the frame for `4:wxyz`.
+The second group is where the op takes the slot's *place*. There the read is untyped so that
+it always inlines and the address lands on the field itself: a typed slot is never inlined
+into an `Addr` or a `places` position (`ilTypedTempFolds`), and `&_sm_baseN` would be the
+address of a copy.
 
 ## A lambda as a machine field
 
-A lambda declared in a yielding body lives across the yields, so it is a field - and a field
-needs a type. The closure class is **defined on the fly**: before the rewrite, a stamping pass
-(`yldStampClosures`) walks the machine body and names every lambda's class
-(`<machineClass>_closure<n>`, stamped on the node as `SmClosure`, a lambda-initializer
-declaration getting the class as its type). The class is therefore a *named type* while the
-body is still an AST: the field spells it, `lambdaOf` mints no symbol of its own (the stamp is
-the name, so extraction and emission cannot disagree), and the machine's own emission defines
-the class - forward declaration, invoke declaration, struct - right before the machine struct
-that carries it by value (the machine is emitted in the `prototypes` section, which renders
-before `closures`, so the later definitions alone would be too late). A generic machine's
-closure is a template over the machine's own parameters, threaded through `ilMachineMethod`
-into `closure.templateParams`; the field spells `..._closure1<T>` from the closure table.
+A lambda declared in a yielding body is lowered as any lambda is (`lambdaOf`): a closure class
+with a field per capture and a free method. Its class is named `<machineClass>_closure<n>`
+because the machine's frame carries the class's symbol (`ilMachineFor`) - a name at namespace
+scope, as the statement rewrite stamped it. The local that holds the lambda is a field typed
+with the class, and the class is defined right before the machine struct that carries it by
+value (`emitMachineLowered`: forward declaration, invoke declaration, struct - the machine is
+emitted in the `prototypes` section, which renders before `closures`, so the later definitions
+alone would be too late). A generic machine's closure is a template over the machine's own
+parameters; the field spells `..._closure1<T>` from the closure table.
 
-The capture is the machine's own storage: the lambda's free names are resolved against the
-machine's fields (`selfDecl`), the construction reads each one off the instance
-(`this.<name>`), and a call through the field (`f(i)`, a member call once `f` is a field) is
-materialized into a typed slot and spelled as the free invoke with the field read as its first
-argument. A lambda nested inside another is not stamped - its class is named after the closure
-that owns it, as in any body. `stress/yield-lambda` pins the three shapes (before the loop,
-inside the loop with a capture, a generic machine) in an emission golden, no `auto`.
+The capture is the machine's own storage: the lambda's free names are slots of the machine's
+frame - fields once the pass has run - and the construction reads each one off the instance. A
+call through the field goes through a typed copy of it, the rule above. A lambda nested inside
+another is named after the closure that owns it, as in any body. `stress/yield-lambda` pins
+the three shapes (before the loop, inside the loop with a capture, a generic machine) in an
+emission golden, no `auto`.
 
 ## One protocol
 
@@ -349,61 +306,56 @@ built it.
 
 ## Status
 
-- `yield`/`..T` in the parser, the rewrite in `linear::lowerYield`
-  (`src/linear/Yield.kt`), the class and factory in `Emitter::emitYieldable`
-  (`src/codegen/Codegen.kt`), and the cases `stress/yield` (a machine advanced by hand,
-  one advanced after it finished, a body that names every machine member, both `for` forms)
-  and `stress/generic-yield` (a generic yielding extension over `List<Int>` and `List<Str>`),
-  verified by transpiling, compiling and running them through the self-hosted compiler and
-  by byte-identical emission.
+- `yield`/`..T` in the parser; the kit that writes the suspension and the dispatcher
+  (`src/linear/LinearFormMachine.kt`), the pass that makes the instance
+  (`src/linear/MachineIl.kt`), the class, the method and the factory in
+  `Emitter.emitYieldable`/`emitMachineLowered` (`src/codegen/IlMachine.kt`); and the cases
+  `stress/yield` (a machine advanced by hand, one advanced after it finished, a body that
+  names every machine member, both `for` forms) and `stress/generic-yield` (a generic
+  yielding extension over `List<Int>` and `List<Str>`), verified by transpiling, compiling and
+  running them through the self-hosted compiler. When the statement rewrite went, ten machine
+  cases' emission goldens moved and were read and re-pinned; the rest of the corpus's emission
+  did not move.
 - **The class and the step are separate declarations.** The machine is a fields-only data class
   (`struct M { ... };`) and `advance` is a free *extension* function (`Bool advance(M* self)`, a
   template beside a generic machine's class) - the shape a lambda has (a data class plus a free
-  invoke). The lowering still writes field accesses as `this.<name>`; the extension frame spells
-  them `self-><name>` (the emitter's `inClosureMethod = false`), and a call site spells
-  `advance(&m)` (`CgCall.kt`).
-- **The machine's method is optimized like any other body**: the rewrite runs *after* the
-  body's own finishing, so its output (the dispatcher, the label runs) is never finished as
-  an authored body is. What there is to fold in it - the contiguity (`L2:; LYend:;` is one
-  label) and the jumps around it - the optimizer on the form folds, before the body is
-  emitted (`emitBodyAt`: the jump cleanup, then the dead stores; `impl_specs/linear-il.md`,
-  "The optimizer on the form"). `emitMachine` re-cleaned each method body first until the
-  statement optimizer was gone; with that gone the corpus's emission is byte-identical.
-- **A `yield` lowers through a named suspend point.** `linear::yldSuspendPoint` leaves a
-  `sm_suspend_point(<branch>, <value>)` marker where the yield was, and `linear::yldExpandSuspend`
-  is the one place it becomes `current`/`branch`/`return true`/`LYn:` - so the transformation is
-  named and reusable rather than inlined per statement, and a later pass can see a body's suspend
-  points before they are gotos. Emitted output is unchanged.
+  invoke). The pass writes a field's uses as `self-><name>` ops (`GetField`, `SetField`,
+  `FieldAddr`), which the printer spells in place, and a call site spells `advance(&m)`
+  (`CgCall.kt`).
+- **The machine's method is optimized like any other body**: after the field pass it goes
+  through the passes of `emitUnit` like any body, under the verifier. What there is to fold in
+  it - the contiguity (`L2:; LYend:;` is one label) and the jumps around the dispatcher - the
+  optimizer on the form folds (`impl_specs/linear-il.md`, "The optimizer on the form"). The
+  verifier reads a machine's step for one more thing than another body's ("The instance").
 - The machine's shape:
   - **a generic function can yield**: the machine is a class template, and its name carries
     the function's type parameters wherever it is a *type*.
   - **an extension function can yield**: the receiver is a field of the machine (`_sm_self`,
-    `linear::yieldReceiverField`) holding what the emitted `self` parameter holds (a pointer for
-    a value receiver), so `this.x` reads the caller's object across a yield. In a *base*
-    position `this` stays that field (spellings dereference it: `this._sm_self->size()`,
-    `(*this._sm_self)[i]`); a bare `this` in a value position is read back out of it. A receiver
-    written as a parameter (`fun f(this: T)`) cannot yield - `this` cannot name a C++ member.
+    `ilMachineReceiverField`) holding what the emitted `self` parameter holds (a pointer for
+    a value receiver), so `this.x` reads the caller's object across a yield, and a method
+    called on it is passed the pointer it holds (`tryAdvance(self->_sm_self, &self->item)`) -
+    which is what a *typed* read of the field is for ("How a field is used"). A receiver
+    written as a `this:` parameter is refused.
   - **the dispatcher goes after the hoisted declarations**: a jump that skips a declaration is
     `C2362`, and for a generic machine a declaration *is* `T`, non-trivial for `Str`.
   - **the machine's fields are registered as a data class** in the emitter's type table
-    (`emitMachine`), which tells `memberAccess` and the index spelling what `this.<field>` is;
-    the type pass never saw the class the lowering synthesizes.
-- Constraints: a condition a *lowering* builds carries the `Expr` role while the emitter finds
-a statement's condition under `Cond` (`linCondJump` re-roots it); and a `yield`'s value is
-hoisted like a `return`'s (`ExpressionLowering.kt`'s `StmtYield` case).
+    (`registerMachineType`), which tells `memberAccess` and the index spelling what
+    `self-><field>` is; the type pass never saw the class the lowering synthesizes.
 - **A machine can be a receiver** (`fun ..*T.select<T, U>(...)`): the operator's machine is a
   template over the source machine's class (`_SmIter`), and the call site spells its arguments
   (`ilCallNode`). `modules/linq/linq.kt` is the library built on it (`select`, `where`,
   `take`, `skip`, `toList` - pointer machines end to end, so a chain copies no element), with
   `stress/linq` pinning the lambdas and the chains.
 - Not supported (reported, not left to the C++ compiler):
-  - a local that the type pass could not spell (a field needs a type, and the pass says so
-    instead of guessing) - which is what a machine local is, so a machine **cannot live
-    across a yield**. A `for` inside a yielding body *can*: its iterator has a class to spell
-    and is a field, and so are the iterable it points into and anything of it live across the
-    yield ("The slots that become fields"). The report above is what is left - a `for` whose
-    iterator has no type;
+  - a parameter or a local the lowerer could not type - a field is declared by its type, and
+    the kit says so instead of guessing (`yield: the local 'x' has no type to make a field
+    of`). A machine cannot live across a yield for that reason: a `..T` has no type to make a
+    field of, and the report for a `for` over a machine a call creates says to collect the
+    values into a `List` first. A `for` inside a yielding body *can*: its iterator has a class
+    to spell and is a field, and so are the iterable it points into and anything of it the
+    held rule keeps ("The instance").
   - a receiver written as a `this:` parameter (a `this` cannot be a field);
+  - a `return` with a value ("How the machine is made");
   - a member call on a machine that resolves to nothing and is not the machine's own
     surface: `flags(xs).toList()` with `flags` a `..Bool` machine, or `m.toList()` on the
     machine of a generator that yields by value - *no member `toList` on a machine that
@@ -415,15 +367,36 @@ hoisted like a `return`'s (`ExpressionLowering.kt`'s `StmtYield` case).
     and no others reached the arm.
 - Known, and left to the C++ compiler for now - each a rejected program, not a wrong one:
   - a boxed machine cannot be stepped ("What the caller gets").
-- A machine's struct goes after the machines its fields hold by value ("The slots that become
-  fields", the rule the task's struct follows too - `impl_specs/async.md`, "A machine in a
-  task"): a generator whose body `for`s over a generator *declared after it* builds and runs
-  now (`stress/task-machine`'s `overMachine`). It was `C3646` on the field, from the emitted
+  - a lambda nested inside another captures only what the enclosing closure's frame carries,
+    so `val k = 10; val outer = (a: Int) -> { val inner = (b: Int) -> b * 2 + k; inner(a) +
+    1 }` is `C2065: 'k': undeclared` - in a plain function alike, and on the compiler before
+    this lowering (`ai/status.md`, the lambda note). A lambda whose *result* calls a nested
+    lambda (`inner(a) + 1`, `k` a parameter) used to answer `void` for a root of its own - a
+    binary over an operand the rules cannot read - and is typed by its operands now, with a
+    call through an expression's value (`fs[0](5)`) and a lambda local passed to a callable
+    parameter: three shapes the statement rewrite lowered and the lowerer did not, fixed in
+    the lowerer before this landed.
+  - an argument the rules cannot type off the syntax was the statement rewrite's to type,
+    and is the lowerer's now: a call through a lambda local (`f(1)`), which the type pass
+    typed as the function it is. `yield "f=${f(1)}"` was `C2664` here and in a plain
+    function alike - the lone argument of a pack parameter, passed as it stood - and
+    `listOf(f(1))` in a machine ran on the rewrite and was refused by the lowerer. An
+    argument's type is read frame first (`argumentType`): a call through a local by its
+    callee's own type, a binary, a member read or an index over such operands by the rules'
+    own arms; the pack, the `listOf` element, a generic callee's bindings and the argument
+    conversion read it, and a value slot the rules left untyped is typed after the
+    lowering (`typeValueFromFrame`). The same lets a plain callee's pack take the shape
+    (`total(f(1))` on `*List<Int>`). **Left:** a `for` over a list whose literal holds
+    such an item (`val xs = listOf(7, f(1))`), which the parser's desugar asks the
+    analyzer for and the analyzer cannot type - refused on the compiler before in both
+    forms. A packing call skips the member-call check, as every packing call does; that
+    class predates this lowering.
+- A machine's struct goes after the machines its fields hold by value ("The instance", the
+  rule the task's struct follows too - `impl_specs/async.md`, "A machine in a task"): a
+  generator whose body `for`s over a generator *declared after it* builds and runs now
+  (`stress/task-machine`'s `overMachine`). It was `C3646` on the field, from the emitted
   file - the outer machine's struct named the inner machine's class before the emitter had
   defined it - with no report of the compiler's.
-- A view yielded from a literal is kept ("The slots that become fields", **A literal**): the
-  rewrite binds the literal to a declared local before it collects the fields. It was known
-  and not rejected - the program compiled and the consumer read a dead frame.
-- `--diagnostics lowering` traces a body that becomes a machine like any other body: the
-  statement heads after the lowering, after the type pass and after the finishing. It did not,
-  and the shape a machine's body has at the rewrite could only be read by instrumenting it.
+- A view yielded from a literal is kept ("The instance"): its slot is one the lowerer makes,
+  and the held rule keeps it. It was known and not rejected once - the program compiled and
+  the consumer read a dead frame.

@@ -1023,8 +1023,8 @@ wrote is what the resumption starts from.
 - *The dispatcher is read off the ops* (`ilVerifyDispatch`). After the hoisted storage - the
   `Declare` ops, which a jump may not cross - a chain of tests of one field of one slot:
   `GetField b, O, F`, `BinaryOp e, "==", b, <literal>`, `IfTrue e, L`, two at least, the
-  end's and the first resumption's - the one shape both lowerings make (`Yield.kt`,
-  `Task.kt`). A plain body's `if (o.f == 1)` stands alone - its label follows its jump, or
+  end's and the first resumption's - the one shape both lowerings make
+  (`LinearFormMachine.kt`, `Task.kt`). A plain body's `if (o.f == 1)` stands alone - its label follows its jump, or
   its branch's ops do, so a second test's read cannot - and a task with nothing to suspend
   has the one test and nothing to resume. No name is read, and the label a test jumps to is
   wherever the lowering left it: a loop's own header, a trampoline threaded away.

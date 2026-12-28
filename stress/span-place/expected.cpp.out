@@ -694,15 +694,15 @@ struct ns1_genValues_yieldable {
 };
 
 Bool advance(ns1_genValues_yieldable* self) {
-    Int _sm_expr1;
+    Int _sm_expr2;
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     self->i = 0;
     L1:;
-    _sm_expr1 = simse_lenOf((*self->xs));
-    if (!(self->i < _sm_expr1)) goto L2;
-    _sm_expr1 = (*self->xs)[self->i];
-    self->current = _sm_expr1 * 2;
+    _sm_expr2 = simse_lenOf((*self->xs));
+    if (!(self->i < _sm_expr2)) goto L2;
+    _sm_expr2 = (*self->xs)[self->i] * 2;
+    self->current = _sm_expr2;
     self->branch = 1;
     return true;
     LY1:;

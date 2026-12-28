@@ -99,14 +99,16 @@ under `--verify-il`, the second with the walk off).
   result fold; `--diagnostics il` says why any other does not): *reasonable replacements, not
   one-to-one optimizations*. What still runs on statements or on syntax nodes: the statement
   lowering (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070
-  lines), the type pass over statements, yield and suspend as statement rewrites (3,000
-  lines). The
+  lines), the type pass over statements, and suspend as a statement rewrite (`Task.kt` on
+  what is left of `Yield.kt`, 2,360 lines) - for a task's bodies alone. The
   plan, its order and its rules of the game are in `impl_specs/linear-form-next-session.md`,
   "The next session". The finishing of the lowered syntax alone is a third of the compile
   (below, under `--diagnostics time`). Step 1 is in: a body goes from the syntax to the ops
   (below), and the statement stages run for a machine's bodies alone. Step 2 is in: the
   spelling is a value printer over the ops (below), and the node builders, the old
-  expression printers and the oracle bridge at emission are gone.
+  expression printers and the oracle bridge at emission are gone. Step 3's first slice is
+  in: a yielding body is lowered to the ops (below), a kit writing the suspension and a
+  pass making the instance, and `Yield.kt`'s rewrite is gone.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from
@@ -1301,7 +1303,38 @@ under `--verify-il`, the second with the walk off).
   machine's move to the ops, where the pass makes a field of what a name denotes. Nothing that
   compiled moves: the corpus is 237/237 both ways, the 54 goldens byte-identical. The compiler's
   own C++ 128,854 -> 128,883 lines.
-- The single amalgamated translation unit is 4.38 MB of C++ (128,883 lines, measured
+- **A yielding body is lowered to the ops** (2026-12-28; `LinearFormMachine.kt`,
+  `MachineIl.kt`, `src/linear/`; `ilLowerYieldable`, `emitMachineLowered`,
+  `src/codegen/IlMachine.kt`; `ilVerifyMachineStep`, `src/linear/VerifyIl.kt`; the reading,
+  the plan and the record are `impl_specs/linear-form-next-session.md`, "Step 3's reading",
+  "Step 3's plan" and "Step 3's slice-1 record"; the design is `impl_specs/yield.md`). The
+  first slice of step 3. A function that yields is lowered by the lowerer every body has, in
+  the frame a method has - `self` the instance, the source's `this` a parameter - with a kit
+  writing what a body has not (a `yield` is a store, a branch number, a `return` and the
+  resumption label; the dispatcher is built last) and a pass making the instance from the ops
+  (every parameter and local is a field, and a lowering temporary that is live at a resume or
+  whose address a field's definition keeps; each use of one through `self`), and then through
+  the passes every body goes through. **Deleted:** the yield's statement rewrite - `Yield.kt`
+  1,522 -> 876 lines (what stays has a caller in `Task.kt`), `emitMachine`, the old
+  `registerMachineType`; the three statement stages run for a task's bodies alone now.
+  **Held to behaviour:** the corpus 237/237 under `--verify-il` with the goldens off and with
+  the for-walk off; with the goldens on, 227 byte-identical and ten machine cases moved, each
+  read by classification before it was pinned - names and field order, a field the held rule
+  keeps that the rewrite did not, a direct index where the statement lowering bound a span, a
+  `Str` store that is the copy itself, temporaries declared in their block, a call through a
+  typed copy of a callable field. The compiler's own emission differs from the compiler
+  before's in 28 hunks, all in the nine machines. **Seven rounds of an adversarial
+  review** before each change, and **a hunter** old against new over 155 programs in three
+  configurations and then a sweep of 59 shapes - closed before the commit: an internal error on
+  an untyped local (refused at the local now, with the rewrite's message), a flaky `&x` (a
+  per-slot table read past its marks), a dead bare-name statement refused where a plain
+  function takes it (only the kit's refusals are taken before the pass now), and what they
+  found in the lowerer - three shapes the rewrite lowered and the lowerer did not, a pack
+  argument the rules cannot name, a minter that could take a source's name, a lambda with no
+  value given refused where `Unit` is wanted - fixed there first, the four entries above. The
+  compiler's own C++ 128,883 -> 129,886 lines (4.41 MB).
+- The single amalgamated translation unit is 4.41 MB of C++ (129,886 lines, measured
+  December 2026 after a yielding body is lowered to the ops; 4.38 MB, 128,883 lines, measured
   December 2026 after the slot minter never takes a name the frame holds; 4.38 MB, 128,854
   lines, measured December 2026 after a lambda with no value given reaches a callable that answers Unit;
   4.38 MB, 128,850 lines, measured December 2026 after an argument the rules cannot name is typed by the frame, and packed; 4.37 MB, 128,579

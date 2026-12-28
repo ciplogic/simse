@@ -254,8 +254,9 @@ data class IlFunction(
     var plusAssignParams: Dictionary<Str, Bool>,
 
 // The name the program wrote for a field of `self` this body's frame was made into, by the
-// member it is emitted as: a task's fields are `_sm_f<id>` (Task.kt). A machine's carry
-// theirs already (`yldFieldName`), so the table is empty for one. Read by a pass that
+// member it is emitted as: a task's fields are `_sm_f<id>` (Task.kt). A machine lowered
+// from the syntax carries the frame's names as its fields (`MachineIl.kt`), so the table
+// is empty for one. Read by a pass that
 // names what it finds in a flattened body as the program wrote it (the span binding,
 // SpanHoistIl.kt).
     var stateNames: Dictionary<Str, Str>
@@ -361,7 +362,15 @@ data class IlExtractor(
 // lowered from the syntax a local the program calls `self` shadows that name wherever it
 // is in scope - so the receiver is never looked up by it (`nameOf`'s `this`, a capture's
 // field, a call through the closure's field). -1 in a body that has none.
-    var selfSlot: Int
+    var selfSlot: Int,
+// A machine's body (`LinearFormMachine.kt`): 0 for a body that is not one, else its kind
+// (`IL_MACHINE_YIELD`). `self` is then the instance - the state object
+// the method is called on - so the source's `this` is the receiver's own slot, and a
+// suspension is counted and its resume label remembered for the field pass (`MachineIl.kt`).
+    var machine: Int,
+    var receiverSlot: Int,
+    var machineSuspends: Int,
+    var machineResumes: List<Int>
 ) {
 
 }
@@ -389,7 +398,8 @@ fun ilNewExtractor(
         Dictionary<Str, Int>(), Dictionary<Str, Int>(),
         Dictionary<Str, Int>(), 1, 0, 0, List<Int>(), List<Int>(),
         *context, false, Dictionary<Str, AstXmlNode>(), true, false,
-        structured, scopes, declared, elements, Dictionary<Str, Bool>(), taken, 1, 1, "", "", -1
+        structured, scopes, declared, elements, Dictionary<Str, Bool>(), taken, 1, 1, "", "", -1,
+        0, -1, 0, List<Int>()
     )
 }
 

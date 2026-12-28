@@ -100,8 +100,8 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
   `IlMethod`, a `BinaryOp` whose operand types make sense.
 - **`inferred` is the type pass's whole record, and it says more than `vars` does.** A
   slot holding a state machine is `..T`, a type a *declaration* is never written with
-  (the emitted C++ types it `auto`, and `src/linear/Yield.kt` relies on that to reject a
-  `for` over a machine crossing a `yield`), so `vars[i].typeIndex` is `?` for it. The frame
+  (the emitted C++ types it `auto`, and `src/linear/LinearFormMachine.kt` relies on that to
+  refuse a `for` over a machine inside a yielding body), so `vars[i].typeIndex` is `?` for it. The frame
   still has to know: a `for` wraps what it iterates in `iter()` and on a machine that wrap
   is the *identity*, a decision only the receiver's type can make (`impl_specs/for.md`). So
   the body carries what the pass proved, and a backend seeds its spelling frame from it -
@@ -829,9 +829,11 @@ The IL is the *only* input to code generation. Measured:
   `502 bodies, 276 byte-identical, 224 identical without blocks, 2 differing, 0 not
   expressible`. The two differences are the closure model's (`[=]` capture list against
   the class the language specifies), not gaps in the instruction set.
-- **A machine is expressible too.** A state machine's method bodies go through the same
-  paths as any other body (`emitMachine` -> `emitBodyCheckedAt`, with the machine's class
-  as the frame's `self`), and `stress/yield` reports `5 bodies, 5 identical without
+- **A machine is expressible too.** A state machine's method is lowered as any body is -
+  the lowerer every body has, with a kit writing the suspension (`src/linear/
+  LinearFormMachine.kt`) and a pass making the instance (`src/linear/MachineIl.kt`) - and
+  goes through `emitUnit` like any other (`emitMachineLowered`, `src/codegen/IlMachine.kt`),
+  and `stress/yield` reports `5 bodies, 5 identical without
   blocks, 0 differing, 0 not expressible` - the emitted machine compiles and prints the
   expected output for both `for` forms, `continue` and `break` included.
 - **A compiler built from IL-emitted output works**: transpiling `src` (the default
@@ -839,8 +841,9 @@ The IL is the *only* input to code generation. Measured:
   reproduces its own source byte-for-byte - so the backend is complete for everything the
   compiler's own source needs.
 
-`yield` is done (`emitYieldable`/`emitMachine` plus the lowering of `Yield.kt`, with the
-machine's bodies already just another IL body - `stress/yield`), and `iter`
+`yield` is done (`emitYieldable`/`emitMachineLowered`: the body lowered to the ops, the
+suspension written by a kit, the instance made by a pass - `impl_specs/yield.md`; the
+machine's body is just another IL body - `stress/yield`), and `iter`
 (`impl_specs/for.md`) is still open.
 
 ## Open decisions

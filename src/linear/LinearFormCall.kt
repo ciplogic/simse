@@ -1075,21 +1075,14 @@ fun IlExtractor.ownerSymbol(): Str {
 // parameter types and the result type. `owner` is the declaration the expected type came
 // from (a generic callee), whose type parameters are not spellable at the lambda's site.
 fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: AstXmlNode): Int {
-    // The class this lowering takes: a stamp the machine machinery pre-assigned
-    // (`yldStampClosures`) is the name - extraction and emission alike read the one symbol,
-    // and the machine's field for the closure spells it. Without a stamp the class is named
-    // after the body being extracted, numbered per unit.
-    val stamped: Str = xmlAttr(e, AstNodeAttributeKind.SmClosure)
-    var symbol: Str = ""
-    if (!stamped.isEmpty()) {
-        symbol = stamped
-    } else {
-        val counter: Int = this.closureCounter[0]
-        this.closureCounter[0] = counter + 1
-        val ownerSymbolText: Str = this.ownerSymbol()
-        val ilIntTextText: Str = ilIntText(counter)
-        symbol = `@(ownerSymbolText)_closure@ilIntTextText`
-    }
+    // The class is named after the body being lowered, numbered per unit. A machine's
+    // body carries its class's symbol (`ilMachineFor`), so a lambda in it is
+    // `<machineClass>_closure<n>`, and the machine's field for it spells that.
+    val counter: Int = this.closureCounter[0]
+    this.closureCounter[0] = counter + 1
+    val ownerSymbolText: Str = this.ownerSymbol()
+    val ilIntTextText: Str = ilIntText(counter)
+    val symbol: Str = `@(ownerSymbolText)_closure@ilIntTextText`
 
     var read: List<Str> = List<Str>()
     var readSeen: Dictionary<Str, Bool> = Dictionary<Str, Bool>()

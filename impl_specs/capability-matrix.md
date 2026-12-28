@@ -8976,3 +8976,50 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   move to the ops. The compiler's own C++ 128,854 -> 128,883 lines (4.38 MB).
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+- **A yielding body is lowered to the ops** (2026-12-28; `LinearFormMachine.kt`,
+  `MachineIl.kt`, `src/linear/`; `ilLowerYieldable`, `emitMachineLowered`,
+  `src/codegen/IlMachine.kt`; `ilVerifyMachineStep`, `src/linear/VerifyIl.kt`; the reading,
+  the plan and the record are `impl_specs/linear-form-next-session.md`, "Step 3's reading",
+  "Step 3's plan" and "Step 3's slice-1 record"; the design is `impl_specs/yield.md`). The
+  first slice of step 3, and the first of "the old code that is not the form's goes" that
+  deletes a rewrite. A function that yields was a statement rewrite: the body lowered to the
+  label form, the type pass run over it, and `Yield.kt` (1,522 lines) reading it statement by
+  statement to decide which names became `this-><name>` fields, stamping a lambda's class for
+  it, expanding a suspend marker. It is lowered now as any body is - by the lowerer every
+  plain function goes through, in the frame a method has - with a kit writing what a body has
+  not (a `yield` is a store, a branch number, a `return` and the resumption label; the
+  dispatcher, a chain of tests, is built last once the count of suspensions is known) and a
+  pass making the instance from the ops: every parameter and local is a field; a lowering
+  temporary is one when it is live at a resume (liveness over the ops to a fixed point -
+  nothing reaches the rule today; it stays for the task's kit, and the verifier reports the
+  shape if the rule is ever wrong) or when a field's definition keeps its address (a worklist
+  over definitions, seeded by the stores into fields, reading the call record's own `places`
+  and `writes` where the rewrite over-approximated "any argument that was a name"); and every
+  use of a field goes through `self` in the shapes the label-form extractor already made - a
+  store after the definition, the field's address for a receiver or an object, an untyped
+  read inlined where the op takes the place - plus a typed read for everything else, because
+  two readers decide by a slot's type and the pass runs before them. **Deleted:** the yield's
+  rewrite (`Yield.kt` 1,522 -> 876; what stays has a caller in `Task.kt`), `emitMachine`, the
+  old `registerMachineType`, `ilMachineMethod`, the stamp branch of `lambdaOf`; the three
+  statement stages run for a task's bodies alone. **Held to behaviour:** the corpus 237/237
+  under `--verify-il` with the goldens off and with the for-walk off; with the goldens on 227
+  byte-identical and ten machine cases moved, each read by classification before it was
+  pinned - names and field order, a field the held rule keeps that the rewrite did not, a
+  direct index for a bound span, a `Str` store that is the copy itself, temporaries in their
+  block, a call through a typed copy of a callable field. The compiler's own emission differs
+  from the compiler before's in 28 hunks, all in the nine machines. **The adversarial
+  review** - seven rounds before the code moved - and **a hunter**, old against new over 155
+  programs in three configurations and then a sweep of 59 shapes of the class "what the
+  statement path lowered and the lowerer does not", closed before the commit: an internal
+  error on an untyped local (refused at the local now), a flaky `&x` (a per-slot table read
+  past its marks), a dead bare-name statement refused where a plain function takes it (only
+  the kit's refusals are taken before the pass now), and what they found in the lowerer -
+  three shapes the rewrite lowered and the lowerer did not (`e705671`), a lone pack argument
+  the rules cannot name, a `Unit`-answering lambda refused, a minter that could take a
+  source's name - fixed there first, the four entries above. **Found, the other way round:** a
+  `select`/`where` chain drained inside a yielding body compiles here and not on the compiler
+  before; a lambda nested two deep runs here and is refused by the compiler before's machine.
+  **Not held:** the emission, and which temporary is a field. The compiler's own C++
+  128,883 -> 129,886 lines (4.41 MB).
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

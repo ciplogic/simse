@@ -190,9 +190,12 @@ waits on:
 | lifetime | a stack value, or `&`-boxed | a counted handle; it outlives the frame that started it |
 | result | `current`, re-read per step | delivered once, into the caller |
 
-The lowering still reuses `linear/Yield.kt` wholesale — the field collection, the `branch`
-dispatcher, the resume labels, the label/goto form, the IL and its emitter. What differs is the
-code *at* the point, exactly as the surface differs:
+The lowering is a statement rewrite still (`src/linear/Task.kt`, on what is left of
+`linear/Yield.kt`) — the field collection, the `branch` dispatcher, the resume labels, the
+label/goto form — and `src/codegen/CgTask.kt` emits it. The `yield` machine it was modelled
+on is lowered to the form directly now, a kit writing the suspension and a pass making the
+instance (`impl_specs/yield.md`); the task follows it (`impl_specs/linear-form-next-session.md`,
+step 3). What differs is the code *at* the point, exactly as the surface differs:
 
 - **a suspension** (`val x = f(args)`, `f` async): create the child task, hand it a counted
   reference to `this`, set the branch, `return` (this is the suspension); the resume label reads
@@ -372,7 +375,8 @@ be written without re-deriving anything. Each async function becomes a task clas
 instantiation and named like the machine is (`<fn>_task`, `<outer>_<fn>_task` for an extension).
 
 **The class:** `branch` (0 = start, `k` = the k-th suspension, `-1` = done - the `yield` convention,
-so the dispatcher is the same chain of conditional jumps `emitMachine` already prints, with the
+so the dispatcher is the same chain of conditional jumps the yield machine's kit writes
+(`machineTest`, `src/linear/LinearFormMachine.kt`), with the
 resume entry where `advance()` was); the parameters and every local that lives across a suspension;
 `result` (the callee's own return type, what `return v` stores); the refcount, `status` and `parent`
 in the shared header; one child-handle field per suspension; and a pending-children count in a body
@@ -421,9 +425,13 @@ The order matters twice over: the parent must not be kept alive by a finished ch
 completing child needs a **self-reference across `p->resume()`** because the parent drops its last
 external reference to it inside that call.
 
-**Where it hooks:** `linLowerYield` is called from the pipeline in `src/linear/Linear.kt`; this
-lowering goes after it, keyed on the coloring table (`src/sema/Async.kt`), and refuses a body
-that also yields (the last of the restrictions below). The emitter gains `emitTask` beside `emitMachine`, and the
+**Where it hooks:** the yield's rewrite was called from the pipeline in `src/linear/Linear.kt`,
+and this lowering went after it, keyed on the coloring table (`src/sema/Async.kt`), refusing a
+body that also yields (the last of the restrictions below). The yield machine is lowered from
+the ops now (`impl_specs/yield.md`); the task's rewrite (`lowerTask`, called by its emitter,
+`emitTask` in `src/codegen/CgTask.kt`) still reads the statements the three statement stages
+lower, and moves to the ops next (`impl_specs/linear-form-next-session.md`, step 3). The
+emitter has `emitTask` beside `emitMachineLowered`, and the
 suspension is spelled with instruction forms that already exist (`Call`, `GetField`, `Assign`,
 `IfTrue`, `Return`) - the one thing the IL does not have today is a `Return` out of a `void` resume
 entry, which is the shape the machine's own method already emits.
@@ -443,17 +451,19 @@ case; then the socket leaves and the server.
   the iterator was a field and kept the address of a span left in a local of `run()`, so
   `suspend fun total(n: Int): Int { for (i in 0 until n) { ... one() ... } }` answered 29890
   for 6 (512 under `--for-walk`, whose index loop leaves a slot *live* across the suspension
-  instead). Both rewrites now share the rule that makes the iterable, and anything else of the
-  body that has to cross a suspension, a field (`yldHeldSlots` and `yldLiveSlots`,
-  `impl_specs/yield.md`, "The slots that become fields"); `stress/yield-for` pins it beside
-  the `yield` shapes. A plain temporary made before a suspension and read after it
-  (`pairOf(g(7), one())`) was lost the same way, and is kept the same way. So was a view of a
-  *literal* (`val v: StrView = spanOfStr("wxyz")`, a suspending call, then a read of `v`):
-  the text's storage is made after the rewrite by the IL's frame, where no walk could name it.
-  Both rewrites bind such a literal to a declared local first now
-  (`impl_specs/yield.md`, "The slots that become fields"); `stress/yield-for`'s `heldView`
-  pins it, and answered `4:` followed by four nulls. Still refused: a body that both yields
-  and suspends.
+  instead). The task's rewrite makes the iterable, and anything else of
+  the body that has to cross a suspension, a field (`yldHeldSlots` and `yldLiveSlots`);
+  the yield machine reads the same two rules off the ops (`ilMachineHeld` and
+  `ilMachineLive`, `impl_specs/yield.md`, "The instance: which slots are fields");
+  `stress/yield-for` pins it beside the `yield` shapes. A plain temporary made before a
+  suspension and read after it (`pairOf(g(7), one())`) was lost the same way, and is kept
+  the same way. So was a view of a *literal* (`val v: StrView = spanOfStr("wxyz")`, a
+  suspending call, then a read of `v`): the text's storage is made after the rewrite by
+  the IL's frame, where no walk could name it. The task's rewrite binds such a literal to
+  a declared local first (`yldBindAddressedLiterals`); on the yield path the literal is a
+  slot the lowerer makes and the held rule keeps it (`impl_specs/yield.md`, "The instance:
+  which slots are fields"); `stress/yield-for`'s `heldView` pins it, and answered `4:`
+  followed by four nulls. Still refused: a body that both yields and suspends.
 - **A task factory's argument through a local** is not a restriction any more, and was a
   miscompile: `suspend fun main() { val k: Int = 3; tasksSpawn(workTask(k)) }` built the child
   with `0`. The lowering leaves the factory's handle in a slot of its own, and that slot had

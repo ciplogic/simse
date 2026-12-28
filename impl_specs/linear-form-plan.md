@@ -1026,7 +1026,7 @@ operators and 772 index reads.
   before the extraction resolves the call. A bare `Int` name is addressed into a `*Int`
   parameter too, so nothing less would do: the rule keeps the `Int` count that `slice` takes
   by value, as a field of `Str.splitIter`'s machine. The conversion on the record would tell
-  it (`impl_specs/yield.md`, "The slots that become fields"). A `yield` is read as the
+  it (`impl_specs/yield.md`, "The instance: which slots are fields"). A `yield` is read as the
   definition of the machine's `current` now too (`yldStoredName`, `stress/yield-span`),
   which keeps a view yielded out of a lowering slot. Two shapes near it are not the walk's
   to answer: a view yielded from a *literal* - the storage is the IL frame's

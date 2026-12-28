@@ -503,7 +503,7 @@ fun IlExtractor.lowerCtorBlock(block: *AstXmlNode): Bool {
     this.at(xmlLine(argument), xmlColumn(argument))
     val operand: Int = this.operandOf(argument)
     this.at(line, column)
-    this.emit(IlOpKind.Return, ilOps1(operand))
+    this.emitReturn(true, operand)
     return true
 }
 

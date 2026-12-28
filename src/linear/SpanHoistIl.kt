@@ -462,7 +462,7 @@ fun ilSpanVarName(il: *IlBody, slot: Int): Str {
 
 // The name the program wrote a field of `self` as: a task's by its record, a machine's or a
 // lambda's as the field is spelled - a name that collided with a machine's own members is
-// emitted `_sm_f_`-prefixed (`yldFieldName`).
+// emitted `_sm_f_`-prefixed (`ilMachineFieldName`).
 fun ilSpanStateName(body: *IlSpanBody, field: Str): Str {
     val named: *Str = body.stateNames.getPtr(field)
     if (named != null) {
@@ -2353,7 +2353,7 @@ fun ilSpanHoistUnit(unit: *IlUnit, info: *IlFunction): Unit {
     }
     // A lambda's, a machine's method's and a task's record has no declaration; a class
     // method's has, and its `this.<field>` is a member chain, not a variable. A task's and a
-    // machine's carry their class as `selfDecl` (`ilTaskMethod`, `ilMachineMethod`). The
+    // machine's carry their class as `selfDecl` (`ilTaskMethod`, `ilMachineFor`). The
     // reading opens its class's record (`ilSpanStateFields`): a body pass keeps a span in a
     // field only of a class that was read.
     val flattened: Bool = xmlIsEmpty(info.decl)

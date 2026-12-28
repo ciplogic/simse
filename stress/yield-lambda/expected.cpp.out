@@ -516,22 +516,22 @@ struct ns1_feed_yieldable {
     Int branch{};
     Int current{};
     Int limit{};
-    Int i{};
     ns1_feed_yieldable_closure1 f{};
+    Int i{};
 };
 
 Bool advance(ns1_feed_yieldable* self) {
-    ns1_feed_yieldable_closure1 _sm_base5, _sm_base8;
+    ns1_feed_yieldable_closure1 _sm_base6, _sm_base9;
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     self->limit = 4;
-    _sm_base5 = ns1_feed_yieldable_closure1{};
-    self->f = _sm_base5;
+    _sm_base6 = ns1_feed_yieldable_closure1{};
+    self->f = _sm_base6;
     self->i = 0;
     L1:;
     if (!(self->i < self->limit)) goto L2;
-    _sm_base8 = self->f;
-    self->current = ns1_feed_yieldable_closure1_invoke(_sm_base8, self->i);
+    _sm_base9 = self->f;
+    self->current = ns1_feed_yieldable_closure1_invoke(_sm_base9, self->i);
     self->branch = 1;
     return true;
     LY1:;
@@ -571,17 +571,17 @@ struct ns1_tally_yieldable {
 };
 
 Bool advance(ns1_tally_yieldable* self) {
-    ns1_tally_yieldable_closure1 _sm_base7, _sm_base9;
+    ns1_tally_yieldable_closure1 _sm_base9, _sm_base10;
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     self->base = 100;
     self->i = 0;
     L1:;
     if (!(self->i < self->limit)) goto L2;
-    _sm_base7 = ns1_tally_yieldable_closure1{self->base};
-    self->add = _sm_base7;
-    _sm_base9 = self->add;
-    self->current = ns1_tally_yieldable_closure1_invoke(_sm_base9, self->i);
+    _sm_base9 = ns1_tally_yieldable_closure1{self->base};
+    self->add = _sm_base9;
+    _sm_base10 = self->add;
+    self->current = ns1_tally_yieldable_closure1_invoke(_sm_base10, self->i);
     self->branch = 1;
     return true;
     LY1:;
@@ -624,23 +624,26 @@ struct ns1_List_firstOf_yieldable {
 
 template <class T>
 Bool advance(ns1_List_firstOf_yieldable<T>* self) {
-    ns1_List_firstOf_yieldable_closure1<T> _sm_base5, _sm_base8;
-    T _sm_base9, _sm_expr3;
-    Int _sm_expr1;
+    ns1_List_firstOf_yieldable_closure1<T> _sm_base6, _sm_base11;
+    Int _sm_expr2;
+    T _sm_expr3;
     if (self->branch == -1) goto L2;
     if (self->branch == 1) goto LY1;
     self->i = 0;
-    _sm_base5 = ns1_List_firstOf_yieldable_closure1<T>{};
-    self->choose = _sm_base5;
+    _sm_base6 = ns1_List_firstOf_yieldable_closure1<T>{};
+    self->choose = _sm_base6;
     L1:;
-    _sm_expr1 = simse_lenOf((*self->_sm_self));
-    if (!(self->i < _sm_expr1)) goto L2;
-    _sm_base8 = self->choose;
-    _sm_base9 = (*self->_sm_self)[self->i];
-    _sm_expr3 = ns1_List_firstOf_yieldable_closure1_invoke(_sm_base8, _sm_base9);
-    self->current = _sm_expr3;
-    self->branch = 1;
-    return true;
+    _sm_expr2 = simse_lenOf((*self->_sm_self));
+    if (!(self->i < _sm_expr2)) goto L2;
+    {
+        T _sm_base1;
+        _sm_expr3 = (*self->_sm_self)[self->i];
+        _sm_base11 = self->choose;
+        _sm_base1 = ns1_List_firstOf_yieldable_closure1_invoke(_sm_base11, _sm_expr3);
+        self->current = _sm_base1;
+        self->branch = 1;
+        return true;
+    }
     LY1:;
     self->i = self->i + 1;
     goto L1;
