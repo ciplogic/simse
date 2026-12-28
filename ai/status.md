@@ -123,13 +123,16 @@ under `--verify-il`, the second with the walk off).
   (`Emitter.ilHeldUnits`); and the leftovers of the old stages are cleared - comments
   name the live files (`LinearFormMachine.kt`, `LinearFormTask.kt`, `MachineIl.kt`), the
   `SetIndex` arm reads current, and `tools/_foldscan.mjs` stays as a measurement tool
-  whose header defers to `--diagnostics il`. Step 5 is under way: its first slice makes a
-  callable value the callee wherever it shadows a declaration (the type rules, the
-  out-parameter ABI, `ConstParams`) and the plain call's spelling the record's - the
-  emitter's `findFunction`, `functionPackage` and `receiverFnNames` lookups and
+  whose header defers to `--diagnostics il`. Step 5 is in: a callable value is the
+  callee wherever it shadows a declaration (the type rules, the out-parameter ABI,
+  `ConstParams`) and the plain call's spelling the record's - the emitter's
+  `findFunction`, `functionPackage` and `receiverFnNames` lookups and
   `ilMemberDeclaration`'s fallback are gone, an explicit generic callee's package/symbol
-  rides the body, and `stress/callable-sret` pins it. The operator lookup and the
-  re-lowered units remain (step 5's second slice).
+  rides the body, and `stress/callable-sret` pins it. The operator spelling reads its
+  records too (`ilOperatorFn`/`ilFindExtensionFn`/`ilOperatorBinaryFn` are gone; `SetIndex`
+  carries the `get` record beside `set`), and the constant scan keeps the tasks,
+  machines and static initializers it lowers (`ilHeldTasks`, `ilHeldMachines`,
+  `ilHeldStatics`) for the emission passes, so no body is lowered twice.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

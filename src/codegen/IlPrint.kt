@@ -465,8 +465,7 @@ fun Emitter.ilOpVal(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int): IlV
             }
             val lhs: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 2), depth)
             val rhs: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 3), depth)
-            // Not asked (an operation from before the operand existed): the lookup decides.
-            var recordAt: Int = -2
+            var recordAt: Int = -1
             if (op.operands.size() > 4) {
                 recordAt = this.ilOpOperand(op.operands, 4)
             }
@@ -511,8 +510,8 @@ fun Emitter.ilOpVal(il: *IlBody, frame: *IlFrame, opIndex: Int, depth: Int): IlV
                 return ilValNone()
             }
             // The operation's operator record: asked once at the extraction, read by the
-            // spelling. Not asked: the lookup decides.
-            var recordAt: Int = -2
+            // spelling. -1 is the built-in indexing.
+            var recordAt: Int = -1
             if (op.operands.size() > 3) {
                 recordAt = this.ilOpOperand(op.operands, 3)
             }
@@ -600,8 +599,8 @@ fun ilValKidsOne(inner: IlVal): Array<IlVal> {
     return kids.toArray()
 }
 
-// A binary operation as a value. `recordAt` is the operator's method record,
-// -1 the built-in spelling, below -1 where the question was not asked (the compound fold).
+// A binary operation as a value. `recordAt` is the operator's method record, -1 the
+// built-in spelling.
 fun Emitter.ilBinaryVal(
     lhs: IlVal, op: Str, rhs: IlVal, recordAt: Int, dst: Int
 ): IlVal {
@@ -1074,7 +1073,7 @@ fun Emitter.ilIndexText(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     // The index syntax on a type that declares `operator get` (specs/functions.md) is that
     // call: `x[i]` is `get(x, i)`, with the receiver the method convention takes. The
     // built-in shapes below apply when the type declares none.
-    val getAt: Int = this.ilIndexOperator(v, "get", il, frame, lhs, 1)
+    val getAt: Int = this.ilIndexOperator(v, il)
     if (getAt >= 0) {
         return this.ilOperatorIndexGetText(getAt, il, frame, lhs, index)
     }
@@ -1095,20 +1094,14 @@ fun Emitter.ilIndexText(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     return `@baseExpr[@exprText]`
 }
 
-// The declared index operator an index spells, as its index into `functions`
-// An operation the extraction asked about carries its answer (the index
-// value's record: the operator's, or -1 for the built-in indexing); the lookup remains for one
-// it did not and for a target a statement builds. -1 when nothing is declared.
-fun Emitter.ilIndexOperator(
-    v: IlVal, name: Str, il: *IlBody, frame: *IlFrame, lhs: IlVal, argCount: Int
-): Int {
-    if (v.record >= -1) {
-        if (v.record < 0) {
-            return -1
-        }
-        return il.methods[v.record].declAt
+// The declared index operator an index spells, as its declaration (`functions` index): the
+// index value's record carries the answer the extraction resolved (the operator's, or -1 for
+// the built-in indexing). -1 when nothing is declared.
+fun Emitter.ilIndexOperator(v: IlVal, il: *IlBody): Int {
+    if (v.record < 0) {
+        return -1
     }
-    return this.ilOperatorFn(name, il, frame, lhs, argCount)
+    return il.methods[v.record].declAt
 }
 
 // A binary operation as C++.
@@ -1157,7 +1150,7 @@ fun Emitter.ilBinaryText(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     // built-in C++ spelling. `null` keeps its own tests.
     val binaryName: Str = semBinaryOperatorName(op)
     if (binaryName != "" && lhs.kind != IlValKind.Null && rhs.kind != IlValKind.Null) {
-        val binaryAt: Int = this.ilBinaryOperator(v, binaryName, il, frame, lhs)
+        val binaryAt: Int = this.ilBinaryOperator(v, il)
         if (binaryAt >= 0) {
             return this.ilOperatorBinaryText(binaryAt, op, il, frame, lhs, rhs)
         }
@@ -1176,67 +1169,15 @@ fun Emitter.ilBinaryText(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     return `@lhsText @op @rhsText`
 }
 
-// The declared operator a binary value spells, as its index into `functions`
-// An operation the extraction asked about carries its answer (the
-// value's record: the operator's, or -1 for the built-in spelling); the lookup remains for the
-// compound fold.
-fun Emitter.ilBinaryOperator(v: IlVal, binaryName: Str, il: *IlBody, frame: *IlFrame, lhs: IlVal): Int {
-    if (v.record >= -1) {
-        if (v.record < 0) {
-            return -1
-        }
-        return il.methods[v.record].declAt
-    }
-    return this.ilOperatorBinaryFn(binaryName, il, frame, lhs, 1)
-}
-
-// The operator a receiver's type declares for a syntax: -1 when the type
-// declares none - the built-in meaning applies then.
-fun Emitter.ilOperatorFn(name: *Str, il: *IlBody, frame: *IlFrame, lhs: IlVal, argCount: Int): Int {
-    val at: Int = this.ilFindExtensionFn(name, il, frame, lhs, argCount)
-    if (at < 0) {
+// The declared operator a binary value spells, as its declaration (`functions` index): the
+// value's record carries the answer the extraction resolved (the operator's, -1 for the
+// built-in spelling) - the view fallback included (a `Str` or literal operand of an operator
+// on a `Span<Char>` reads as a view of itself, src/rtl/StrView.kt).
+fun Emitter.ilBinaryOperator(v: IlVal, il: *IlBody): Int {
+    if (v.record < 0) {
         return -1
     }
-    val fn: *CgFn = *this.functions[at]
-    if (xmlAttr(fn.decl, AstNodeAttributeKind.IsOperator) != "true") {
-        return -1
-    }
-    return at
-}
-
-// The binary-operator lookup for `a < b`/`a == b`/`a + b`: the ordinary
-// receiver match, then the view fallback. A `Str` or literal operand of an operator declared
-// on a `Span<Char>` (`StrView`, src/rtl/StrView.kt) reads as a view of itself (`spanOfStr`),
-// so `str == view`, `view + "lit"` and `f() < "lit"` all reach the view declaration and no
-// C++ overload has to exist for a mixed pair.
-fun Emitter.ilOperatorBinaryFn(name: *Str, il: *IlBody, frame: *IlFrame, lhs: IlVal, argCount: Int): Int {
-    val direct: Int = this.ilOperatorFn(name, il, frame, lhs, argCount)
-    if (direct >= 0) {
-        return direct
-    }
-    if (!this.ilIsViewableStringOperand(il, frame, lhs)) {
-        return -1
-    }
-    val named: *List<Int> = this.functionsByName.getPtr(name)
-    if (named == null) {
-        return -1
-    }
-    for (i in named) {
-        val fn: *CgFn = *this.functions[i]
-        if (fn.isNative || xmlIsEmpty(fn.receiver)) {
-            continue
-        }
-        if (fn.paramCount != argCount) {
-            continue
-        }
-        if (xmlAttr(fn.decl, AstNodeAttributeKind.IsOperator) != "true") {
-            continue
-        }
-        if (this.isCharSpanType(fn.receiver)) {
-            return i
-        }
-    }
-    return -1
+    return il.methods[v.record].declAt
 }
 
 // Whether an operand can be read as a `StrView` (`spanOfStr`): a string literal is already a
@@ -1459,31 +1400,6 @@ fun Emitter.ilNativeReceiverArg(recvHandle: Bool, il: *IlBody, frame: *IlFrame, 
         return `(*@exprText)`
     }
     return this.ilValText(il, frame, recv, 12, xmlEmptyNode())
-}
-
-// Index into `functions` of a Simse extension matching the receiver and arity, or -1.
-fun Emitter.ilFindExtensionFn(name: *Str, il: *IlBody, frame: *IlFrame, recvExpr: IlVal, argCount: Int): Int {
-    val recvType: AstXmlNode = this.ilValType(il, frame, recvExpr)
-    val recv: AstXmlNode = this.resolveAlias(this.pointee(recvType))
-    if (xmlIsEmpty(recv)) {
-        return -1
-    }
-    val named: *List<Int> = this.functionsByName.getPtr(name)
-    if (named == null) {
-        return -1
-    }
-    for (i in named) {
-        val fn: *CgFn = *this.functions[i]
-        if (fn.isNative || xmlIsEmpty(fn.receiver)) {
-            continue
-        }
-        if (fn.paramCount == argCount
-            && this.unifyType(this.resolveAlias(fn.receiver), recv, fn.templateParams)
-        ) {
-            return i
-        }
-    }
-    return -1
 }
 
 // The literal fix for a *borrowed* parameter (`Str*`: the auto-borrow rewrite's spelling): a string literal spells as the pool's `Span<Char>` entry, which binds

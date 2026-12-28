@@ -9234,3 +9234,24 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   bytes); the corpus is 242 cases. The self-compile under `--verify-il` is clean and the
   fixed point holds. Verified: `bun tools/stress.js` - **242/242** with the emission
   goldens under `--verify-il`, and with the walk off.
+
+- **The operator records answer the spelling, and the scan's lowerings are kept for
+  emission** (2026-12-28; `IlPrint.kt`, `IlEmit.kt`, `LinearFormStmt.kt`,
+  `LinearFormSig.kt`, `IlConstScan.kt`, `Codegen.kt`, `CgTask.kt`, `IlMachine.kt`,
+  `CgEmitType.kt`; the record is `impl_specs/linear-form-next-session.md`, "Step 5's
+  slice-2 record"). `ilOperatorFn`, `ilFindExtensionFn` and `ilOperatorBinaryFn` are
+  deleted; `ilIndexOperator`/`ilBinaryOperator` read the value's record, with a negative
+  record the built-in spelling. `SetIndex` carries the `get` operator's record beside the
+  `set` one: the extraction asks it only when no `set` exists, and the emitter uses it for
+  the read-only refusal and the built-in target's index spelling. A local compound
+  assignment records the native `plusAssign` first, else the binary it folds to
+  (`operatorRecord(binOp)`), and the emitter's compound fold spells from that record. The
+  constant-global scan keeps the tasks, machines and static initializer units it lowers
+  (`ilHeldTasks`, `ilHeldMachines`, `ilHeldStatics`), and the emission passes take copies
+  (`ilTaskLowered`, `ilMachineMadeFor`, `cgStaticInitBody`'s held unit), so the held form
+  stays untouched and no body is lowered twice; the static scan applies the emission's
+  prelude reach filter so groups line up. Emission is byte-identical to the previous
+  compiler over the 159 emitting corpus cases and the compiler's own C++; no golden moved.
+  The compiler's own C++ is 123,289 lines (4,175,484 bytes); the fixed point holds. The
+  self-compile under `--verify-il` is clean. Verified: `bun tools/stress.js` - **242/242**
+  with the emission goldens under `--verify-il`, and with the walk off.

@@ -410,10 +410,14 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
             storeTypes.append(this.operandType(storeRecv, storeBase))
             storeTypes.append(this.operandType(storeAt, storeIndex))
             storeTypes.append(this.operandType(storeVal, value))
+            val storeSet: Int = this.indexOperatorRecord("set", storeRecv, storeBase, 2, storeTypes)
+            var storeGet: Int = -1
+            if (storeSet < 0) {
+                storeGet = this.indexOperatorRecord("get", storeRecv, storeBase, 1, storeTypes)
+            }
             this.emit(
-                IlOpKind.SetIndex, ilOps4(
-                    storeRecv, storeAt, storeVal,
-                    this.indexOperatorRecord("set", storeRecv, storeBase, 2, storeTypes)
+                IlOpKind.SetIndex, ilOps5(
+                    storeRecv, storeAt, storeVal, storeSet, storeGet
                 )
             )
             return
@@ -524,14 +528,16 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
             // A local slot *is* the place: `i = i + 1` is one instruction.
             val slot: Int = this.varIndex(name)
             if (slot >= 0) {
-                // A compound operation is not one of the binaries an operator declares, so
-                // its record says the built-in (or the `plusAssign` native extension); the
-                // emitter spells the compound forms itself.
+                // The native `plusAssign` first (the emitter's `+=` arm), else the record
+                // of the binary the compound folds to: the emitter spells the compound
+                // forms from that record.
                 val compoundValue: Int = this.operandOf(value)
-                var compoundRecord: Int =
-                    this.operatorRecord(op, slot, slot, target, compoundValue, value)
-                if (op == "+=" && compoundRecord < 0) {
+                var compoundRecord: Int = -1
+                if (op == "+=") {
                     compoundRecord = this.plusAssignRecord(slot, compoundValue, value)
+                }
+                if (compoundRecord < 0) {
+                    compoundRecord = this.operatorRecord(binOp, slot, slot, target, compoundValue, value)
                 }
                 this.emit(
                     IlOpKind.BinaryOp, ilOps5(
@@ -584,10 +590,10 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
             var readTypes: List<Int> = List<Int>()
             readTypes.append(this.operandType(base, indexBase))
             readTypes.append(this.operandType(index, indexAt))
+            val readGet: Int = this.indexOperatorRecord("get", base, indexBase, 1, readTypes)
             this.emit(
                 IlOpKind.GetIndex, ilOps4(
-                    current, base, index,
-                    this.indexOperatorRecord("get", base, indexBase, 1, readTypes)
+                    current, base, index, readGet
                 )
             )
             val folded: Int = this.fold(current, binOp, value, target)
@@ -596,9 +602,10 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
             writeTypes.append(this.operandType(index, indexAt))
             writeTypes.append(this.out.vars[folded].typeIndex)
             this.emit(
-                IlOpKind.SetIndex, ilOps4(
+                IlOpKind.SetIndex, ilOps5(
                     base, index, folded,
-                    this.indexOperatorRecord("set", base, indexBase, 2, writeTypes)
+                    this.indexOperatorRecord("set", base, indexBase, 2, writeTypes),
+                    readGet
                 )
             )
             return

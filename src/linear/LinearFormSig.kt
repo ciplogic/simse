@@ -37,9 +37,11 @@ fun makeIlSignatures(): List<IlSignature> {
         IlSignature(IlOpKind.Store, "Var,Value"),    // *p = v
         IlSignature(IlOpKind.GetField, "Var,Var,Text"),
         IlSignature(IlOpKind.SetField, "Var,Text,Value"),
-        // An index read or write names its operator the same way (`get`, `set`).
+        // An index read or write names its operator the same way (`get`, `set`). A write
+        // carries the `get` record beside the `set` one: the built-in write consults it for
+        // the read-only refusal and hands it to the target's index spelling.
         IlSignature(IlOpKind.GetIndex, "Var,Var,Value,Operator"),
-        IlSignature(IlOpKind.SetIndex, "Var,Value,Value,Operator"),
+        IlSignature(IlOpKind.SetIndex, "Var,Value,Value,Operator,Operator"),
         IlSignature(IlOpKind.FieldAddr, "Var,Var,Text"),
         IlSignature(IlOpKind.IndexAddr, "Var,Var,Value,Operator"),
         IlSignature(IlOpKind.GetStatic, "Var,Text"),

@@ -22,8 +22,10 @@ data class IlScanBody(
     var unit: IlUnit
 )
 
-// The unit the emission path would lower for `fn`, lowered for the scan only.
-fun Emitter.ilLowerForScan(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): IlScanBody {
+// The unit the emission path would lower for `fn`, lowered for the scan only. A task and a
+// machine keep their whole lowering in `ilHeldTasks`/`ilHeldMachines`, keyed by the
+// function's index, for the emission passes (`emitTask`, `emitYieldable`).
+fun Emitter.ilLowerForScan(index: Int, fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): IlScanBody {
     if (!xmlIsEmpty(fn.receiver) && fn.name == "unInit") {
         val className: Str = this.outerTypeName(fn.receiver)
         if (className == "") {
@@ -48,12 +50,18 @@ fun Emitter.ilLowerForScan(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): IlSc
     }
     if (this.asyncLowersAsTask(fn)) {
         val lowered: CgTaskLowered = this.lowerTask(fn, decl, facts)
+        if (!this.failed && index >= 0) {
+            this.ilHeldTasks.insert(index, lowered)
+        }
         return IlScanBody(false, lowered.made.unit)
     }
     val returnNode: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.ReturnType)
     val yielding: Bool = !xmlIsEmpty(returnNode) && xmlKind(returnNode) == AstNodeCategory.TypeYield
     if (yielding) {
         val made: IlMachineMade = this.ilLowerYieldable(fn, decl, this.yieldClassName(fn), facts)
+        if (!this.failed && index >= 0) {
+            this.ilHeldMachines.insert(index, made)
+        }
         return IlScanBody(false, made.unit)
     }
     val isMain: Bool = xmlIsEmpty(fn.receiver) && fn.name == "main"
@@ -90,7 +98,7 @@ fun Emitter.ilConstScanFunction(index: Int, fn: *CgFn, facts: *SemFacts): Unit {
     this.error = ""
     this.ilRefusalError = ""
     diagStageStart()
-    val lowered: IlScanBody = this.ilLowerForScan(fn, decl, facts)
+    val lowered: IlScanBody = this.ilLowerForScan(index, fn, decl, facts)
     diagStageEnd(CompileStage.Extract)
     val ok: Bool = !this.failed
     this.failed = savedFailed
@@ -127,6 +135,7 @@ fun Emitter.ilConstScanStaticsGroup(
     val unit: IlUnit = ilLowerUnit(*info, *stmts, file, *reserved)
     diagStageEnd(CompileStage.Extract)
     ilConstScanUnit(*unit, false)
+    this.ilHeldStatics.append(IlHeldUnit(unit, true))
 }
 
 fun Emitter.ilConstScanStatics(facts: *SemFacts): Unit {
@@ -134,6 +143,11 @@ fun Emitter.ilConstScanStatics(facts: *SemFacts): Unit {
     var groupFile: Str = ""
     var groupAt: *AstXmlNode = * xmlMissingNode
     for (*entry in this.statics) {
+        // The same filter `emitStaticInit` makes: an unreached prelude static is no body the
+        // program emits, and its groups line up with the emission's.
+        if (entry.prelude && !this.staticReached(entry)) {
+            continue
+        }
         val init: *AstXmlNode = xmlChildPtr(entry.decl, AstNodeKind.Init)
         if (xmlIsEmpty(init)) {
             continue
@@ -157,6 +171,9 @@ fun Emitter.ilConstScanStatics(facts: *SemFacts): Unit {
 // emitted from the same form (`ilHeldUnits`).
 fun Emitter.ilConstScanForm(facts: *SemFacts): Unit {
     this.ilHeldUnits = List<IlHeldUnit>()
+    this.ilHeldStatics = List<IlHeldUnit>()
+    this.ilHeldTasks = Dictionary<Int, CgTaskLowered>()
+    this.ilHeldMachines = Dictionary<Int, IlMachineMade>()
     var units: Int = 0
     while (units < this.functions.size()) {
         this.ilHeldUnits.append(IlHeldUnit(ilEmptyUnit(), false))

@@ -410,8 +410,13 @@ data class Emitter(
 
 // The bodies the constant-global scan lowered (`IlConstScan.kt`), by index into
 // `functions`: a plain body or destructor is lowered once, before the table is built, and
-// its own emission takes the form from here (`emitSyntaxAt`).
-    var ilHeldUnits: List<IlHeldUnit>
+// its own emission takes the form from here (`emitSyntaxAt`). The task and machine
+// lowerings are kept by function index too, and each file's static initializer unit in
+// order: no body is lowered twice.
+    var ilHeldUnits: List<IlHeldUnit>,
+    var ilHeldStatics: List<IlHeldUnit>,
+    var ilHeldTasks: Dictionary<Int, CgTaskLowered>,
+    var ilHeldMachines: Dictionary<Int, IlMachineMade>
 ) {
 }
 
@@ -486,7 +491,10 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         Dictionary<Str, Int>(),
         Dictionary<Str, Int>(),
         false,
-        List<IlHeldUnit>()
+        List<IlHeldUnit>(),
+        List<IlHeldUnit>(),
+        Dictionary<Int, CgTaskLowered>(),
+        Dictionary<Int, IlMachineMade>()
     )
 }
 

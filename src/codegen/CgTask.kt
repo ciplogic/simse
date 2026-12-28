@@ -284,7 +284,7 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
         return
     }
     val className: Str = this.asyncTaskClass(fn)
-    val lowered: CgTaskLowered = this.lowerTask(fn, decl, facts)
+    val lowered: CgTaskLowered = this.ilTaskLowered(fn, decl, facts)
     if (this.failed) {
         return
     }
@@ -497,6 +497,23 @@ fun Emitter.ilLowerTaskable(
         fields, List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()
     )
     return IlTaskMade(task, lowered.unit, instance.fields, info, lowered.resultSlot, lowered.sourceNames)
+}
+
+// The task as the scan lowered it (`IlConstScan.kt`), copied from `ilHeldTasks` when it is
+// there: every pass that needs the task takes the one lowering. The copy keeps the held form
+// untouched: each pass runs its own rewrites on its copy.
+fun Emitter.ilTaskLowered(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): CgTaskLowered {
+    if (this.structAt >= 0) {
+        val held: *CgTaskLowered = this.ilHeldTasks.getPtr(this.structAt)
+        if (held != null) {
+            return *held
+        }
+    }
+    val lowered: CgTaskLowered = this.lowerTask(fn, decl, facts)
+    if (!this.failed && this.structAt >= 0) {
+        this.ilHeldTasks.insert(this.structAt, lowered)
+    }
+    return lowered
 }
 
 // The body lowered to a task: the fields, the `run()` body, and the frame the pass made.

@@ -1124,6 +1124,32 @@ the record answers the plain call's spelling.*
   (no stderr bytes), and the fixed point holds at 123,297 lines (4,176,085 bytes), from
   123,027 lines (4,168,666 bytes).
 
+**Step 5's slice-2 record (2026-12-28).** Landed: *the operator records answer the
+spelling, and the scan's lowerings are kept for emission.*
+
+- *What changed.* `ilOperatorFn`, `ilFindExtensionFn` and `ilOperatorBinaryFn` are
+  deleted: the index and binary operator spelling reads the value's record
+  (`ilIndexOperator`/`ilBinaryOperator`), and a record below 0 is the built-in spelling.
+  `SetIndex` carries the `get` operator's record beside the `set` one
+  (`LinearFormSig.kt`, `LinearFormStmt.kt`): the extraction asks `get` only when no
+  `set` exists, the emitter uses it for the read-only refusal and hands it to the
+  built-in target's index spelling. The local compound assignment records the native
+  `plusAssign` first, else the binary it folds to (`operatorRecord(binOp)`), and the
+  emitter's compound fold passes that record instead of building a record-less binary.
+  `IlConstScan` now keeps every lowering it makes: the task (`ilHeldTasks`), the machine
+  (`ilHeldMachines`), keyed by function index, and each static initializer unit
+  (`ilHeldStatics`) in group order; `emitTask`, `emitYieldable` and the static-init
+  emitter take a copy (`ilTaskLowered`, `ilMachineMadeFor`, the held unit in
+  `cgStaticInitBody`), so the held form stays untouched and no body is lowered twice.
+  The static scan applies the emission's prelude reach filter so the groups line up.
+- *Emission.* The new compiler emits the current tree byte-identically to the previous
+  one (the 159 emitting corpus cases and the compiler's own C++), so no removed lookup
+  answered anything and no cache changed a body. No golden moved. The compiler's own
+  C++ is 123,289 lines (4,175,484 bytes), from 123,297 lines (4,176,085 bytes); the fixed
+  point holds there. Corpus 242/242 under `--verify-il` with the goldens on, and
+  242/242 with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is
+  clean (no stderr bytes).
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison

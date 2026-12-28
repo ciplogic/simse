@@ -149,6 +149,25 @@ fun ilIsMachineRefusal(il: *IlBody, at: Int): Bool {
     return op.kind == IlOpKind.Unsupported && ilUnsupportedText(il, op).startsWith("yield: ")
 }
 
+// The machine as the scan lowered it (`IlConstScan.kt`), copied from `ilHeldMachines` when
+// it is there: the planning dry run and the prototype pass each take a copy, so the held
+// form stays untouched and the body is lowered once.
+fun Emitter.ilMachineMadeFor(
+    fn: *CgFn, decl: *AstXmlNode, className: *Str, facts: *SemFacts
+): IlMachineMade {
+    if (this.structAt >= 0) {
+        val held: *IlMachineMade = this.ilHeldMachines.getPtr(this.structAt)
+        if (held != null) {
+            return *held
+        }
+    }
+    val made: IlMachineMade = this.ilLowerYieldable(fn, decl, className, facts)
+    if (!this.failed && this.structAt >= 0) {
+        this.ilHeldMachines.insert(this.structAt, made)
+    }
+    return made
+}
+
 // A yielding function's machine: its `advance` lowered from the syntax, and the instance
 // made from the ops.
 fun Emitter.ilLowerYieldable(
@@ -450,7 +469,7 @@ fun Emitter.emitYieldable(
     // for-walk's rewrites in the methods, the fields they leave dead, and the calls.
     val planning: Bool = this.countingIlCalls
     if (!this.emittedYieldables.has(className)) {
-        val made: IlMachineMade = this.ilLowerYieldable(fn, decl, className, facts)
+        val made: IlMachineMade = this.ilMachineMadeFor(fn, decl, className, facts)
         if (this.failed) {
             return
         }

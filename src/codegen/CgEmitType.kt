@@ -95,6 +95,7 @@ fun Emitter.emitStaticInit(facts: *SemFacts): Unit {
     var groupFile: Str = ""
     var groupAt: *AstXmlNode = * xmlMissingNode
     var measured: Bool = false
+    var groupIndex: Int = 0
     for (*entry in this.statics) {
         if (entry.prelude && !this.staticReached(entry)) {
             continue
@@ -104,7 +105,8 @@ fun Emitter.emitStaticInit(facts: *SemFacts): Unit {
             continue
         }
         if (group.size() > 0 && entry.file != groupFile) {
-            this.cgStaticInitBody(*group, groupFile, groupAt, facts, !measured)
+            this.cgStaticInitBody(*group, groupFile, groupAt, facts, !measured, groupIndex)
+            groupIndex++
             if (this.failed) {
                 return
             }
@@ -118,7 +120,7 @@ fun Emitter.emitStaticInit(facts: *SemFacts): Unit {
         group.append(cgStaticInitStmt(entry, init))
     }
     if (group.size() > 0) {
-        this.cgStaticInitBody(*group, groupFile, groupAt, facts, !measured)
+        this.cgStaticInitBody(*group, groupFile, groupAt, facts, !measured, groupIndex)
         if (this.failed) {
             return
         }
@@ -148,7 +150,8 @@ fun cgStaticInitStmt(entry: *CgStatic, init: *AstXmlNode): AstXmlNode {
 // what keeps the bodies apart: each is lowered on its own and numbers its slots from the
 // first, so in one scope they would meet.
 fun Emitter.cgStaticInitBody(
-    stmts: *List<AstXmlNode>, file: Str, at: *AstXmlNode, facts: *SemFacts, measure: Bool
+    stmts: *List<AstXmlNode>, file: Str, at: *AstXmlNode, facts: *SemFacts, measure: Bool,
+    cacheAt: Int
 ): Unit {
     var decl: AstXmlNode =
         AstXmlNode(AstNodeKind.Function, AstNodeCategory.Function, List<AstNodeAttribute>(), Array<AstXmlNode>())
@@ -171,9 +174,17 @@ fun Emitter.cgStaticInitBody(
     val reserved: List<Str> = this.cgReservedNames(*decl, false, false)
     this.dumpIl(*fn, *decl, stmts, facts, *reserved)
     this.line(1, "{")
-    this.emitSyntaxAt(
-        this.ilFunctionFor(*fn, *decl, facts, *ilNoTypes), stmts, file, *reserved, 2, measure, -1
-    )
+    val info: IlFunction = this.ilFunctionFor(*fn, *decl, facts, *ilNoTypes)
+    var held: *IlHeldUnit = null
+    if (cacheAt >= 0 && cacheAt < this.ilHeldStatics.size()) {
+        held = *this.ilHeldStatics[cacheAt]
+    }
+    if (held != null && held.ready) {
+        held.ready = false
+        this.emitUnit(*held.unit, info, 2, measure)
+    } else {
+        this.emitSyntaxAt(info, stmts, file, *reserved, 2, measure, -1)
+    }
     this.line(1, "}")
 }
 

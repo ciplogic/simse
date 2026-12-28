@@ -395,8 +395,12 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 // expression path knows.
                 val lhsPA: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 2), 0)
                 val rhsPA: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 3), 0)
+                var foldRecord: Int = -1
+                if (op.operands.size() > 4) {
+                    foldRecord = this.ilOpOperand(op.operands, 4)
+                }
                 val foldPA: IlVal =
-                    this.ilBinaryVal(lhsPA, compoundBinaryOp(compoundPA), rhsPA, -2, -1)
+                    this.ilBinaryVal(lhsPA, compoundBinaryOp(compoundPA), rhsPA, foldRecord, -1)
                 val foldTextPA: Str = this.ilValText(il, frame, foldPA, 0, xmlEmptyNode())
                 val dstNamePA: Str = il.vars[dst].name
                 this.ilLine(text, lvl, dstNamePA + " = " + foldTextPA + ";")
@@ -562,18 +566,19 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 // (specs/functions.md) is that call: `x[i] = v` is `set(x, i, v)` - unless
                 // the direct span spelling above already built the target.
                 var setAt: Int = -1
+                var getAt: Int = -1
                 if (!spanDirect) {
-                    // The operation's operator record (`SetIndex`'s last operand): asked
-                    // once at the extraction; an operation from before the operand existed
-                    // takes the lookup.
-                    setAt = -2
+                    // The operation's operator records (`SetIndex`'s last two operands):
+                    // asked once at the extraction. The `get` record answers the read-only
+                    // refusal and the built-in target's index spelling.
                     if (op.operands.size() > 3) {
                         setAt = this.ilOpOperand(op.operands, 3)
                     }
+                    if (op.operands.size() > 4) {
+                        getAt = this.ilOpOperand(op.operands, 4)
+                    }
                     if (setAt >= 0) {
                         setAt = (*il.methods[setAt]).declAt
-                    } else if (setAt == -2) {
-                        setAt = this.ilOperatorFn("set", il, frame, base, 2)
                     }
                 }
                 if (setAt >= 0) {
@@ -588,7 +593,7 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                     i++
                     continue
                 }
-                if (!spanDirect && this.ilOperatorFn("get", il, frame, base, 1) >= 0) {
+                if (!spanDirect && getAt >= 0) {
                     // The type reads through `get` but declares no write: an index write
                     // needs its own operator, the way Kotlin's indexers work.
                     return IlText(
@@ -597,7 +602,7 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                     )
                 }
                 if (!spanDirect && base.kind != IlValKind.Empty && index.kind != IlValKind.Empty) {
-                    target = this.ilValPair(IlValKind.Index, base, index, "", -2)
+                    target = this.ilValPair(IlValKind.Index, base, index, "", getAt)
                     target.line = 0
                     target.col = 0
                     target.a = -1
