@@ -1238,13 +1238,11 @@ Int ns1_chainStore(List<ns1_Cell> c) {
 // stress/span-place/src/main.kt
 Int ns1_chainCall(List<ns1_Cell> c) {
     Int i, _sm_expr2, _sm_expr4;
-    List<Int>* _sm_base1;
     i = 0;
     L1:;
     _sm_expr2 = simse_lenOf(c);
     if (!(i < _sm_expr2)) goto L2;
-    _sm_base1 = simse_addressOf((simse_addressOf(c[i]))->notes);
-    simse_list_append((*_sm_base1), i);
+    simse_list_append((*(simse_addressOf((simse_addressOf(c[i]))->notes))), i);
     i = i + 1;
     goto L1;
     L2:;
@@ -1255,13 +1253,11 @@ Int ns1_chainCall(List<ns1_Cell> c) {
 // stress/span-place/src/main.kt
 Int ns1_throughCallee(List<ns1_Cell> c) {
     Int i, _sm_expr2;
-    ns1_Cell* _sm_expr3;
     i = 0;
     L1:;
     _sm_expr2 = simse_lenOf(c);
     if (!(i < _sm_expr2)) goto L2;
-    _sm_expr3 = simse_addressOf(c[i]);
-    ns1_bump(_sm_expr3);
+    ns1_bump(simse_addressOf(c[i]));
     i = i + 1;
     goto L1;
     L2:;
@@ -1469,7 +1465,7 @@ void ns1_main_task::run() {
     List<Int> _sm_base28, _sm_base29, _sm_base38, _sm_expr39;
     List<ns1_Cell> _sm_base30, _sm_expr3, _sm_expr6, _sm_expr9, _sm_expr12, _sm_expr15, _sm_base8,
         _sm_base10, _sm_expr32, _sm_base22;
-    List<ns1_Cell>* _sm_base35, * _sm_expr20;
+    List<ns1_Cell>* _sm_base35;
     ns1_genValues_yieldable _sm_base39, _sm_base41;
     Str _sm_base45, _sm_base46, _sm_base47, _sm_expr1, _sm_expr4, _sm_expr7, _sm_expr10, _sm_expr13,
         _sm_expr16, _sm_expr18, _sm_expr21, _sm_expr28, _sm_expr29, _sm_expr30, _sm_expr33, _sm_expr35,
@@ -1536,8 +1532,7 @@ void ns1_main_task::run() {
     strAddInt(__sm_catP, _sm_base6, __sm_catC0);
     simse_println((_sm_expr16), stdout);
     ns1_cells(&_sm_base10);
-    _sm_expr20 = &_sm_base10;
-    _sm_base9 = ns1_pointerRoot(_sm_expr20);
+    _sm_base9 = ns1_pointerRoot(&_sm_base10);
     __sm_catC0 = strCountDigits(_sm_base9);
     _sm_expr18.resize(2 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr18);

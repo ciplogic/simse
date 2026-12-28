@@ -784,15 +784,13 @@ Int ns1_main2() {
     List<ns1_Offer> items;
     ns1_Offer _sm_expr1, _sm_expr2;
     Str out;
-    Str* _sm_base1;
     items = List<ns1_Offer>(0);
     _sm_expr1 = ns1_Offer{__sm_stringTable[5], 1};
     simse_list_append(items, _sm_expr1);
     _sm_expr2 = ns1_Offer{__sm_stringTable[3], 2};
     simse_list_append(items, _sm_expr2);
     out = Str();
-    _sm_base1 = &out;
-    ns1_renderOffers(items, _sm_base1);
+    ns1_renderOffers(items, &out);
     simse_println((out), stdout);
     return 0;
 }

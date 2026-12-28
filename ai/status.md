@@ -177,7 +177,11 @@ under `--verify-il`, the second with the walk off).
   between the built-in scalars is a pure value, and a call's result folds into the next op
   where C++ sequences the call first - the compiler's own emission 2,336 lines fewer - and,
   the day after, beside a named variable no call can write, with `--diagnostics il` saying
-  why any other does not.
+  why any other does not. The third rule is in (2026-12-28): an invariant address - a
+  slot's, a static's, a field's over a base no call can rewrite - folds at its read across
+  anything that runs, and a handle a callee writes through is its value handed on
+  (`ilInvariantAddress`, `ilAddressReads`, `ilOpWritesAny`); the compiler's own emission
+  3,289 lines fewer, the corpus's 43 cases all smaller, nothing on the pinned bench believed.
   Step 6 is in:
   `linMergeForElements` folds every machine-form `for` binding (`val v = _sm_item<n>`) into
   its out slot after shadowing resolution (`0` `_sm_item<n>` slots and `0` copies remain in

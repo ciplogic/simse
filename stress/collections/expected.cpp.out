@@ -1894,7 +1894,6 @@ Int ns1_partForPointer() {
     List<ns1_Cell> cells;
     ns1_Cell _sm_expr1, _sm_expr2, _sm_expr3;
     Str _sm_expr4, _sm_expr7, _sm_expr8, _sm_expr10, _sm_expr11;
-    List<ns1_Cell>* _sm_expr5, * _sm_expr9;
     List<Int> numbers;
     cells = List<ns1_Cell>();
     _sm_expr1 = ns1_Cell{1};
@@ -1903,14 +1902,12 @@ Int ns1_partForPointer() {
     simse_list_append(cells, _sm_expr2);
     _sm_expr3 = ns1_Cell{3};
     simse_list_append(cells, _sm_expr3);
-    _sm_expr5 = &cells;
-    _sm_expr4 = toString(simse_addressOf(ns1_bump(_sm_expr5)));
+    _sm_expr4 = toString(simse_addressOf(ns1_bump(&cells)));
     simse_println((_sm_expr4), stdout);
     ns1_report(&cells);
     _sm_expr7 = toString((simse_addressOf((simse_addressOf(cells[0]))->value)));
     simse_println((_sm_expr7), stdout);
-    _sm_expr9 = &cells;
-    _sm_expr8 = toString(simse_addressOf(ns1_arrayBump(_sm_expr9)));
+    _sm_expr8 = toString(simse_addressOf(ns1_arrayBump(&cells)));
     simse_println((_sm_expr8), stdout);
     _sm_expr10 = toString((simse_addressOf((simse_addressOf(cells[0]))->value)));
     simse_println((_sm_expr10), stdout);

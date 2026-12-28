@@ -1634,7 +1634,6 @@ void resourcesInstall(Span<Char>* table, Int tableCount, Int* index, Int count) 
     Int i, _sm_expr4;
     ResourceEntry entry;
     Span<Char> _sm_expr2, _sm_expr5;
-    List<ResourceEntry>* _sm_base1;
     views = Span<Span<Char>>{table, tableCount};
     i = 0;
     L1:;
@@ -1643,8 +1642,7 @@ void resourcesInstall(Span<Char>* table, Int tableCount, Int* index, Int count) 
     _sm_expr2 = (views.ptr[index[_sm_expr4]]);
     _sm_expr5 = (views.ptr[index[_sm_expr4 + 1]]);
     entry = ResourceEntry{_sm_expr2, _sm_expr5};
-    _sm_base1 = &resourceStore;
-    simse_list_append((*_sm_base1), entry);
+    simse_list_append((*(&resourceStore)), entry);
     i = i + 1;
     goto L1;
     L2:;
@@ -2664,11 +2662,9 @@ void ns2_newStack(ns2_ScreenStack* _sm_out, Ref<ns2_Frame> first, Str* name, Boo
 }
 // modules/minui/screens.kt
 void ns2_stackPush(ns2_ScreenStack* stack, Ref<ns2_Frame> frame, Str name, Bool opaque) {
-    List<ns2_Layer>* _sm_base1;
     ns2_Layer _sm_expr1;
-    _sm_base1 = simse_addressOf(stack->layers);
     _sm_expr1 = ns2_Layer{frame, name, opaque};
-    simse_list_append((*_sm_base1), _sm_expr1);
+    simse_list_append((*(simse_addressOf(stack->layers))), _sm_expr1);
 }
 // modules/minui/screens.kt
 Bool ns2_stackPop(ns2_ScreenStack* stack) {
@@ -2740,8 +2736,6 @@ void ns2_stackPaint(ns2_ScreenStack* stack, ns2_UiTheme* theme, ns2_Ui* ui, Func
     Str name;
     Ref<ns2_Frame> box;
     Func<void(Int)> perNode;
-    ns2_Frame* _sm_expr3;
-    ns2_UiTheme* _sm_base3;
     base = ns2_stackPaintBase(stack);
     level = base;
     L1:;
@@ -2752,9 +2746,7 @@ void ns2_stackPaint(ns2_ScreenStack* stack, ns2_UiTheme* theme, ns2_Ui* ui, Func
     name = layer.name;
     box = layer.frame;
     perNode = ns2_stackPaint_closure1{custom, name};
-    _sm_expr3 = (box).get();
-    _sm_base3 = theme;
-    ns2_paintFrame(_sm_expr3, _sm_base3, ui, perNode);
+    ns2_paintFrame((box).get(), theme, ui, perNode);
     level = level + 1;
     goto L1;
     L2:;
@@ -2911,7 +2903,6 @@ void ns2_setTextNamed(ns2_Frame* f, Str name, Str text) {
 // modules/minui/tree.kt
 Bool ns2_setName(ns2_Frame* f, Int node, Str name) {
     Bool _sm_expr1;
-    Dictionary<Str, Int>* _sm_base2;
     _sm_expr1 = simse_lenOf(name) == 0;
     if (_sm_expr1) goto L1;
     _sm_expr1 = simse_dict_has((*(simse_addressOf(f->names))), name);
@@ -2920,8 +2911,7 @@ Bool ns2_setName(ns2_Frame* f, Int node, Str name) {
     L1:;
     return false;
     L2:;
-    _sm_base2 = simse_addressOf(f->names);
-    simse_dict_insert((*_sm_base2), name, node);
+    simse_dict_insert((*(simse_addressOf(f->names))), name, node);
     (simse_addressOf((*(simse_addressOf(f->nodes)))[node]))->name = name;
     return true;
 }
@@ -3696,8 +3686,7 @@ void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool 
     ns2_Color _sm_expr3, _sm_expr49;
     ns2_UiEvent _sm_expr4;
     Bool _sm_expr7;
-    RawPtr _sm_expr9, _sm_expr13, _sm_expr15, _sm_expr21, _sm_expr41, _sm_expr44, _sm_expr46, _sm_expr47;
-    ns2_Ui* _sm_expr19, * _sm_expr26, * _sm_expr39, * _sm_expr45, * _sm_expr48;
+    RawPtr _sm_expr9, _sm_expr13, _sm_expr44;
     ns2_SkImageInfo info;
     ns2_SkImageInfo* _sm_expr33;
     Int8* _sm_expr34;
@@ -3740,32 +3729,28 @@ void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool 
     L7:;
     rendererFlags = rendererFlags + 4;
     L8:;
-    _sm_expr15 = ui.window;
     _sm_expr16 = -1;
-    _sm_expr9 = __sm_native_SDL_CreateRenderer(_sm_expr15, _sm_expr16, rendererFlags);
+    _sm_expr9 = __sm_native_SDL_CreateRenderer(ui.window, _sm_expr16, rendererFlags);
     ui.renderer = _sm_expr9;
     _sm_expr13 = ui.renderer;
     _sm_expr7 = _sm_expr13 == nullptr;
     if (_sm_expr7) goto L9;
     goto L10;
     L9:;
-    _sm_expr19 = &ui;
-    ns2_uiClose(_sm_expr19);
+    ns2_uiClose(&ui);
     *_sm_out = ui;
     return;
     L10:;
-    _sm_expr21 = ui.renderer;
     _sm_base19 = 372645892;
     _sm_base20 = 1;
-    _sm_expr9 = __sm_native_SDL_CreateTexture(_sm_expr21, _sm_base19, _sm_base20, size.width, size.height);
+    _sm_expr9 = __sm_native_SDL_CreateTexture(ui.renderer, _sm_base19, _sm_base20, size.width, size.height);
     ui.texture = _sm_expr9;
     _sm_expr13 = ui.texture;
     _sm_expr7 = _sm_expr13 == nullptr;
     if (_sm_expr7) goto L11;
     goto L12;
     L11:;
-    _sm_expr26 = &ui;
-    ns2_uiClose(_sm_expr26);
+    ns2_uiClose(&ui);
     *_sm_out = ui;
     return;
     L12:;
@@ -3782,13 +3767,11 @@ void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool 
     if (_sm_expr7) goto L13;
     goto L14;
     L13:;
-    _sm_expr39 = &ui;
-    ns2_uiClose(_sm_expr39);
+    ns2_uiClose(&ui);
     *_sm_out = ui;
     return;
     L14:;
-    _sm_expr41 = ui.surface;
-    _sm_expr9 = __sm_native_sk_surface_get_canvas(_sm_expr41);
+    _sm_expr9 = __sm_native_sk_surface_get_canvas(ui.surface);
     ui.canvas = _sm_expr9;
     _sm_expr13 = __sm_native_sk_paint_new();
     ui.paint = _sm_expr13;
@@ -3797,34 +3780,28 @@ void ns2_uiOpen(ns2_Ui* _sm_out, Str title, ns2_Size size, Bool resizable, Bool 
     if (_sm_expr7) goto L15;
     goto L16;
     L15:;
-    _sm_expr45 = &ui;
-    ns2_uiClose(_sm_expr45);
+    ns2_uiClose(&ui);
     *_sm_out = ui;
     return;
     L16:;
-    _sm_expr46 = ui.paint;
-    __sm_native_sk_paint_set_antialias(_sm_expr46, true);
-    _sm_expr47 = ui.paint;
+    __sm_native_sk_paint_set_antialias(ui.paint, true);
     _sm_base30 = 0;
-    __sm_native_sk_paint_set_style(_sm_expr47, _sm_base30);
-    _sm_expr48 = &ui;
+    __sm_native_sk_paint_set_style(ui.paint, _sm_base30);
     _sm_expr49 = ui.background;
-    ns2_uiClear(_sm_expr48, _sm_expr49);
+    ns2_uiClear(&ui, _sm_expr49);
     *_sm_out = ui;
     return;
 }
 // modules/minui/ui.kt
 void ns2_uiClose(ns2_Ui* ui) {
     Bool _sm_expr1;
-    RawPtr _sm_expr2, _sm_expr3, _sm_expr6, _sm_expr9, _sm_expr12, _sm_expr15, _sm_expr18, _sm_expr21,
-        _sm_expr24;
+    RawPtr _sm_expr2;
     _sm_expr2 = ui->sheet;
     _sm_expr1 = _sm_expr2 != nullptr;
     if (_sm_expr1) goto L1;
     goto L2;
     L1:;
-    _sm_expr3 = ui->sheet;
-    __sm_native_sk_image_unref(_sm_expr3);
+    __sm_native_sk_image_unref(ui->sheet);
     ui->sheet = nullptr;
     L2:;
     _sm_expr2 = ui->font;
@@ -3832,8 +3809,7 @@ void ns2_uiClose(ns2_Ui* ui) {
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    _sm_expr6 = ui->font;
-    __sm_native_sk_font_delete(_sm_expr6);
+    __sm_native_sk_font_delete(ui->font);
     ui->font = nullptr;
     L4:;
     _sm_expr2 = ui->bold;
@@ -3841,8 +3817,7 @@ void ns2_uiClose(ns2_Ui* ui) {
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    _sm_expr9 = ui->bold;
-    __sm_native_sk_font_delete(_sm_expr9);
+    __sm_native_sk_font_delete(ui->bold);
     ui->bold = nullptr;
     L6:;
     _sm_expr2 = ui->paint;
@@ -3850,8 +3825,7 @@ void ns2_uiClose(ns2_Ui* ui) {
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    _sm_expr12 = ui->paint;
-    __sm_native_sk_paint_delete(_sm_expr12);
+    __sm_native_sk_paint_delete(ui->paint);
     ui->paint = nullptr;
     L8:;
     _sm_expr2 = ui->surface;
@@ -3859,8 +3833,7 @@ void ns2_uiClose(ns2_Ui* ui) {
     if (_sm_expr1) goto L9;
     goto L10;
     L9:;
-    _sm_expr15 = ui->surface;
-    __sm_native_sk_surface_unref(_sm_expr15);
+    __sm_native_sk_surface_unref(ui->surface);
     ui->surface = nullptr;
     L10:;
     _sm_expr2 = ui->texture;
@@ -3868,8 +3841,7 @@ void ns2_uiClose(ns2_Ui* ui) {
     if (_sm_expr1) goto L11;
     goto L12;
     L11:;
-    _sm_expr18 = ui->texture;
-    __sm_native_SDL_DestroyTexture(_sm_expr18);
+    __sm_native_SDL_DestroyTexture(ui->texture);
     ui->texture = nullptr;
     L12:;
     _sm_expr2 = ui->renderer;
@@ -3877,8 +3849,7 @@ void ns2_uiClose(ns2_Ui* ui) {
     if (_sm_expr1) goto L13;
     goto L14;
     L13:;
-    _sm_expr21 = ui->renderer;
-    __sm_native_SDL_DestroyRenderer(_sm_expr21);
+    __sm_native_SDL_DestroyRenderer(ui->renderer);
     ui->renderer = nullptr;
     L14:;
     _sm_expr2 = ui->window;
@@ -3886,35 +3857,30 @@ void ns2_uiClose(ns2_Ui* ui) {
     if (_sm_expr1) goto L15;
     goto L16;
     L15:;
-    _sm_expr24 = ui->window;
-    __sm_native_SDL_DestroyWindow(_sm_expr24);
+    __sm_native_SDL_DestroyWindow(ui->window);
     ui->window = nullptr;
     L16:;
     __sm_native_SDL_Quit();
 }
 // modules/minui/ui.kt
 void ns2_uiPresent(ns2_Ui* ui) {
-    RawPtr _sm_expr2, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr9;
-    Int8* _sm_expr3;
+    RawPtr _sm_expr2, _sm_expr7, _sm_expr8;
     if (ns2_uiIsOpen(ui)) goto L2;
     return;
     L2:;
     _sm_expr2 = ui->texture;
-    _sm_expr3 = ui->pixels;
-    __sm_native_SDL_UpdateTexture(_sm_expr2, nullptr, _sm_expr3, ui->width * 4);
-    _sm_expr6 = ui->renderer;
-    __sm_native_SDL_RenderClear(_sm_expr6);
+    __sm_native_SDL_UpdateTexture(_sm_expr2, nullptr, ui->pixels, ui->width * 4);
+    __sm_native_SDL_RenderClear(ui->renderer);
     _sm_expr7 = ui->renderer;
     _sm_expr8 = ui->texture;
     __sm_native_SDL_RenderCopy(_sm_expr7, _sm_expr8, nullptr, nullptr);
-    _sm_expr9 = ui->renderer;
-    __sm_native_SDL_RenderPresent(_sm_expr9);
+    __sm_native_SDL_RenderPresent(ui->renderer);
 }
 // modules/minui/ui.kt
 Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
     Bool _sm_expr1;
     Int _sm_expr3, _sm_base2, _sm_base3, _sm_expr29;
-    RawPtr _sm_expr6, _sm_expr10, _sm_expr11, _sm_expr13, _sm_expr22, _sm_expr23, _sm_expr34;
+    RawPtr _sm_expr10, _sm_expr22;
     ns2_SkImageInfo info;
     ns2_SkImageInfo* _sm_expr27;
     Int8* _sm_expr28;
@@ -3932,20 +3898,17 @@ Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
     L1:;
     return false;
     L2:;
-    _sm_expr6 = ui->window;
-    __sm_native_SDL_SetWindowSize(_sm_expr6, size.width, size.height);
+    __sm_native_SDL_SetWindowSize(ui->window, size.width, size.height);
     _sm_expr10 = ui->texture;
     _sm_expr1 = _sm_expr10 != nullptr;
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    _sm_expr11 = ui->texture;
-    __sm_native_SDL_DestroyTexture(_sm_expr11);
+    __sm_native_SDL_DestroyTexture(ui->texture);
     L6:;
-    _sm_expr13 = ui->renderer;
     _sm_base2 = 372645892;
     _sm_base3 = 1;
-    _sm_expr10 = __sm_native_SDL_CreateTexture(_sm_expr13, _sm_base2, _sm_base3, size.width, size.height);
+    _sm_expr10 = __sm_native_SDL_CreateTexture(ui->renderer, _sm_base2, _sm_base3, size.width, size.height);
     ui->texture = _sm_expr10;
     _sm_expr3 = size.width;
     ui->width = _sm_expr3;
@@ -3956,8 +3919,7 @@ Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    _sm_expr23 = ui->surface;
-    __sm_native_sk_surface_unref(_sm_expr23);
+    __sm_native_sk_surface_unref(ui->surface);
     L8:;
     info = ns2_SkImageInfo{nullptr, size.width, size.height, 6, 2};
     _sm_expr27 = &info;
@@ -3973,8 +3935,7 @@ Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
     L9:;
     return false;
     L10:;
-    _sm_expr34 = ui->surface;
-    _sm_expr10 = __sm_native_sk_surface_get_canvas(_sm_expr34);
+    _sm_expr10 = __sm_native_sk_surface_get_canvas(ui->surface);
     ui->canvas = _sm_expr10;
     _sm_expr22 = ui->texture;
     _sm_expr1 = _sm_expr22 != nullptr;
@@ -3983,19 +3944,17 @@ Bool ns2_uiResize(ns2_Ui* ui, ns2_Size size) {
 // modules/minui/ui.kt
 Bool ns2_uiScreenshot(ns2_Ui* ui, Str path) {
     Bool _sm_expr1;
-    RawPtr _sm_expr2, _sm_expr6, _sm_expr7, _sm_expr8, _sm_expr12, _sm_expr15;
-    Int8* _sm_expr3, * readback;
+    RawPtr _sm_expr2, _sm_expr7, _sm_expr8, _sm_expr12;
     Int _sm_expr5, _sm_base6;
+    Int8* readback;
     _sm_expr1 = ns2_uiIsOpen(ui);
     if (_sm_expr1) goto L2;
     return false;
     L2:;
     _sm_expr2 = ui->texture;
-    _sm_expr3 = ui->pixels;
     _sm_expr5 = ui->width;
-    __sm_native_SDL_UpdateTexture(_sm_expr2, nullptr, _sm_expr3, _sm_expr5 * 4);
-    _sm_expr6 = ui->renderer;
-    __sm_native_SDL_RenderClear(_sm_expr6);
+    __sm_native_SDL_UpdateTexture(_sm_expr2, nullptr, ui->pixels, _sm_expr5 * 4);
+    __sm_native_SDL_RenderClear(ui->renderer);
     _sm_expr7 = ui->renderer;
     _sm_expr8 = ui->texture;
     __sm_native_SDL_RenderCopy(_sm_expr7, _sm_expr8, nullptr, nullptr);
@@ -4009,8 +3968,7 @@ Bool ns2_uiScreenshot(ns2_Ui* ui, Str path) {
     _sm_expr12 = ui->renderer;
     _sm_base6 = 372645892;
     _sm_expr5 = __sm_native_SDL_RenderReadPixels(_sm_expr12, nullptr, _sm_base6, readback, ui->width * 4);
-    _sm_expr15 = ui->renderer;
-    __sm_native_SDL_RenderPresent(_sm_expr15);
+    __sm_native_SDL_RenderPresent(ui->renderer);
     _sm_expr1 = _sm_expr5 != 0;
     if (_sm_expr1) goto L5;
     goto L6;
@@ -4149,17 +4107,13 @@ Bool ns2_uiPollEvent(ns2_Ui* ui) {
 }
 // modules/minui/ui.kt
 Int ns2_uiButtons(ns2_Ui* ui) {
-    Int* _sm_expr2, * _sm_expr3;
-    _sm_expr2 = simse_addressOf(ui->mouseX);
-    _sm_expr3 = simse_addressOf(ui->mouseY);
-    return __sm_native_SDL_GetMouseState(_sm_expr2, _sm_expr3);
+    return __sm_native_SDL_GetMouseState(simse_addressOf(ui->mouseX), simse_addressOf(ui->mouseY));
 }
 // modules/minui/ui.kt
 Bool ns2_uiPushMouse(ns2_UiEventKind kind, Int x, Int y, ns2_Button button) {
     Int code;
     Bool _sm_expr1;
     ns2_UiEventKind _sm_expr2;
-    RawPtr _sm_expr9;
     code = 0;
     _sm_expr2 = ns2_UiEventKind::MouseMove;
     _sm_expr1 = kind == _sm_expr2;
@@ -4187,8 +4141,7 @@ Bool ns2_uiPushMouse(ns2_UiEventKind kind, Int x, Int y, ns2_Button button) {
     L8:;
     return false;
     L9:;
-    _sm_expr9 = simse_ui_mouseEvent(code, x, y, static_cast<Int>(button));
-    _sm_expr1 = __sm_native_SDL_PushEvent(_sm_expr9) != 0;
+    _sm_expr1 = __sm_native_SDL_PushEvent(simse_ui_mouseEvent(code, x, y, static_cast<Int>(button))) != 0;
     return _sm_expr1;
 }
 // modules/minui/ui.kt
@@ -4196,7 +4149,6 @@ Bool ns2_uiPushKey(ns2_UiEventKind kind, Int key) {
     Int code;
     Bool _sm_expr1;
     ns2_UiEventKind _sm_expr2;
-    RawPtr _sm_expr7;
     code = 0;
     _sm_expr2 = ns2_UiEventKind::KeyDown;
     _sm_expr1 = kind == _sm_expr2;
@@ -4216,8 +4168,7 @@ Bool ns2_uiPushKey(ns2_UiEventKind kind, Int key) {
     L5:;
     return false;
     L6:;
-    _sm_expr7 = simse_ui_keyEvent(code, key);
-    _sm_expr1 = __sm_native_SDL_PushEvent(_sm_expr7) != 0;
+    _sm_expr1 = __sm_native_SDL_PushEvent(simse_ui_keyEvent(code, key)) != 0;
     return _sm_expr1;
 }
 // modules/minui/ui.kt
@@ -4232,100 +4183,82 @@ void ns2_uiClear(ns2_Ui* ui, ns2_Color color) {
 }
 // modules/minui/ui.kt
 void ns2_uiFill(ns2_Ui* ui, ns2_Rect rect, ns2_Color color) {
-    RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr14;
+    RawPtr _sm_expr1, _sm_expr4;
     Int _sm_base1;
     Int8* _sm_expr5;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
-    _sm_expr3 = ui->paint;
     _sm_base1 = 0;
-    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
+    __sm_native_sk_paint_set_style(ui->paint, _sm_base1);
     _sm_expr4 = ui->canvas;
     _sm_expr5 = simse_ui_rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
-    _sm_expr14 = ui->paint;
-    __sm_native_sk_canvas_draw_rect(_sm_expr4, _sm_expr5, _sm_expr14);
+    __sm_native_sk_canvas_draw_rect(_sm_expr4, _sm_expr5, ui->paint);
 }
 // modules/minui/ui.kt
 void ns2_uiRoundFill(ns2_Ui* ui, ns2_Rect rect, Int radius, ns2_Color color) {
-    RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr14;
+    RawPtr _sm_expr1, _sm_expr4;
     Int _sm_base1;
     Int8* _sm_expr5;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
-    _sm_expr3 = ui->paint;
     _sm_base1 = 0;
-    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
+    __sm_native_sk_paint_set_style(ui->paint, _sm_base1);
     _sm_expr4 = ui->canvas;
     _sm_expr5 = simse_ui_rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
-    _sm_expr14 = ui->paint;
-    __sm_native_sk_canvas_draw_round_rect(_sm_expr4, _sm_expr5, radius, radius, _sm_expr14);
+    __sm_native_sk_canvas_draw_round_rect(_sm_expr4, _sm_expr5, radius, radius, ui->paint);
 }
 // modules/minui/ui.kt
 void ns2_uiOutline(ns2_Ui* ui, ns2_Rect rect, ns2_Color color) {
-    RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr15, _sm_expr16;
+    RawPtr _sm_expr1, _sm_expr5;
     Int _sm_base1, _sm_base2;
     Int8* _sm_expr6;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
-    _sm_expr3 = ui->paint;
     _sm_base1 = 1;
-    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
-    _sm_expr4 = ui->paint;
-    __sm_native_sk_paint_set_stroke_width(_sm_expr4, 1);
+    __sm_native_sk_paint_set_style(ui->paint, _sm_base1);
+    __sm_native_sk_paint_set_stroke_width(ui->paint, 1);
     _sm_expr5 = ui->canvas;
     _sm_expr6 = simse_ui_rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
-    _sm_expr15 = ui->paint;
-    __sm_native_sk_canvas_draw_rect(_sm_expr5, _sm_expr6, _sm_expr15);
-    _sm_expr16 = ui->paint;
+    __sm_native_sk_canvas_draw_rect(_sm_expr5, _sm_expr6, ui->paint);
     _sm_base2 = 0;
-    __sm_native_sk_paint_set_style(_sm_expr16, _sm_base2);
+    __sm_native_sk_paint_set_style(ui->paint, _sm_base2);
 }
 // modules/minui/ui.kt
 void ns2_uiLine(ns2_Ui* ui, Int x0, Int y0, Int x1, Int y1, ns2_Color color) {
-    RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5, _sm_expr6, _sm_expr7;
+    RawPtr _sm_expr1;
     Int _sm_base1, _sm_base2;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
-    _sm_expr3 = ui->paint;
     _sm_base1 = 1;
-    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
-    _sm_expr4 = ui->paint;
-    __sm_native_sk_paint_set_stroke_width(_sm_expr4, 1);
-    _sm_expr5 = ui->canvas;
-    _sm_expr6 = ui->paint;
-    __sm_native_sk_canvas_draw_line(_sm_expr5, x0, y0, x1, y1, _sm_expr6);
-    _sm_expr7 = ui->paint;
+    __sm_native_sk_paint_set_style(ui->paint, _sm_base1);
+    __sm_native_sk_paint_set_stroke_width(ui->paint, 1);
+    __sm_native_sk_canvas_draw_line(ui->canvas, x0, y0, x1, y1, ui->paint);
     _sm_base2 = 0;
-    __sm_native_sk_paint_set_style(_sm_expr7, _sm_base2);
+    __sm_native_sk_paint_set_style(ui->paint, _sm_base2);
 }
 // modules/minui/ui.kt
 void ns2_uiCircle(ns2_Ui* ui, Int centerX, Int centerY, ns2_Color color) {
     Int radius, _sm_base1;
-    RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr5;
+    RawPtr _sm_expr1;
     radius = 7;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
-    _sm_expr3 = ui->paint;
     _sm_base1 = 0;
-    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
-    _sm_expr4 = ui->canvas;
-    _sm_expr5 = ui->paint;
-    __sm_native_sk_canvas_draw_circle(_sm_expr4, centerX, centerY, radius, _sm_expr5);
+    __sm_native_sk_paint_set_style(ui->paint, _sm_base1);
+    __sm_native_sk_canvas_draw_circle(ui->canvas, centerX, centerY, radius, ui->paint);
 }
 // modules/minui/ui.kt
 void ns2_uiPie(ns2_Ui* ui, ns2_Rect rect, Int startDegrees, Int sweepDegrees, ns2_Color color) {
-    RawPtr _sm_expr1, _sm_expr3, _sm_expr4, _sm_expr14;
+    RawPtr _sm_expr1, _sm_expr4;
     Int _sm_base1;
     Int8* _sm_expr5;
     _sm_expr1 = ui->paint;
     __sm_native_sk_paint_set_color(_sm_expr1, ns2_colorArgb(color));
-    _sm_expr3 = ui->paint;
     _sm_base1 = 0;
-    __sm_native_sk_paint_set_style(_sm_expr3, _sm_base1);
+    __sm_native_sk_paint_set_style(ui->paint, _sm_base1);
     _sm_expr4 = ui->canvas;
     _sm_expr5 = simse_ui_rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
-    _sm_expr14 = ui->paint;
-    __sm_native_sk_canvas_draw_arc(_sm_expr4, _sm_expr5, startDegrees, sweepDegrees, true, _sm_expr14);
+    __sm_native_sk_canvas_draw_arc(_sm_expr4, _sm_expr5, startDegrees, sweepDegrees, true, ui->paint);
 }
 // modules/minui/ui.kt
 Bool ns2_uiLoadFont(ns2_Ui* ui, Str family, Int size, Int boldSize) {
@@ -4378,7 +4311,7 @@ RawPtr ns2_uiMakeFont(RawPtr face, Int size, Bool bold) {
 }
 // modules/minui/ui.kt
 void ns2_uiText(ns2_Ui* ui, Int x, Int baselineY, Str text, ns2_Color color, Bool bold) {
-    RawPtr font, _sm_expr2, _sm_expr4, _sm_expr6;
+    RawPtr font, _sm_expr2, _sm_expr4;
     Int _sm_expr5, _sm_base2;
     font = ui->font;
     if (bold) goto L1;
@@ -4396,12 +4329,11 @@ void ns2_uiText(ns2_Ui* ui, Int x, Int baselineY, Str text, ns2_Color color, Boo
     _sm_expr4 = ui->canvas;
     _sm_expr5 = simse_lenOf(text);
     _sm_base2 = 0;
-    _sm_expr6 = ui->paint;
-    __sm_native_sk_canvas_draw_simple_text(_sm_expr4, text, _sm_expr5, _sm_base2, x, baselineY, font, _sm_expr6);
+    __sm_native_sk_canvas_draw_simple_text(_sm_expr4, text, _sm_expr5, _sm_base2, x, baselineY, font, ui->paint);
 }
 // modules/minui/ui.kt
 Int ns2_uiTextWidth(ns2_Ui* ui, Str text, Bool bold) {
-    RawPtr font, _sm_expr3;
+    RawPtr font;
     Float32 width;
     Int _sm_expr2, _sm_base2;
     font = ui->font;
@@ -4417,8 +4349,7 @@ Int ns2_uiTextWidth(ns2_Ui* ui, Str text, Bool bold) {
     L4:;
     _sm_expr2 = simse_lenOf(text);
     _sm_base2 = 0;
-    _sm_expr3 = ui->paint;
-    width = __sm_native_sk_font_measure_text(font, text, _sm_expr2, _sm_base2, nullptr, _sm_expr3);
+    width = __sm_native_sk_font_measure_text(font, text, _sm_expr2, _sm_base2, nullptr, ui->paint);
     return width + 0.5;
 }
 // modules/minui/ui.kt
@@ -4437,7 +4368,7 @@ void ns2_uiTextBox(ns2_Ui* ui, ns2_Rect rect, Str text, ns2_Color color, Bool bo
 }
 // modules/minui/ui.kt
 Bool ns2_uiLoadSheet(ns2_Ui* ui, Str path, Int cell) {
-    RawPtr encoded, image, _sm_expr4, _sm_expr5;
+    RawPtr encoded, image, _sm_expr4;
     Bool _sm_expr1;
     encoded = __sm_native_sk_data_new_from_file(path);
     _sm_expr1 = encoded == nullptr;
@@ -4459,8 +4390,7 @@ Bool ns2_uiLoadSheet(ns2_Ui* ui, Str path, Int cell) {
     if (_sm_expr1) goto L5;
     goto L6;
     L5:;
-    _sm_expr5 = ui->sheet;
-    __sm_native_sk_image_unref(_sm_expr5);
+    __sm_native_sk_image_unref(ui->sheet);
     L6:;
     ui->sheet = image;
     ui->sheetWidth = __sm_native_sk_image_get_width(image);
@@ -4471,7 +4401,7 @@ Bool ns2_uiLoadSheet(ns2_Ui* ui, Str path, Int cell) {
 // modules/minui/ui.kt
 void ns2_uiSprite(ns2_Ui* ui, Int index, ns2_Rect rect) {
     Bool _sm_expr1;
-    RawPtr _sm_expr2, _sm_expr8, _sm_expr9, _sm_expr10, _sm_expr33;
+    RawPtr _sm_expr2, _sm_expr9, _sm_expr10;
     Int _sm_expr4, columns, _sm_expr6, column, row, _sm_base2;
     Int8* _sm_expr11, * _sm_expr24;
     _sm_expr2 = ui->sheet;
@@ -4495,17 +4425,15 @@ void ns2_uiSprite(ns2_Ui* ui, Int index, ns2_Rect rect) {
     L5:;
     column = index % columns;
     row = index / columns;
-    _sm_expr8 = ui->paint;
     _sm_base2 = 0;
-    __sm_native_sk_paint_set_filter_quality(_sm_expr8, _sm_base2);
+    __sm_native_sk_paint_set_filter_quality(ui->paint, _sm_base2);
     _sm_expr9 = ui->canvas;
     _sm_expr10 = ui->sheet;
     _sm_expr4 = ui->cell;
     _sm_expr6 = ui->cell;
     _sm_expr11 = simse_ui_rect(column * _sm_expr4, row * _sm_expr6, column * ui->cell + ui->cell, row * ui->cell + ui->cell);
     _sm_expr24 = simse_ui_rect(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
-    _sm_expr33 = ui->paint;
-    __sm_native_sk_canvas_draw_image_rect(_sm_expr9, _sm_expr10, _sm_expr11, _sm_expr24, nullptr, _sm_expr33);
+    __sm_native_sk_canvas_draw_image_rect(_sm_expr9, _sm_expr10, _sm_expr11, _sm_expr24, nullptr, ui->paint);
 }
 // modules/minui/ui.kt
 Int ns2_uiTicks() {
@@ -5741,8 +5669,8 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     Res<Int> checked, widthResult, heightResult, spacing, padding, mapped;
     ns2_Frame f;
     ns2_Size _sm_base21;
-    ns2_Frame* _sm_expr31, * _sm_expr37, * _sm_expr43, * _sm_expr49, * _sm_expr54, * _sm_expr59;
     Res<ns2_BoxLayout> layout;
+    ns2_Frame* _sm_expr37, * _sm_expr43, * _sm_expr49;
     ns2_BoxLayout _sm_expr39;
     Array<ns3_XmlNode> children;
     ns2_parseXmlText(&parsed, text);
@@ -5822,8 +5750,7 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     if (_sm_expr1) goto L14;
     goto L17;
     L14:;
-    _sm_expr31 = &f;
-    _sm_expr1 = ns2_nameRoot(_sm_expr31, name);
+    _sm_expr1 = ns2_nameRoot(&f, name);
     if (_sm_expr1) goto L17;
     _sm_base25.resize(34 + name.size());
     __sm_catP = simse_str_data(&_sm_base25);
@@ -5878,9 +5805,8 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     _sm_expr21 = simse_array_count(children);
     _sm_expr1 = index < _sm_expr21;
     if (!(_sm_expr1)) goto L25;
-    _sm_expr54 = &f;
     _sm_expr56 = children[index];
-    ns2_xmlMapElement(&mapped, _sm_expr54, f.root, _sm_expr56);
+    ns2_xmlMapElement(&mapped, &f, f.root, _sm_expr56);
     _sm_expr1 = simse_resHasValue(simse_addressOf(mapped));
     if (_sm_expr1) goto L27;
     _sm_base37 = simse_resError(simse_addressOf(mapped));
@@ -5891,8 +5817,7 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     index = index + 1;
     goto L24;
     L25:;
-    _sm_expr59 = &f;
-    ns2_layoutFrame(_sm_expr59);
+    ns2_layoutFrame(&f);
     _sm_expr2 = simse_resOk<ns2_Frame>(f);
     *_sm_out = _sm_expr2;
     return;
@@ -6219,7 +6144,7 @@ void ns2_xmlElement(Res<ns3_XmlNode>* _sm_out, ns2_XmlCursor* c) {
     ns3_XmlNode _sm_expr17, _sm_expr83, _sm_expr87;
     Array<ns3_XmlNode> _sm_expr18, _sm_expr84;
     Res<Int> read, _sm_read_2;
-    Str* _sm_expr33, * _sm_base26, * _sm_expr88;
+    Str* _sm_expr33, * _sm_base26;
     Span<Char> _sm_expr38;
     Span<ns3_Attribute> _sm_base20, _sm_base34;
     ns3_Attribute* attr, * seenAttr2;
@@ -6560,8 +6485,7 @@ void ns2_xmlElement(Res<ns3_XmlNode>* _sm_out, ns2_XmlCursor* c) {
     simse_list_append(children, _sm_expr87);
     goto L32;
     L37:;
-    _sm_expr88 = &content;
-    ns2_xmlReadRun(&_sm_read_2, c, '<', _sm_expr88, __sm_stringTable[199]);
+    ns2_xmlReadRun(&_sm_read_2, c, '<', &content, __sm_stringTable[199]);
     _sm_expr1 = simse_resHasValue(simse_addressOf(_sm_read_2));
     if (_sm_expr1) goto L32;
     _sm_base43 = simse_resError(simse_addressOf(_sm_read_2));
@@ -6672,13 +6596,11 @@ void ns2_xmlSkipMisc(Res<Int>* _sm_out, ns2_XmlCursor* c) {
 void ns2_parseXmlText(Res<ns3_XmlNode>* _sm_out, Str text) {
     ns2_XmlCursor cursor;
     Res<Int> start, rest;
-    ns2_XmlCursor* _sm_expr1, * _sm_expr8, * _sm_expr10;
     Bool _sm_expr2;
     Res<ns3_XmlNode> _sm_expr3, root;
     Str _sm_base2, _sm_base4, _sm_base6, _sm_base8;
     cursor = ns2_XmlCursor{text, 0, 1};
-    _sm_expr1 = &cursor;
-    ns2_xmlSkipMisc(&start, _sm_expr1);
+    ns2_xmlSkipMisc(&start, &cursor);
     _sm_expr2 = simse_resHasValue(simse_addressOf(start));
     if (_sm_expr2) goto L2;
     _sm_base2 = simse_resError(simse_addressOf(start));
@@ -6695,15 +6617,13 @@ void ns2_parseXmlText(Res<ns3_XmlNode>* _sm_out, Str text) {
     *_sm_out = _sm_expr3;
     return;
     L4:;
-    _sm_expr8 = &cursor;
-    ns2_xmlElement(&root, _sm_expr8);
+    ns2_xmlElement(&root, &cursor);
     _sm_expr2 = simse_resHasValue(simse_addressOf(root));
     if (_sm_expr2) goto L6;
     *_sm_out = root;
     return;
     L6:;
-    _sm_expr10 = &cursor;
-    ns2_xmlSkipMisc(&rest, _sm_expr10);
+    ns2_xmlSkipMisc(&rest, &cursor);
     _sm_expr2 = simse_resHasValue(simse_addressOf(rest));
     if (_sm_expr2) goto L8;
     _sm_base6 = simse_resError(simse_addressOf(rest));
@@ -6726,13 +6646,11 @@ void ns3_xmlParse(Res<ns3_XmlNode>* _sm_out, Str text) {
     Char* __sm_catP;
     Int __sm_catC0;
     ns3_XmlParser p;
-    ns3_XmlParser* _sm_expr1, * _sm_expr14, * _sm_expr16;
     Bool _sm_expr2;
     Res<ns3_XmlNode> _sm_expr4, root;
     Str _sm_base2, _sm_base4, _sm_expr9, _sm_expr11, _sm_base8;
     p = ns3_XmlParser{text, 0, 1};
-    _sm_expr1 = &p;
-    ns3_xmlSkipMisc(_sm_expr1);
+    ns3_xmlSkipMisc(&p);
     _sm_expr2 = ns3_xmlAtEnd(&p);
     if (_sm_expr2) goto L1;
     goto L2;
@@ -6764,15 +6682,13 @@ void ns3_xmlParse(Res<ns3_XmlNode>* _sm_out, Str text) {
     *_sm_out = _sm_expr4;
     return;
     L4:;
-    _sm_expr14 = &p;
-    ns3_xmlParseElement(&root, _sm_expr14);
+    ns3_xmlParseElement(&root, &p);
     _sm_expr2 = simse_resHasValue(simse_addressOf(root));
     if (_sm_expr2) goto L6;
     *_sm_out = root;
     return;
     L6:;
-    _sm_expr16 = &p;
-    ns3_xmlSkipMisc(_sm_expr16);
+    ns3_xmlSkipMisc(&p);
     _sm_expr2 = ns3_xmlAtEnd(&p);
     if (_sm_expr2) goto L8;
     __sm_catC0 = strCountDigits(((*simse_addressOf(p.line))));
@@ -7295,7 +7211,6 @@ void ns3_xmlParseQuoted(Res<Str>* _sm_out, ns3_XmlParser* p) {
     Char _sm_expr3, quote;
     Res<Str> _sm_expr6, decoded;
     Str _sm_base2, out, _sm_expr15, _sm_base5;
-    Str* _sm_expr16;
     _sm_expr1 = ns3_xmlAtEnd(p);
     if (_sm_expr1) goto L1;
     _sm_expr3 = ns3_xmlPeek(p);
@@ -7346,8 +7261,7 @@ void ns3_xmlParseQuoted(Res<Str>* _sm_out, ns3_XmlParser* p) {
     simse_str_appendStr(out, _sm_expr15);
     goto L5;
     L10:;
-    _sm_expr16 = &out;
-    ns3_xmlAppendStep(p, _sm_expr16);
+    ns3_xmlAppendStep(p, &out);
     goto L5;
     L6:;
     _sm_expr1 = ns3_xmlAtEnd(p);
@@ -7377,7 +7291,6 @@ void ns3_xmlParseText(Res<Str>* _sm_out, ns3_XmlParser* p) {
     Bool _sm_expr1;
     Char _sm_expr3;
     Res<Str> decoded, _sm_expr9;
-    Str* _sm_expr8;
     out = Str();
     L1:;
     _sm_expr1 = ns3_xmlAtEnd(p);
@@ -7402,8 +7315,7 @@ void ns3_xmlParseText(Res<Str>* _sm_out, ns3_XmlParser* p) {
     simse_str_appendStr(out, _sm_expr7);
     goto L1;
     L6:;
-    _sm_expr8 = &out;
-    ns3_xmlAppendStep(p, _sm_expr8);
+    ns3_xmlAppendStep(p, &out);
     goto L1;
     L2:;
     _sm_expr9 = simse_resOk<Str>(out);
@@ -7816,15 +7728,13 @@ Bool ns3_xmlSkipComment(ns3_XmlParser* p) {
 void ns3_xmlUpTo(Str* _sm_out, ns3_XmlParser* p, Str end) {
     Str out;
     Bool _sm_expr1;
-    Str* _sm_expr3;
     out = Str();
     L1:;
     _sm_expr1 = ns3_xmlAtEnd(p);
     if (_sm_expr1) goto L2;
     _sm_expr1 = ns3_xmlHas(p, &end);
     if (_sm_expr1) goto L2;
-    _sm_expr3 = &out;
-    ns3_xmlAppendStep(p, _sm_expr3);
+    ns3_xmlAppendStep(p, &out);
     goto L1;
     L2:;
     *_sm_out = out;
@@ -8020,10 +7930,8 @@ void ns3_elementList(List<ns3_XmlNode>* _sm_out, ns3_XmlNode* self) {
 // modules/xml/query.kt
 void ns3_descendants(List<ns3_XmlNode>* _sm_out, ns3_XmlNode* self, Str name) {
     List<ns3_XmlNode> out;
-    List<ns3_XmlNode>* _sm_expr1;
     out = List<ns3_XmlNode>();
-    _sm_expr1 = &out;
-    ns3_xmlDescendantsInto((*self), name, _sm_expr1);
+    ns3_xmlDescendantsInto((*self), name, &out);
     *_sm_out = out;
     return;
 }
@@ -8357,24 +8265,20 @@ void ns1_rectText(Str* _sm_out, ns2_Frame* f, Int node) {
 }
 // stress/minui-layout/src/main.kt
 void ns1_click(ns2_Hit* _sm_out, ns2_Frame* f, Int y, Func<Bool(ns2_Hit, ns2_UiEvent*)> answer) {
-    ns2_UiEvent* _sm_expr1, * _sm_expr2, * _sm_expr5;
     ns2_UiEvent _sm_base1, _sm_base2, _sm_base3;
     ns2_Hit _sm_expr4;
     ns2_mouseMove(&_sm_base1, 50, y);
-    _sm_expr1 = &_sm_base1;
     {
         ns2_Hit _sm_sret11;
-        ns2_uiEvent(&_sm_sret11, f, _sm_expr1, answer);
+        ns2_uiEvent(&_sm_sret11, f, &_sm_base1, answer);
     }
     ns2_mouseDown(&_sm_base2, 50, y, ns2_Button::Left);
-    _sm_expr2 = &_sm_base2;
     {
         ns2_Hit _sm_sret15;
-        ns2_uiEvent(&_sm_sret15, f, _sm_expr2, answer);
+        ns2_uiEvent(&_sm_sret15, f, &_sm_base2, answer);
     }
     ns2_mouseUp(&_sm_base3, 50, y, ns2_Button::Left);
-    _sm_expr5 = &_sm_base3;
-    ns2_uiEvent(&_sm_expr4, f, _sm_expr5, answer);
+    ns2_uiEvent(&_sm_expr4, f, &_sm_base3, answer);
     *_sm_out = _sm_expr4;
     return;
 }
@@ -8567,10 +8471,6 @@ void ns1_partControls() {
         _sm_base63, _sm_expr112, _sm_expr113, _sm_expr116, _sm_expr118, _sm_expr121, _sm_base69, _sm_expr128,
         _sm_expr130, _sm_expr133, _sm_base76, _sm_expr135, _sm_expr137, _sm_expr140, _sm_base81;
     ns2_Hit stray, refused, escape;
-    ns2_UiEvent* _sm_expr27, * _sm_expr51, * _sm_expr52, * _sm_expr60, * _sm_expr63, * _sm_expr66,
-        * _sm_expr69, * _sm_expr71, * _sm_expr78, * _sm_expr80, * _sm_expr82, * _sm_expr87, * _sm_expr88,
-        * _sm_expr94, * _sm_expr98, * _sm_expr99, * _sm_expr100, * _sm_expr104, * _sm_expr108, * _sm_expr110,
-        * _sm_expr115, * _sm_expr122, * _sm_expr124, * _sm_expr127, * _sm_expr134;
     ns2_UiEvent _sm_base7, _sm_base23, _sm_base24, _sm_base28, _sm_base32, _sm_base36, _sm_base40,
         _sm_base41, _sm_base44, _sm_base45, _sm_base46, _sm_base47, _sm_base48, _sm_base52, _sm_base56,
         _sm_base57, _sm_base58, _sm_base61, _sm_base64, _sm_base65, _sm_base66, _sm_base70, _sm_base71,
@@ -8623,8 +8523,7 @@ void ns1_partControls() {
     std::memcpy(__sm_catP, strBoolView(bound).ptr, strBoolView(bound).len);
     simse_println((_sm_expr25), stdout);
     ns2_keyDown(&_sm_base7, 120);
-    _sm_expr27 = &_sm_base7;
-    ns2_uiEvent(&stray, fp, _sm_expr27, answer);
+    ns2_uiEvent(&stray, fp, &_sm_base7, answer);
     __sm_catC0 = strCountDigits(((*simse_addressOf(stray.hit))));
     _sm_expr30.resize(30 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr30);
@@ -8711,16 +8610,14 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_base20, __sm_catC0);
     simse_println((_sm_expr46), stdout);
     ns2_mouseMove(&_sm_base23, 120, 80);
-    _sm_expr51 = &_sm_base23;
     {
         ns2_Hit _sm_sret282;
-        ns2_uiEvent(&_sm_sret282, fp, _sm_expr51, answer);
+        ns2_uiEvent(&_sm_sret282, fp, &_sm_base23, answer);
     }
     ns2_mouseDown(&_sm_base24, 120, 80, ns2_Button::Left);
-    _sm_expr52 = &_sm_base24;
     {
         ns2_Hit _sm_sret286;
-        ns2_uiEvent(&_sm_sret286, fp, _sm_expr52, answer);
+        ns2_uiEvent(&_sm_sret286, fp, &_sm_base24, answer);
     }
     ns1_nameOf(&_sm_expr57, fp, fp->pressed);
     _sm_expr55.resize(28 + _sm_expr57.size());
@@ -8740,10 +8637,9 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_base25, __sm_catC0);
     simse_println((_sm_expr54), stdout);
     ns2_mouseMove(&_sm_base28, 70, 80);
-    _sm_expr60 = &_sm_base28;
     {
         ns2_Hit _sm_sret297;
-        ns2_uiEvent(&_sm_sret297, fp, _sm_expr60, answer);
+        ns2_uiEvent(&_sm_sret297, fp, &_sm_base28, answer);
     }
     _sm_base31 = __sm_stringTable[217];
     _sm_base29 = ns1_valueOf(fp, &_sm_base31);
@@ -8755,10 +8651,9 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_base29, __sm_catC0);
     simse_println((_sm_expr61), stdout);
     ns2_mouseMove(&_sm_base32, 400, 80);
-    _sm_expr63 = &_sm_base32;
     {
         ns2_Hit _sm_sret305;
-        ns2_uiEvent(&_sm_sret305, fp, _sm_expr63, answer);
+        ns2_uiEvent(&_sm_sret305, fp, &_sm_base32, answer);
     }
     _sm_base35 = __sm_stringTable[217];
     _sm_base33 = ns1_valueOf(fp, &_sm_base35);
@@ -8770,10 +8665,9 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_base33, __sm_catC0);
     simse_println((_sm_expr64), stdout);
     ns2_mouseMove(&_sm_base36, 5, 80);
-    _sm_expr66 = &_sm_base36;
     {
         ns2_Hit _sm_sret313;
-        ns2_uiEvent(&_sm_sret313, fp, _sm_expr66, answer);
+        ns2_uiEvent(&_sm_sret313, fp, &_sm_base36, answer);
     }
     _sm_base39 = __sm_stringTable[217];
     _sm_base37 = ns1_valueOf(fp, &_sm_base39);
@@ -8785,16 +8679,14 @@ void ns1_partControls() {
     strAddInt(__sm_catP, _sm_base37, __sm_catC0);
     simse_println((_sm_expr67), stdout);
     ns2_mouseUp(&_sm_base40, 5, 80, ns2_Button::Left);
-    _sm_expr69 = &_sm_base40;
     {
         ns2_Hit _sm_sret322;
-        ns2_uiEvent(&_sm_sret322, fp, _sm_expr69, answer);
+        ns2_uiEvent(&_sm_sret322, fp, &_sm_base40, answer);
     }
     ns2_mouseDown(&_sm_base41, 60, 110, ns2_Button::Left);
-    _sm_expr71 = &_sm_base41;
     {
         ns2_Hit _sm_sret326;
-        ns2_uiEvent(&_sm_sret326, fp, _sm_expr71, answer);
+        ns2_uiEvent(&_sm_sret326, fp, &_sm_base41, answer);
     }
     __sm_catC0 = strCountDigits(((*_sm_base11)));
     _sm_expr74.resize(30 + __sm_catC0);
@@ -8812,22 +8704,19 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*_sm_base15)), __sm_catC0);
     simse_println((_sm_expr73), stdout);
     ns2_mouseUp(&_sm_base44, 60, 110, ns2_Button::Left);
-    _sm_expr78 = &_sm_base44;
     {
         ns2_Hit _sm_sret333;
-        ns2_uiEvent(&_sm_sret333, fp, _sm_expr78, answer);
+        ns2_uiEvent(&_sm_sret333, fp, &_sm_base44, answer);
     }
     ns2_mouseDown(&_sm_base45, 50, 143, ns2_Button::Left);
-    _sm_expr80 = &_sm_base45;
     {
         ns2_Hit _sm_sret337;
-        ns2_uiEvent(&_sm_sret337, fp, _sm_expr80, answer);
+        ns2_uiEvent(&_sm_sret337, fp, &_sm_base45, answer);
     }
     ns2_mouseUp(&_sm_base46, 50, 143, ns2_Button::Left);
-    _sm_expr82 = &_sm_base46;
     {
         ns2_Hit _sm_sret341;
-        ns2_uiEvent(&_sm_sret341, fp, _sm_expr82, answer);
+        ns2_uiEvent(&_sm_sret341, fp, &_sm_base46, answer);
     }
     ns1_nameOf(&_sm_expr85, fp, fp->keyFocus);
     _sm_expr84.resize(22 + _sm_expr85.size());
@@ -8837,16 +8726,14 @@ void ns1_partControls() {
     std::memcpy(__sm_catP, _sm_expr85.data(), _sm_expr85.size());
     simse_println((_sm_expr84), stdout);
     ns2_keyDown(&_sm_base47, 104);
-    _sm_expr87 = &_sm_base47;
     {
         ns2_Hit _sm_sret348;
-        ns2_uiEvent(&_sm_sret348, fp, _sm_expr87, answer);
+        ns2_uiEvent(&_sm_sret348, fp, &_sm_base47, answer);
     }
     ns2_keyDown(&_sm_base48, 105);
-    _sm_expr88 = &_sm_base48;
     {
         ns2_Hit _sm_sret351;
-        ns2_uiEvent(&_sm_sret351, fp, _sm_expr88, answer);
+        ns2_uiEvent(&_sm_sret351, fp, &_sm_base48, answer);
     }
     _sm_base50 = __sm_stringTable[170];
     ns1_textOf(&_sm_expr92, fp, &_sm_base50);
@@ -8865,10 +8752,9 @@ void ns1_partControls() {
     strAddInt(__sm_catP, ((*simse_addressOf(taken.hit))), __sm_catC0);
     simse_println((_sm_expr89), stdout);
     ns2_keyDown(&_sm_base52, 8);
-    _sm_expr94 = &_sm_base52;
     {
         ns2_Hit _sm_sret361;
-        ns2_uiEvent(&_sm_sret361, fp, _sm_expr94, answer);
+        ns2_uiEvent(&_sm_sret361, fp, &_sm_base52, answer);
     }
     _sm_base55 = __sm_stringTable[170];
     ns1_textOf(&_sm_expr97, fp, &_sm_base55);
@@ -8881,22 +8767,19 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr95), stdout);
     ns2_keyDown(&_sm_base56, 97);
-    _sm_expr98 = &_sm_base56;
     {
         ns2_Hit _sm_sret369;
-        ns2_uiEvent(&_sm_sret369, fp, _sm_expr98, answer);
+        ns2_uiEvent(&_sm_sret369, fp, &_sm_base56, answer);
     }
     ns2_keyDown(&_sm_base57, 98);
-    _sm_expr99 = &_sm_base57;
     {
         ns2_Hit _sm_sret372;
-        ns2_uiEvent(&_sm_sret372, fp, _sm_expr99, answer);
+        ns2_uiEvent(&_sm_sret372, fp, &_sm_base57, answer);
     }
     ns2_keyDown(&_sm_base58, 99);
-    _sm_expr100 = &_sm_base58;
     {
         ns2_Hit _sm_sret375;
-        ns2_uiEvent(&_sm_sret375, fp, _sm_expr100, answer);
+        ns2_uiEvent(&_sm_sret375, fp, &_sm_base58, answer);
     }
     _sm_base60 = __sm_stringTable[170];
     ns1_textOf(&_sm_expr103, fp, &_sm_base60);
@@ -8909,10 +8792,9 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr101), stdout);
     ns2_keyDown(&_sm_base61, 100);
-    _sm_expr104 = &_sm_base61;
     {
         ns2_Hit _sm_sret383;
-        ns2_uiEvent(&_sm_sret383, fp, _sm_expr104, answer);
+        ns2_uiEvent(&_sm_sret383, fp, &_sm_base61, answer);
     }
     _sm_base63 = __sm_stringTable[170];
     ns1_textOf(&_sm_expr107, fp, &_sm_base63);
@@ -8925,16 +8807,14 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr105), stdout);
     ns2_mouseDown(&_sm_base64, 215, 175, ns2_Button::Left);
-    _sm_expr108 = &_sm_base64;
     {
         ns2_Hit _sm_sret392;
-        ns2_uiEvent(&_sm_sret392, fp, _sm_expr108, answer);
+        ns2_uiEvent(&_sm_sret392, fp, &_sm_base64, answer);
     }
     ns2_mouseUp(&_sm_base65, 215, 175, ns2_Button::Left);
-    _sm_expr110 = &_sm_base65;
     {
         ns2_Hit _sm_sret396;
-        ns2_uiEvent(&_sm_sret396, fp, _sm_expr110, answer);
+        ns2_uiEvent(&_sm_sret396, fp, &_sm_base65, answer);
     }
     ns1_nameOf(&_sm_expr113, fp, fp->keyFocus);
     _sm_expr112.resize(31 + _sm_expr113.size());
@@ -8944,8 +8824,7 @@ void ns1_partControls() {
     std::memcpy(__sm_catP, _sm_expr113.data(), _sm_expr113.size());
     simse_println((_sm_expr112), stdout);
     ns2_keyDown(&_sm_base66, 120);
-    _sm_expr115 = &_sm_base66;
-    ns2_uiEvent(&refused, fp, _sm_expr115, answer);
+    ns2_uiEvent(&refused, fp, &_sm_base66, answer);
     __sm_catC0 = strCountDigits(((*simse_addressOf(refused.hit))));
     _sm_expr118.resize(36 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr118);
@@ -8965,23 +8844,20 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr116), stdout);
     ns2_mouseDown(&_sm_base70, 50, 143, ns2_Button::Left);
-    _sm_expr122 = &_sm_base70;
     {
         ns2_Hit _sm_sret414;
-        ns2_uiEvent(&_sm_sret414, fp, _sm_expr122, answer);
+        ns2_uiEvent(&_sm_sret414, fp, &_sm_base70, answer);
     }
     ns2_mouseUp(&_sm_base71, 50, 143, ns2_Button::Left);
-    _sm_expr124 = &_sm_base71;
     {
         ns2_Hit _sm_sret418;
-        ns2_uiEvent(&_sm_sret418, fp, _sm_expr124, answer);
+        ns2_uiEvent(&_sm_sret418, fp, &_sm_base71, answer);
     }
     takenPtr->action = -1;
     ns2_keyDown(&_sm_base72, 13);
-    _sm_expr127 = &_sm_base72;
     {
         ns2_Hit _sm_sret422;
-        ns2_uiEvent(&_sm_sret422, fp, _sm_expr127, answer);
+        ns2_uiEvent(&_sm_sret422, fp, &_sm_base72, answer);
     }
     __sm_catC0 = strCountDigits(((*_sm_base11)));
     _sm_expr130.resize(22 + __sm_catC0);
@@ -9002,8 +8878,7 @@ void ns1_partControls() {
     *__sm_catP = (char) ('\"');
     simse_println((_sm_expr128), stdout);
     ns2_keyDown(&_sm_base77, 27);
-    _sm_expr134 = &_sm_base77;
-    ns2_uiEvent(&escape, fp, _sm_expr134, answer);
+    ns2_uiEvent(&escape, fp, &_sm_base77, answer);
     __sm_catC0 = strCountDigits(((*simse_addressOf(escape.hit))));
     _sm_expr137.resize(33 + __sm_catC0);
     __sm_catP = simse_str_data(&_sm_expr137);

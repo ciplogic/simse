@@ -652,10 +652,8 @@ struct toPtrs_yieldable {
 
 template <class T, class _SmIter>
 Bool advance(toPtrs_yieldable<T, _SmIter>* self) {
-    _SmIter* _sm_base6;
     if (self->branch == -1) goto L2;
-    _sm_base6 = self->_sm_self;
-    if (!(advance(_sm_base6))) goto L2;
+    if (!(advance(self->_sm_self))) goto L2;
     self->current = simse_addressOf(self->_sm_self->current);
     self->branch = 1;
     return true;
@@ -1110,9 +1108,7 @@ Bool main_closure3_invoke(main_closure3 self, Int* x) {
 }
 
 void main_closure4_invoke(main_closure4 self, Int* x) {
-    Ref<List<Int>> _sm_base1;
-    _sm_base1 = self.sink;
-    simse_list_append((*_sm_base1), *x);
+    simse_list_append((*self.sink), *x);
 }
 
 template <class T>

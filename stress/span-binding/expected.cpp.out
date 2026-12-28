@@ -726,9 +726,7 @@ void ns1_rebindy(ns1_Cell* box) {
 int main() {
     Str a, b, _sm_expr6;
     Int i;
-    Str* _sm_base1, * _sm_base3;
     ns1_Cell cell;
-    ns1_Cell* _sm_base4;
     a = Str();
     i = 0;
     L1:;
@@ -737,15 +735,12 @@ int main() {
     i = i + 1;
     goto L1;
     L2:;
-    _sm_base1 = &a;
-    ns1_fill(_sm_base1);
+    ns1_fill(&a);
     simse_println((ns1_drain(&a)), stdout);
     b = Str(__sm_stringTable[2]);
-    _sm_base3 = &b;
-    simse_println((ns1_growy(_sm_base3)), stdout);
+    simse_println((ns1_growy(&b)), stdout);
     cell = ns1_Cell{__sm_stringTable[2]};
-    _sm_base4 = &cell;
-    ns1_rebindy(_sm_base4);
+    ns1_rebindy(&cell);
     _sm_expr6 = cell.text;
     simse_println((_sm_expr6), stdout);
     return 0;

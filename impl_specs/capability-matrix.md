@@ -8786,6 +8786,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   Verified: `bun tools/stress.js` - **234/234** with the emission goldens under `--verify-il`,
   and with the walk off; the self-compile under the verifier, no finding, its emission the
   same as without it; the bootstrap fixed point holds.
+- **An invariant address folds across anything that runs, and a handle a callee writes
+  through is read** (2026-12-28; `ilInvariantAddress`, `ilAddressReads`, `ilOpWritesAny`,
+  `ilOperandIsPlace`, `ilOpWritesThrough`, `src/codegen/IlSlot.kt`; landed from the patch
+  parked at `5df0897`, which applies unchanged - the fold's record is
+  `impl_specs/linear-form-next-session.md`, "Taken (2026-12-28)"). A temporary whose single
+  definition is a slot's, a static's, or a field's address over a base no call can rewrite
+  inlines at its read across calls, labels and stores; refused only where something between
+  writes a pointer the address reads. A handle handed to a callee as an `Out` that is not a
+  `places` position is the value handed on, not a loss of it. **Measured:** the typed
+  temporaries inlined 15,478 to 17,897 over the compiler's tree; the compiler's own C++
+  123,772 to 120,483 lines (5,389 deletions, 2,100 insertions); the corpus 116 identical,
+  43 moved - every one smaller, one shape (`_sm_expr12 = &b; ns1_bump(_sm_expr12)` is
+  `ns1_bump(&b)`), 18 goldens re-pinned and read. **The bench** (`pinab.mjs`, mask `0x2`):
+  twelve interleaved runs over the seven rows, mins -4% to +3%; the four that stood out
+  asked again with forty - `sum` 11.0 -> 10.8 min, `push` 11.2 -> 10.9, `sexp` 201.2 ->
+  200.3, `interp` 6.8 -> 7.2 - within the rows' own swing, nothing believed.
+  Verified: corpus **242/242** under `--verify-il` with the goldens on, and with the walk
+  off; the self-compile under the verifier clean; the bootstrap fixed point holds at
+  120,483 lines (4,070,938 bytes).
 - **A body goes from the syntax to the ops** (2026-12-26; `ilLowerUnit`,
   `src/linear/LinearFormLower.kt`; `emitSyntaxAt`, `src/codegen/IlMachine.kt`; the reading and
   the record are `impl_specs/linear-form-next-session.md`, "Step 1's reading" and "Step 1's

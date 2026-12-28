@@ -618,17 +618,13 @@ void ns1_stash(ns1_Cell* p) {
 }
 // stress/escape-params/src/main.kt
 void ns1_leak(ns1_Cell* self) {
-    ns1_Cell* _sm_base1;
-    _sm_base1 = self;
-    ns1_stash(_sm_base1);
+    ns1_stash(self);
 }
 // stress/escape-params/src/main.kt
 Int ns1_escaped() {
     Ref<ns1_Cell> c;
-    ns1_Cell* _sm_expr1;
     c = makeRef<ns1_Cell>(1);
-    _sm_expr1 = (c).get();
-    ns1_stash(_sm_expr1);
+    ns1_stash((c).get());
     return c->value;
 }
 // stress/escape-params/src/main.kt

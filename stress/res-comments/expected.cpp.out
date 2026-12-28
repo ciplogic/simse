@@ -729,7 +729,6 @@ void resourcesInstall(Span<Char>* table, Int tableCount, Int* index, Int count) 
     Int i, _sm_expr4;
     ResourceEntry entry;
     Span<Char> _sm_expr2, _sm_expr5;
-    List<ResourceEntry>* _sm_base1;
     views = Span<Span<Char>>{table, tableCount};
     i = 0;
     L1:;
@@ -738,8 +737,7 @@ void resourcesInstall(Span<Char>* table, Int tableCount, Int* index, Int count) 
     _sm_expr2 = (views.ptr[index[_sm_expr4]]);
     _sm_expr5 = (views.ptr[index[_sm_expr4 + 1]]);
     entry = ResourceEntry{_sm_expr2, _sm_expr5};
-    _sm_base1 = &resourceStore;
-    simse_list_append((*_sm_base1), entry);
+    simse_list_append((*(&resourceStore)), entry);
     i = i + 1;
     goto L1;
     L2:;

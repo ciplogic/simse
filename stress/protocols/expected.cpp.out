@@ -989,15 +989,11 @@ void ns1_sameAs(T* left, U* right) {
 // stress/protocols/src/main.kt
 int main() {
     ns1_Crate full, small;
-    ns1_Crate* _sm_expr1, * _sm_expr2, * _sm_expr3;
     full = ns1_Crate{5, 7};
-    _sm_expr1 = &full;
-    ns1_display(_sm_expr1);
+    ns1_display(&full);
     ns1_countOne(full);
     small = ns1_Crate{1, 2};
-    _sm_expr2 = &full;
-    _sm_expr3 = &small;
-    ns1_sameAs(_sm_expr2, _sm_expr3);
+    ns1_sameAs(&full, &small);
     simse_print((__sm_stringTable[5]), stdout);
     simse_print((Str("4")), stdout);
     simse_print((__sm_stringTable[8]), stdout);

@@ -986,7 +986,6 @@ int main() {
     ns1_Box b;
     Str* _sm_base1, * _sm_base3, * _sm_base5, * _sm_base8, * _sm_base10;
     Str _sm_base2, _sm_base4, _sm_base6, _sm_base9, _sm_base11;
-    Int* _sm_base7;
     b = ns1_Box{0};
     ns1_bump(simse_addressOf(b));
     ns1_bump(simse_addressOf(b));
@@ -999,8 +998,7 @@ int main() {
     _sm_base6 = __sm_stringTable[0];
     _sm_base5 = &_sm_base6;
     ns1_show(_sm_base5, ns1_local(simse_addressOf(b)));
-    _sm_base7 = &ns1_score;
-    ns1_setAt(simse_addressOf(b), _sm_base7);
+    ns1_setAt(simse_addressOf(b), &ns1_score);
     _sm_base9 = __sm_stringTable[3];
     _sm_base8 = &_sm_base9;
     ns1_show(_sm_base8, ns1_scoreValue());

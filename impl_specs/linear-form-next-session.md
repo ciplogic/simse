@@ -127,6 +127,46 @@ C++ 128,006 to 124,499 lines, 22 goldens move and their 218 hunks are all classi
 (`build/pack/j/emit`); no corpus run, no bench. To take it: `git apply`, build, `emitcmp.py`,
 `goldclass2.py`, pin, the two corpus passes, `pinab.mjs`, the loop - half an hour. Or leave it.
 
+**Taken (2026-12-28), as the fold rules' third.** With the owner's deletion priority complete
+(step 6 closed the list), the ranked count puts this rule first of what the fold declines:
+1,174 an address with a call between it and its read, 403 the address of a field, 78 of a
+static - an address does not change across a call, where a load does. The reading on this
+tree: the patch applies cleanly at `b621e85` (the fold machinery in `IlSlot.kt` is the
+patch's base near verbatim, and every helper it names still stands - `ilMethodOf`,
+`ilReuseArgBase`, `ilWritesHas`, `ilOperandIsOut`), so it lands as written, then is held to
+the full game: the corpus both passes, every moved golden read, the self-compile under the
+verifier, the fixed point, and a pinned bench row before the numbers are believed.
+
+- *What the rule is.* A temporary whose single definition is an invariant address -
+  a slot's (`Addr`), a static's (`GetStaticAddr`), a field's whose base is a named pointer
+  no call can write or a folded invariant address in turn - inlines at its read over
+  anything that runs, refused only where something between writes a pointer the address
+  reads (`ilOpWritesAny` over `ilAddressReads`). A handle the callee takes to write
+  *through* (`Out` beside no `places` position) is a read of its value: the pointer hands
+  on, and the fold is still true. Asked in definition order, so an address folded here is
+  known to the field address defined over it.
+- *The counters* (the compiler's own roots, `--diagnostics il`, before -> after): the typed
+  temporaries inlined 15,478 -> 17,897 (+2,419). The address refusals go: `between: a Call,
+  from a Addr` 478 -> 0, `a CallVoid, from a Addr` 257 -> 0, `from a FieldAddr` 207 -> 60
+  and 159 -> 0, `from a Deref` 437 -> 91 and 328 -> 0, `from a GetStaticAddr` 46 and 24 ->
+  0; `between: a Call, from a Call` 212 -> 118. What remains is the rule's own: a field
+  address whose base's address is taken (60), a dereference whose pointer a call may
+  rewrite (91).
+- *The emission.* The compiler's own C++ 123,772 -> 120,483 lines by the two compilers on
+  the same tree (5,389 deletions, 2,100 insertions). The corpus: 116 identical, 43 moved -
+  every one smaller (gzip -23, minui-dispatch -117, zip -23, minesweeper -22, sockets -31) -
+  83 refused by both. The shape is one: a typed pointer temporary inlined at its read, its
+  declaration gone with it (`_sm_expr12 = &b; ns1_bump(_sm_expr12)` is `ns1_bump(&b)`).
+  Eighteen goldens re-pinned, read before they were pinned.
+- *The bench* (`pinab.mjs`, mask `0x2`): twelve interleaved runs over the seven rows - mins
+  -4.4% to +3%, medians -8% to +12%, the maxes wide. The four that read as moved asked
+  again with forty: `sum` 11.0 -> 10.8 min, `push` 11.2 -> 10.9, `sexp` 201.2 -> 200.3,
+  `interp` 6.8 -> 7.2 (+6% on a 7 ms row) - within the rows' own swing, nothing believed.
+- *Held to behaviour.* Corpus 242/242 under `--verify-il` with the goldens on, and 242/242
+  with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean (no
+  stderr bytes), and the fixed point holds at 120,483 lines (4,070,938 bytes), from
+  123,478 lines (4,180,545 bytes).
+
 **First moves of the session.** `cd C:\code\simse-linear-form && git status --short` must
 print nothing; `./build.bat --release`; the compiler's own emission must `cmp` equal with
 the published bootstrap (128,006 lines, `builds/simse_bootstrap.cpp`). Then step 1's reading,

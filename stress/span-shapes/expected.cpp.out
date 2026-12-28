@@ -1475,13 +1475,11 @@ Int ns1_chainStore(List<ns1_Row> c) {
 // stress/span-shapes/src/main.kt
 Int ns1_chainCall(List<ns1_Row> c) {
     Int i, _sm_expr2, _sm_expr4;
-    List<Int>* _sm_base1;
     i = 0;
     L1:;
     _sm_expr2 = simse_lenOf(c);
     if (!(i < _sm_expr2)) goto L2;
-    _sm_base1 = simse_addressOf((simse_addressOf(c[i]))->kids);
-    simse_list_append((*_sm_base1), i);
+    simse_list_append((*(simse_addressOf((simse_addressOf(c[i]))->kids))), i);
     i = i + 1;
     goto L1;
     L2:;
@@ -1705,13 +1703,11 @@ Int ns1_closureOverRoot(List<ns1_Row> c) {
 // stress/span-shapes/src/main.kt
 Int ns1_chainShrink(List<ns1_Row> c) {
     Int i, _sm_expr2, _sm_expr4;
-    List<Int>* _sm_base1;
     i = 0;
     L1:;
     _sm_expr2 = simse_lenOf(c);
     if (!(i < _sm_expr2)) goto L2;
-    _sm_base1 = simse_addressOf((simse_addressOf(c[i]))->kids);
-    simse_list_removeAt((*_sm_base1), 0);
+    simse_list_removeAt((*(simse_addressOf((simse_addressOf(c[i]))->kids))), 0);
     i = i + 1;
     goto L1;
     L2:;
