@@ -964,6 +964,11 @@ fun Emitter.run(): Res<Str> {
         ilConstScanDecls(*input.module)
     }
     this.ilConstScanForm(facts)
+    // The out-parameter set reads the held bodies' value names (`collectSretFns`), so it
+    // follows the scan that lowers them. Nothing between the collection (`collect`) and
+    // here reads the set; its consumers - the prototypes, the statics, the bodies - are
+    // all later.
+    this.collectSretFns()
     this.planProgramBodies(facts)
     if (this.failed) {
         return Res<Str>.err(this.error)

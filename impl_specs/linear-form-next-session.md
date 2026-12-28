@@ -1150,6 +1150,77 @@ spelling, and the scan's lowerings are kept for emission.*
   242/242 with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is
   clean (no stderr bytes).
 
+**Step 6's reading (2026-12-28).** The owner's list's first open item: the out-parameter set
+counts a local's read as a held function. What the code says.
+
+- *The set, and what guards it.* `collectSretFns` (`CgCore.kt`) joins an eligible name only
+  when no code holds that name as a *value* - a held value names the function unqualified
+  (`items.sort(compareLessThan)`), and the callable's type converts against the by-value C++
+  signature, so the ABI cannot change under it. What marks a name is `sretMarkValueUses`
+  (`CgCore.kt`): every bare `ExprName` in every module's whole syntax that is not a call's
+  callee - a local's read, a parameter's, a field's - and every name in a static initializer,
+  callee or not (the comment's reason: the statics emitter, "a path the IL call rewrite does
+  not touch").
+- *The form holds the answer.* A bare name the lowerer reads as a value resolves through the
+  receiver, `varIndex` (locals and parameters) and the file statics before anything else; only
+  a name none of them binds reaches `noteValueName` (`LinearFormStmt.kt`), which records the
+  resolution in `IlBody.namePackages`/`nameSymbols` - exactly a plain function or a native
+  held as a value. A call's callee is spelled from its record and marks nothing. The bodies
+  carrying those tables are the scan's: every emitted body is lowered once by `ilConstScanForm`
+  (`IlConstScan.kt`) - plain bodies and destructors in `ilHeldUnits`, machines in
+  `ilHeldMachines`, tasks in `ilHeldTasks`, the static initializers in `ilHeldStatics` - and a
+  lambda's body is lowered by its enclosing body's lowering (`lambdaOf`), its `IlBody` in the
+  same unit (`unit.lambdas`, `unit.closures[*].body`). Nothing between `collect()` and the scan
+  reads the set, and its consumers - `emitFunction`'s head, `IlEmit.ilSretKey`'s rewrite, the
+  protocol thunks - are all in the sections after: `collectSretFns` moves after the scan and
+  reads the tables. `collectFreshHandles` stays where it is: the twins consult no `used`.
+- *What the scan's skips cost: nothing.* Every body it skips is sret-ineligible - natives,
+  unreached prelude bodies, union-generated, `main`'s misformed-args shape, a destructor whose
+  class is gone. What the mark loses, on purpose: an unreached prelude body's hold (the syntax
+  walk marked it; nothing emitted reads it), and a static initializer's *callee* names - the
+  reason is stale, a static-init body being an IL unit now, its calls spelled through the same
+  `ilSretKey` rewrite.
+- *The defect's own workaround is in the tree.* `litTextDenotes`'s escape runs are
+  `runValue`, not `run` - "a local's name, read anywhere, is marked like a function held as a
+  value (`sretMarkValueUses`), and the driver's `run` then loses the out-parameter ABI"
+  (`literals.kt`). The fix deletes the workaround with the walk.
+- *What the counts must answer:* how many names the syntax walk marks that the tables do not;
+  which of them guard an eligible function - each an ABI the defect kept by-value; where the
+  emission moves on the corpus and the compiler's own C++.
+
+*The slice.* `collectSretFns` reads the held bodies' name tables; `sretMarkValueUses` and the
+module walk go; `runValue` is `run` again. Held to behaviour; the emission moves where the
+defect kept an ABI by-value, every move read and classified, goldens re-pinned.
+
+**Step 6's record (2026-12-28).** Landed: *the out-parameter set's value uses are the
+bodies' own.* `collectSretFns` runs after the scan (`CgTask.kt`) and reads the held units'
+name tables (`ilUnitValueUses`: a unit's body and its lambdas' - a lambda is lowered by its
+enclosing body and lives in the same unit, keyed by `IlClosure.bodyIndex`); the syntax walk
+`sretMarkValueUses` is gone, and `litTextDenotes`'s escape runs are `run` again, the
+workaround's comment gone with it.
+
+- *The numbers* (a temporary `--diagnostics sret` count, removed with the measurement). Over
+  the compiler's own roots: 797 eligible names, 2,579 the syntax walk marked, 26 the bodies'
+  tables hold, 25 freed - `text`, `at`, `get`, `attribute`, `child`, `staticType`,
+  `typeName`, `type`, `machineName`, `pointee`, `packageName`, `protocolDecl`, `entry`,
+  `spelling`, `names`, `baseText`, `receiverPattern`, `valueType`, `slotTypeText`, `take`,
+  `fmtParts`, `container`, `asyncName`, `infer`. The false marks are ordinary reads: the
+  prelude's `view` (`rtl.kt`, a member of the list wrapper) and `at` (`StrView.kt`), and
+  common locals (`text`, `type`) whose every read marked the name for *every* program.
+- *The emission.* The compiler's own C++ 123,348 -> 123,478 lines by the old compiler on the
+  same tree (770 lines in the diff, 450 insertions and 320 deletions, all the sret form: a
+  prototype, its definition, its call sites). The corpus: 150 identical, 9 moved, 83 refused
+  by both (`emitcmp.py`); each of the 9 is that one classified shape - a heavy-returning
+  function the program or the prelude also named a local after: `Tray.view`
+  (borrow-provenance), `texts` (collections), `cells` (span-place), `text`/`at` (json-read),
+  `attribute`/`child` (xml-module, xml-parse, minui-dispatch, minui-layout, minui-xml). Four
+  goldens re-pinned, read before they were pinned: same values, the destination the out
+  parameter now (`held = ns1_view(self)` is `ns1_view(&held, self)`).
+- *Held to behaviour.* Corpus 242/242 under `--verify-il` with the goldens on, and 242/242
+  with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean (no stderr
+  bytes), and the fixed point holds at 123,478 lines (4,180,545 bytes), from 123,289 lines
+  (4,175,484 bytes).
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison

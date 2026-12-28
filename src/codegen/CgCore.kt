@@ -322,7 +322,9 @@ fun Emitter.collect(): Unit {
         }
     }
     }
-    this.collectSretFns()
+    // The out-parameter set is collected after the scan now (`CgTask.kt`): it reads the
+    // bodies' value names (`collectSretFns`), which only the lowered forms carry. The
+    // fresh-handle twins consult no body and stay here.
     this.collectFreshHandles()
 }
 
@@ -379,18 +381,6 @@ fun Emitter.sretEligible(fn: *CgFn): Bool {
         return false
     }
     return true
-}
-
-// A bare name anywhere in the program or prelude that is not a call's callee: a function
-// held as a value. Held functions keep the by-value signature (`std::function` and the
-// emitter's forwarding overloads convert against it), so the ABI cannot change under them.
-fun Emitter.sretMarkValueUses(node: *AstXmlNode, used: *Dictionary<Str, Bool>): Unit {
-    if (xmlKind(node) == AstNodeCategory.ExprName && node.name != AstNodeKind.Callee) {
-        used.insert(xmlAttr(node, AstNodeAttributeKind.Name), true)
-    }
-    for (*child in node.Children) {
-        this.sretMarkValueUses(child, used)
-    }
 }
 
 // A `&T`-returning free function whose every return builds the value it hands back -
@@ -528,17 +518,57 @@ fun Emitter.collectFreshHandles(): Unit {
     }
 }
 
+// The value names one body carries (`IlBody.namePackages`/`nameSymbols`): a plain function
+// or a native held as a value, as the lowering recorded it (`noteValueName`).
+fun ilBodyValueUses(body: IlBody, used: *Dictionary<Str, Bool>): Unit {
+    for (*name in body.namePackages.keys()) {
+        used.insert(*name, true)
+    }
+    for (*name in body.nameSymbols.keys()) {
+        used.insert(*name, true)
+    }
+}
+
+// The value names one held unit carries: its body and every lambda it builds - a lambda
+// is lowered by its enclosing body's lowering and lives in the same unit (`unit.lambdas`,
+// keyed by `IlClosure.bodyIndex`).
+fun Emitter.ilUnitValueUses(unit: *IlUnit, used: *Dictionary<Str, Bool>): Unit {
+    ilBodyValueUses(*unit.body, used)
+    for (*lambda in unit.lambdas) {
+        ilBodyValueUses(*lambda, used)
+    }
+}
+
 // The out-parameter set, keyed by the qualified C++ name every call site's method table
 // carries. A name joins only when *every* declaration of it is eligible - a caller cannot
 // know which overload a call resolves to, so one ineligible twin keeps the name's ABI as
 // written (`collectNames` fills `this.functions` before this runs).
 fun Emitter.collectSretFns(): Unit {
+    // A function held as a value keeps the by-value signature (`std::function` and the
+    // emitter's forwarding overloads convert against it), so the ABI cannot change under
+    // it. The names are the bodies' own: a name a local or a static binds resolves in the
+    // lowerer and never reaches the tables, so a read of a same-named local keeps nothing
+    // off the set. The held units are the scan's (`ilConstScanForm`), so this runs after
+    // it (`CgTask.kt`), before any emission reads the set.
     var used: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
-    for (*input in this.inputs) {
-        this.sretMarkValueUses(input.module, used)
-        // A file-level static's initializer is spelled by the statics emitter, a path the
-        // IL call rewrite does not touch: a name a static initializer *calls* keeps its
-        // by-value ABI - every name in it, callee or not.
+    for (*held in this.ilHeldStatics) {
+        if (held.ready) {
+            this.ilUnitValueUses(*held.unit, used)
+        }
+    }
+    var heldAt: Int = 0
+    while (heldAt < this.ilHeldUnits.size()) {
+        val held: *IlHeldUnit = *this.ilHeldUnits[heldAt]
+        if (held.ready) {
+            this.ilUnitValueUses(*held.unit, used)
+        }
+        heldAt++
+    }
+    for (*lowered in this.ilHeldTasks.values()) {
+        this.ilUnitValueUses(*lowered.made.unit, used)
+    }
+    for (*made in this.ilHeldMachines.values()) {
+        this.ilUnitValueUses(*made.unit, used)
     }
     var byName: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     var bareOf: Dictionary<Str, Str> = Dictionary<Str, Str>()

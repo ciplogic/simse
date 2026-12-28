@@ -592,7 +592,7 @@ Str intToStr(Int64 value);
 Str toString(Int* self);
 Str toString(Int64* self);
 Str toString(Char* self);
-List<Str> ns1_texts();
+void ns1_texts(List<Str>* _sm_out);
 Int ns1_partArrayLayout();
 Int ns1_partBulkList();
 Int ns1_partContainers();
@@ -1449,12 +1449,13 @@ Str toString(Char* self) {
     return _sm_expr1;
 }
 // stress/collections/src/main.kt
-List<Str> ns1_texts() {
+void ns1_texts(List<Str>* _sm_out) {
     List<Str> texts;
     texts = List<Str>();
     simse_list_append(texts, __sm_stringTable[3]);
     simse_list_append(texts, __sm_stringTable[8]);
-    return texts;
+    *_sm_out = texts;
+    return;
 }
 // stress/collections/src/main.kt
 Int ns1_partArrayLayout() {
@@ -1494,7 +1495,7 @@ Int ns1_partArrayLayout() {
     pointArray = toArray(simse_addressOf(points));
     simse_println((simse_array_count(pointArray)), stdout);
     simse_println(((simse_addressOf(pointArray[0]))->x + (simse_addressOf(pointArray[1]))->y), stdout);
-    _sm_base3 = ns1_texts();
+    ns1_texts(&_sm_base3);
     names = toArray(simse_addressOf(_sm_base3));
     simse_println((simse_array_count(names)), stdout);
     _sm_expr19 = names[1];

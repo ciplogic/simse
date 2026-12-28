@@ -676,7 +676,7 @@ Str toString(Int* self);
 Str toString(Int64* self);
 Str toString(Char* self);
 void ns1_bump(ns1_Cell* p);
-List<ns1_Cell> ns1_cells();
+void ns1_cells(List<ns1_Cell>* _sm_out);
 Int ns1_fieldStore(List<ns1_Cell> c);
 Int ns1_twoLists(List<Int> values, List<ns1_Cell> cells);
 Int ns1_chainStore(List<ns1_Cell> c);
@@ -1162,7 +1162,7 @@ void ns1_bump(ns1_Cell* p) {
     p->value = p->value + 100;
 }
 // stress/span-place/src/main.kt
-List<ns1_Cell> ns1_cells() {
+void ns1_cells(List<ns1_Cell>* _sm_out) {
     List<ns1_Cell> c;
     ns1_Cell _sm_expr1, _sm_expr3;
     List<Int> _sm_expr2, _sm_expr4;
@@ -1173,7 +1173,8 @@ List<ns1_Cell> ns1_cells() {
     _sm_expr4 = List<Int>{3};
     _sm_expr3 = ns1_Cell{2, _sm_expr4};
     simse_list_append(c, _sm_expr3);
-    return c;
+    *_sm_out = c;
+    return;
 }
 // stress/span-place/src/main.kt
 Int ns1_fieldStore(List<ns1_Cell> c) {
@@ -1477,7 +1478,7 @@ void ns1_main_task::run() {
         _sm_base20, _sm_base23;
     if (this->branch == -1) goto LTend;
     if (this->branch == 1) goto LT1;
-    _sm_expr3 = ns1_cells();
+    ns1_cells(&_sm_expr3);
     _sm_base1 = ns1_fieldStore(_sm_expr3);
     __sm_catC0 = strCountDigits(_sm_base1);
     _sm_expr1.resize(2 + __sm_catC0);
@@ -1488,7 +1489,7 @@ void ns1_main_task::run() {
     simse_println((_sm_expr1), stdout);
     _sm_base28 = List<Int>{3, 4};
     this->_sm_f1 = _sm_base28;
-    _sm_expr6 = ns1_cells();
+    ns1_cells(&_sm_expr6);
     _sm_base29 = this->_sm_f1;
     _sm_base2 = ns1_twoLists(_sm_base29, _sm_expr6);
     __sm_catC0 = strCountDigits(_sm_base2);
@@ -1498,7 +1499,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 2;
     strAddInt(__sm_catP, _sm_base2, __sm_catC0);
     simse_println((_sm_expr4), stdout);
-    _sm_expr9 = ns1_cells();
+    ns1_cells(&_sm_expr9);
     _sm_base3 = ns1_chainStore(_sm_expr9);
     __sm_catC0 = strCountDigits(_sm_base3);
     _sm_expr7.resize(2 + __sm_catC0);
@@ -1507,7 +1508,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 2;
     strAddInt(__sm_catP, _sm_base3, __sm_catC0);
     simse_println((_sm_expr7), stdout);
-    _sm_expr12 = ns1_cells();
+    ns1_cells(&_sm_expr12);
     _sm_base4 = ns1_chainCall(_sm_expr12);
     __sm_catC0 = strCountDigits(_sm_base4);
     _sm_expr10.resize(2 + __sm_catC0);
@@ -1516,7 +1517,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 2;
     strAddInt(__sm_catP, _sm_base4, __sm_catC0);
     simse_println((_sm_expr10), stdout);
-    _sm_expr15 = ns1_cells();
+    ns1_cells(&_sm_expr15);
     _sm_base5 = ns1_throughCallee(_sm_expr15);
     __sm_catC0 = strCountDigits(_sm_base5);
     _sm_expr13.resize(2 + __sm_catC0);
@@ -1525,7 +1526,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 2;
     strAddInt(__sm_catP, _sm_base5, __sm_catC0);
     simse_println((_sm_expr13), stdout);
-    _sm_base8 = ns1_cells();
+    ns1_cells(&_sm_base8);
     _sm_base6 = ns1_fieldRead(&_sm_base8);
     __sm_catC0 = strCountDigits(_sm_base6);
     _sm_expr16.resize(2 + __sm_catC0);
@@ -1534,7 +1535,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 2;
     strAddInt(__sm_catP, _sm_base6, __sm_catC0);
     simse_println((_sm_expr16), stdout);
-    _sm_base10 = ns1_cells();
+    ns1_cells(&_sm_base10);
     _sm_expr20 = &_sm_base10;
     _sm_base9 = ns1_pointerRoot(_sm_expr20);
     __sm_catC0 = strCountDigits(_sm_base9);
@@ -1544,7 +1545,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 2;
     strAddInt(__sm_catP, _sm_base9, __sm_catC0);
     simse_println((_sm_expr18), stdout);
-    _sm_base30 = ns1_cells();
+    ns1_cells(&_sm_base30);
     this->_sm_f2 = _sm_base30;
     this->_sm_f4 = makeRef<std::remove_cvref_t<decltype((this->_sm_f2))>>(this->_sm_f2);
     this->_sm_f3 = ns1_referenceRoot(this->_sm_f4);
@@ -1582,7 +1583,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 2;
     std::memcpy(__sm_catP, _sm_base47.data(), _sm_base47.size());
     simse_println((_sm_expr29), stdout);
-    _sm_expr32 = ns1_cells();
+    ns1_cells(&_sm_expr32);
     this->_sm_f10 = ns1_taskStoreTask(_sm_expr32);
     simse_tasksSuspendAt(this->_sm_f10, 1);
     return;
@@ -1597,7 +1598,7 @@ void ns1_main_task::run() {
     __sm_catP = __sm_catP + 3;
     strAddInt(__sm_catP, _sm_base18, __sm_catC0);
     simse_println((_sm_expr30), stdout);
-    _sm_base22 = ns1_cells();
+    ns1_cells(&_sm_base22);
     _sm_base20 = ns1_argumentAddress(&_sm_base22);
     __sm_catC0 = strCountDigits(_sm_base20);
     _sm_expr33.resize(3 + __sm_catC0);

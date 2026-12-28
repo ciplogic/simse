@@ -8672,7 +8672,10 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   a shape no program has. **Found on the way:** the new function's local `run` turned the
   driver's `run` by-value - `sretMarkValueUses` marks every bare name that is not a call's
   callee, a local's read included, and a marked name keeps its by-value ABI (`Res<Str>
-  ns1_run(...)`, 13 lines fewer in C++). Renamed (`runValue`); the marking is an open item.
+  ns1_run(...)`, 13 lines fewer in C++). Renamed (`runValue`); closed 2026-12-28 (the
+  linear-form plan's step 6): the marking reads the bodies' name tables
+  (`IlBody.namePackages`/`nameSymbols`, which only a name no local or static binds
+  reaches), and the rename is back (`run`).
   **Measured:** one corpus case's emission moves, `interp-dollar`, by one byte (its `\x40`
   line takes `~` for its separator); the other 151 cases that emit are byte-identical, and
   the compiler's own sources emit the same with either compiler. No golden moves. The

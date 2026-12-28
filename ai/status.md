@@ -132,7 +132,12 @@ under `--verify-il`, the second with the walk off).
   records too (`ilOperatorFn`/`ilFindExtensionFn`/`ilOperatorBinaryFn` are gone; `SetIndex`
   carries the `get` record beside `set`), and the constant scan keeps the tasks,
   machines and static initializers it lowers (`ilHeldTasks`, `ilHeldMachines`,
-  `ilHeldStatics`) for the emission passes, so no body is lowered twice.
+  `ilHeldStatics`) for the emission passes, so no body is lowered twice. Step 6 is in:
+  the out-parameter set's value uses are the bodies' own - `collectSretFns` runs after
+  the scan and reads the held units' `namePackages`/`nameSymbols`, the syntax walk
+  (`sretMarkValueUses`) is gone - so a local's read no longer keeps a same-named function
+  by-value (25 names on the compiler's tree take the out-parameter ABI now), and
+  `litTextDenotes`'s escape runs are `run` again.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from
@@ -1139,7 +1144,8 @@ under `--verify-il`, the second with the walk off).
   before at three of them; `stress/diagnostic-interp-separator` pins the refusal. **Found on
   the way:** the out-parameter set's value-use marking (`sretMarkValueUses`) counts a local's
   read as a function held as a value - the new function's local `run` turned the driver's
-  `run` by-value. Renamed; the marking is the open item.
+  `run` by-value. Renamed; closed 2026-12-28 (the plan's step 6): the marking reads the
+  bodies' name tables, and the rename is back (`run`).
 - **A machine's dead field stores are gone** (2026-12-25; `ilMachineDeadFields` and
   `ilDropDeadFieldStores`, `src/linear/DeadIl.kt`; `emitMachine` and the factory,
   `src/codegen/IlMachine.kt`; the gap found at the dead stores' move, and the form's last).

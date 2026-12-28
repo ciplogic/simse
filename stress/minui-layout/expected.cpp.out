@@ -1202,9 +1202,9 @@ void ns3_xmlSkipMisc(ns3_XmlParser* p);
 Bool ns3_xmlSkipComment(ns3_XmlParser* p);
 void ns3_xmlUpTo(Str* _sm_out, ns3_XmlParser* p, Str end);
 Bool ns3_xmlHas(ns3_XmlParser* p, Str* prefix);
-Opt<Str> ns3_attribute(ns3_XmlNode* self, Str name);
+void ns3_attribute(Opt<Str>* _sm_out, ns3_XmlNode* self, Str name);
 void ns3_attributeOr(Str* _sm_out, ns3_XmlNode* self, Str* name, Str* fallback);
-Opt<ns3_XmlNode> ns3_child(ns3_XmlNode* self, Str name);
+void ns3_child(Opt<ns3_XmlNode>* _sm_out, ns3_XmlNode* self, Str name);
 void ns3_textOf(Str* _sm_out, ns3_XmlNode* self);
 // modules/xml/query.kt
 struct ns3_XmlNode_elements_yieldable {
@@ -7852,7 +7852,7 @@ Bool ns3_xmlHas(ns3_XmlParser* p, Str* prefix) {
     return _sm_expr1;
 }
 // modules/xml/query.kt
-Opt<Str> ns3_attribute(ns3_XmlNode* self, Str name) {
+void ns3_attribute(Opt<Str>* _sm_out, ns3_XmlNode* self, Str name) {
     Int i;
     Bool _sm_expr1;
     List<ns3_Attribute>* _sm_base1;
@@ -7872,20 +7872,22 @@ Opt<Str> ns3_attribute(ns3_XmlNode* self, Str name) {
     L3:;
     _sm_expr6 = _sm_base2->value;
     _sm_expr5 = simse_optSome<Str>(_sm_expr6);
-    return _sm_expr5;
+    *_sm_out = _sm_expr5;
+    return;
     L4:;
     i = i + 1;
     goto L1;
     L2:;
     _sm_expr5 = simse_optNone<Str>();
-    return _sm_expr5;
+    *_sm_out = _sm_expr5;
+    return;
 }
 // modules/xml/query.kt
 void ns3_attributeOr(Str* _sm_out, ns3_XmlNode* self, Str* name, Str* fallback) {
     Opt<Str> found;
     Str _sm_base1, _sm_expr2;
     _sm_base1 = *(name);
-    found = ns3_attribute(self, _sm_base1);
+    ns3_attribute(&found, self, _sm_base1);
     if (simse_optHasValue(simse_addressOf(found))) goto L1;
     goto L2;
     L1:;
@@ -7897,7 +7899,7 @@ void ns3_attributeOr(Str* _sm_out, ns3_XmlNode* self, Str* name, Str* fallback) 
     return;
 }
 // modules/xml/query.kt
-Opt<ns3_XmlNode> ns3_child(ns3_XmlNode* self, Str name) {
+void ns3_child(Opt<ns3_XmlNode>* _sm_out, ns3_XmlNode* self, Str name) {
     Int i;
     Bool _sm_expr1;
     Array<ns3_XmlNode>* _sm_base1;
@@ -7916,13 +7918,15 @@ Opt<ns3_XmlNode> ns3_child(ns3_XmlNode* self, Str name) {
     L3:;
     _sm_expr6 = (*_sm_base1)[i];
     _sm_expr5 = simse_optSome<ns3_XmlNode>(_sm_expr6);
-    return _sm_expr5;
+    *_sm_out = _sm_expr5;
+    return;
     L4:;
     i = i + 1;
     goto L1;
     L2:;
     _sm_expr5 = simse_optNone<ns3_XmlNode>();
-    return _sm_expr5;
+    *_sm_out = _sm_expr5;
+    return;
 }
 // modules/xml/query.kt
 void ns3_textOf(Str* _sm_out, ns3_XmlNode* self) {

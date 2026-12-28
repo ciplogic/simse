@@ -501,7 +501,7 @@ template <class T>
 Res<T> simse_resErr(Str* message);
 void initByValue(Str* self);
 void set(Str* self, Int index, Char value);
-List<Str> ns1_view(ns1_Tray* self);
+void ns1_view(List<Str>* _sm_out, ns1_Tray* self);
 Int ns1_restock(ns1_Tray* self, Str* label);
 void ns1_buildTags(List<Str>* _sm_out, Str* seed);
 Int ns1_tally(Str* label);
@@ -584,16 +584,17 @@ void set(Str* self, Int index, Char value) {
     bytes[index] = value;
 }
 // stress/borrow-provenance/src/main.kt
-List<Str> ns1_view(ns1_Tray* self) {
+void ns1_view(List<Str>* _sm_out, ns1_Tray* self) {
     List<Str> _sm_expr1;
     _sm_expr1 = self->items;
-    return _sm_expr1;
+    *_sm_out = _sm_expr1;
+    return;
 }
 // stress/borrow-provenance/src/main.kt
 Int ns1_restock(ns1_Tray* self, Str* label) {
     List<Str> held;
     Str _sm_base1;
-    held = ns1_view(self);
+    ns1_view(&held, self);
     _sm_base1 = *(label);
     simse_list_append(held, _sm_base1);
     return simse_lenOf(held);

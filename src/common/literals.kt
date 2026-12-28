@@ -84,32 +84,29 @@ fun litTextDenotes(text: *Str, wanted: Char): Bool {
         val escape: Char = text[i]
         i++
         var value: Int = litEscapeByte(escape)
-        // The run's value is `runValue`, not `run`: a local's name, read anywhere, is marked
-        // like a function held as a value (`sretMarkValueUses`), and the driver's `run` then
-        // loses the out-parameter ABI.
         if (escape == 'x') {
-            var runValue: Int = 0
+            var run: Int = 0
             var digits: Int = 0
             while (i < end && litIsHexDigit(text[i])) {
-                if (runValue <= 4095) {
-                    runValue = runValue * 16 + litHexValue(text[i])
+                if (run <= 4095) {
+                    run = run * 16 + litHexValue(text[i])
                 }
                 digits++
                 i++
             }
             value = -1
-            if (digits > 0 && runValue <= 255) {
-                value = runValue
+            if (digits > 0 && run <= 255) {
+                value = run
             }
         } else if (escape >= '0' && escape <= '7') {
-            var runValue: Int = escape - '0'
+            var run: Int = escape - '0'
             var digits: Int = 1
             while (digits < 3 && i < end && text[i] >= '0' && text[i] <= '7') {
-                runValue = runValue * 8 + (text[i] - '0')
+                run = run * 8 + (text[i] - '0')
                 i++
                 digits++
             }
-            value = runValue
+            value = run
         }
         if (value < 0 || value == target) {
             return true
