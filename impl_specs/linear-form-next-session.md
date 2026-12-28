@@ -1473,6 +1473,75 @@ form's, in the oracle, the lowering and the walk.* Two holes, both the dot form 
   the corpus's emission is 233,790 -> 234,843 lines over the 160 emitting cases: step 8's
   -28,356 stands where no `get` is called, and the 32 are the Opt they had under-reached.
 
+**Step 10's reading (2026-12-28).** The migration plan's first slice: *FoldMath becomes two
+fold rules on the form.* What the reading says.
+
+- *The pass today.* `src/parser/FoldMath.kt` (650 lines), a whole-program AST→AST rewrite
+  before sema, two rules: the math identities (`sin(±0)` is that zero sign included,
+  `cos/cosh/exp(0)` is `1.0`, `log/log2/log10(1)` is `0.0`, `sqrt(0)`/`sqrt(1)`,
+  `abs(-<float literal>)`, `pow`'s C99 identities - `pow(x, ±0)` is `1.0`, `pow(<float
+  literal>, 1)` is that literal, `pow(1, y)` is `1.0` - and `atan2(±0, 1)` is that zero)
+  and the division peephole (`x / <float literal that is an exact power of two>` is
+  `x * <the reciprocal>`, `k ≤ 27`, sign travelling, never an integer `/`). The gate is
+  name-level: a name folds only while every declaration of it is the math module's
+  body-less `@SmGen` wrapper (`simse_math_*`). The prelude is not rewritten.
+- *What the form already holds.* A call's record carries the wrapper's C++ symbol
+  (`simse_math_sin`, step 4's `nativeSymbols`) - the gate becomes per-*call* and exact,
+  where the tree gate was name-level and refused a whole name when any declaration of it
+  was the program's own. The arguments are pool literals, substituted into the operands by
+  the round before `ilFoldOp` runs (a literal-valued local stands for its literal - the
+  tree pass needed the literal in source, so `val d = 2.0; x / d` folds now and did not).
+  `ilFoldOp` already has the two arms' shapes: the `toString` call fold (a `Call` whose
+  record names it, answered whole with a literal) and the two-literal `BinaryOp` fold
+  (`Float` is an `IlLiteralKind`, deliberately unfolded until now).
+- *The two rules, on the form.* The identity fold extends `ilFoldOp`'s `Call` arm: a
+  `Function` record whose `symbol` is the wrapper's for its name (`ilMathSymbol`, the pair
+  table), the arguments literal, the table's answer a `SetVar` of the float literal
+  (`pow(<literal>, 1)` answers the argument's own pool operand). The division peephole is a
+  `BinaryOp` rewrite: symbol `/`, the right operand a *float* spelling (a dot - an integer
+  `/` never qualifies), `ilPow2Reciprocal` answering, and the operator record `-1` (the
+  built-in spelling - a declared-operator division keeps its call, where the tree rewrite
+  pre-sema would have redirected it). Both run in the round, to the fixed point.
+- *The one behavioural delta, known.* The tree fold removed a folded call before the
+  reach, so a program whose every `sin` call folded spelled no wrapper. On the form the
+  reach records the call (`collectNames` reads the syntax), so the wrapper's declaration is
+  emitted - `fold-math`'s golden gains the `cos`/`pow`/`log` wrappers (`sin` was already
+  reached by its unfolded `sin(0.75)`). Values, stdout and the C++ arithmetic unchanged.
+
+*The slice.* The rule helpers move to `ConstIl.kt` (`ilMath*`, the text predicates verbatim),
+`ilFoldOp` grows the two arms, `FoldMath.kt` (650 lines) and its driver call go, the math
+module's comment and `impl_specs/fold-math.md` name what holds the rules now.
+
+**Step 10's record (2026-12-28).** Landed: *the math folds are rules on the form.*
+`ConstIl.kt` holds the rule helpers (`ilMathSymbol`, the three function classes, the text
+predicates, `ilPow2Reciprocal` - verbatim from the tree pass) and `ilFoldOp` the two arms:
+the `Call` arm answers a wrapper call whose arguments are literals with the `SetVar` of
+the float literal (`ilMathFold`'s table; `pow(<literal>, 1)` answers the argument's own
+pool operand), and the `BinaryOp` arm rewrites `/` by an exact power of two to `*` by the
+reciprocal, the built-in operator spelling only. `FoldMath.kt` (650 lines) and its driver
+call are deleted; `impl_specs/fold-math.md` and `modules/math/api.kt` name what holds the
+rules now.
+
+- *The two-build find.* The division rewrite's operands spell differently - the operator
+  is a `Text` operand (a positive pool index), the reciprocal a literal `Value` (the
+  encoded negative) - and the verifier caught each the once I had it wrong: a negative
+  in the `Text` slot ("a text operand out of the pool"), then a positive in the `Value`
+  slot ("a value operand neither in the frame nor in the pool"). `ilPoolEnter` is the
+  positive add-or-find the rewrite uses.
+- *The gate, more precise than the tree's.* Per call, on the record: a program's own
+  same-named `sin` never folds and the module's always does, whatever else is declared -
+  where the tree gate refused the whole *name* on any doubt. And the round's literal
+  substitution feeds the rules, so `val d = 2.0; x / d` folds now, where the tree pass
+  needed the literal in source.
+- *Held to behaviour, emission byte-identical.* Corpus 244/244 under `--verify-il` with
+  the goldens on, and 244/244 with `--no-for-walk --verify-il`; **no golden moved** - the
+  reading's predicted delta (a `libm` section whose calls all fold, now emitted whole)
+  does not exist on the one case that exercises the folds: `sin(0.75)` had already
+  reached the section, and a section is spelled whole. The compiler's own C++ is
+  120,193 lines (4,062,532 bytes), from 120,725 lines (4,078,161 bytes) - the deleted
+  pass's 650 lines outweigh the rules' ~250. The self-compile under `--verify-il` is
+  clean (no stderr bytes), and the fixed point holds there.
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison

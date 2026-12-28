@@ -1,9 +1,14 @@
 # The math folds: exact identities and the power-of-two division
 
-Status: landed (`src/parser/FoldMath.kt`, the `modules/math` module). Two rules, both in
-one whole-program AST-to-AST rewrite that runs with the `!!` expansion and before sema
-(the `ConstParams` shape), so the checker, the lowering and the emitter all see the
-folded program and nothing downstream knows the optimization exists.
+Status: landed on the form (`src/linear/ConstIl.kt`, the rules; the `modules/math` module).
+The two rules were a whole-program AST-to-AST rewrite before sema (`src/parser/FoldMath.kt`,
+deleted 2026-12-28); they are fold rules in the body pass's constant round now - the
+identity fold in `ilFoldOp`'s `Call` arm, the division peephole in its `BinaryOp` arm - so
+the lowerer, the passes and the emitter see the unfolded program, and the fold happens on
+the IL like every other fold's. The gate is the call's own record (`method.symbol` names
+the wrapper), exact per call where the tree gate was name-level; the reach records a
+folded call's name, so a `libm` section whose calls all folded is emitted whole now (it
+was not, before). The rules below are unchanged.
 
 ## The `math` module
 
@@ -32,14 +37,12 @@ evaluated approximation, so a folded program is bit-identical to the unfolded on
 - `abs` of a float literal drops its sign - an exact negation.
 
 Every replacement is a *float* literal (a zero text gains `.0` when it lacks one), so
-the float type the call answered is always what stands in its place. The gate is
-name-level and declines on any doubt, the `ConstParams` rule: a name folds only when
-**every** declaration the compiled set carries for it is the module's own body-less
-`@SmGen` declaration whose symbol is one of that name's wrappers (`simse_math_sin` /
-`simse_math_sinf` for the two widths) - a program that declares its own `sin`, or
-generates one under another symbol, is left alone. (A same-name cross-package overload
-pair does not emit today - `findFunction` picks one - which is a pre-existing emitter
-edge, not this pass's; the gate stays sound either way, refusing the fold.)
+the float type the call answered is always what stands in its place. The gate is the
+call's own record: `method.symbol` is the module's wrapper for the callee's name
+(`simse_math_sin` / `simse_math_sinf` for the two widths) - exact per call, where the
+tree pass gated the whole *name* and refused it when any declaration of it was the
+program's own. A program that calls its own same-named `sin` still folds its `math.sin`
+calls, because the record is the resolution.
 
 ## The division peephole: `x / 2.0` is `x * 0.5`
 
@@ -60,11 +63,11 @@ to the same bits", satisfied by construction). An integer division never qualifi
 truncates, and `x / 2` is not `x * 0.5`. The reward is the divider: `mulsd` is four
 cycles of latency against `divsd`'s ~thirteen, and nothing on the divide unit.
 
-## The walk
+## The walk, and the round
 
-One bottom-up rewrite per module with the `foldExprsUnder` discipline - a child that
-folds rebuilds its parent - and one lesson this pass had to learn the hard way: the
-"changed" signal is a **fresh state per child**, not a shared one-way latch. A shared
+The tree pass was a bottom-up rewrite per module with the `foldExprsUnder` discipline -
+a child that folds rebuilds its parent - and one lesson it had to learn the hard way:
+the "changed" signal is a **fresh state per child**, not a shared one-way latch. A shared
 latch cannot say "this subtree folded" once an earlier sibling has set it, and the
 parent entered after a fold then discards its own folded children - exactly the shape
 that lost every fold but the first declaration's (`fm module done changed=true
@@ -72,6 +75,11 @@ loud999=1`, the debug line that found it). The compiler's own fold walk carried 
 latch until 2026-12-09 (`foldExprsUnder`, `src/optimizations/FoldExprs.kt`): one run folded
 one statement's expressions, and a temp merged in the same round kept its constant
 unfolded for good (`impl_specs/linear-form-plan.md`, under step 13; `stress/fold-walk`).
+On the form the lesson is the constant round's own: the rules run in
+`ilFoldConstantsRound` to a fixed point, and a fold's literal is available to the reads
+after it in the same walk. The two operands of the division rewrite spell differently -
+the operator a `Text` operand (a positive pool index), the reciprocal a literal `Value`
+(the encoded negative) - which the verifier catches one at a time.
 
 ## Measured, honestly
 

@@ -6,13 +6,14 @@ package math
 // `data` - read-only, a pure function of its arguments - so the borrow fixpoint trusts
 // callers through them and the purity machinery may reuse repeated calls.
 //
-// The compiler folds the exact identities of these calls ahead of sema
-// (`src/parser/FoldMath.kt`): `sin(0.0)` becomes `0.0`, `cos(0.0)` becomes `1.0`,
-// `log(1.0)` becomes `0.0`, `pow(x, 1.0)` becomes `x`, and so on - only identities
-// that hold for the correctly rounded function, never an evaluated approximation, so
-// a folded program is bit-identical to the unfolded one. The fold is gated on the
-// callee resolving to *these* declarations (the wrapper symbols); a program that
-// declares its own `sin` is left alone.
+// The compiler folds the exact identities of these calls on the form
+// (`src/linear/ConstIl.kt`, the constant round's fold rules): `sin(0.0)` becomes
+// `0.0`, `cos(0.0)` becomes `1.0`, `log(1.0)` becomes `0.0`, `pow(x, 1.0)` becomes
+// `x`, and so on - only identities that hold for the correctly rounded function,
+// never an evaluated approximation, so a folded program is bit-identical to the
+// unfolded one. The fold is gated on the call's record naming *these* declarations
+// (the wrapper symbols); a call that resolves to the program's own `sin` is left
+// alone.
 //
 // A program reaches the module with `--module modules/math` and `import math`.
 
