@@ -1254,9 +1254,39 @@ under `--verify-il`, the second with the walk off).
   only what the enclosing closure's frame carries - `val k = 10; val outer = (a: Int) -> { val
   inner = (b: Int) -> b * 2 + k; ... }` is `C2065: 'k': undeclared` - on the compiler before
   too, in a plain function and in a machine alike (the boundary the lambda note above names).
-- The single amalgamated translation unit is 4.37 MB of C++ (128,579 lines, measured
-  December 2026 after the lowerer lowers three shapes the statement path lowered for a
-  machine; 4.37 MB, 128,400 lines, measured
+- **An argument the rules cannot name is typed by the frame, and packed** (2026-12-28;
+  `argumentType`, `packStart`, `loneIsList`, `packArguments`, `packArgument`,
+  `ilStringItem`, `ilListOfType`, `convertArgument`, `src/linear/LinearFormExpr.kt`;
+  `typeValueFromFrame`, `src/linear/LinearFormLower.kt`, `valueOf`, `LinearFormStmt.kt`). The
+  class of the entry on the three shapes, continued: the statement path's type pass typed a
+  call through a local lambda (`f(1)`) as the function it is, and the lowerer, asking the rules
+  over the syntax, got nothing. So `listOf(f(1))` was refused by name in a plain function,
+  `"f=${f(1)}"` was `C2664` (a lone argument of a pack parameter passed as it stood -
+  `packStart` answered "as they are" for it), `total(f(1))` on `fun total(xs: *List<Int>)` was
+  `C2664`, and a machine lost the `listOf` shape when the statement path went: the compiler
+  before's rewrite path ran it. An argument's type is read frame first now: a call through a
+  local by its callee's own type (`callResultTypeOf`), a binary, a member read or an index over
+  such operands by the rules' own arms (`semTypeOfBinary`, `semMemberType`,
+  `semIndexElementType`). The pack's decision, the `listOf` literal's element, a generic
+  callee's type bindings and the argument conversion read it; a lone list argument at `listOf`
+  is the list itself (as `listOf(xs)` is `xs`) and types its destination; and after the
+  lowering a value slot the rules left untyped is typed by the same question (`g(1)[0]` was
+  `?`, and an interpolation's item of it printed unfilled). What neither names is lowered at
+  its turn and its slot answers. **Found, the other way round:** `first<T>(f(1))`,
+  `listOf(f(1) + 1)`, `listOf(f(3).x)` and `"x=${g(3)[1]}"` compile in plain functions, each
+  refused by name or by cl.exe on the compiler before. **Not held:** a `for` over a list whose
+  literal holds such an item (`val xs = listOf(7, f(1)); for (x in xs)`) - the parser's `for`
+  desugar asks the analyzer, which cannot type `xs`, so the receiver is not rewritten to the
+  view and the loop reaches the emitter as a machine with no class (`unsupported: a machine's
+  type has no class to spell`, at the function's line); refused by the compiler before alike,
+  in a plain function and in a machine, and the analyzer is not the lowerer's. A packing call
+  skips the member-call check (the `packFrom < 0` gates), as every packing call does. The
+  corpus is 237/237 with the goldens under `--verify-il` and with the walk off, the 54 goldens
+  byte-identical, on this change alone; the compiler's own C++ 128,579 -> 128,850 lines.
+- The single amalgamated translation unit is 4.38 MB of C++ (128,850 lines, measured
+  December 2026 after an argument the rules cannot name is typed by the frame, and packed; 4.37 MB, 128,579
+  lines, measured December 2026 after the lowerer lowers three shapes the statement path
+  lowered for a machine; 4.37 MB, 128,400 lines, measured
   December 2026 after the spelling writes the ops; 4.36 MB, 128,094 lines, measured
   December 2026 after a body goes from the syntax to the ops; 4.33 MB, 128,006 lines,
   measured December 2026 after a call's result folds beside a variable no call can

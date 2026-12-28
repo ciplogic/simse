@@ -269,15 +269,22 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     // so its elements convert the same way. It is not a call - the native it names exists only
     // so the checker has a signature to read - so a literal whose value nothing takes (a dead
     // store's kept initializer) is the literal too, built into a slot of its own, never the
-    // call the generic path below would spell.
-    if (packFrom >= 0 && !xmlIsEmpty(target) && this.ilIsListOf(target)) {
+    // call the generic path below would spell. A lone argument that is a list is the list
+    // itself (`packStart`: no pack, `listOf(xs)` is `xs`), and where the rules gave the call
+    // no type - the argument a call through a local lambda - the literal's type is the
+    // destination's, for the reads that follow it.
+    if (!xmlIsEmpty(target) && this.ilIsListOf(target)) {
         var listType: AstXmlNode = this.ilListOfType(callee, argNodes, packFrom)
-        if (xmlIsEmpty(listType) && hasDst) {
+        if (xmlIsEmpty(listType) && hasDst && packFrom >= 0) {
             // The elements and the written type argument name no element type (`listOf()`):
             // the declaration the value binds to is the position's answer.
             listType = ilVarType(this.out, dst)
         }
-        if (!xmlIsEmpty(listType)) {
+        if (packFrom < 0) {
+            if (hasDst && !xmlIsEmpty(listType) && xmlIsEmpty(ilVarType(this.out, dst))) {
+                this.setSlotType(dst, listType)
+            }
+        } else if (!xmlIsEmpty(listType)) {
             var packDst: Int = dst
             if (!hasDst) {
                 packDst = this.freshSlot(this.slotTypeText(listType), listType)
@@ -410,7 +417,9 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             }
             var argTypes: List<AstXmlNode> = List<AstXmlNode>()
             for (argNode in argNodes) {
-                argTypes.append(this.exprType(argNode))
+                // As an argument's type is read everywhere the pack asks (`argumentType`): the
+                // frame's answer where the rules have none.
+                argTypes.append(this.argumentType(argNode))
             }
             semBindCallArgs(target, recvType, *argTypes, *genericParams, *genericBindings)
             // A lambda's own annotations bind what no argument could (`peek((x: Int) -> x + 1)`),

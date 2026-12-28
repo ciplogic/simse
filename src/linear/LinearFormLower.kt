@@ -668,7 +668,8 @@ fun IlExtractor.lowerCondition(
 
 // A value the body does not hold in a slot, read from the parser's expression as deep as it
 // was written: the slot the rules type (`freshExprSlot`), or the extractor's untyped
-// temporary where they name none; the operation that writes it follows, its operands the
+// temporary where they name none - typed after the lowering when the frame's own question
+// names it (`typeValueFromFrame`); the operation that writes it follows, its operands the
 // same way, at the expression's own position.
 fun IlExtractor.lowerValue(expr: *AstXmlNode): Int {
     val line: Int = this.line
@@ -685,9 +686,27 @@ fun IlExtractor.lowerValue(expr: *AstXmlNode): Int {
             slot = this.freshSlotText("?")
         }
         this.into(slot, expr)
+        if (xmlIsEmpty(typeNode)) {
+            this.typeValueFromFrame(slot, expr)
+        }
     }
     this.at(line, column)
     return slot
+}
+
+// A value the rules could not type off the syntax, typed once it is lowered, when the frame's
+// own question over the expression names it (`argumentType`): a member read or an index over
+// a call through a local lambda - `g(1)[0]`, `f(3).x` - whose slot the lowering wrote with no
+// type, where a reader by a slot's type (an interpolation's item, a receiver) then found `?`.
+// A slot the lowering typed is left, and so is one a place rule wants untyped: only the two
+// value roads ask (`lowerValue`, `valueOf`), never `into` itself.
+fun IlExtractor.typeValueFromFrame(slot: Int, expr: *AstXmlNode): Unit {
+    if (xmlIsEmpty(ilVarType(this.out, slot))) {
+        val byFrame: AstXmlNode = this.argumentType(*expr)
+        if (!xmlIsEmpty(byFrame)) {
+            this.setSlotType(slot, byFrame)
+        }
+    }
 }
 
 // A `&&`/`||` in a *value* position: the operands are evaluated conditionally, so the value

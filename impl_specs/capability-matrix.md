@@ -8939,3 +8939,23 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   moves.
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+- **An argument the rules cannot name is typed by the frame, and packed** (2026-12-28;
+  `argumentType`, `packStart`, `loneIsList`, `packArguments`, `packArgument`,
+  `ilStringItem`, `ilListOfType`, `convertArgument`, `src/linear/LinearFormExpr.kt`;
+  `typeValueFromFrame`, `src/linear/LinearFormLower.kt`, `valueOf`, `LinearFormStmt.kt`). The
+  class of the entry on the three shapes, continued, and found twice: by the hunter's sweep in
+  a machine (`yield "f=${f(1)}"`, `C2664` - a lone argument of a pack parameter the rules
+  cannot name, passed as it stood), then by its next sweep as a *lost* shape (`listOf(f(1))`
+  in a machine ran on the compiler before's rewrite path, whose type pass typed the call, and
+  the lowerer refused it by name). An argument's type is read frame first now - a call through
+  a local by its callee's own type, a binary, a member read or an index over such operands by
+  the rules' own arms - by the pack's decision, the `listOf` element, a generic callee's
+  bindings and the argument conversion; a lone list argument at `listOf` is the list itself
+  and types its destination; a value slot the rules left untyped is typed after the lowering
+  by the same question. **Found, the other way round:** the whole family compiles in plain
+  functions too, refused on the compiler before. **Not held:** a `for` over a list whose
+  literal holds such an item - the parser's desugar asks the analyzer, which cannot type it;
+  refused on the compiler before alike (`ai/status.md`). The compiler's own C++ 128,579 ->
+  128,850 lines (4.38 MB).
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

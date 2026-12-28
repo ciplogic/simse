@@ -244,15 +244,28 @@ fun IlExtractor.ilCallIsListLiteral(e: *AstXmlNode): Bool {
 }
 
 // The `List<T>` a `listOf<T>(...)` names: its written type argument, or - when it was
-// written without one, which the language infers - the type of its first element.
+// written without one, which the language infers - the type of its first element, as an
+// argument's is read (`argumentType`): `listOf(f(1))` with `f` a lambda local names its
+// element here as the statement path's type pass named it. A lone argument that is a list is
+// the list itself (`packStart`), and its element is the literal's.
 fun IlExtractor.ilListOfType(callee: AstXmlNode, args: List<AstXmlNode>, from: Int): AstXmlNode {
     if (xmlKind(callee) == AstNodeCategory.ExprGenericName
         && xmlCount(callee, AstNodeKind.TypeArg) == 1
     ) {
         return semGenericType("List", xmlChildren(callee, AstNodeKind.TypeArg))
     }
-    if (from < args.size()) {
-        val element: AstXmlNode = this.exprType(args[from])
+    var first: Int = from
+    if (first < 0) {
+        first = args.size() - 1 // passed as it stood (`packStart`): its one argument, if any
+    }
+    if (first < args.size()) {
+        var element: AstXmlNode = this.argumentType(args[first])
+        if (args.size() - first == 1) {
+            val inner: AstXmlNode = semListTypeOf(element)
+            if (xmlCount(inner, AstNodeKind.TypeArg) > 0) {
+                element = xmlChildPtr(inner, AstNodeKind.TypeArg)
+            }
+        }
         if (!xmlIsEmpty(element)) {
             var typeArgs: List<AstXmlNode> = List<AstXmlNode>()
             typeArgs.append(semReRole(element, AstNodeKind.TypeArg))
@@ -775,10 +788,18 @@ fun IlExtractor.plainExtOffset(fact: *SemFnFact, member: Bool): Int {
     return semReceiverParams(fact.decl)
 }
 
-// The type of an *argument*, which the pack and the handle conversions both ask for: a name
+// The type of an *argument*, which the pack and a generic callee's bindings ask for: a name
 // already carries one, so the common argument costs a lookup - by the scope it is read in
 // (`varIndex`), never by the frame's flat index, where a block's local of a name another
-// local holds would answer for it. Anything else asks the rules.
+// local holds would answer for it. A call the rules cannot type off the syntax answers what
+// its callee's own type says (`callResultTypeOf`): through a lambda local (`f(1)`), whose slot
+// the frame types with the closure's class - the type the statement path's type pass gave the
+// local, and why `listOf(f(1))` had its element there and was refused here. A binary, a member
+// read or an index over such operands is the rules' own arm over their answers
+// (`semTypeOfBinary`, `semMemberType`, `semIndexElementType`), as a lowered binary's
+// destination is typed (`typeBinaryFromOperands`). Asked before anything is lowered, so
+// nothing is read here but the frame and the rules; what this cannot name either is lowered
+// first where the pack asks (`packArguments`). Anything else asks the rules.
 fun IlExtractor.argumentType(e: AstXmlNode): AstXmlNode {
     if (xmlKind(e) == AstNodeCategory.ExprName) {
         val name: Str = xmlAttr(e, AstNodeAttributeKind.Name)
@@ -787,7 +808,66 @@ fun IlExtractor.argumentType(e: AstXmlNode): AstXmlNode {
             return ilVarType(this.out, found)
         }
     }
-    return this.exprType(e)
+    val byRules: AstXmlNode = this.exprType(e)
+    if (!xmlIsEmpty(byRules) || this.fn.facts == null) {
+        return byRules
+    }
+    if (xmlKind(e) == AstNodeCategory.ExprCall) {
+        val callee: AstXmlNode = xmlChildPtr(e, AstNodeKind.Callee)
+        val calleeType: AstXmlNode = this.argumentType(*callee)
+        if (!xmlIsEmpty(calleeType)) {
+            return this.callResultTypeOf(calleeType)
+        }
+    }
+    if (xmlKind(e) == AstNodeCategory.ExprBinary) {
+        val lhs: AstXmlNode = xmlChildPtr(e, AstNodeKind.Lhs)
+        val rhs: AstXmlNode = xmlChildPtr(e, AstNodeKind.Rhs)
+        val lhsType: AstXmlNode = this.argumentType(*lhs)
+        val rhsType: AstXmlNode = this.argumentType(*rhs)
+        if (xmlIsEmpty(lhsType) && xmlIsEmpty(rhsType)) {
+            return byRules
+        }
+        val op: Str = xmlAttr(e, AstNodeAttributeKind.Op)
+        val fromOperands: AstXmlNode = semTypeOfBinary(
+            op, lhsType, rhsType, this.fn.facts, this.bodyContext()
+        )
+        if (!xmlIsEmpty(fromOperands)) {
+            return fromOperands
+        }
+    }
+    if (xmlKind(e) == AstNodeCategory.ExprMember) {
+        // The rules' own arm over a receiver typed as above (`semMemberType`).
+        val receiver: AstXmlNode = xmlChildPtr(e, AstNodeKind.Receiver)
+        val baseType: AstXmlNode = this.argumentType(*receiver)
+        if (!xmlIsEmpty(baseType)) {
+            val member: Str = xmlAttr(e, AstNodeAttributeKind.Name)
+            val byBase: AstXmlNode = semMemberType(*this.fn.facts, *this.fn.selfDecl, *baseType, *member)
+            if (!xmlIsEmpty(byBase)) {
+                return byBase
+            }
+        }
+    }
+    if (xmlKind(e) == AstNodeCategory.ExprIndex) {
+        // The rules' own arm: a declared `operator get` first, then the container's element.
+        val receiver: AstXmlNode = xmlChildPtr(e, AstNodeKind.Receiver)
+        val baseType: AstXmlNode = semResolveTypeAlias(
+            semPointee(this.argumentType(*receiver)), *this.fn.facts.types
+        )
+        if (!xmlIsEmpty(baseType)) {
+            val index: AstXmlNode = xmlChildPtr(e, AstNodeKind.Index)
+            val operatorType: AstXmlNode = semOperatorGetReturn(
+                *this.fn.facts, baseType, this.argumentType(*index)
+            )
+            if (!xmlIsEmpty(operatorType)) {
+                return operatorType
+            }
+            val byBase: AstXmlNode = semIndexElementType(*this.fn.facts.types, *baseType)
+            if (!xmlIsEmpty(byBase)) {
+                return byBase
+            }
+        }
+    }
+    return byRules
 }
 
 // Where the *pack* starts in an argument list, or -1 when the arguments are passed as they
@@ -795,8 +875,10 @@ fun IlExtractor.argumentType(e: AstXmlNode): AstXmlNode {
 // itself - for a stringification builtin (`fmtStr`, `fmtStrWith`), only while it is a list
 // of `Str`s: `"$xs"` with a `List<Int>` is one item with no text of its own, and it is the
 // member report at the item (`ilStringItem`), not a list the call reads with a type the
-// exemption let through to cl.exe. An argument the rules cannot name leaves the call
-// exactly as it was.
+// exemption let through to cl.exe. An argument the rules cannot name is read as every argument
+// is (`argumentType`) - a call through a local lambda by its callee; what that cannot name
+// either is lowered at its turn, and its slot answers (`packArguments`) - at a callee that is
+// not generic, whose bindings are read off the arguments before anything is lowered.
 fun IlExtractor.packStart(target: *AstXmlNode, args: *List<AstXmlNode>): Int {
     if (xmlIsEmpty(target)) {
         return -1
@@ -811,20 +893,31 @@ fun IlExtractor.packStart(target: *AstXmlNode, args: *List<AstXmlNode>): Int {
     }
     if (args.size() == params.size() - semReceiverParams(target) && args.size() > 0) {
         val last: AstXmlNode = this.argumentType(args[args.size() - 1])
-        if (xmlIsEmpty(last)) {
+        if (xmlIsEmpty(last) && xmlTypeParamNames(*target).size() > 0) {
             return -1
         }
-        val list: AstXmlNode = semListTypeOf(last)
-        if (!xmlIsEmpty(list)) {
-            val element: AstXmlNode = xmlChildPtr(list, AstNodeKind.TypeArg)
-            val item: Bool = tcIsStringifyBuiltin(xmlAttr(target, AstNodeAttributeKind.Name))
-                && !xmlIsEmpty(element) && ilTypeText(element) != "Str"
-            if (!item) {
-                return -1
-            }
+        if (this.loneIsList(*target, last)) {
+            return -1
         }
     }
     return params.size() - 1 - semReceiverParams(target)
+}
+
+// Whether a lone argument of type `last` is the list itself and not one item: a list, and for
+// a stringification builtin (`fmtStr(fmt, xs)`) one of `Str`s - `"$xs"` with a `List<Int>` is
+// one item with no text of its own. A type the rules cannot name is no list the frame has seen.
+fun IlExtractor.loneIsList(target: *AstXmlNode, last: AstXmlNode): Bool {
+    if (xmlIsEmpty(last)) {
+        return false
+    }
+    val list: AstXmlNode = semListTypeOf(last)
+    if (xmlIsEmpty(list)) {
+        return false
+    }
+    val element: AstXmlNode = xmlChildPtr(list, AstNodeKind.TypeArg)
+    val item: Bool = tcIsStringifyBuiltin(xmlAttr(target, AstNodeAttributeKind.Name))
+        && !xmlIsEmpty(element) && ilTypeText(element) != "Str"
+    return !item
 }
 
 // The trailing arguments as one list, built by one `Pack` instruction: the list's type is
@@ -854,6 +947,19 @@ fun IlExtractor.packArguments(
     if (xmlCount(list, AstNodeKind.TypeArg) > 0) {
         element = xmlChildPtr(list, AstNodeKind.TypeArg)
     }
+    // A lone argument the rules cannot name - a call through a local lambda - is lowered
+    // here, at its turn, and its slot answers what `packStart` could not: the list itself
+    // (`loneIsList`), passed as the parameter spells it, with no pack; or one item, like any
+    // other, a name the frame types. Lowered once: the item loop reads that slot.
+    if (args.size() - from == 1 && xmlIsEmpty(this.argumentType(args[from]))) {
+        val item: AstXmlNode = args[from]
+        val itemSlot: Int = this.operandOf(*item)
+        if (this.loneIsList(*target, ilVarType(this.out, itemSlot))) {
+            return this.packArgument(wanted, itemSlot)
+        }
+        val itemText: Str = this.out.vars[itemSlot].name
+        args[from] = linName(AstNodeKind.Arg, *itemText, xmlLine(*item), xmlColumn(*item))
+    }
     val slot: Int = this.freshSlot(this.slotTypeText(list), list)
     var operands: List<Int> = List<Int>()
     operands.append(slot)
@@ -863,6 +969,12 @@ fun IlExtractor.packArguments(
         i++
     }
     this.emit(IlOpKind.Pack, operands)
+    return this.packArgument(wanted, slot)
+}
+
+// What a call passes for its pack parameter: the list's own slot, or - for a `*List<T>`
+// parameter - the borrow of it.
+fun IlExtractor.packArgument(wanted: AstXmlNode, slot: Int): Int {
     if (xmlIsEmpty(wanted) || xmlKind(wanted) == AstNodeCategory.TypeGeneric) {
         return slot // by value
     }
@@ -890,17 +1002,28 @@ fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode 
     if (!tcIsStringifyBuiltin(xmlAttr(callee, AstNodeAttributeKind.Name))) {
         return item
     }
-    val type: AstXmlNode = this.argumentType(item)
+    var type: AstXmlNode = this.argumentType(item)
+    var receiver: AstXmlNode = item
     if (xmlIsEmpty(type)) {
-        return item
+        // An item the rules cannot name off the syntax - a call through a local lambda (`f(1)`),
+        // or a binary over one - is lowered into a slot first, once, as an argument the rules
+        // cannot name is (`convertArgument`): the slot carries the type the lowering gives it
+        // (`call`, from the closure's answer), and the item is that slot - a name, re-read and
+        // never lowered again. It stood raw in the `List<Str>`, for cl.exe to refuse.
+        val slot: Int = this.operandOf(*item)
+        type = ilVarType(this.out, slot)
+        val slotName: Str = this.out.vars[slot].name
+        receiver = linName(AstNodeKind.Arg, *slotName, xmlLine(item), xmlColumn(item))
+    }
+    if (xmlIsEmpty(type)) {
+        return receiver
     }
     val pointee: AstXmlNode = semPointee(*type)
     val text: Str = ilTypeText(pointee)
     if (ilConcatAppends(text)) {
-        return item
+        return receiver
     }
     val isEnum: Bool = ilItemIsEnum(pointee, this)
-    var receiver: AstXmlNode = item
     if (!isEnum && yldLiteralType(*receiver) != "") {
         val typeNode: AstXmlNode = this.valueType(*receiver)
         val bound: Int = this.freshSlot(this.slotTypeText(typeNode), typeNode)
@@ -1066,18 +1189,10 @@ fun IlExtractor.convertArgument(
     }
     val wantPointer: Bool = xmlKind(param) == AstNodeCategory.TypePointer
     val wantShared: Bool = !wantPointer && ilIsHandleType(param)
-    // The argument's type, cheaply where it can be: the rest asks the type *rules*, never a
-    // materialised value.
-    var actual: AstXmlNode = xmlEmptyNode()
-    if (xmlKind(arg) == AstNodeCategory.ExprName) {
-        val named: Int = this.varIndex(xmlAttr(arg, AstNodeAttributeKind.Name))
-        if (named >= 0) {
-            actual = ilVarType(this.out, named)
-        }
-    }
-    if (xmlIsEmpty(actual)) {
-        actual = this.exprType(arg)
-    }
+    // The argument's type, as every question about an argument reads it (`argumentType`): the
+    // frame's for a name, the rules' for the rest, a call through a local lambda's by its
+    // callee - never a materialised value.
+    val actual: AstXmlNode = this.argumentType(arg)
     if (xmlIsEmpty(actual)) {
         return this.operandOf(arg)
     }

@@ -1041,7 +1041,9 @@ fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
 }
 
 // A read of a place: the value behind it, as a slot, read through `receiverOf` - so
-// reading `a[i].f` borrows the element rather than copying it into a temporary.
+// reading `a[i].f` borrows the element rather than copying it into a temporary. A value the
+// rules could not type is typed once lowered, where the frame's question names it
+// (`typeValueFromFrame`).
 fun IlExtractor.valueOf(e: *AstXmlNode): Int {
     if (xmlKind(e) == AstNodeCategory.ExprName) {
         return this.nameOf(e)
@@ -1049,6 +1051,9 @@ fun IlExtractor.valueOf(e: *AstXmlNode): Int {
     val typeNode: AstXmlNode = this.valueType(e)
     val slot: Int = this.freshSlot(this.slotTypeText(typeNode), typeNode)
     this.into(slot, e)
+    if (xmlIsEmpty(typeNode)) {
+        this.typeValueFromFrame(slot, e)
+    }
     return slot
 }
 
