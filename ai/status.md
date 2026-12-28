@@ -1283,8 +1283,17 @@ under `--verify-il`, the second with the walk off).
   skips the member-call check (the `packFrom < 0` gates), as every packing call does. The
   corpus is 237/237 with the goldens under `--verify-il` and with the walk off, the 54 goldens
   byte-identical, on this change alone; the compiler's own C++ 128,579 -> 128,850 lines.
-- The single amalgamated translation unit is 4.38 MB of C++ (128,850 lines, measured
-  December 2026 after an argument the rules cannot name is typed by the frame, and packed; 4.37 MB, 128,579
+- **A lambda with no value given reaches a callable that answers `Unit`** (2026-12-28;
+  `closureReachesCallable`, `src/linear/LinearFormCall.kt`). The argument check's closure table
+  (from the entry on the three shapes) built the lambda's callable type from the closure's
+  parts and left the return out when the body gives no value, so an empty-bodied lambda local
+  passed where `(Int) -> Unit` is wanted was refused by name - a program the emission compiles.
+  A body with no value answers `Unit`, as the callable it converts to says; where a value is
+  wanted the refusal stands, at the argument. Nothing that compiled moves: the corpus is 237/237
+  both ways, the 54 goldens byte-identical. The compiler's own C++ 128,850 -> 128,854 lines.
+- The single amalgamated translation unit is 4.38 MB of C++ (128,854 lines, measured
+  December 2026 after a lambda with no value given reaches a callable that answers Unit;
+  4.38 MB, 128,850 lines, measured December 2026 after an argument the rules cannot name is typed by the frame, and packed; 4.37 MB, 128,579
   lines, measured December 2026 after the lowerer lowers three shapes the statement path
   lowered for a machine; 4.37 MB, 128,400 lines, measured
   December 2026 after the spelling writes the ops; 4.36 MB, 128,094 lines, measured

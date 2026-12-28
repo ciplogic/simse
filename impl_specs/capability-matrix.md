@@ -8959,3 +8959,11 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   128,850 lines (4.38 MB).
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+- **A lambda with no value given reaches a callable that answers `Unit`** (2026-12-28;
+  `closureReachesCallable`, `src/linear/LinearFormCall.kt`). The closure table the argument
+  check asks (the entry on the three shapes) left the return out of a lambda's callable type
+  when the body gives no value, so an empty-bodied lambda local passed where `(Int) -> Unit` is
+  wanted was refused by name in a plain function, on the compiler before too; the refusal
+  stands where a value is wanted. The compiler's own C++ 128,850 -> 128,854 lines (4.38 MB).
+  Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
+  and with the walk off; the bootstrap fixed point holds.

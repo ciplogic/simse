@@ -1493,9 +1493,12 @@ fun IlExtractor.closureReachesCallable(actual: *AstXmlNode, param: *AstXmlNode):
         for (*pt in closure.paramTypes) {
             xmlAddChild(fnType, semReRole(*pt, AstNodeKind.ParamType))
         }
-        if (!xmlIsEmpty(closure.returnType)) {
-            xmlAddChild(fnType, semReRole(closure.returnType, AstNodeKind.ReturnType))
+        // A body with no value given answers `Unit`, as the callable it converts to says.
+        var returnType: AstXmlNode = closure.returnType
+        if (xmlIsEmpty(returnType)) {
+            returnType = ilNamedTypeNode("Unit")
         }
+        xmlAddChild(fnType, semReRole(returnType, AstNodeKind.ReturnType))
         return tcCallablesAgree(wanted, fnType, this.fn.facts.types, this.fn.typeParams)
     }
     return false
