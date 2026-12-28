@@ -9145,3 +9145,22 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   (4,142,531 -> 4,154,081 bytes). The self-compile under `--verify-il` is clean and the
   fixed point holds. Verified: `bun tools/stress.js` - **240/240** with the emission
   goldens under `--verify-il`, and with the walk off.
+
+- **A name used as a value carries its resolution on the body** (2026-12-28;
+  `LinearForm.kt`, `LinearFormStmt.kt`, `IlPrint.kt`, `TypeInfer.kt`, `CgCore.kt`; case
+  `stress/callable-native`; the record is `impl_specs/linear-form-next-session.md`,
+  "Step 4's slice-4 record"). `ilNameText` searched the emitter's `functionPackage` and
+  `nativeSymbols` tables for every non-local name it spelled - the shape of a function
+  or prelude native standing as a callable value. Over the 240 cases and the 13 compiler
+  roots the `--diagnostics il` reading counted `functionPackage` 31 (22 compiler:
+  `plusOne`, `twice`, `matchName`, the code generators) and `nativeSymbols` 0; the
+  remaining raw names were the builtin callee texts `ilSretKey` spells (`println`,
+  `Char`, `Int`, `Str`, ...) and package-less prelude names. `SemFacts` now carries the
+  emitter's `functionPackages`, `IlBody` has `namePackages`/`nameSymbols`, and `nameOf`
+  records a non-local, non-static name's resolution there (`noteValueName`);
+  `ilNameText(il, name)` reads the body's tables and the two lookups are deleted. A new
+  case, `stress/callable-native`, passes the native `bitWidth64` as a callable value and
+  pins `simse_bit_width64`. No golden moved; the corpus is 241 cases; the compiler's own
+  C++ 122,633 -> 122,719 lines (4,154,081 -> 4,157,211 bytes). The self-compile under
+  `--verify-il` is clean and the fixed point holds. Verified: `bun tools/stress.js` -
+  **241/241** with the emission goldens under `--verify-il`, and with the walk off.

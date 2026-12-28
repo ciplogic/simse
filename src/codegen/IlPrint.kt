@@ -828,7 +828,7 @@ fun Emitter.ilValInner(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
             return this.nullTo(expected)
         }
         IlValKind.Operand, IlValKind.Name -> {
-            return this.ilNameText(ilValName(v))
+            return this.ilNameText(il, ilValName(v))
         }
         IlValKind.Generic -> {
             val nameText: Str = v.text
@@ -870,8 +870,9 @@ fun Emitter.ilValInner(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
     return "/*unsupported*/"
 }
 
-// A name as C++.
-fun Emitter.ilNameText(name: Str): Str {
+// A name as C++: a local as it stands, a static or a value name (a function or a native
+// the body recorded) qualified from its resolution.
+fun Emitter.ilNameText(il: *IlBody, name: Str): Str {
     if (name == "this") {
         // A value receiver is a raw pointer (`T* self`) in the emitted code, so reading it
         // reads through the pointer; a handle receiver is its handle. Inside a closure class
@@ -890,19 +891,19 @@ fun Emitter.ilNameText(name: Str): Str {
     if (this.localTypes.has(name)) {
         return name
     }
-    // Not a local: a static carries its package's prefix, a top-level function used as a
-    // value carries its function's, and a known prelude native resolves to its symbol.
+    // Not a local: a static carries its package's prefix, and a name used as a value
+    // carries its resolution from the body (`IlBody.namePackages`/`nameSymbols`).
     val entry: *CgStatic = this.staticsByName.getPtr(name)
     if (entry != null) {
         return this.qualify(entry.packageName, name)
     }
-    val pkg: Str = this.functionPackage(name)
-    if (pkg != "") {
-        return this.qualify(pkg, name)
+    val namedPkg: *Str = il.namePackages.getPtr(name)
+    if (namedPkg != null) {
+        return this.qualify(*namedPkg, name)
     }
-    val nativeOpt: Opt<Str> = this.nativeSymbols.get(name)
-    if (nativeOpt.hasValue()) {
-        return nativeOpt.value()
+    val namedSymbol: *Str = il.nameSymbols.getPtr(name)
+    if (namedSymbol != null) {
+        return *namedSymbol
     }
     return name
 }

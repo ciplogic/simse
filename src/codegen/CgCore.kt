@@ -696,6 +696,11 @@ fun Emitter.fillFacts(facts: *SemFacts): Unit {
         val symbol: *Str = this.nativeSymbols.getPtr(nativeName)
         facts.nativeSymbols.insert(nativeName, *symbol)
     }
+    val functionNames: List<Str> = this.functionPackages.keys()
+    for (functionName in functionNames) {
+        val pkg: *Str = this.functionPackages.getPtr(functionName)
+        facts.functionPackages.insert(functionName, *pkg)
+    }
 }
 
 fun Emitter.setActiveTypeParams(params: *List<Str>): Unit {

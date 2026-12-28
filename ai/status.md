@@ -106,17 +106,20 @@ under `--verify-il`, the second with the walk off).
   (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070 lines),
   the statement type pass (`semInferTypes`), the unstructured extraction
   (`ilExtractUnit`/`emitBodyAt`), `cgLowerWhere`/`cgDiagStmts`, `--diagnostics lowering` and
-  `impl_specs/linear-lowering.md` are deleted. Step 4's first three slices are in: the
+  `impl_specs/linear-lowering.md` are deleted. Step 4's first four slices are in: the
   span's direct store is built-in pointer indexing (`IlEmit.kt`, the `SetIndex` arm) and
   the checker types an index expression (`SemaCall.kt`), so `Span<Box>` writes with a
   pointee `get` compile and nested getter writes report the author's diagnostic; the
   plain call's record answers the spelling (`LinearFormCall.kt`'s `declAt`,
-  `IlPrintCall.kt`, `IlEmit.kt`'s `ilSretKey`); and constructions
+  `IlPrintCall.kt`, `IlEmit.kt`'s `ilSretKey`); constructions
   (`IlMethodKind.Constructor`), static calls and native extensions are spelled from their
   records (`nativeRecvHandle`, `SemExtFact.symbol`, `SemFacts.nativeSymbols`;
-  `dataClassNames` and `ilFindNativeExt` are gone), with the remaining lookups as counted
-  fallbacks. What is left of the owner's list is step 4's rest: `ConstGlobals.kt`, the
-  spelling's remaining lookups by name, and `tools/_foldscan.mjs`.
+  `dataClassNames` and `ilFindNativeExt` are gone); and a name used as a value carries
+  its resolution on the body (`IlBody.namePackages`/`nameSymbols`, `noteValueName`,
+  `ilNameText`), so the emitter no longer searches its package/symbol tables for it.
+  The remaining lookups are counted fallbacks. What is left of the owner's list is
+  step 4's rest: `ConstGlobals.kt`, the spelling's remaining lookups by name, and
+  `tools/_foldscan.mjs`.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

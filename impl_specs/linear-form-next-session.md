@@ -944,6 +944,31 @@ extensions come from the record.*
   is clean (no stderr bytes), and the fixed point holds at 122,633 lines (4,154,081 bytes),
   from 122,273 lines (4,142,531 bytes).
 
+**Step 4's slice-4 record (2026-12-28).** Landed: *a name used as a value carries its
+resolution on the body.*
+
+- *The reading.* `ilNameText`'s two fallbacks over the 240 cases and the 13 compiler
+  roots: `functionPackage` 31 (compiler 22 - the function names standing as callable
+  values: `plusOne`, `twice`, `matchName`, the code generators, in `callable-table`,
+  `callable-shadow`, `generic-callable`, `fold-const-params` and `local-scope`),
+  `nativeSymbols` 0. The raw-name remainder was 2,445, almost all the callee text
+  `ilSretKey` spells for the builtins (`println`, `Char`, `Int`, `Str`, `print`, `Int64`)
+  and package-less prelude names (`compareLessThan`), which never resolved through either
+  table.
+- *What changed.* `SemFacts` carries the emitter's `functionPackages` beside
+  `nativeSymbols` (`CgCore.fillFacts`); `IlBody` gained `namePackages` and
+  `nameSymbols`; `nameOf` calls `noteValueName` for a non-local, non-static name, which
+  records the name's package (its first plain function's, when non-empty) or else its
+  native symbol from the facts. `ilNameText(il, name)` reads the body's two tables and
+  the `functionPackage`/`nativeSymbols` lookups are deleted. A new case,
+  `stress/callable-native`, passes a prelude native (`bitWidth64`) as a callable value
+  and pins `simse_bit_width64` in the emission; the corpus is 241 cases.
+- *Held to behaviour.* Corpus 241/241 under `--verify-il` with the goldens on, and
+  241/241 with `--no-for-walk --verify-il`; no golden moved. The self-compile under
+  `--verify-il` is clean (no stderr bytes), and the fixed point holds at 122,719 lines
+  (4,157,211 bytes), from 122,633 lines (4,154,081 bytes). The remaining `--diagnostics
+  il` fallbacks are unchanged (total 3,149).
+
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
 bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison

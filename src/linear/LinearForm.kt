@@ -231,7 +231,14 @@ data class IlBody(
 // The column beside each line, from the statement the extraction stood on: a report the
 // IL carries points where the statement was written, not at the declaration
 // (impl_specs/linear-form-plan.md, step 2).
-    var cols: List<Int>
+    var cols: List<Int>,
+
+// The names a body reads as values that are neither a slot nor a static: a top-level
+// function (`namePackages`, its declaration's package) or a native (`nameSymbols`, its
+// C++ symbol). Filled by the extractor (`noteValueName`), read by the spelling
+// (`ilNameText`) - the emitter no longer searches its tables for them.
+    var namePackages: Dictionary<Str, Str>,
+    var nameSymbols: Dictionary<Str, Str>
 )
 
 // What the extractor needs to know about the body's function. A lambda (or machine-method)
@@ -503,7 +510,8 @@ fun ilEmptyBody(): IlBody {
     return IlBody(
         "", 0, "", "", List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(),
         List<IlVar>(), List<Str>(),
-        List<IlMethod>(), List<Str>(), List<IlOp>(), List<Int>(), List<Int>()
+        List<IlMethod>(), List<Str>(), List<IlOp>(), List<Int>(), List<Int>(),
+        Dictionary<Str, Str>(), Dictionary<Str, Str>()
     )
 }
 

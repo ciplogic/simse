@@ -950,7 +950,11 @@ data class SemFacts(
 
 // The C++ symbol each native declaration reaches (`Emitter.nativeSymbols`), by name: the
 // declaration's own attribute is empty where a generator names the symbol.
-    var nativeSymbols: Dictionary<Str, Str>
+    var nativeSymbols: Dictionary<Str, Str>,
+
+// The package of each name's first plain function (`Emitter.functionPackages`), by name:
+// a function name standing as a value resolves to it (`IlBody.namePackages`).
+    var functionPackages: Dictionary<Str, Str>
 )
 
 fun semNewFacts(): SemFacts {
@@ -958,7 +962,7 @@ fun semNewFacts(): SemFacts {
         Dictionary<Str, AstXmlNode>(), Dictionary<Str, Bool>(), List<SemFnFact>(),
         Dictionary<Str, List<Int>>(),
         Dictionary<Str, List<SemExtFact>>(), Dictionary<Str, AstXmlNode>(),
-        Dictionary<Str, Str>()
+        Dictionary<Str, Str>(), Dictionary<Str, Str>()
     )
 }
 
