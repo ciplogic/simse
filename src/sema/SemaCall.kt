@@ -410,6 +410,7 @@ fun Analyzer.exprType(expr: *AstXmlNode): AstXmlNode {
         || kind == AstNodeCategory.ExprRef
         || kind == AstNodeCategory.ExprMember
         || kind == AstNodeCategory.ExprCall
+        || kind == AstNodeCategory.ExprIndex
     ) {
         return this.oracleType(expr)
     }

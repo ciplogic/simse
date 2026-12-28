@@ -562,7 +562,10 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 ) {
                     val ptrMember: IlVal = this.ilValOver(IlValKind.Member, base, "ptr", -2)
                     spanDirect = true
-                    target = this.ilValPair(IlValKind.Index, ptrMember, index, "", -2)
+                    // The pointer's element index is built-in: no `operator get`/`set`
+                    // on the element type applies to the span's own `ptr`.
+                    target = this.ilValPair(IlValKind.Index, ptrMember, index, "", -1)
+                    target.typed = semPointee(this.ilValType(il, frame, ptrMember))
                     target.line = 0
                     target.col = 0
                     target.a = -1

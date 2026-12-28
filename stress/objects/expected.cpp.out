@@ -1945,7 +1945,6 @@ Int ns1_partOptionalResult() {
     Str _sm_base1, _sm_expr7, _sm_expr12, _sm_expr18;
     Res<Str> bad, good;
     List<Opt<Int>> counts;
-    Opt<Int>* _sm_base3, * _sm_base4;
     Res<Int> failed, again, _sm_base6, _sm_base8;
     empty = Opt<Int>();
     simse_println((simse_optHasValue(simse_addressOf(empty))), stdout);
@@ -1975,10 +1974,8 @@ Int ns1_partOptionalResult() {
     simse_list_append(counts, _sm_expr13);
     ns1_half(&_sm_expr14, 5);
     simse_list_append(counts, _sm_expr14);
-    _sm_base3 = simse_addressOf(counts[0]);
-    simse_println((simse_optValue(_sm_base3)), stdout);
-    _sm_base4 = simse_addressOf(counts[1]);
-    simse_println((simse_optHasValue(_sm_base4)), stdout);
+    simse_println((simse_optValue((simse_addressOf(counts[0])))), stdout);
+    simse_println((simse_optHasValue((simse_addressOf(counts[1])))), stdout);
     ns1_longError(&failed);
     simse_println((simse_resHasValue(simse_addressOf(failed))), stdout);
     ns1_echo(&again, &failed);

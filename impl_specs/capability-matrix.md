@@ -9079,3 +9079,25 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   clean, and the fixed point is 127,023 -> 122,012 lines (4,312,044 -> 4,134,144 bytes).
   Verified: `bun tools/stress.js` - **237/237** with the emission goldens under `--verify-il`,
   and with the walk off; the bootstrap fixed point holds.
+
+- **The span write's target is built-in pointer indexing** (2026-12-28; `IlEmit.kt`'s
+  `SetIndex` arm, `SemaCall.kt`'s `exprType`; the record is
+  `impl_specs/linear-form-next-session.md`, "Step 4's slice-1 record"; cases
+  `stress/span-element-operator`, `stress/diagnostic-span-getter-local`,
+  `stress/diagnostic-span-getter-write`). `Span<Box>` with `Box.operator get(index)` and no
+  `operator set` emitted `ns1_get(s.ptr, 0) = ...` (C2440): the span's synthetic
+  `base.ptr[i]` store target was a generic `Index` that looked up the pointee's getter.
+  It is marked as a built-in pointer element index (`record = -1`) and typed as the
+  pointee now, so the target is `s.ptr[i]` with type `T`. `Analyzer.exprType` sends
+  `ExprIndex` to the oracle, so an inferred local from an index keeps its type and
+  `checkOperatorIndexWrite` reports `'set' is not declared for this receiver...` for
+  `s[0][0] = 2` and `val b = s[0]; b[0] = 2` instead of the emitter's internal error.
+  A rule making source-level `*T`/`&T` indexing built-in was tried and refused: automatic
+  dereference applies the pointee's operator (`specs/memory-model.md`), and 15 corpus
+  cases failed; only the synthetic span target and the checker's missing index type were
+  wrong. `stress/objects`' golden moved by classification (the checker now types
+  `counts[0]` as `Opt<Int>`, so `expandResOptMember` rewrites `counts[0].value()` and the
+  address passes inline; two fewer temporaries, same output). The compiler's own C++
+  122,012 -> 122,017 lines (4,134,144 -> 4,134,402 bytes).
+  Verified: `bun tools/stress.js` - **240/240** with the emission goldens under
+  `--verify-il`, and with the walk off; the bootstrap fixed point holds.

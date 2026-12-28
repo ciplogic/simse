@@ -106,9 +106,12 @@ under `--verify-il`, the second with the walk off).
   (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070 lines),
   the statement type pass (`semInferTypes`), the unstructured extraction
   (`ilExtractUnit`/`emitBodyAt`), `cgLowerWhere`/`cgDiagStmts`, `--diagnostics lowering` and
-  `impl_specs/linear-lowering.md` are deleted. What is left of the owner's list is step 4:
-  `ConstGlobals.kt`, the spelling's remaining lookups by name, and the open span-write
-  refusal (`IlEmit.kt`, the `SetIndex` arm).
+  `impl_specs/linear-lowering.md` are deleted. Step 4's first slice is in: the span's
+  direct store is built-in pointer indexing (`IlEmit.kt`, the `SetIndex` arm) and the
+  checker types an index expression (`SemaCall.kt`), so `Span<Box>` writes with a pointee
+  `get` compile and nested getter writes report the author's diagnostic. What is left of
+  the owner's list is step 4's rest: `ConstGlobals.kt`, the spelling's remaining lookups
+  by name, and `tools/_foldscan.mjs`.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

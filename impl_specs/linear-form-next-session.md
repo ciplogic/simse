@@ -708,6 +708,185 @@ machine's method by the kit in `LinearFormMachine.kt` and the pass `MachineIl.kt
   `--verify-il` is clean (no stderr bytes), and the fixed point holds at 122,012 lines
   (4,134,144 bytes), from 127,023 lines (4,312,044 bytes) at slice 2.
 
+**Step 4's reading (2026-12-28).** What the owner's list has left after step 3's last slice:
+the statement lowering, its type pass and `linear-lowering.md` are gone; the tree is at
+`28cc7d6` and the fixed point at 122,012 lines (4,134,144 bytes). Three items remain,
+and the first is a real miscompile the reading reproduced.
+
+- *The span write, and the synthetic pointer index under it.* `s: Span<Box>` with `Box`
+  declaring `operator get(index): Int` and no `operator set`: `s[0] = Box(2)` emits
+  `ns1_get(s.ptr, 0) = _sm_expr2;` and C++ refuses it (C2440). The span's direct store
+  builds its target as a generic `Index` over `base.ptr`, so `IlPrint.kt`'s
+  `ilIndexOperator` looks `operator get` up on the pointee `Box` and calls the by-value
+  getter as the store's target; `ilValType`'s `Index` arm asks `semOperatorGetReturn` on
+  the pointee too, so the store's value is converted to `Int`. The target is the span's
+  own `ptr[index]`, not a source-level index on a `*Box`: it is built-in pointer
+  indexing, never the pointee's operator. A second probe on the same family -
+  `s[0][0] = 2` and `val b = s[0]; b[0] = 2` - reaches the emitter as
+  `internal: the body of 'main' is not expressible ... this index has no 'operator set'`
+  instead of the checker's message at the write: `Analyzer.exprType` did not send
+  `ExprIndex` to the oracle, so an inferred local from an index stayed untyped and the
+  nested receiver `s[0]` was empty when `checkOperatorIndexWrite` asked for it
+  (`val b: Box = s[0]; b[0] = 2` did report it, because the declared type supplied what
+  the inferred local lost).
+- *Not a source pointer-index rule.* A first draft made every source-level `*T` index
+  built-in, reading `isPointerIndex`/`receiverOf`'s comment alone; 15 corpus cases then
+  failed (`for-walk-suspend`, `minui-*`, `task-*`, `span-binding`, ...).
+  `specs/memory-model.md`'s automatic dereference applies the pointee's `operator get`/`set`
+  to source-level indexing through `*T`/`&T` - `*Span<T>` and `*Str` index through the
+  pointee's operator, and the existing goldens spell `get(self->_sm_self, self->i)` /
+  `set(dst, x, ...)` for it. That rule stays; the defect is only the span's synthetic
+  target and the checker's missing index type.
+- *The spelling's lookups by name.* Still asked while spelling: `findFunction`
+  (`IlPrintCall.kt:296`), `nativeSymbols` (`IlPrint.kt:902`, `IlPrintCall.kt:229,334`),
+  `functionPackage` (`IlPrint.kt:898`, `IlPrintCall.kt:228,336,574`, `IlEmit.kt:87,106`),
+  `dataClassNames` (`IlPrintCall.kt:234,344`), `findReceiverFnByName`
+  (`IlPrintCall.kt:565`), `nativeExtensions` (`IlPrint.kt:1490`, `IlPrintCall.kt:524,577`)
+  and `staticCallSymbol` (`IlPrintCall.kt:407`), beside their helpers
+  (`ilFindExtensionFn`, `ilFindNativeExt`, `ilOperatorFn`'s fallback). The records already
+  carry most answers (`declAt`, `nativeAt`, `argTypes`, `valueType`, `symbol`,
+  `packageName`), and the plain-call record does not yet fill `declAt` although
+  `LinearFormCall.kt` computes `targetAt` and throws it away for the record.
+- *`ConstGlobals.kt`'s syntax walk.* 263 lines, run before the tables and before any
+  body's passes (`CgTask.kt:915`), because `ConstIl` reads the table while optimizing each
+  body. On the form the facts are ops: `SetStatic` writes its name (pool operand 0),
+  `GetStaticAddr` takes its address - the syntax walk's `addressed` and `borrowed` alike -
+  and a `GetStatic` alone is a read. `bound` and `handleFns` stop being facts: the lowerer
+  already resolved a shadowed local to its own slot, and a handle argument lowers to
+  `GetStaticAddr` (`convertArgument` through `into`). The order is the work: a body folded
+  must see every other body's writes, and bodies are lowered during emission.
+- *`tools/_foldscan.mjs`.* A measurement tool, not a stage: it reads
+  `--showLinearRepresentation` and still counts the current dump. Nothing in the compiler
+  depends on it; its own count or a decision to delete it is the only item.
+
+**Step 4's plan (2026-12-28).** Six slices, each held to behaviour, one validated commit
+each; the lookup slices are additionally held to emission where the answer is the same.
+
+*Slice 1 - the span's store target is built-in pointer indexing, and the checker types an
+index expression.* Fix the two roots, not a source pointer-index rule.
+
+- `IlEmit.kt`'s `SetIndex` arm, span-direct target: the synthetic `base.ptr[index]` is
+  marked as a built-in pointer element index (`record = -1`) and typed as the pointee
+  (`typed = semPointee(type(base.ptr))`), so the printer spells `s.ptr[i]` and types it
+  `T` instead of the pointee's `operator get` return. The non-span target and its
+  getter-with-no-setter refusal stay as they are.
+- `SemaCall.kt`'s `exprType` includes `ExprIndex`: the one oracle answers an index
+  expression, so an inferred local (`val b = s[0]`) keeps its type and
+  `checkOperatorIndexWrite` sees a nested receiver (`s[0][0] = 2`), reporting the author's
+  diagnostic at the write instead of reaching the emitter. `stress/diagnostic-operator-no-set`
+  and `diagnostic-span-place` keep their messages.
+- Cases: `stress/span-element-operator` - `Span<Box>` with `Box.get` only, `s[0] = Box(5)`
+  and `s[1] = Box(6)` build and print; `stress/diagnostic-span-getter-local` and
+  `stress/diagnostic-span-getter-write` - `val b = s[0]; b[0] = 2` and `s[0][0] = 2` report
+  `'set' is not declared for this receiver...`. `stress/objects`' golden moves for a
+  classified reason: the checker now types `counts[0]` as `Opt<Int>` and rewrites
+  `counts[0].value()` through `expandResOptMember`, so the place's address passes inline
+  instead of through a temporary; same output, two fewer temporaries.
+- Validation: `bun build.js --fast`; the probes compile, build as C++ and print the
+  expected lines; corpus 240/240 both `--verify-il` passes; self-compile under
+  `--verify-il` clean; fixed point.
+
+*Slice 2 - the plain call's record answers the spelling.* `LinearFormCall.kt` passes
+`targetAt` as `declAt` on the plain function record; a native plain call keeps `symbol`
+and `packageName`. `IlPrintCall.kt`'s `IlValKind.Name` arm reads the record's declaration
+for the parameter types and names (`this.functions[method.declAt]`, `method.argTypes`),
+its `symbol`/`packageName` for the callee, and `IlEmit.kt`'s `ilSretKey` reads
+`method.packageName`/`symbol` first. Each lookup stays as a counted fallback for a record
+that names none; a lookup leaves the emitter only when its count is zero over the corpus
+and the compiler's own tree. The reading for this slice: add counters to the lookups (or
+a temporary `--diagnostics il` line) and run both trees before touching an answer.
+
+*Slice 3 - constructions, static calls and native extensions from the record.*
+
+- `dataClassNames`: a plain data-class construction is marked on its record
+  (`IlMethodKind.Constructor`, with its type index/staticBase and arg types), and
+  `CallCtor` already carries its type operand; the printer spells the construction from
+  the kind and the type table. Delete the two `dataClassNames.has(name)` arms when the
+  count is zero.
+- `staticCallSymbol`: the symbol goes on the static-call record at extraction
+  (`symbol`/`nativeAt`, whichever the extraction already resolves); the printer reads it.
+  The reach walk's own `staticCallSymbol` (`CgEmitType.kt`) is not the spelling and stays
+  until its separate measure.
+- `nativeExtensions` in member calls: `nativeAt` names the overload, and the symbol the
+  printer needs is one field on the record or a small table on the body; the two
+  `nativeExtensions.getPtr` uses in `IlPrintCall.kt` go when their records are filled. The
+  `plusAssign` lookups in `IlCodeGen.kt:126` and `IlEmit.kt:390` are the same shape and go
+  with them.
+- `findReceiverFnByName` and the `receiverFnNames` arm are the receiver the rules could
+  not type. The count says whether any shape remains; the fix is to type the receiver in
+  `spellingTarget` at extraction (or put the callee on the record), not to keep the name
+  lookup.
+- `ilFindExtensionFn`/`ilFindNativeExt`: count `declAt == -1` and `nativeAt == -1` for
+  member records. Machine steps and protocol dispatch have a `surface`; the record should
+  carry that answer too, so the printer never searches by name for a call the extraction
+  decided. The operator fallback (`ilOperatorFn`) is left to a separate count; no lookup is
+  deleted before its count is zero.
+
+*Slice 4 - a name used as a value carries its resolution.* `ilNameText`'s
+`functionPackage`/`nativeSymbols` fallbacks are for a non-local name whose C++ symbol is
+not in the frame - a function or native name standing as a value. The lowerer already
+knows it: record the symbol and package on the body for a name the lowering emits
+(`IlBody` name-to-symbol table, or a field on the slot), and `ilNameText` reads that
+instead of searching. This slice is separable from slice 2 if the reading shows the
+shape is rare.
+
+*Slice 5 - constant globals from the form.*
+
+- Keep the candidate declarations over module-level `Var` nodes (a literal initializer of
+  a simple type, `ilConstCandidate`; no body walk) or feed it from `this.statics`.
+- Replace the body walk (`ilConstScanNode`/`ilConstScanCall`/`ilConstScanHandleFns`) with
+  a scan over lowered ops: `SetStatic` writes the name in its first operand,
+  `GetStaticAddr` marks the name addressed (the old `addressed` and `borrowed` alike), and
+  a `GetStatic` alone is a read. Keep the table's shape and `ilConstGlobalsBuild`; delete
+  the `bound`, `borrowed` and `handleFns` dictionaries when nothing writes them.
+- Order: the reading first counts candidate globals and the bodies that touch them, then
+  measures the two ways to have every body's ops before the first `ConstIl` fold:
+  (a) a dry lowering pass over every definition body (the `emitFunction` body path, the
+  machine/task lowerers, static initializers) that collects the two op kinds and discards
+  the units; (b) lower each definition body once into a per-function unit cache before the
+  fold and run the passes from the cache, so nothing lowers twice (`planProgramBodies`
+  already dry-lowers every definition when the walk is on and can be subsumed). Choose
+  (a) only if its measured cost is acceptable on the compiler's own roots; otherwise (b).
+  Before flipping, compare the new table against the old syntax table over the corpus
+  through a temporary dump: they must agree; then the walk goes and `ConstGlobals.kt` is
+  down to the candidate ring and the builder. `--diagnostics time` banks the scan.
+
+*Slice 6 - the leftovers.* `tools/_foldscan.mjs`: keep if its count is wanted, update its
+header to the current dump if it drifts, or delete with the old recipe. Re-read
+`IlEmit.kt`'s `SetIndex` arm after slice 1 (the refusal now sits where the getter is
+looked up) and fix any comment that still mentions a deleted stage, leaving the historical
+records in `capability-matrix.md` and `linear-form-plan.md` alone.
+
+**Step 4's slice-1 record (2026-12-28).** Landed: *the span's direct store is built-in
+pointer indexing, and the checker types an index expression.*
+
+- *What changed.* `IlEmit.kt`'s `SetIndex` arm builds the span-direct target `base.ptr[i]`
+  as a built-in pointer element index (`record = -1`) typed as the pointee, so its text is
+  `s.ptr[i]` and its type `T`; the non-span target and its getter-with-no-setter refusal
+  are unchanged. `Analyzer.exprType` now sends `ExprIndex` to the oracle, so an inferred
+  local from an index (`val b = s[0]`) keeps its type and `checkOperatorIndexWrite`
+  reports the author's diagnostic for `s[0][0] = 2` and `b[0] = 2`.
+- *A source pointer-index rule refused.* Making source-level `*T`/`&T` indexing built-in
+  failed 15 corpus cases (`for-walk-suspend`, `minui-*`, `task-*`, `span-binding`, ...):
+  automatic dereference applies the pointee's `operator get`/`set` to source-level pointer
+  indexing (`specs/memory-model.md`), and the goldens depend on it. Reverted; only the
+  synthetic span target and the checker's missing index type were wrong.
+- *The one golden that moved.* `stress/objects`: `counts[0].value()` is now typed by the
+  checker, so `expandResOptMember` rewrites it to the prelude call and the emitter passes
+  `simse_addressOf(counts[0])` inline instead of through `_sm_base3`; same program output,
+  two fewer temporaries. Classified and pinned.
+- *Held to behaviour.* Corpus 240/240 under `--verify-il` with the goldens on, and 240/240
+  with `--no-for-walk --verify-il`; the three new cases pass with `--verify-il`. The
+  self-compile under `--verify-il` is clean (no stderr bytes), and the fixed point holds at
+  122,017 lines (4,134,402 bytes), from 122,012 lines (4,134,144 bytes).
+
+**How each slice is validated.** `bun build.js --fast`; the corpus both passes under
+`--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr
+bytes; the fixed point (`e1.cpp` = `e2.cpp`); for a lookup slice the emission comparison
+before any re-pin (`emitcmp.py`: the 156 emitting corpus cases and the compiler's own
+C++); for `ConstGlobals` the table dump old against new. One validated commit per slice;
+`bun tools/iterate.js --full` and a bootstrap refresh at a working milestone.
+
 ## Where the work stands
 
 The plan's order of work is in. The last commit before this file's own is `aebc972`; this file's
