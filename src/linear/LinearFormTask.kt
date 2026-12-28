@@ -197,14 +197,14 @@ fun IlExtractor.lowerTaskSuspension(
     val rawPtrType: Int = ilForType(this.out, rawPtrNode)
     val intType: Int = ilForIntType(this.out)
     // The two callees the lowering makes - the factory and the accessor - are placed for
-    // the for-walk's proof, as the statement rewrite placed them (`TaskCallees.kt`).
+    // the for-walk's proof (`TaskCallees.kt`).
     tskPlaceSuspension(calleeName)
     tskPlaceFactory(calleeName, args.size())
     this.machineSuspends++
     val at: Int = this.machineSuspends
-    // The child handle lives across the suspension: a field of the task's own, as the
-    // statement rewrite kept it. The runtime's protocol takes it, so it cannot be a
-    // temporary of a step (`tasksReleaseHandle`'s mask counts its argument as written).
+    // The child handle lives across the suspension: a field of the task's own. The
+    // runtime's protocol takes it, so it cannot be a temporary of a step
+    // (`tasksReleaseHandle`'s mask counts its argument as written).
     val handle: Int = this.freshTaskFieldSlot("RawPtr", rawPtrNode)
     this.emitTaskGeneratedCall(
         handle, calleeName + "Task", args, argTypes, rawPtrType, targetPackage

@@ -16,11 +16,10 @@
 //   the top          b = self->branch; if (b == -1) goto LYend; if (b == k) goto LYk; ...
 //   the end          LYend:; self->branch = -1; return false
 //
-// A task's body (`impl_specs/async.md`) is still the statement rewrite's, and is lowered this
-// way next (`impl_specs/linear-form-next-session.md`, step 3): a call that suspends is the
-// child's factory, `tasksSuspendAt`, a return and the label; a `return` is `tasksFinish()`.
-// What the statement rewrite did with names - which local is a field, `this->x` for every
-// use - is not done here: the body is lowered as the source wrote it, and the pass reads it.
+// A task's body (`impl_specs/async.md`) is lowered the same way (`LinearFormTask.kt`): a
+// call that suspends is the child's factory, `tasksSuspendAt`, a return and the label; a
+// `return` is `tasksFinish()`. Which local is a field, and `this->x` for every use, is the
+// pass's (`MachineIl.kt`): the body is lowered as the source wrote it.
 
 package linear
 
@@ -204,8 +203,8 @@ fun IlExtractor.machineTest(entry: List<IlOp>, literal: Str, label: Int): List<I
 }
 
 // The frame's parameters and locals are the instance's fields, and a field is declared by
-// its type. One the rules could not name is refused, as the statement rewrite refused it -
-// it would otherwise stay a local of the step, re-entered empty at the next resume. The
+// its type. One the rules could not name is refused - it would otherwise stay a local of
+// the step, re-entered empty at the next resume. The
 // report stands at the declaration. A `for` over a machine a call creates is the one shape
 // the source writes that has no type to make a field of (`_sm_for<n>` is the lowerer's name
 // for the loop's slot).

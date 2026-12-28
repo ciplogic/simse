@@ -141,7 +141,8 @@ fun Emitter.ilMachineFor(
 // it stands, a dead run included: a field is a member of a class, and is declared by its
 // type. Any other refusal - a shape the lowerer has no arm for - is the body's own, as in any
 // body: reported where it is spelled, and gone with the dead run it stands in. The prefix is
-// the kit's own: the task's kit refuses with `suspend: ` (`Task.kt`), and the pass that takes
+// the kit's own: the task's kit refuses with `suspend: ` (`LinearFormMachine.kt`), and the
+// pass that takes
 // its bodies asks for that prefix here.
 fun ilIsMachineRefusal(il: *IlBody, at: Int): Bool {
     val op: IlOp = *il.ops[at]

@@ -156,8 +156,8 @@ fun Emitter.ilFunctionFor(
 // frame's receiver slot is what `this` names. The receiver the *type rules* read it as is
 // the class under the name the program declares it (`receiver`): `closureSymbol` is the
 // emitted name (`ns1_Box`), which names no type the rules know, and a body lowered from
-// the syntax asks them what `this.field` is - as a label-form body's types were proved
-// before the extraction (`stress/uninit`: the destructor's concatenation fused).
+// the syntax asks them what `this.field` is - the rule every lowered body takes
+// (`stress/uninit`: the destructor's concatenation fused).
 fun Emitter.ilDestructorFor(
     fn: *CgFn, decl: *AstXmlNode, classDecl: AstXmlNode, symbol: Str, className: Str,
     facts: *SemFacts, inferred: *Dictionary<Str, AstXmlNode>

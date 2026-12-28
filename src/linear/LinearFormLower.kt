@@ -3,10 +3,10 @@
 // The lowerer: the parser's statements read straight to ops, in one pass. A body used to go
 // through three statement stages before the extractor read it - the lowering and its rounds
 // (control flow to labels, every value bound to a temporary), a type pass over the
-// statements, the finishing (a rename, the `for` bindings, the hoisting) - and these are the
-// three of them where the ops are made (`impl_specs/linear-form-next-session.md`, step 1);
-// the form's own passes finish the job (`impl_specs/linear-il.md`, "The optimizer on the
-// form"). What it does, in the order a body meets it:
+// statements, the finishing (a rename, the `for` bindings, the hoisting) - all deleted with
+// step 3 (`impl_specs/linear-form-next-session.md`); the ops are made here, and the form's
+// own passes finish the job (`impl_specs/linear-il.md`, "The optimizer on the form"). What
+// it does, in the order a body meets it:
 //
 //   - a name resolves through the body's scopes (`varIndex`): a local is its slot from its
 //     declaration to the end of its block, by the name the source wrote it under, and the
@@ -553,7 +553,7 @@ fun IlExtractor.lowerBranch(container: *AstXmlNode): Unit {
     this.popScope()
 }
 
-// A fresh label of the body, `L<n>` from 1 - the numbering the statement lowering gave.
+// A fresh label of the body, `L<n>` from 1 - the numbering every lowered body takes.
 fun IlExtractor.freshLabel(): Str {
     val name: Str = "L" + this.nextLabel.toString()
     this.nextLabel++
@@ -716,8 +716,7 @@ fun IlExtractor.typeValueFromFrame(slot: Int, expr: *AstXmlNode): Unit {
 // A `&&`/`||` in a *value* position: the operands are evaluated conditionally, so the value
 // is one slot written from each operand of the chain and a guard jump past the rest after
 // every operand but the last - `||` decided by a true one, `&&` by a false one; the last
-// operand's value is the expression's. The shape the statement lowering wrote
-// (`lowerShortCircuit`), as ops.
+// operand's value is the expression's. The shape `lowerShortCircuit` writes, as ops.
 fun IlExtractor.lowerShortCircuit(e: *AstXmlNode): Int {
     val line: Int = this.line
     val column: Int = this.col

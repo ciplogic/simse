@@ -8,8 +8,8 @@
 // Which slots are the instance's (`impl_specs/yield.md`, "The instance: which slots are
 // fields"):
 //
-//   - every parameter and every local the program wrote, those with a type - the count the
-//     statement rewrite made, and `Task.kt` makes still - whatever a resume reads;
+//   - every parameter and every local the program wrote, those with a type - whatever a
+//     resume reads;
 //   - a lowering temporary that is live at a resume: read there before any write reaches -
 //     liveness over the ops, backwards to a fixed point (`ilMachineLive`);
 //   - a lowering temporary whose address a field's definition keeps: the storage its value
@@ -18,8 +18,8 @@
 //     (`ilMachineHeld`; the `yield-for` case says why: an iterator field keeps the address of
 //     the span a step made).
 //
-// How a field is used (`ilMachineRewrite`) - the shapes the label-form extractor made for
-// `this->x` in a machine's method, so nothing in the printer moves:
+// How a field is used (`ilMachineRewrite`) - the shapes a machine's method reads and
+// writes its fields through, so nothing in the printer moves:
 //
 //   a definition      t = <op>;  self->f = t     (a plain copy is the store itself)
 //   a receiver, an object          a = &self->f, and `a` where the slot stood
@@ -101,9 +101,9 @@ fun ilMachineUnitKind(
     }
     ilMachineLive(il, resumes, *field)
     ilMachineHeld(il, stateSlot, *field)
-    // The names in the class. A task's are `_sm_f<id>` in the frame's order, as its
-    // statement rewrite named them; a yield machine's keep the frame's own unless that
-    // names a member of the machine or an earlier field's.
+    // The names in the class. A task's are `_sm_f<id>` in the frame's order; a yield
+    // machine's keep the frame's own unless that names a member of the machine or an
+    // earlier field's.
     var taken: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     taken.insert(ilMachineBranchField(), true)
     taken.insert(ilMachineCurrentField(), true)
@@ -136,8 +136,7 @@ fun ilMachineUnitKind(
 }
 
 // A field's name in the class: the frame's, unless it names a member of the machine or an
-// earlier field - then `_sm_f_` before it, as the statement rewrite named a colliding one,
-// and a number after that on a second collision.
+// earlier field - then `_sm_f_` before it, and a number after that on a second collision.
 fun ilMachineFieldName(name: Str, taken: *Dictionary<Str, Bool>): Str {
     var candidate: Str = name
     if (taken.has(candidate)) {
@@ -629,8 +628,8 @@ fun ilMachineRewrite(
                 // A read of the value, typed as the field is: the type travels with it to
                 // the printer, which decides by it (`ilReceiverArg`, the step's wrap, the
                 // concat fusion's items). A scalar or a handle is inlined at this one read
-                // (`ilTypedTempFolds`); a record stays a named copy, as the extraction of
-                // the statement rewrite made one.
+                // (`ilTypedTempFolds`); a record stays a named copy, as the extraction
+                // makes one.
                 val read: Int = ilMachineTemp(il, *declared, ilVarType(il, value), *nextTemp)
                 pre.append(IlOp(IlOpKind.GetField, ilOps3(read, stateSlot, poolOf[value])))
                 operands[j] = read

@@ -267,8 +267,9 @@ data class IlFunction(
     var plusAssignParams: Dictionary<Str, Bool>,
 
 // The name the program wrote for a field of `self` this body's frame was made into, by the
-// member it is emitted as: a task's fields are `_sm_f<id>` (Task.kt). A machine lowered
-// from the syntax carries the frame's names as its fields (`MachineIl.kt`), so the table
+// member it is emitted as: a task's fields are `_sm_f<id>` (LinearFormTask.kt). A machine
+// lowered from the syntax carries the frame's names as its fields (`MachineIl.kt`), so the
+// table
 // is empty for one. Read by a pass that
 // names what it finds in a flattened body as the program wrote it (the span binding,
 // SpanHoistIl.kt).

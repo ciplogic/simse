@@ -106,7 +106,7 @@ under `--verify-il`, the second with the walk off).
   (`Linear.kt`, `Simplify.kt`, `SimplifyNames.kt`, `ExpressionLowering.kt` - 2,070 lines),
   the statement type pass (`semInferTypes`), the unstructured extraction
   (`ilExtractUnit`/`emitBodyAt`), `cgLowerWhere`/`cgDiagStmts`, `--diagnostics lowering` and
-  `impl_specs/linear-lowering.md` are deleted. Step 4's first five slices are in: the
+  `impl_specs/linear-lowering.md` are deleted. Step 4's six slices are in: the
   span's direct store is built-in pointer indexing (`IlEmit.kt`, the `SetIndex` arm) and
   the checker types an index expression (`SemaCall.kt`), so `Span<Box>` writes with a
   pointee `get` compile and nested getter writes report the author's diagnostic; the
@@ -120,9 +120,11 @@ under `--verify-il`, the second with the walk off).
   the constant globals are decided on the form (`IlConstScan.kt`, `ConstGlobals.kt`): the
   AST body walk and its `bound`/`borrowed`/`handleFns` rules are gone, every emitted body
   is lowered once before the first fold and its unit kept for its own emission
-  (`Emitter.ilHeldUnits`). The remaining lookups are counted fallbacks. What is left of
-  the owner's list is step 4's rest: the spelling's remaining lookups by name and
-  `tools/_foldscan.mjs`.
+  (`Emitter.ilHeldUnits`); and the leftovers of the old stages are cleared - comments
+  name the live files (`LinearFormMachine.kt`, `LinearFormTask.kt`, `MachineIl.kt`), the
+  `SetIndex` arm reads current, and `tools/_foldscan.mjs` stays as a measurement tool
+  whose header defers to `--diagnostics il`. The remaining lookups are counted
+  fallbacks; nothing else of the owner's list is open.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

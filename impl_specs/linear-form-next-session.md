@@ -1004,8 +1004,28 @@ the form.*
   values, same stdout; classified and re-pinned.
 - *Held to behaviour.* Corpus 241/241 under `--verify-il` with the goldens on, and 241/241
   with `--no-for-walk --verify-il`. The self-compile under `--verify-il` is clean (no
-  stderr bytes), and the fixed point holds at 123,021 lines (4,168,486 bytes), from 122,719
+  stderr bytes), and the fixed point holds at 123,027 lines (4,168,666 bytes), from 122,719
   lines (4,157,211 bytes).
+
+**Step 4's slice-6 record (2026-12-28).** Landed: *the leftovers of the old stages are
+cleared.*
+
+- *What changed.* Comments that still named a deleted stage or file now name what holds
+  the code: `Yield.kt`/`Task.kt` -> `LinearFormMachine.kt`/`LinearFormTask.kt`, the
+  `label-form` and `the statement rewrite` notes -> the lowered body and `MachineIl.kt`,
+  the deleted `src/optimizations/` and finishing loop in `OptimizeIl.kt` and
+  `LinearFormLower.kt` -> the form and step 3. `IlEmit.kt`'s `SetIndex` arm was re-read
+  after slice 1: the span-direct target is already the built-in index (`record = -1`,
+  typed by the pointee) and the no-setter refusal sits at the getter lookup - no change
+  needed. `tools/_foldscan.mjs` is kept as a measurement tool (nothing in the compiler
+  depends on it); its header now says the compiler's own `--diagnostics il` counter
+  (`ilTypedTempFolds`) is the authoritative reading and the tool's split is the first
+  cut.
+- *Held to behaviour.* Comment-only: emitting the slice-5 tree with the current compiler
+  is byte-identical to the working tree's emission, 123,027 lines (4,168,666 bytes).
+  Corpus 241/241 under `--verify-il` with the goldens on, and 241/241 with
+  `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean (no stderr
+  bytes), and the fixed point holds at 123,027 lines (4,168,666 bytes).
 
 **How each slice is validated.** `bun build.js --fast`; the corpus both passes under
 `--verify-il` (goldens on the first); the self-compile under `--verify-il` with no stderr

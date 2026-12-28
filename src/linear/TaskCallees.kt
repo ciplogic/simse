@@ -2,10 +2,10 @@
 //
 // The task lowering's callees, placed (impl_specs/for-walk.md; the linear-form plan's step
 // 9). The lowering makes two names no declaration answers - `<f>Task`, the child task's
-// factory, and `<f>_smResult`, the read of its answer (Task.kt) - and calls the protocol's
-// three by names no mark places (`rtl/tasks.kt`). Neither is in the borrow fixpoint's
-// tables, a call's IL record says `unplaced`, and the for-walk's proof refused every loop a
-// suspension stood in. They are placed here, where they are made.
+// factory, and `<f>_smResult`, the read of its answer (LinearFormTask.kt) - and calls the
+// protocol's three by names no mark places (`rtl/tasks.kt`). Neither is in the borrow
+// fixpoint's tables, a call's IL record says `unplaced`, and the for-walk's proof refused
+// every loop a suspension stood in. They are placed here, where they are made.
 //
 // The factory is placed as its callee is: by the three tables a call's record reads, in
 // their order (`ilCallUnplaced`, `ilWritesOf`) - the mask the fixpoint proved of `f`, nothing

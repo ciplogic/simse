@@ -9185,7 +9185,23 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   the fold fires 191 times (compiler: 6 constants, 29 folds). One golden moved,
   `stress/minui-layout`, classified: a folded constant writes a typed temporary
   (`_sm_base19 = 372645892;`) by the literal-`SetVar` rule, the same values, same stdout;
-  re-pinned. No program's output changed; the compiler's own C++ 122,719 -> 123,021 lines
-  (4,157,211 -> 4,168,486 bytes). The self-compile under `--verify-il` is clean and the
+  re-pinned. No program's output changed; the compiler's own C++ 122,719 -> 123,027 lines
+  (4,157,211 -> 4,168,666 bytes). The self-compile under `--verify-il` is clean and the
   fixed point holds. Verified: `bun tools/stress.js` - **241/241** with the emission
   goldens under `--verify-il`, and with the walk off.
+
+- **The old stages' leftovers are cleared** (2026-12-28; comments in `IlCodeGen.kt`,
+  `IlMachine.kt`, `LinearForm*.kt`, `MachineIl.kt`, `OptimizeIl.kt`, `TaskCallees.kt`,
+  `VerifyIl.kt`; `tools/_foldscan.mjs`; the record is
+  `impl_specs/linear-form-next-session.md`, "Step 4's slice-6 record"). Comments that
+  still pointed at a deleted stage or file (`Yield.kt`, `Task.kt`, `label-form`, `the
+  statement rewrite`, `src/optimizations/`, the finishing loop) now name what holds the
+  code (`LinearFormMachine.kt`, `LinearFormTask.kt`, `MachineIl.kt`, the form and step
+  3). `IlEmit.kt`'s `SetIndex` arm was re-read after slice 1: the span-direct target is
+  the built-in pointer index (`record = -1`, typed by the pointee) and the no-setter
+  refusal sits at the getter lookup, so no change was needed. `tools/_foldscan.mjs` is
+  kept as a measurement tool (nothing in the compiler depends on it) with its header
+  saying `--diagnostics il`'s `ilTypedTempFolds` count is authoritative. Comment-only:
+  the emission is byte-identical at 123,027 lines (4,168,666 bytes); no golden moved.
+  Verified: `bun tools/stress.js` - **241/241** with the emission goldens under
+  `--verify-il`, and with the walk off; the fixed point holds.

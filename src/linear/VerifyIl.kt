@@ -421,7 +421,8 @@ fun ilVerifyFieldUses(
 // For each op, the block a `Return` there hands its state to - the label its resumption
 // enters, where the dispatcher's jump for its literal lands - and -1 for every other op. The
 // literal is the one the op before the return ends with: the branch a yield stores
-// (`Yield.kt`), the number a suspension passes the runtime (`Task.kt`). A return that ends
+// (`LinearFormMachine.kt`), the number a suspension passes the runtime (`LinearFormTask.kt`).
+// A return that ends
 // with nothing the dispatcher tests - a task's completion - resumes nowhere: its path ends,
 // as a slot's does.
 fun ilVerifyResumes(

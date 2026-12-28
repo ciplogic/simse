@@ -823,9 +823,8 @@ fun IlExtractor.ilTypeElementStore(recv: *AstXmlNode, value: *AstXmlNode, slot: 
 // one operation deep. In a body lowered from the syntax the ops are written at `e`'s own
 // position - a receiver that is a call, an argument that is one (`m.toList().size()`): the
 // nested `into`s each take their node's and give the position back - so a report the
-// spelling makes of one names the expression it was read from, as the statement lowering's
-// one statement per expression did. A synthesized node carries no position (0), and the
-// position stands.
+// spelling makes of one names the expression it was read from. A synthesized node carries no
+// position (0), and the position stands.
 fun IlExtractor.into(slot: Int, e: *AstXmlNode): Unit {
     if (xmlLine(e) <= 0) {
         this.intoAt(slot, e)

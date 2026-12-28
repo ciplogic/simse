@@ -15,11 +15,14 @@
 //   bun tools/_foldscan.mjs il.txt       # scan a dump taken by hand:
 //                                        #   simse --root ... --showLinearRepresentation 2> il.txt
 //
-// What the count means since step 5 (`ilTypedTempFolds`, src/codegen/IlSlot.kt): the two
-// typed exceptions always folded; a call's result and an aggregate stay declared; of the
-// rest - a pure read, a copy, a computation - a scalar or a handle folds when nothing comes
-// between its one definition and its one read, and a record stays declared, its copy a named
-// object (the bench row `graph`, impl_specs/capability-matrix.md).
+// What the count means: `ilTypedTempFolds` (src/codegen/IlSlot.kt) is the decision the
+// emitter makes at spelling, and the compiler's own counter under `--diagnostics il`
+// (`typed single-use temporaries`, and the refusals by reason) is the authoritative reading.
+// The split below is the tool's first cut: the two op kinds that fold unconditionally, the
+// kinds that stay declared (a call's result, an aggregate), and the rest by the type they
+// carry - a scalar or a handle folds when nothing comes between its one definition and its
+// one read, and a record stays declared, its copy a named object (the bench row `graph`,
+// impl_specs/capability-matrix.md).
 
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -178,4 +181,4 @@ for (const [k, n] of byDef) {
   else scope += n;
 }
 console.log(`of the typed single-use: ${always} always fold, ${stays} are a call's result or an aggregate, ${scope} are a pure read or a computation`);
-console.log(`  of those ${scope}, by type: ${[...byClass.entries()].map(([k, n]) => `${k} ${n}`).join(", ")} - the scalar and handle ones are step 5's scope, the record ones stay declared`);
+console.log(`  of those ${scope}, by type: ${[...byClass.entries()].map(([k, n]) => `${k} ${n}`).join(", ")} - the scalar and handle ones are the folding rule's scope, the record ones stay declared`);
