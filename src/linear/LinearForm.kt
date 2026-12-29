@@ -245,7 +245,19 @@ data class IlBody(
 // value (the first use wins), so a report the form makes - a suspending function's name used
 // as a value - points where the program wrote it, as the checker's walk used to.
     var nameUseLines: Dictionary<Str, Int>,
-    var nameUseCols: Dictionary<Str, Int>
+    var nameUseCols: Dictionary<Str, Int>,
+// What the body's *syntax* says that no op spells, recorded as the body is lowered and read by
+// the emitter's reach off the held unit (`codegen/IlReach.kt`) - the lowerer is the one place
+// that sees both the parser's node and the form. The source's string literals, quoted as
+// written: never one the lowering invented, which `StringTable.spelling` spells `Str("...")`
+// and pooling would change the emitted C++. The `for` template's two calls by name - the
+// machine's wrap and the step (`ForTemplate`, the parser's stamp). And whether the body
+// indexes a plain name, through a deref or not: a loop of the kind the span binding may take
+// (`SpanHoistIl.kt`), which reaches a prelude *machine* on `Span` and nothing else.
+    var sourceLiterals: List<Str>,
+    var forWraps: Dictionary<Str, Int>,
+    var forSteps: Dictionary<Str, Int>,
+    var spanIndexed: Bool
 )
 
 // What the extractor needs to know about the body's function. A lambda (or machine-method)
@@ -528,7 +540,8 @@ fun ilEmptyBody(): IlBody {
         List<IlVar>(), List<Str>(),
         List<IlMethod>(), List<Str>(), List<IlOp>(), List<Int>(), List<Int>(),
         Dictionary<Str, Str>(), Dictionary<Str, Str>(),
-        Dictionary<Str, Int>(), Dictionary<Str, Int>()
+        Dictionary<Str, Int>(), Dictionary<Str, Int>(),
+        List<Str>(), Dictionary<Str, Int>(), Dictionary<Str, Int>(), false
     )
 }
 

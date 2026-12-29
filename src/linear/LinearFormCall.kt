@@ -91,6 +91,11 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         staticCall = this.isTypeBase(lhs)
     }
     val calleeName: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
+    // The `for` template's step (`tryAdvance`): the callee says so (`ForTemplate`), and the
+    // emitter's reach counts it by name (`IlBody.forSteps`).
+    if (calleeName != "" && xmlAttr(callee, AstNodeAttributeKind.ForTemplate) == "step") {
+        ilCountBump(*this.out.forSteps, calleeName)
+    }
     val argNodes: List<AstXmlNode> = xmlChildren(e, AstNodeKind.Arg)
     // A call whose callee is a *value*: a lambda called where it stands, or one of the
     // lambda's own captured function fields. The value is materialized into a slot first, so

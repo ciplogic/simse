@@ -237,6 +237,17 @@ fun IlExtractor.lowerOneDecl(stmt: *AstXmlNode): Unit {
     val name: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
     val declared: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Type)
     val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
+    // A `for` template's machine declaration: its initializer is the wrap call
+    // (`<source>.iterValues()`), one of the template's two calls the emitter's reach counts
+    // by name (`IlBody.forWraps`; the step is noted where a call lowers).
+    if (xmlAttr(stmt, AstNodeAttributeKind.ForTemplate) == "machine"
+        && xmlKind(init) == AstNodeCategory.ExprCall
+    ) {
+        val wrapName: Str = xmlAttr(xmlChildPtr(init, AstNodeKind.Callee), AstNodeAttributeKind.Name)
+        if (wrapName != "") {
+            ilCountBump(*this.out.forWraps, wrapName)
+        }
+    }
     // The type: the declared one; else the initializer's, where the value has one of its own
     // (a lambda's comes from the position it is used in, `null` has none); else - a `for`
     // template's out slot, declared with neither - the element of the machine above it.

@@ -406,6 +406,7 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
         AstNodeCategory.ExprIndex -> {
             // The receiver, the index, then the value: a slot's number is its creation
             // order, and the emission compares the numbering byte for byte.
+            this.noteIndex(target)
             val storeBase: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Receiver)
             val storeIndex: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Index)
             val storeRecv: Int = this.receiverOf(storeBase)
@@ -588,6 +589,7 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
 
         AstNodeCategory.ExprIndex -> {
             // The base and the index are evaluated once, into operands the read and the write share.
+            this.noteIndex(target)
             val indexBase: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Receiver)
             val indexAt: *AstXmlNode = xmlChildPtr(target, AstNodeKind.Index)
             val base: Int = this.receiverOf(indexBase)
@@ -710,8 +712,15 @@ fun IlExtractor.binaryOperand(me: *AstXmlNode, other: *AstXmlNode, slot: Int): I
 fun IlExtractor.operandOf(expr: *AstXmlNode): Int {
     val kind: AstNodeCategory = xmlKind(expr)
     when (kind) {
-        AstNodeCategory.ExprIntLit, AstNodeCategory.ExprFloatLit,
-        AstNodeCategory.ExprStrLit, AstNodeCategory.ExprCharLit -> {
+        AstNodeCategory.ExprStrLit -> {
+            // The source's literal, pooled for the string table as it is lowered
+            // (`IlBody.sourceLiterals`), then riding the instruction as any constant does.
+            val text: Str = xmlAttr(expr, AstNodeAttributeKind.Text)
+            this.out.sourceLiterals.append(text)
+            return this.literalOperand(text)
+        }
+
+        AstNodeCategory.ExprIntLit, AstNodeCategory.ExprFloatLit, AstNodeCategory.ExprCharLit -> {
             // A literal in a value position rides the instruction as an operand: the pool holds
             // the token's own text, so a backend prints `i > 0` and not a slot.
             return this.literalOperand(xmlAttr(expr, AstNodeAttributeKind.Text))
@@ -859,8 +868,16 @@ fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
     }
     val kind: AstNodeCategory = xmlKind(e)
     when (kind) {
-        AstNodeCategory.ExprIntLit, AstNodeCategory.ExprFloatLit,
-        AstNodeCategory.ExprStrLit, AstNodeCategory.ExprCharLit -> {
+        AstNodeCategory.ExprStrLit -> {
+            // Pooled for the string table as it is lowered (`IlBody.sourceLiterals`); the
+            // lowering's own literals never come here.
+            val text: Str = xmlAttr(e, AstNodeAttributeKind.Text)
+            this.out.sourceLiterals.append(text)
+            this.emit(IlOpKind.SetVar, ilOps2(slot, this.literalOperand(text)))
+            return
+        }
+
+        AstNodeCategory.ExprIntLit, AstNodeCategory.ExprFloatLit, AstNodeCategory.ExprCharLit -> {
             this.emit(
                 IlOpKind.SetVar,
                 ilOps2(slot, this.literalOperand(xmlAttr(e, AstNodeAttributeKind.Text)))
@@ -907,6 +924,7 @@ fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
         }
 
         AstNodeCategory.ExprIndex -> {
+            this.noteIndex(e)
             val readBase: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Receiver)
             val readIndex: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Index)
             val readRecv: Int = this.receiverOf(readBase)
@@ -1355,6 +1373,20 @@ fun IlExtractor.tcCheckMemberCall(lhs: *AstXmlNode, calleeName: *Str, at: *AstXm
 }
 
 
+// An index over a plain name - through a pointer's deref or not - the shape the span binding
+// may take on the form (src/linear/SpanHoistIl.kt): noted for the emitter's reach
+// (`IlBody.spanIndexed`), at every road an index lowers by - a value, a place, a store's
+// target, a compound assignment's.
+fun IlExtractor.noteIndex(e: *AstXmlNode): Unit {
+    var recv: AstXmlNode = xmlChildPtr(e, AstNodeKind.Receiver)
+    if (xmlKind(recv) == AstNodeCategory.ExprDeref) {
+        recv = xmlChildPtr(recv, AstNodeKind.Operand)
+    }
+    if (xmlKind(recv) == AstNodeCategory.ExprName) {
+        this.out.spanIndexed = true
+    }
+}
+
 // A base through which something is reached. A plain name *is* that base; a handle value is
 // one too; an inline value must have its address taken - what `FieldAddr`/`IndexAddr` are -
 // which is what keeps a read from copying an aggregate and a write from being lost.
@@ -1396,6 +1428,7 @@ fun IlExtractor.receiverOf(e: *AstXmlNode): Int {
             // (specs/functions.md): its address does not exist, so it is read as a value.
             // A raw-pointer index is always a place, even when the element's type has no
             // name the rules can spell (`atPtr` over `Span<T>`'s `*T ptr`).
+            this.noteIndex(e)
             if (this.isOperatorIndex(e) || (!this.needsPlace(e) && !this.isPointerIndex(e))) {
                 return this.valueOf(e)
             }
