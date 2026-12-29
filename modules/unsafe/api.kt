@@ -1,29 +1,10 @@
 package unsafe
 
-// The `unsafe` module: the unsigned integer types the language's scalar set lacks. Each
-// keeps its bits in a wider signed scalar - `UInt8`, `UInt16` and `UInt32` in an `Int`,
-// `UInt64` in an `Int64` - and `value()` masks the stored bits back to the width, so a
-// `UInt8` of 300 (or -56, or 200) reads as 44, 200, 200: the type is C#'s
-// `byte`/`ushort`/`uint`/`ulong` with every operation wrapping at the width.
-//
-// `value()` is an `Int` for the 8- and 16-bit types (`0..255`, `0..65535`), and an `Int64`
-// only for `UInt32`/`UInt64`, whose values can pass `Int`'s range. The constructors take
-// the bits as written; masking happens on every read, so `UInt8(300)` and `UInt8(44)` are
-// the same value, and a 32-bit constant above `2^31 - 1` is written as its two's-complement
-// form (`UInt32(-306674912)` is `0xEDB88320`).
-//
-// Only `+`, the comparisons and `==` have operator spellings (`specs/functions.md` lowers
-// `get`/`set`/`compareTo`/`equals`/`plus` only); the rest are named methods. `+` and `shl`
-// mask their result and `shr` masks its input, so every method reads the same whatever
-// the constructor was given. Every type is exact at its width. `UInt64` keeps its bits in
-// a signed `Int64` (the language has no unsigned 64-bit scalar) and recovers the unsigned
-// surface as raw C++ over `uint64_t` - `shr` the logical shift, `uDiv`/`uMod` the
-// machine's own unsigned division and remainder, `toString` the `%llu` spelling
-// (`_res.md`'s `u64` section behind the `@SmGen` declarations below the class) - while
-// `compareTo` answers the u64 order and the wrap arithmetic stays two's-complement
-// `Int64`, which is the u64 wrap bit for bit.
-//
-// A program reaches the module with `--module modules/unsafe` and `import unsafe`.
+// The `unsafe` module: the unsigned types the scalar set lacks, bits kept in a wider signed scalar
+// (`UInt64` in an `Int64`), every operation wrapping at the width and masked on every read
+// (`UInt8(300)` == `UInt8(44)`; a constant above `2^31 - 1` is written two's-complement,
+// `UInt32(-306674912)` = `0xEDB88320`). Only `+`, comparisons and `==` have operator spellings
+// (specs/functions.md); `UInt64`'s unsigned surface is raw C++ (`_res.md`'s `u64` section).
 
 // An 8-bit unsigned integer: `value()` is 0..255.
 data class UInt8(var bits: Int) {
@@ -152,9 +133,8 @@ data class UInt16(var bits: Int) {
     }
 }
 
-// A 32-bit unsigned integer: `value()` is 0..4294967295 - an `Int64`, since the top half of
-// the range passes an `Int`'s. The wrap arithmetic runs in `Int64` and truncates back to
-// the stored `Int`'s 32 bits, which is the width's wrap.
+// A 32-bit unsigned integer: `value()` is 0..4294967295 - an `Int64`, since the top half passes an
+// `Int`'s. The wrap arithmetic runs in `Int64` and truncates back to the stored 32 bits.
 data class UInt32(var bits: Int) {
     fun value(): Int64 {
         val wide: Int64 = this.bits
@@ -230,16 +210,10 @@ data class UInt32(var bits: Int) {
     }
 }
 
-// A 64-bit unsigned integer: `value()` is the `Int64`'s bits (it may read negative,
-// since the language has no unsigned 64-bit scalar - the bits are the value). The
-// unsigned surface the signed `Int64` read lacks is raw C++ over `uint64_t`
-// (`_res.md`'s `u64` section, reached through the `@SmGen` declarations below the
-// class): `shr` is the logical shift, `uDiv`/`uMod` the machine's own unsigned
-// division and remainder, `toString` the `%llu` spelling - one instruction or one
-// formatting pass each, never the mask dance or the binary long division a signed
-// scalar needs. `+`/`-`/`*` and the bitwise ops wrap in two's complement, which is
-// the u64 wrap bit for bit, so they stay plain Simse; `compareTo` is the u64 order
-// (top-bit-clear patterns sort below top-bit-set ones).
+// A 64-bit unsigned integer: the bits are the value (`value()` may read negative - there is no
+// unsigned 64-bit scalar). `+`/`-`/`*` and the bitwise ops wrap in two's-complement `Int64`, which
+// is the u64 wrap bit for bit; `compareTo` answers the u64 order. The unsigned surface the signed
+// read lacks (`shr`, `uDiv`/`uMod`, `%llu` toString) is raw C++ (`_res.md`'s `u64` section).
 data class UInt64(var bits: Int64) {
     fun value(): Int64 {
         return this.bits
@@ -257,9 +231,8 @@ data class UInt64(var bits: Int64) {
         return UInt64(this.bits * other.bits)
     }
 
-    // The u64 order: the patterns with the top bit clear (the non-negative `Int64`s)
-    // sort below the ones with it set, and within each half the signed order is the
-    // pattern order.
+    // The u64 order: top-bit-clear patterns (the non-negative `Int64`s) sort below top-bit-set
+    // ones; within each half the signed order is the pattern order.
     operator fun compareTo(other: UInt64): Int {
         val aHigh: Bool = this.bits < Int64(0)
         val bHigh: Bool = other.bits < Int64(0)
@@ -311,18 +284,11 @@ data class UInt64(var bits: Int64) {
     }
 }
 
-// The C++-backed unsigned surface (`_res.md`'s `u64` section): each is one
-// `uint64_t` operation, template-shaped so it fits whatever namespace the
-// program's generated `UInt64` landed in. The bodies live in resources rather
-// than the class so a program that never divides unsigned never compiles
-// unsigned division.
-//
-// The three arithmetic ones are `borrow`: each writes only the result it
-// returns. A body-less declaration without the mark blocks its whole name in
-// the borrow analysis (`bpBlockedNames`, src/parser/BorrowParams.kt), and
-// `shr` is declared three times more, with bodies - so a loop that shifted a
-// `UInt32` right was refused by the for-walk as `call: unplaced shr`
-// (impl_specs/for-walk.md, "The callees no table places").
+// The C++-backed unsigned surface (`_res.md`'s `u64` section): one `uint64_t` operation each,
+// template-shaped; bodies live in resources, so a program that never divides unsigned never
+// compiles it. All three are `borrow` (each writes only its result): a body-less declaration
+// without the mark blocks its whole name in the borrow analysis (`bpBlockedNames`,
+// src/parser/BorrowParams.kt).
 @SmGen("res", "u64", "simse_u64_shr")
 borrow fun shr(this: UInt64, count: Int): UInt64
 

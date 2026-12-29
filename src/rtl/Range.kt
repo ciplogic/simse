@@ -1,13 +1,6 @@
-// Range.kt
-//
-// Ranges (specs/built-in-types.md): `a..b`, `a until b`, `a downTo b` and `r step n` are
-// parser-level sugar for the extension methods below (`a.rangeTo(b)`, `a.until(b)`,
-// `a.downTo(b)`, `r.step(n)`), so a range is a value like any other and everything
-// downstream - sema, the linear pass, the emitters - sees the member call the sugar stands
-// for. Both types are generated from their declarations like any other data class, and
-// `iterValues` makes each one iterable by the `for` convention (impl_specs/for.md): a
-// `for (i in 1..5)` walks `(1.rangeTo(5)).iterValues()`, the same machine shape a
-// container's span walk takes.
+// Range.kt — ranges (specs/built-in-types.md): `a..b`, `a until b`, `a downTo b` and `r step n` are
+// parser-level sugar for the extension methods below, so everything downstream sees the member call
+// the sugar stands for; `iterValues` makes each type iterable by the `for` convention (impl_specs/for.md).
 
 package rtl
 

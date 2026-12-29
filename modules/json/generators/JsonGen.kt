@@ -1,35 +1,10 @@
-// JsonGen.kt
-//
-// The `json` module's source generator (modules/json/generators/). A declaration
-// `@SmGen("json") fun T.toJson<T>(): Str` - the one the module's `api.kt` carries, beside this
-// file - asks the compiler for a JSON serializer, and this generator *builds that Simse source in
-// code* rather than reading it from a resource: it is the generator kind that reads the
-// program's own type structure.
-//
-// A module's generators live in a `generators/` subfolder by convention, and they are part of
-// the compiler's own build - the `modules` tree is scanned with the rest of the tree, and each
-// generator registers itself (`specs/simse-md.md`). The generated *output* is merged in memory
-// by the driver's reparse pass; nothing is written to disk.
-//
-// The API is an *extension*, not a free generic function, and that is forced by the emitter: a
-// plain-name call is resolved by name and arity alone (`Emitter.findFunction`), so a set of
-// `toJson(*T)` overloads cannot be typed at a call site - the argument's handle (a `*T` needs the
-// value's address) is decided from the callee's parameter, and "the callee" is whichever overload
-// the name+arity lookup happened to return. A member call is resolved by the *receiver's* type,
-// the shape `toString` has, so `value.toJson()` picks the generated serializer for `value`'s own
-// type - one overload per type, and the right one every time.
-//
-// The output is the transitive closure: a data class becomes an object of its fields'
-// serializers, a scalar a leaf, recursing into sub-types. Each type is emitted **once** however
-// many classes name it - a program with a hundred `Int` fields carries one `Int.toJson`, not a
-// hundred - and a type the program already gives a `toJson` of its own is left alone. That is the
-// "don't generate twice" rule: the set is keyed by the type's name, and the program's own
-// declarations are read first.
-//
-// The generated module is package `rtl` (the driver's synthetic module, impl_specs/generators.md)
-// and begins with one `import` per package a serialized class lives in, which is what lets it
-// name a program-defined class. The fixed text - the quoting helper - is the `json:helpers`
-// section of `modules/json/_res.md`, so it stays readable Simse rather than an escaped literal.
+// JsonGen.kt - the `json` module's source generator: it *builds the Simse source in code*, reading
+// the program's own type structure (output merged in memory by the driver's reparse pass, nothing
+// on disk). The API is an *extension*: a plain-name call resolves by name and arity alone, so
+// `toJson` overloads cannot be typed at a call site, while a member call resolves by the receiver's
+// type. Output: the transitive closure of the program's data classes, each type emitted once; a
+// `toJson` the program declares itself is left alone. Package `rtl`, one `import` per package a
+// serialized class lives in; the quoting helper is `_res.md`'s `json:helpers` section.
 
 package json
 import compiler
@@ -66,9 +41,9 @@ fun jsonGen(ctx: *SourceGenContext): SourceGenTransform {
     return SourceGenTransform(SourceTransformation.ReparseRequired, "json:source")
 }
 
-// The program's type structure, as the generator reads it: the data classes by name, the package
-// each lives in, the order they were declared in (so the output is deterministic), and the
-// receiver types a program's own `toJson` already covers.
+// The program's type structure, as the generator reads it: data classes by name, the package each
+// lives in, declaration order (deterministic output), and the receiver types a program's own
+// `toJson` already covers.
 data class JsonTypes(
     var classes: Dictionary<Str, AstXmlNode>,
     var packages: Dictionary<Str, Str>,
@@ -88,8 +63,8 @@ fun jsonWants(module: *AstXmlNode): Bool {
 }
 
 // The package the `json` module's own declarations live in - the trigger `toJson` and the
-// generator's own sources. A data class declared there (the generator's `JsonTypes`, say) is the
-// module's, not a program's to serialize, so it is skipped.
+// generator's own sources. A data class declared there is the module's, not a program's to
+// serialize, so it is skipped.
 fun jsonModulePackage(ctx: *SourceGenContext): Str {
     var m: Int = ctx.state.preludeCount
     while (m < ctx.state.modules.size()) {
@@ -109,11 +84,8 @@ fun jsonModulePackage(ctx: *SourceGenContext): Str {
 
 // Every *program* module (the prelude carries no type a program serializes), in module then
 // declaration order. A `toJson` the program writes itself is recorded so the generator leaves it
-// alone - the other half of "don't generate twice".
-//
-// **Only a program that imports `json` is serialized.** A module that does not - the compiler
-// building itself, whose tree carries this module's `api.kt` - has nothing to serialize, so the
-// generator emits nothing and stays out of its way.
+// alone. **Only a program that imports `json` is serialized** - a module without the import has
+// nothing to serialize, so the generator emits nothing and stays out of its way.
 fun jsonCollect(ctx: *SourceGenContext): JsonTypes {
     var classes: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
     var packages: Dictionary<Str, Str> = Dictionary<Str, Str>()
@@ -215,8 +187,7 @@ fun jsonClassBody(name: *Str, fields: *List<AstXmlNode>): Str {
 }
 
 // One type ensured: its serializer emitted once, then its field types (so the closure is
-// transitive). The key is inserted *before* the recursion, which is what terminates a class that
-// reaches itself.
+// transitive). The key is inserted *before* the recursion, which terminates a class that reaches itself.
 fun jsonEnsure(
     name: *Str, ctx: *SourceGenContext, types: *JsonTypes,
     keys: *Dictionary<Str, Bool>, bodies: *List<Str>, flags: *Dictionary<Str, Bool>
@@ -279,8 +250,8 @@ fun jsonBuildSource(ctx: *SourceGenContext): Str {
         return ""
     }
 
-    // `import` per package a *serialized* class lives in (a scalar is `rtl`'s own, already in
-    // scope). Deduped, in declaration order.
+    // `import` per package a *serialized* class lives in (a scalar is `rtl`'s own, already in scope);
+    // deduped, in declaration order.
     var imports: List<Str> = List<Str>()
     for (name in types.order) {
         if (keys.has(name)) {

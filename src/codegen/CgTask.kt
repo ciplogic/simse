@@ -1,7 +1,5 @@
-// CgTask.kt
-//
-// The async/task lowering (`impl_specs/async.md`) and the driver's `run`. Extension
-// methods on `Emitter` (Codegen.kt).
+// CgTask.kt — The async/task lowering (impl_specs/async.md) and the driver's `run`.
+// Extension methods on `Emitter` (Codegen.kt).
 
 package codegen
 
@@ -13,13 +11,10 @@ import linear
 import profiling
 import resources
 
-// The async side of the program (impl_specs/async.md): which functions can suspend and what a
-// call to each answers, plus the per-callee factory/result pair the lowering calls. The
-// coloring reads the form: every body the reach lowered (`IlReach.kt`) carries the calls
-// its lowering resolved (`IlMethod.declAt`, a declaration's index), so a declaration is
-// colored by its own `suspend` seed and its own calls - per declaration, exact where the
-// name-level walk approximated. It runs after the reach (`CgTask.run`) and before `ilScanTasks`
-// lowers the colored bodies as the tasks they become.
+// The async side of the program (impl_specs/async.md): which functions can suspend, what a
+// call to each answers, and the per-callee factory/result pair the lowering calls. Colored per
+// declaration from its own seed and calls (`IlMethod.declAt`); after the reach (`CgTask.run`),
+// before `ilScanTasks`.
 fun Emitter.collectAsync(): Unit {
     val count: Int = this.functions.size()
     var colored: List<Bool> = List<Bool>(count, false)
@@ -39,11 +34,9 @@ fun Emitter.collectAsync(): Unit {
     }
     if (anySeed) {
         // The fixed point: a declaration colors when one of its own calls does - resolved to
-        // a colored declaration (`IlMethod.declAt`), or, where the lowering resolved nothing
-        // (two declarations the arity alone does not choose), spelling a name a colored
-        // declaration carries, a member's apart. A lambda's body is not this body's
-        // (`unit.lambdas`): its calls color no enclosing function (a lambda in a task is
-        // refused where the task lowers).
+        // a colored declaration (`IlMethod.declAt`), or, where the lowering resolved nothing,
+        // spelling a name a colored declaration carries, a member's apart. A lambda's calls
+        // color no enclosing function (a lambda in a task is refused where the task lowers).
         var plainNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
         var memberNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
         var changed: Bool = true
@@ -115,11 +108,9 @@ fun Emitter.collectAsync(): Unit {
             }
         }
     }
-    // The tables the lowering reads. The per-declaration answer is `asyncColoredAt`; the
-    // member spelling's colors went with the name walk. `asyncFns` keeps the plain name a
-    // call site suspends by, to the owning declaration's return - the one that suspends, not
-    // the first declaration the name has (`Span<T>.at` under a user's `suspend fun at`,
-    // whose return type would be the accessor's answer).
+    // The tables the lowering reads: `asyncColoredAt` is per declaration; `asyncFns` keeps the
+    // plain name a call site suspends by, to the owning declaration's return - not the first
+    // declaration the name has (`Span<T>.at` under a user's `suspend fun at`).
     i = 0
     while (i < count) {
         if (colored[i]) {
@@ -129,8 +120,7 @@ fun Emitter.collectAsync(): Unit {
                 var ret: AstXmlNode = xmlChild(*fn.decl, AstNodeKind.ReturnType)
                 // `Unit` is the absence of a value: the lowering gives such a task no `result`
                 // field (`lowerTask`), so the table has to agree here or the accessor reads a
-                // field that was never declared (`suspend fun f(): Unit` - the socket server's
-                // leaves).
+                // field that was never declared (`suspend fun f(): Unit`).
                 if (
                     xmlKind(ret) == AstNodeCategory.TypeNamed
                     && xmlAttr(ret, AstNodeAttributeKind.Name) == "Unit"
@@ -148,10 +138,9 @@ fun Emitter.collectAsync(): Unit {
     if (this.asyncFns.size() == 0 && this.asyncColoredAt.size() == 0) {
         return
     }
-    // A `suspend fun` has no value: it lowers to a task, and no function of its name is left
-    // to call. One named where a value is expected - handed to a function, stored, returned -
-    // is the value use the lowering recorded (`noteValueName`, with where it stands); the
-    // held units are the scan's, a task's plain body among them.
+    // A `suspend fun` has no value: it lowers to a task, no function of its name left to call.
+    // One named where a value is expected is the value use the lowering recorded
+    // (`noteValueName`, with where it stands); the held units are the scan's.
     this.ilRefuseAsyncValue()
     if (this.failed) {
         return
@@ -171,11 +160,9 @@ fun Emitter.collectAsync(): Unit {
     }
 }
 
-// The task runtime's reach, before the tables that spell it (`emitResourceTable`): the
-// runtime is reached by generated calls, not by the program's own, so the reach is recorded
-// here (the rule the `main` argument list's `append` follows). A task exists only where a
-// `suspend` declaration is emitted; the coloring that lowers one runs after the scan, and
-// this fact is the one line of it the tables cannot wait for.
+// The task runtime's reach, before the tables that spell it (`emitResourceTable`): reached by
+// generated calls, not the program's own, so the name is recorded here (as the `main` argument
+// list's `append` is). A task exists only where a `suspend` declaration is emitted.
 fun Emitter.ilReachTaskRuntime(): Unit {
     var i: Int = 0
     while (i < this.functions.size()) {
@@ -188,12 +175,9 @@ fun Emitter.ilReachTaskRuntime(): Unit {
     }
 }
 
-// The first value use of a colored name, over the held units the scan lowered: a plain
-// body's, a machine's, a static initializer's - each with the lambdas it lowered. The
-// prelude's units are not the program's own, as the walk over the syntax was not. The report
-// stands at the use (`IlBody.nameUseLines`/`nameUseCols`), or at the body's declaration when
-// the lowering recorded the name without a position of its own (an explicit generic callee's
-// row, `noteExplicitCallee`).
+// The first value use of a colored name, over the held units the scan lowered - plain bodies,
+// machines, static initializers, each with its lambdas; the prelude's are not the program's.
+// The report stands at the use (`IlBody.nameUseLines`/`nameUseCols`) or at the body's declaration.
 fun Emitter.ilRefuseAsyncValue(): Unit {
     var i: Int = 0
     while (i < this.ilHeldUnits.size() && i < this.functions.size()) {
@@ -312,19 +296,16 @@ fun Emitter.fileIsPrelude(file: *Str): Bool {
     return false
 }
 
-// Whether the declaration is one the coloring colored - `emitFunction` lowers it as the task
-// it becomes. The answer is per declaration (`asyncColoredAt`): one that suspends, or whose
-// own body reaches a suspension, exact where the name-level coloring refused a whole name on
-// any doubt (`Span<T>.at` under a user's `suspend fun at`, which stays the ordinary function
-// it was). A method that reaches a suspension is refused where it is emitted (`emitTask`).
+// Whether the coloring colored the declaration - `emitFunction` lowers it as the task it
+// becomes; per declaration (`asyncColoredAt`), exact where the name-level coloring refused a
+// whole name on any doubt. A method reaching a suspension is refused where emitted (`emitTask`).
 fun Emitter.asyncLowersAsTask(at: Int): Bool {
     return this.asyncColoredAt.has(at)
 }
 
-// `--showAsync`: the colored side, each line naming the callee that carried the suspension
-// in, sorted so two runs agree byte for byte, then how much stayed synchronous. A declaration
-// is a row now (`.name` for a method or an extension, the member spelling the coloring keeps
-// apart); `async!` names one that declares `suspend`.
+// `--showAsync`: the colored side, each line naming the callee that carried the suspension in,
+// sorted so two runs agree byte for byte, then how much stayed synchronous. A declaration is a
+// row (`.name` for a method or an extension); `async!` names one that declares `suspend`.
 fun Emitter.asyncShowDump(colored: List<Bool>, reasons: List<Str>): Unit {
     var lines: List<Str> = List<Str>()
     var sync: Int = 0
@@ -386,9 +367,8 @@ fun Emitter.asyncResult(fn: *CgFn): Str {
 // `call` spells them and the prototype pass writes them; `emitTask` writes their definitions.
 fun Emitter.addTaskHelpers(fn: *CgFn): Unit {
     // Read what is needed from `fn` *before* anything is appended: `addFunction` grows
-    // `this.functions`, which moves it - a pointer taken into that list does not survive the
-    // append (this is what made a self-recursive (or just unlucky) suspend program crash the
-    // compiler non-deterministically).
+    // `this.functions`, which moves it - a pointer into that list does not survive the append
+    // (this crashed a self-recursive suspend program, non-deterministically).
     val taskName: Str = fn.name
     val taskFile: Str = fn.file
     val taskPackage: Str = fn.packageName
@@ -462,23 +442,17 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     }
     val task: TskTask = lowered.task
     val made: IlTaskMade = lowered.made
-    // The span binding on the form (linear/SpanHoistIl.kt) keeps a span in a field of the
-    // state where the loop suspends inside. The class is the prototype pass's and its type
-    // is registered on the body pass, each before that pass walks the body: so the body is
-    // read before either (`ilSpanReadTask`) - once, on the prototype pass with the walk off,
-    // or in the for-walk's planning stage, which is a body pass before `ilForWalkPlanned` -
-    // and what it needs is added to the lowering's fields (`taskSpanFields`): written with
-    // the struct, named by the registered type.
+    // The span binding on the form (linear/SpanHoistIl.kt) keeps a span in a state field where
+    // the loop suspends. The class is the prototype pass's, its type registered on the body
+    // pass, so the body is read before either (`ilSpanReadTask`, `taskSpanFields`).
     if (!ilForWalkPlanned && (prototypeOnly || this.countingIlCalls)) {
         this.ilSpanReadTask(fn, className, *task, *made, facts)
     }
     this.taskSpanFields(className, *task)
     if (prototypeOnly) {
-        // The struct's fields hold machines by value, so it is written after the functions
-        // that make them (`structWaits`) - which may be later in the pass.
-        // A `for` the for-walk rewrote kept its machine in a field of the state object, and
-        // builds none now: the field is left out, and waits for nothing.
-        // (`Emitter.cgWalkedFieldDead`, CgReach.kt.)
+        // Fields hold machines by value, so the struct is written after the functions that
+        // make them (`structWaits`). A `for` the walk rewrote builds no machine now: its field
+        // is left out and waits for nothing (`Emitter.cgWalkedFieldDead`, CgReach.kt).
         var waits: Bool = false
         for (*field in task.fields) {
             if (!this.cgWalkedFieldDead(className, field.member)
@@ -763,10 +737,8 @@ fun Emitter.registerTaskType(className: *Str, task: TskTask): Unit {
 }
 
 // The spans the binding on the form keeps in fields of this task's state
-// (linear/SpanHoistIl.kt, `ilSpanStateFields`): appended to the lowering's fields where they
-// are not yet. Written with the struct on the prototype pass, registered with the type on
-// the body pass - by which a read's spelling infers the field's type and goes through the
-// span's own pointer, and the class writer's loops need nothing of their own.
+// (linear/SpanHoistIl.kt, `ilSpanStateFields`): appended to the lowering's fields where not
+// yet present; written with the struct, registered with the type, so a read's spelling infers it.
 fun Emitter.taskSpanFields(className: *Str, task: *TskTask): Unit {
     for (*field in ilSpanStateFieldsOf(className)) {
         var there: Bool = false
@@ -782,10 +754,8 @@ fun Emitter.taskSpanFields(className: *Str, task: *TskTask): Unit {
 }
 
 // The prototype pass - or the for-walk's planning stage - reads a task's `run()` before its
-// class is written and its type registered: the frame as the body pass makes it
-// (`ilTaskMethod`, over the type registered as it is there), the unit extracted from it, and
-// the pass over that recording what the body needs of the class (`ilSpanReadUnit`). Nothing
-// is written.
+// class is written and its type registered: the frame as the body pass makes it, the unit
+// extracted, and a pass recording what the body needs of the class. Nothing is written.
 fun Emitter.ilSpanReadTask(
     fn: *CgFn, className: *Str, task: *TskTask, made: *IlTaskMade, facts: *SemFacts
 ): Unit {
@@ -847,9 +817,8 @@ fun cgCopyOf(copies: *List<CgTaskCopy>, name: Str): *CgTaskCopy {
 }
 
 // The containers the factory's twin takes by value: the callee's parameters that are pointers
-// to a container owning its storage (what the borrow rule makes of one the body only reads),
-// for a factory the program spells itself. Nothing for any other factory - an awaited call
-// passes an address, and is emitted as it always was.
+// to a container owning its storage, for a factory the program spells itself. Nothing for any
+// other factory - an awaited call passes an address, emitted as it always was.
 fun Emitter.taskTwinCopies(fn: *CgFn, decl: *AstXmlNode, task: *TskTask): List<CgTaskCopy> {
     var copies: List<CgTaskCopy> = List<CgTaskCopy>()
     if (!this.taskTwins.has(fn.name)) {
@@ -888,11 +857,10 @@ fun Emitter.taskTwinParams(decl: *AstXmlNode, copies: List<CgTaskCopy>): List<St
     return params
 }
 
-// The factory's twin, for a child the program spawns itself (`tasksSpawn(sizeOfTask(s))`): the
-// borrowed containers by value, each copied into a field the task owns, and the borrowed field
-// pointed at the copy. A spawned child is parentless - nothing keeps the spawner alive for it -
-// so what it reads has to be its own. A call by address (`sizeOfTask(*s)`) still reaches the
-// factory above: the pointer is the programmer's. C++ picks the overload by the argument.
+// The factory's twin, for a child the program spawns itself (`tasksSpawn(sizeOfTask(s))`):
+// borrowed containers by value, copied into fields the task owns - a spawned child is
+// parentless, what it reads must be its own. A call by address (`sizeOfTask(*s)`) reaches
+// the factory above; C++ picks the overload.
 fun Emitter.emitTaskTwin(
     fn: *CgFn, decl: *AstXmlNode, className: *Str, task: *TskTask
 ): Unit {
@@ -1055,21 +1023,16 @@ fun Emitter.run(): Res<Str> {
     val savedFacts: *SemFacts = cgSemFacts
     cgSemFacts = * facts
     cgStepNext(CgStep.Tables)
-    // The assembly phases, in order (impl_specs/generators.md): includes, support,
-    // profile, types, strings, resources, forward, statics, prototypes, closures, init,
-    // bodies. `support` and `forward` are not begun here because a generator writes them,
-    // and `closures` is written by the emitter's body pass (`emitClosureClasses`).
+    // The assembly phases, in order (impl_specs/generators.md): includes, support, profile,
+    // types, strings, resources, forward, statics, prototypes, closures, init, bodies.
+    // `support`/`forward` wait for a generator; `closures` is written by the body pass.
     this.sections.begin("includes")
     this.preludeText()
     this.emitNativeDeclarations()
-    // The reach, read off the held units (`collectReach`, IlReach.kt): the program's bodies
-    // are lowered here, each once, and a prelude body on the round that first reaches it -
-    // before the coloring, which keeps the suspending declarations the program reaches, and
-    // before the tables that depend on the reach. The program's constant globals
-    // (`linear/ConstGlobals.kt`) are read off the same ops, the table built once every body
-    // the reach will lower is, before the optimizer's constant fold first reads it
-    // (`ConstIl.kt`); a plain body's form is kept for its own emission (`Emitter.ilHeldUnits`).
-    // One table per program: a property of the whole.
+    // The reach, read off the held units (`collectReach`, IlReach.kt): bodies are lowered
+    // here, each once, a prelude body on the round that first reaches it - before the coloring
+    // and the reach-dependent tables. The constant globals (`linear/ConstGlobals.kt`) are read
+    // off the same ops, before the optimizer's fold reads the table; one table per program.
     this.collectReach(facts)
     // The for-walk asks the reach again of the forms later, and starts from what this left
     // (`reachAfterWalk`, CgReach.kt).
@@ -1100,11 +1063,9 @@ fun Emitter.run(): Res<Str> {
     }
     this.sections.begin("resources")
     this.emitResourceTable()
-    // The planning stage (`planProgramBodies`, CgReach.kt), with the walk on only: the
-    // program's definitions are written now, into captures the bodies pass performs
-    // (`replayPlanned`), and the reach is asked again of their forms. So it stands before
-    // anything depends on the reach: the types, the statics, the prototypes. The literals
-    // are pooled and sorted above, which a definition's text reads. Its time is the bodies'.
+    // The planning stage (`planProgramBodies`, CgReach.kt), with the walk on only: definitions
+    // are written into captures the bodies pass performs (`replayPlanned`), and the reach is
+    // asked again of their forms - before the types, the statics, the prototypes.
     cgStepNext(CgStep.Bodies)
     // The fresh-handle twins' eligibility reads the bodies' returns, the held units' ops
     // (`CgCore.collectFreshHandles`), so it follows the scan like the other body passes.
@@ -1126,9 +1087,8 @@ fun Emitter.run(): Res<Str> {
     // every body was lowered once above and no optimizer pass has touched it yet.
     this.ilEscapeScan()
     // The out-parameter set reads the held bodies' value names (`collectSretFns`), so it
-    // follows the scan that lowers them. Nothing between the collection (`collect`) and
-    // here reads the set; its consumers - the prototypes, the statics, the bodies - are
-    // all later.
+    // follows the scan that lowers them. Nothing between `collect` and here reads the set; its
+    // consumers - the prototypes, the statics, the bodies - are all later.
     this.collectSretFns()
     this.planProgramBodies(facts)
     if (this.failed) {

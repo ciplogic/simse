@@ -1,27 +1,16 @@
-// literals.kt
-//
-// String-literal decoding, shared. Three callers need it and must agree: the emitter reads a
-// literal's *byte* length for the string pool's length index and for the concatenation
-// expansion, the parser's `when` lowering reads the length (and, when it can spell it, the
-// first byte) to guard a label's test with something cheaper than the whole comparison, and
-// the interpolation desugar asks whether a literal's text denotes a byte, for the separator
-// it chooses (`litTextDenotes`).
-//
-// The escape set is the language's own (specs/built-in-types.md): the single-character escapes,
-// `\xNN` with any number of hex digits, and an octal escape of at most three digits - each one
-// byte. Everything else is one byte per character, whatever the source's encoding.
+// literals.kt — string-literal decoding shared by three callers that must agree: the emitter's
+// byte length (pool length index, concat expansion), the parser's `when` lowering, and the
+// interpolation desugar (`litTextDenotes`); escapes are the language's own (specs/built-in-types.md).
 
 package common
 
-// Whether `ch` is a hexadecimal digit.
 fun litIsHexDigit(ch: Char): Bool {
     return (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F')
 }
 
-// How many bytes a string literal's source text (quotes included) denotes: what the length
-// index carries. The pool is the literal texts again, adjacent, and the C++ compiler
-// decodes them, so this only has to agree about the cost of an escape - one byte each for
-// the language's own set and a run, counted below, for the rest.
+// How many bytes a string literal's source text (quotes included) denotes - what the length
+// index carries. The pool stores the texts adjacent and C++ decodes them, so this only has to
+// agree about escape cost: one byte each for the language's set, a run for the rest.
 fun litByteLength(text: *Str): Int {
     if (text.size() < 2 || text[0] != '\"') {
         return text.size()
@@ -57,13 +46,9 @@ fun litByteLength(text: *Str): Int {
     return count
 }
 
-// Whether a string literal's source text - its content, escapes as written - denotes the
-// byte `wanted` anywhere. The same walk as `litByteLength`, asked of the byte instead of
-// its cost: a plain byte is itself, a single-character escape is its byte, `\xHH` and an
-// octal run their value. An escape whose byte this cannot say (`\u`, which is not the
-// language's, or a run out of a byte's range) is taken to denote it: the question is asked
-// of a byte that must be *free* - the interpolation desugar's separator - and a maybe is
-// not free.
+// Whether a literal's source text (content, escapes as written) denotes the byte `wanted`
+// anywhere - the same walk as `litByteLength`, asked of the byte. An escape it cannot decide
+// (`\u`, an out-of-range run) counts as denoting it: the caller needs a *free* byte, and a maybe is not free.
 fun litTextDenotes(text: *Str, wanted: Char): Bool {
     val target: Int = wanted
     val end: Int = text.size()
@@ -115,11 +100,9 @@ fun litTextDenotes(text: *Str, wanted: Char): Bool {
     return false
 }
 
-// The byte a single-character escape denotes, -1 for one this cannot say. The literal is
-// emitted as written, so what decodes it is C++: its simple escapes by value (`\n` is 10), a
-// quoted or doubled character itself (`\\`, `\"`, `\'`, `\?`, and `\$`, the pool's own), and
-// an escape it does not know is its character. `\u` and `\U` are C++'s universal names,
-// which the language does not have: one may denote any byte, so it says nothing.
+// The byte a single-character escape denotes, -1 for one this cannot say. The literal is emitted
+// as written, so C++ decodes it; `\u`/`\U` are C++'s universal names, which the language does not
+// have and which may denote any byte, so they say nothing.
 fun litEscapeByte(escape: Char): Int {
     when (escape) {
         'n' -> {
@@ -151,12 +134,9 @@ fun litEscapeByte(escape: Char): Int {
 }
 
 // The `'c'` a string literal's first byte can be read as, or "" when it cannot be spelled as a
-// character literal: an escape that denotes a control byte, a byte of a longer character, or
-// anything outside printable ASCII. A spelling here is what lets the `when` lowering test a
-// first byte directly instead of comparing the whole string.
-//
-// Only printable ASCII is spelled, so the byte never has to be converted to an integer and no
-// value is ever out of a `Char`'s range. The quote and the backslash are escaped.
+// character literal (a control byte, a byte of a longer character, non-printable ASCII). A
+// spelling here lets the `when` lowering test a first byte directly instead of comparing the
+// whole string; only printable ASCII is spelled, so no value ever leaves `Char`'s range.
 fun litCharSpelling(text: *Str): Str {
     if (text.size() < 2 || text[0] != '\"') {
         return ""
@@ -184,11 +164,9 @@ fun litCharSpelling(text: *Str): Str {
     return ""
 }
 
-// The quoted spelling of a backtick string (specs/built-in-types.md): its token text is the
-// whole backtick run, and what the string pool carries must be an ordinary C++ string
-// literal, so the bytes that need it are escaped - a backslash and a double quote - and
-// every line ending becomes one newline escape (CRLF and a lone CR both). Nothing else is: a
-// backtick string offers no escape of its own and its content is taken as written.
+// The quoted spelling of a backtick string (specs/built-in-types.md): its token text is the whole
+// backtick run, and the string pool needs an ordinary C++ string literal, so backslash and double
+// quote are escaped and every line ending (CRLF or lone CR) becomes one newline escape.
 fun litRawString(text: *Str): Str {
     var out: Str = "\""
     val end: Int = text.size() - 1
@@ -216,7 +194,6 @@ fun litRawString(text: *Str): Str {
     return out
 }
 
-// The character literal for one printable character, `'` and `\` escaped.
 fun litSpellChar(ch: Char): Str {
     var out: Str = "'"
     if (ch == '\'' || ch == '\\') {
@@ -239,10 +216,9 @@ fun litHexValue(ch: Char): Int {
     return ch - 'A' + 10
 }
 
-// An integer literal's value in `Int64` (`0x`/`0X` prefixes hexadecimal; decimal
-// otherwise - the scanner has already refused what neither spells): the magnitude only,
-// since the sign is the unary operator's. None when the text is malformed or the value
-// outranks `Int64`'s own range.
+// An integer literal's value in `Int64` (`0x`/`0X` hexadecimal, else decimal - the scanner has
+// already refused what neither spells), magnitude only since the sign is the unary operator's;
+// none when the text is malformed or the value outranks `Int64`'s own range.
 fun litParseInt64(text: Str): Opt<Int64> {
     if (text.size() > 2 && text[0] == '0' && (text[1] == 'x' || text[1] == 'X')) {
         var value: Int64 = 0

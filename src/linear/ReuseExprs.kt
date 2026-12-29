@@ -1,43 +1,20 @@
-// ReuseExprs.kt
-//
-// Two instructions computing the same expression are one computation, so the second becomes a read
-// of the first. The property is *invariance*: the expression is pure and memory-independent and its
-// operands still hold what they held at the first occurrence. Covered opcodes: BinaryOp, UnaryOp,
-// FieldAddr, IndexAddr, GetStaticAddr (impl_specs/expr-reuse.md, "Purity, effects and value
-// numbering"). Memory-reading ops (`x.f`, `x[i]`, a call) are excluded - a write between two
-// occurrences may change them and the kill analysis is not built yet - and so are ops yielding a
-// fresh identity (`Pack`, `toArray`, the fused `Concat`), since sharing one block would make a write
-// through one show through the other.
-//
-// **One linear region at a time, not one basic block**: a region is a run of instructions every
-// path into which ran the instructions above it, which is more than a basic block. A conditional
-// branch keeps the tables (it reads a condition and modifies nothing); a label keeps every entry
-// recorded at or before the *earliest* op that jumps to it, because every path to the label ran
-// those (`ilReuseLabelFacts`, the region rule); and a back edge - a loop - empties the tables,
-// because the region runs again over slots the body has written since. That is what merges the
-// attribute-scan loop's three `&e->attributes` per iteration into the one at its top, and a
-// dominated chain's re-derivations (`&op->operands` in test after test) into the first one's. The
-// boundary is real: a `when` arm's body is entered after an earlier arm's test failed, and the
-// join that enters it skips the earlier arm - the filter drops that arm's entries there, so an
-// undominated arm keeps its own computation rather than read a slot the surviving path never
-// wrote.
-//
-// Operands are compared by *value*: a slot contributes its number and last writer, so a reassignment
-// changes the key. Both slots must be written exactly once in the body: a slot written again
-// elsewhere may carry another value at one of the reads.
-//
-// **An element address dies at a call**: `&xs[i]` names the buffer's storage, and a callee may
-// move it (an append reallocs), so an element address never merges with an equal twin computed
-// before the walk's most recent call - the address classes before and after the call are separate.
-// A callee the purity table proves writes nothing (`ilReusePureCall`) moves no buffer, so it does
-// not split the classes - the same trust `ReusePure.kt` rests its folds on. Field addresses are
-// untouched by the call rule entirely: a call cannot move a struct, and a field of a
-// killed element address cannot match its pre-call twin (the base slot's key already moved), so
-// the `self->out` collapse below survives. Scalar arithmetic and static addresses cannot move at
-// all.
-//
-// Runs before `ilReusePure` (both are `ilReuseUnit`'s): merging the addresses makes a later read name
-// the same slot a mutation's argument names, so the purity rule sees the alias.
+// ReuseExprs.kt: two instructions computing the same expression are one computation - the second
+// becomes a read of the first. The property is *invariance*: pure and memory-independent, operands
+// still holding what they held. Covered: BinaryOp, UnaryOp, FieldAddr, IndexAddr, GetStaticAddr
+// (impl_specs/expr-reuse.md). Memory-reading ops are excluded (the kill analysis is not built), as
+// are fresh-identity ops (`Pack`, `toArray`, `Concat`). **One linear region at a time, not one basic
+// block**: a conditional branch keeps the tables; a label keeps entries from at or before the
+// *earliest* jump to it (`ilReuseLabelFacts`, the region rule); a back edge empties them - the
+// region runs again over rewritten slots. That merges the attribute-scan loop's three
+// `&e->attributes` per iteration into the one at its top; a `when` join drops the skipped arm's
+// entries, so an undominated arm keeps its own computation. Operands compare by *value* (slot number
+// and last writer); both slots must be written exactly once in the body. **An element address dies
+// at a call**: the buffer may move (an append reallocs), so classes split at the walk's most recent
+// call - unless the callee is proved to write nothing (`ilReusePureCall`, the trust `ReusePure.kt`
+// rests on); field addresses are untouched by the call rule (a call cannot move a struct; a killed
+// element address's field cannot match its pre-call twin anyway). Runs before `ilReusePure` (both
+// are `ilReuseUnit`'s): merging addresses makes a later read name the slot a mutation's argument
+// names, so the purity rule sees the alias.
 
 package linear
 
@@ -200,8 +177,7 @@ fun ilReuseExprs(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
             }
         }
         // The tables of the current linear region, and the label facts the region rule reads
-        // (`ilReuseLabelFacts`). A branch keeps them; a label filters them; a back edge drops
-        // them (the header's reason).
+        // (`ilReuseLabelFacts`). A branch keeps them; a label filters them; a back edge drops them (the header's reason).
         var labelFirst: Dictionary<Int, Int> = Dictionary<Int, Int>()
         var labelLoops: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
         ilReuseLabelFacts(il, *labelFirst, *labelLoops)
@@ -218,8 +194,7 @@ fun ilReuseExprs(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
             val kind: IlOpKind = op.kind
             if (kind == IlOpKind.Label) {
                 // The region rule: a back edge empties the tables (the region runs again over
-                // slots the body has written), and any other label keeps exactly the entries
-                // recorded at or before its earliest jump.
+                // slots the body has written), and any other label keeps exactly the entries recorded at or before its earliest jump.
                 if (op.operands.size() > 0 && labelLoops.has(op.operands[0])) {
                     firstDst = Dictionary<Str, Int>()
                     firstAt = Dictionary<Str, Int>()
@@ -247,14 +222,12 @@ fun ilReuseExprs(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
                         // A call sat between the kept address and this one: the callee may
                         // have moved the container's buffer (an append reallocs), so the
                         // kept address names storage that may be gone. The classes before
-                        // and after the call stay separate - this occurrence becomes the
-                        // kept one.
+                        // and after the call stay separate - this occurrence becomes the kept one.
                         firstDst.insert(key, dst)
                         firstAt.insert(key, i)
                     } else if (defCount[dst] == 1 && defCount[ * keep] == 1
                     && lastWrite[ * keep] == *firstAt.getPtr(key)) {
-                        // Both slots written nowhere else, and the first one's slot still holds
-                        // its value: this one is a read of that one.
+                        // Both slots written nowhere else, and the first one's slot still holds its value: this one is a read of that one.
                         drop.insert(i, true)
                         if (dst != * keep) {
                             replace.insert(dst, *keep)

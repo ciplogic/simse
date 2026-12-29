@@ -1,13 +1,8 @@
 package io
 
 // The `io` module: the program-facing file and directory operations. Each declaration names its
-// symbol in the `fileio` section of this module's `_res.md`, so a program that imports this
-// module (and names it - `--module modules/io`) stays a single translation unit
-// (impl_specs/native-interop.md).
-//
-// The line reader is *not* here: `FileStream`, `openFileStream` and the three reads are the
-// `streams` module (modules/streams/fs.kt), which is where a program that reads a file
-// names them; this module stays the path and whole-file operations.
+// symbol in the `fileio` section of the module's `_res.md`, keeping one translation unit
+// (impl_specs/native-interop.md). The line reader is `streams` (modules/streams/fs.kt), not here.
 
 // Every `ext`-suffixed file under `dir`, recursively, sorted; empty if `dir` is not a directory.
 @SmGen("res", "fileio", "simse_listFiles")
@@ -21,8 +16,8 @@ fun listFilesDirect(dir: Str, ext: Str): List<Str>
 @SmGen("res", "fileio", "simse_writeFile")
 fun writeFile(path: Str, content: Str): Bool
 
-// Creates `path` and every missing parent directory; `false` when it could not (a file of
-// that name, a permission, ...).
+// Creates `path` and every missing parent directory; `false` when it could not (a file of that
+// name, a permission, ...).
 @SmGen("res", "fileio", "simse_createDirectories")
 fun createDirectories(path: Str): Bool
 
@@ -41,7 +36,7 @@ fun pathExists(path: Str): Bool
 @SmGen("res", "fileio", "simse_deleteFile")
 fun deleteFile(path: Str): Bool
 
-// One line to standard error, with the newline. The profiler's table and the driver's diagnostics
-// both leave through it.
+// One line to standard error, with the newline; the profiler's table and the driver's
+// diagnostics both leave through it.
 @SmGen("res", "fileio", "simse_eprintln")
 fun eprintln(text: Str): Unit

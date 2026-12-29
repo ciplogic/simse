@@ -1,8 +1,5 @@
-// Codegen.kt
-//
-// The C++ emitter: the AstXmlNode AST (impl_specs/ast-xmlnode.md) goes in, one
-// amalgamated translation unit comes out. An empty type node means "no/unknown
-// type".
+// Codegen.kt — The C++ emitter: the AstXmlNode AST (impl_specs/ast-xmlnode.md) goes in, one
+// amalgamated translation unit comes out. An empty type node means "no/unknown type".
 
 package codegen
 
@@ -51,9 +48,8 @@ data class CgFn(
     var paramCount: Int,
 
     // A machine class is named after its creating function, so two yielding overloads of one
-    // name would claim one class. When that happens the parameter types are appended
-    // (`semMachineParamSuffix`), and `emitFunction` and `semMachineType` both read this field
-    // so the class the slot spells is the struct the factory defines. Empty when unique.
+    // name would claim one class; when that happens the parameter types are appended
+    // (`semMachineParamSuffix`). `emitFunction` and `semMachineType` both read this field.
     var machineSuffix: Str
 )
 
@@ -230,10 +226,9 @@ data class Emitter(
 // the walk starts at that name's declarations instead of the whole list.
     var functionsByName: Dictionary<Str, List<Int>>,
 
-// The package of each name's first plain (non-native, non-method) function, filled as
-// declarations are collected (`addFunction`): the facts carry it to the extractor
-// (`SemFacts.functionPackages`), which notes a name's answer on the body
-// (`IlBody.namePackages`).
+// The package of each name's first plain (non-native, non-method) function (`addFunction`):
+// the facts carry it to the extractor (`SemFacts.functionPackages`), which notes a name's
+// answer on the body (`IlBody.namePackages`).
     var functionPackages: Dictionary<Str, Str>,
 
 // The names of functions whose receiver is a machine *pattern* (`fun ..*T.select<T, U>`):
@@ -252,22 +247,18 @@ data class Emitter(
     var selfKind: NameKind,
     var selfType: AstXmlNode,
     var curReturnType: AstXmlNode,
-    // The out-parameter ABI (`CgCore.kt`'s sret set, `CgEmitFn.kt`'s signature): a
-    // function whose every declaration returns a heavy value by value is emitted as
-    // `void f(T* _sm_out, ...)`, its `return e;` as `*_sm_out = e; return;`, and a call
-    // with a destination as `f(&dst, ...)` - the value is written where it is going to
-    // live, never copied across the boundary. The set is keyed by the *qualified* C++ name
-    // (`qualify(package, name)`), the name a call's method table carries. Empty string
-    // while a non-sret body is emitted.
+    // The out-parameter ABI (`CgCore.kt`'s sret set): a heavy return is emitted
+    // `void f(T* _sm_out, ...)`, `return e;` as `*_sm_out = e; return;`, a call with a
+    // destination as `f(&dst, ...)` - no copy crosses the boundary. Keyed by the *qualified*
+    // C++ name (`qualify(package, name)`); "" while a non-sret body is emitted.
     var sretFns: Dictionary<Str, Bool>,
     // The same names' return-type text, for the scratch a dropped-value statement call
     // declares (the method table carries no return type for a dst-less call).
     var sretRets: Dictionary<Str, Str>,
     var curSretOut: Str,
     // The fresh-handle functions with a value twin (`CgCore.collectFreshHandles`): keyed
-    // `pkg|name`, the pair the promotion pass reads - the twin's own sret registration is
-    // keyed the way every sret name is. A call the promotion rewrites resolves the twin
-    // through it; every other call keeps the authored `Ref<T>` ABI.
+    // `pkg|name`, the pair the promotion pass reads; a rewritten call resolves the twin
+    // through it, every other call keeps the authored `Ref<T>` ABI.
     var freshHandles: Dictionary<Str, Bool>,
     // "_sm_out" while a fresh-handle twin's body is being emitted (its returns store the
     // construction into the caller's storage and answer plain), "" otherwise.
@@ -301,24 +292,19 @@ data class Emitter(
     var profNames: List<Str>,
     var profNameIndex: Dictionary<Str, Int>,
 
-// The callees whose repeated call the reuse pass may merge (`linear/ReusePure.kt`): the
-// names of functions declared `data` (pure), filled as the declarations are collected. The
-// length accessors are declarations too (`size`/`count`, src/rtl/rtl.kt), so nothing is
-// listed here by hand. Keyed by *name*: a `data` mark is a promise, and a call is folded
-// only between two calls naming the same callee and the same argument.
+// The callees whose repeated call the reuse pass may merge (`linear/ReusePure.kt`): functions
+// declared `data` (pure) - the length accessors are declarations too, so nothing is listed by
+// hand. Keyed by *name*: a fold needs the same callee and argument on both sides.
     var pureCallees: Dictionary<Str, Bool>,
 
-// The coloring pass's result (impl_specs/async.md): the names that can suspend, each to the type
-// a call to it answers (an empty node for `Unit`). A call whose callee is here is a suspension,
-// and the `suspend` lowering turns the body holding it into a task. Keyed by the *plain* name a
-// call spells: a member call binds across it never, and a member that reaches a suspension is
-// refused where it is emitted (`emitTask`).
+// The coloring pass's result (impl_specs/async.md): the names that can suspend, each to the
+// type a call answers (empty for `Unit`); a call whose callee is here is a suspension. Keyed
+// by the *plain* name a call spells; a member reaching a suspension is refused at `emitTask`.
     var asyncFns: Dictionary<Str, AstXmlNode>,
 
-// The coloring's per-declaration answer (`collectAsync`): a declaration colored is one that
-// suspends or whose own body reaches a suspension - the test `emitFunction` and `ilScanTasks`
-// lower a task by, exact where the name-level coloring refused a whole name on any doubt
-// (`Span<T>.at` under a user's `suspend fun at`, which stays the ordinary function it was).
+// The coloring's per-declaration answer (`collectAsync`): colored = suspends or reaches a
+// suspension - the test `emitFunction` and `ilScanTasks` lower a task by, exact where the
+// name-level coloring refused a whole name on any doubt (`Span<T>.at` under `suspend fun at`).
     var asyncColoredAt: Dictionary<Int, Bool>,
 
 // Inside a function whose receiver is a machine *pattern* (`fun ..*T.select<T, U>(...)`):
@@ -355,36 +341,30 @@ data class Emitter(
     var ilAtLine: Int,
     var ilAtCol: Int,
 
-// The refusal the IL already positioned (`ilUnsupportedFailure`): `ilEmitOpsChecked`
-// saves and restores `failed`/`error` around the emit, so a refusal that fired inside it
-// travels here, and `emitUnit` - which would otherwise re-fail at the declaration -
-// reads it. Empty when none.
+// The refusal the IL already positioned (`ilUnsupportedFailure`): `ilEmitOpsChecked` saves
+// and restores `failed`/`error` around the emit, so a refusal that fired inside it travels
+// here, and `emitUnit` reads it instead of re-failing at the declaration. Empty when none.
     var ilRefusalError: Str,
 
-// The prototype pass's struct order (`emitFunctions`, `structWaits`): a struct names by
-// value the machine classes its fields hold, and C++ wants each defined first. A struct
-// whose machine a *later* function writes waits for it. The waiting functions' indices, in
-// function order; the machine classes the pass writes, by name; the function being written;
-// whether its struct asked to wait; and whether the pass is writing its remainder, when
-// nothing more comes and what is left is written as it stands.
+// The prototype pass's struct order (`emitFunctions`, `structWaits`): a struct names by value
+// the machine classes its fields hold, and C++ wants each defined first, so a struct whose
+// machine a *later* function writes waits. The waiting indices; the machine classes; the
+// function being written; whether its struct waits; whether the pass is writing its remainder.
     var waitingStructs: List<Int>,
     var machineClasses: Dictionary<Str, Bool>,
     var structAt: Int,
     var structWaiting: Bool,
     var structsFinal: Bool,
 
-// The suspending functions whose factory the program spells itself (`tasksSpawn(sizeOfTask(s))`:
-// the reach has the name before any rewrite does), by name. Such a factory has a
-// twin that takes the borrowed containers by value, for a spawned child - which is parentless,
-// so what it reads has to be its own (`emitTaskTwin`). An awaited call never spells the
-// factory, and is emitted as it always was.
+// The suspending functions whose factory the program spells itself (`tasksSpawn(sizeOfTask(s))`),
+// by name. Such a factory has a twin taking the borrowed containers by value, for a spawned
+// child - parentless, so what it reads must be its own (`emitTaskTwin`). An awaited call never
+// spells the factory, and is emitted as it always was.
     var taskTwins: Dictionary<Str, Bool>,
 
 // The planning stage's captures (`planProgramBodies`, CgReach.kt): one entry per collected
-// function, in `functions` order. A function that takes the ordinary definition path has its
-// definition here - `planBodies` what it wrote to the current section, `planNamed` its
-// writes to named sections, in the order it made them - and every other entry is empty.
-// The bodies pass performs them at the function's place and emits the others as before.
+// function - `planBodies` the definition's text, `planNamed` its writes to named sections -
+// empty for the functions not planned; the bodies pass performs them at the function's place.
     var planBodies: List<Str>,
     var planNamed: List<List<CapturedWrite>>,
 
@@ -400,23 +380,19 @@ data class Emitter(
     var ilCallsSeen: Dictionary<Str, Int>,
     var countingIlCalls: Bool,
 
-// The bodies the constant-global scan lowered (`IlConstScan.kt`), by index into
-// `functions`: a plain body or destructor is lowered once, before the table is built, and
-// its own emission takes the form from here (`emitSyntaxAt`). The task and machine
-// lowerings are kept by function index too, and each file's static initializer unit in
-// order: no body is lowered twice.
+// The bodies the constant-global scan lowered (`IlConstScan.kt`), by index into `functions`:
+// a plain body or destructor is lowered once, before the table is built, and its own emission
+// takes the form from here (`emitSyntaxAt`). The task and machine lowerings are kept by index
+// too, each static initializer group in order: no body is lowered twice.
     var ilHeldUnits: List<IlHeldUnit>,
     var ilHeldStatics: List<IlHeldUnit>,
     var ilHeldTasks: Dictionary<Int, CgTaskLowered>,
     var ilHeldMachines: Dictionary<Int, IlMachineMade>,
 
-// The reach facts of the bodies the reach lowered (`IlReach.kt`): by index into `functions`,
-// one per body the scan lowered, and each static initializer group's in the scan's order.
-// Taken when the reach first met the unit - before the emission's passes rewrite a held form,
-// and before `ilScanTasks` gives a task's plain unit up - so the reach asked again of the
-// forms (`reachAfterWalk`, CgReach.kt) and the plan's template counts read what the bodies
-// reached as written. `ilReachAttempted` is the set of function indices the reach lowered
-// (or tried to: a body its lowerer refuses is reported where the emission lowers it again).
+// The reach facts of the bodies the reach lowered (`IlReach.kt`), by index into `functions`;
+// taken when the reach first met the unit - before the emission's passes rewrite a held form,
+// before `ilScanTasks` gives a task's plain unit up - so the second collection
+// (`reachAfterWalk`) and the plan's template counts read what the bodies reached as written.
     var ilReachFacts: List<IlReachFacts>,
     var ilReachStatics: List<IlReachFacts>,
     var ilReachAttempted: Dictionary<Int, Bool>
@@ -504,11 +480,8 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
 }
 
 // Amalgamates every input into one translation unit, byte-identical for identical inputs; on
-// failure the error is formatted "<file>:<line>:<col>: <message>".
-//
-// `resourceStored` is what the program carries from its `_res.md` files
-// (`resources.resStoredLiterals`, specs/resources.md), already spelled as the C++ literal that
-// holds its bytes, in the order the files were read.
+// failure the error is formatted "<file>:<line>:<col>: <message>". `resourceStored` is the
+// program's `_res.md` data, already spelled as C++ literals (specs/resources.md).
 fun emitProgram(inputs: *List<CgInput>, resourceStored: *List<Str>): Res<Str> {
     var emitter: Emitter = newEmitter(inputs, resourceStored)
     return emitter.run()

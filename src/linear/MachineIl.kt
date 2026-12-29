@@ -1,36 +1,14 @@
-// MachineIl.kt
-//
-// The instance of a machine, made from the ops. A body that suspends (`LinearFormMachine.kt`)
-// is lowered as the source wrote it - every value a slot of the frame - and a suspension is a
-// return: a slot the next call reads again cannot live in the step. So some slots are the
-// instance's fields, and the body reads and writes them through `self`.
-//
-// Which slots are the instance's (`impl_specs/yield.md`, "The instance: which slots are
-// fields"):
-//
-//   - every parameter and every local the program wrote, those with a type - whatever a
-//     resume reads;
-//   - a lowering temporary that is live at a resume: read there before any write reaches -
-//     liveness over the ops, backwards to a fixed point (`ilMachineLive`);
-//   - a lowering temporary whose address a field's definition keeps: the storage its value
-//     reaches - a receiver, an object, an argument the call's record names a place or fills,
-//     the operand of an `Addr` - and, through a copy, what the value copied reaches
-//     (`ilMachineHeld`; the `yield-for` case says why: an iterator field keeps the address of
-//     the span a step made).
-//
-// How a field is used (`ilMachineRewrite`) - the shapes a machine's method reads and
-// writes its fields through, so nothing in the printer moves:
-//
-//   a definition      t = <op>;  self->f = t     (a plain copy is the store itself)
-//   a receiver, an object          a = &self->f, and `a` where the slot stood
-//   a place, a storage   r = self->f, untyped and read once: inlined at the use, `&self->f`
-//                     where the call's record says `places`, `*self->p`, `makeRef(self->x)`
-//   any other read     a typed read of the field's type, a scalar or a handle inlined at the
-//                     use and a record a named copy; a callee is copied and the call's record
-//                     renamed to the copy
-//
-// A declaration of a field is the class's, not the method's, and goes. The body is then any
-// other's: the passes of `emitUnit`, each answering to the verifier.
+// MachineIl.kt: the instance of a machine, made from the ops. A body that suspends
+// (`LinearFormMachine.kt`) is lowered as the source wrote it - every value a slot of the frame - and
+// a suspension is a return, so some slots are the instance's fields, read and written through
+// `self` (impl_specs/yield.md, "The instance: which slots are fields"): every typed parameter and
+// local the program wrote; a lowering temporary live at a resume (`ilMachineLive`); a lowering
+// temporary whose address a field's definition keeps - the storage its value reaches
+// (`ilMachineHeld`; the `yield-for` case: an iterator field keeps the address of the span a step
+// made). `ilMachineRewrite` reshapes the uses so nothing in the printer moves: a plain copy becomes
+// the store, a receiver or object `&self->f`, an untyped single-use read inlines at the use, any
+// other read is typed (a callee copied, the record renamed). A field's declaration is the class's
+// and goes; the body is then any other's, under the verifier.
 
 package linear
 
@@ -87,8 +65,7 @@ fun ilMachineUnitKind(
         }
         // A slot with no type cannot be a field. The kit refused a parameter or a local
         // without one (`machineRefuseUntyped`); a temporary without one that the rules
-        // below would make a field is refused where the pass's answer is read
-        // (`ilLowerYieldable`).
+        // below would make a field is refused where the pass's answer is read (`ilLowerYieldable`).
         if (s != stateSlot && (kind == IlVarKind.Argument || kind == IlVarKind.Local)
             && !xmlIsEmpty(ilVarType(il, s))
         ) {
@@ -102,8 +79,7 @@ fun ilMachineUnitKind(
     ilMachineLive(il, resumes, *field)
     ilMachineHeld(il, stateSlot, *field)
     // The names in the class. A task's are `_sm_f<id>` in the frame's order; a yield
-    // machine's keep the frame's own unless that names a member of the machine or an
-    // earlier field's.
+    // machine's keep the frame's own unless that names a member of the machine or an earlier field's.
     var taken: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     taken.insert(ilMachineBranchField(), true)
     taken.insert(ilMachineCurrentField(), true)
@@ -287,8 +263,7 @@ fun ilMachineDefsOf(il: *IlBody, slot: Int, out: *List<Int>): Unit {
 // a field slot, or a store into the instance (`current`, a yield's value) - is read for the
 // storage its value reaches: a place the op takes the address of (a receiver, an object, an
 // argument the call addresses, an `Addr`'s operand), and, through a copy, what the value it
-// copies reaches (the copy's source is followed, never kept: `_sm_for4 = _sm_base3` holds
-// what `_sm_base3` held).
+// copies reaches (the copy's source is followed, never kept: `_sm_for4 = _sm_base3` holds what `_sm_base3` held).
 fun ilMachineHeld(il: *IlBody, stateSlot: Int, field: *List<Bool>): Unit {
     val slots: Int = il.vars.size()
     var pendingOps: List<Int> = List<Int>()
@@ -429,14 +404,12 @@ fun ilMachineReachesStorage(il: *IlBody, op: *IlOp, index: Int): Bool {
         }
         // An argument's position is its distance from the first one: the receiver of a
         // `Method` stands there as position 0, and the record's masks and its `argTypes`
-        // number the same way (`placesMask` gives argument `i` the position `i + 1`;
-        // `ilOperandIsOut` reads `index - base`).
+        // number the same way (`placesMask` gives argument `i` the position `i + 1`; `ilOperandIsOut` reads `index - base`).
         val position: Int = index - first
         if (ilWritesHas(method.places, position) || ilWritesHas(method.writes, position)) {
             return true
         }
-        // A parameter declared a pointer takes a value's address (`ilValText`, by the
-        // expected type): `spanOf(xs)`.
+        // A parameter declared a pointer takes a value's address (`ilValText`, by the expected type): `spanOf(xs)`.
         if (position < method.argTypes.size()) {
             val paramType: AstXmlNode = ilTypeNode(il, method.argTypes[position])
             if (xmlKind(paramType) == AstNodeCategory.TypePointer) {
@@ -526,8 +499,7 @@ fun ilMachineRewrite(
         for (value in op.operands) {
             operands.append(value)
         }
-        // `&x` of a field is the field's address; so is a deref of it, which spells the same
-        // (`*xs` at an argument).
+        // `&x` of a field is the field's address; so is a deref of it, which spells the same (`*xs` at an argument).
         if ((kind == IlOpKind.Addr || kind == IlOpKind.Deref)
             && ilMachineIsField(op.operands, 1, *field)
             && ilMachineIsStorage(il, op.operands[1])
@@ -626,8 +598,7 @@ fun ilMachineRewrite(
                 // A read of the value, typed as the field is: the type travels with it to
                 // the printer, which decides by it (`ilReceiverArg`, the step's wrap, the
                 // concat fusion's items). A scalar or a handle is inlined at this one read
-                // (`ilTypedTempFolds`); a record stays a named copy, as the extraction
-                // makes one.
+                // (`ilTypedTempFolds`); a record stays a named copy, as the extraction makes one.
                 val read: Int = ilMachineTemp(il, *declared, ilVarType(il, value), *nextTemp)
                 pre.append(IlOp(IlOpKind.GetField, ilOps3(read, stateSlot, poolOf[value])))
                 operands[j] = read
@@ -695,15 +666,13 @@ fun ilMachineRewrite(
 }
 
 // Whether operand `index` is a slot that is a field. Bounded by the marks and not by the frame:
-// the pass adds slots as it goes, and one of its own is never a field - the marks were
-// made before them.
+// the pass adds slots as it goes, and one of its own is never a field - the marks were made before them.
 fun ilMachineIsField(operands: *List<Int>, index: Int, field: *List<Bool>): Bool {
     val slot: Int = ilOperandAt(operands, index)
     return slot >= 0 && slot < field.size() && field[slot]
 }
 
-// The slot a name is in the frame, or -1: the first named so. A call's record names its
-// callee's slot this way.
+// The slot a name is in the frame, or -1: the first named so. A call's record names its callee's slot this way.
 fun ilMachineSlotNamed(il: *IlBody, name: Str): Int {
     var i: Int = 0
     while (i < il.vars.size()) {
@@ -754,8 +723,7 @@ fun ilMachineTemp(
     return slot
 }
 
-// The type table's entry for a slot of the pass's: the type's (`ilForType`), or the
-// untyped `?` the frame uses.
+// The type table's entry for a slot of the pass's: the type's (`ilForType`), or the untyped `?` the frame uses.
 fun ilMachineType(il: *IlBody, typeNode: AstXmlNode): Int {
     if (xmlIsEmpty(typeNode)) {
         for (i in 0 until il.types.size()) {

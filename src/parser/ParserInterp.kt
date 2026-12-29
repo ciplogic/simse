@@ -1,32 +1,7 @@
-// ParserInterp.kt
-//
-// String interpolation (specs/built-in-types.md), in both spellings: `@name` in a raw
-// (backtick) string, and `$name` / `${expr}` in an ordinary quoted one - Kotlin's form, so
-// a copied Kotlin string works as it stands. Each is a *desugar*, not a new node kind - the
-// literal becomes one `fmtStrWith(sep, template, items...)` call whose template is the
-// content with every item reduced to its separator byte and whose items are the names or
-// expressions, in order, so `"a=$x b=$y"` is `fmtStrWith('@', "a=@ b=@", x, y)` - and the
-// concatenation fusion (src/linear/MergeConcat.kt) turns it into one buffer like any
-// hand-written call.
-//
-// A string that interpolates may not hold a literal separator *the desugar picked*: the
-// runtime counts every separator byte of the template against the items, so one that starts
-// no item cannot line up. In a raw string the separator is `@` (a literal `@` there is the
-// parse error with the two ways out); in a quoted string the separator is chosen per string
-// from candidates the text does not contain, so a literal `@` (an email address, say) only
-// moves the choice down the list. A raw string with no `@name` at all never reaches here -
-// it is a plain literal, `@`s and all.
-//
-// A name ends at the first byte an identifier cannot hold, so a name followed by another
-// identifier byte takes the parenthesized spelling `@(name)`: its `)` ends the name, which
-// is what the separator of a generated name needs - `_sm_@(name)_@(n)` is the two names
-// with the `_` between them. The two spellings produce the same separator byte in the
-// template and the same item.
-//
-// `@` is the raw-string marker only before an identifier start (`@(name)` included), and
-// there is no escape for it yet, so a literal `@` immediately before an identifier is not
-// spellable there. `$` is the quoted-string marker the same way, with one escape: `\$` is a
-// literal dollar (the pool's own escape), and a `$` that starts no item is one as written.
+// ParserInterp.kt - string interpolation (specs/built-in-types.md): `@name` in a raw (backtick)
+// string, `$name`/`${expr}` in a quoted one - each a desugar into one `fmtStrWith(sep, template,
+// items...)` call whose separator must not occur literally (raw strings fix `@`; quoted strings
+// pick a free candidate).
 
 package parser
 
@@ -56,10 +31,10 @@ fun interpHasItem(raw: *Str): Bool {
     return false
 }
 
-// Whether an ordinary quoted string interpolates a `$` item (Kotlin's spelling, so a copied
-// Kotlin string works as it stands): `$name`, or `${` - one expression - not preceded by a
-// backslash (`\$` is the escaped literal dollar, and an escape like `\x24` is one byte of
-// output, never a marker). A `$` that starts neither is a literal dollar.
+// Whether an ordinary quoted string interpolates a `$` item (Kotlin's spelling): `$name`, or
+// `${` - one expression - not preceded by a backslash (`\$` is the escaped literal dollar, and
+// an escape like `\x24` is one byte of output, never a marker). A `$` that starts neither is a
+// literal dollar.
 fun interpHasDollarItem(raw: *Str): Bool {
     if (raw.size() < 2 || raw[0] != '"') {
         return false
@@ -183,8 +158,7 @@ fun Parser.interpTemplateNode(text: *Str, pos: SourcePos): ExprNode {
     )
 }
 
-// The separator as the char literal `fmtStrWith` takes first: the spelling a source char
-// literal would have (`common/literals.kt`), so the fusion can read the byte back.
+// The separator as the char literal `fmtStrWith` takes first: the spelling a source char literal would have (`common/literals.kt`), so the fusion can read the byte back.
 fun Parser.interpCharLitAt(ch: Char, pos: SourcePos): ExprNode {
     var attrs: List<AstNodeAttribute> = this.posAttrs(pos.line, pos.column)
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Text, litSpellChar(ch)))
@@ -195,8 +169,7 @@ fun Parser.interpCharLitAt(ch: Char, pos: SourcePos): ExprNode {
     )
 }
 
-// A free call named `callee` with `args` in order: the same node `parsePostfix` builds for
-// `fmtStrWith(...)` written by hand.
+// A free call named `callee` with `args` in order: the same node `parsePostfix` builds for `fmtStrWith(...)` written by hand.
 fun Parser.interpCallAt(callee: *Str, args: *List<AstXmlNode>, pos: SourcePos): ExprNode {
     var kids: List<AstXmlNode> = List<AstXmlNode>()
     kids.append(this.roleOf(this.nameExprAt(callee, pos).node, AstNodeKind.Callee))
@@ -208,28 +181,11 @@ fun Parser.interpCallAt(callee: *Str, args: *List<AstXmlNode>, pos: SourcePos): 
     return ExprNode(call, pos.line, pos.column)
 }
 
-// The `$` interpolation of an ordinary quoted string, as the `fmtStrWith` call it stands
-// for - the same desugar `@name` takes in a raw string, with two differences the quoted
-// form's own rules force:
-//
-// - The template keeps the string's *source* bytes, escapes and all, and is emitted as an
-//   ordinary `"..."` literal, so the string pool decodes it exactly as it would have
-//   decoded the original (`\x41` stays one byte of output, never a marker). `\$` is kept
-//   as written: it is the pool's own escape of a literal dollar, and it is also how a `$`
-//   that would otherwise start an item is written.
-// - The separator is *chosen*: the runtime counts every separator byte of the template
-//   against the items, and a quoted string may hold a literal `@` (an email address) where
-//   a raw string may not - so the desugar picks the first candidate the template's *text*
-//   does not denote, `@` first (the raw-string spelling, and the one the fusion reads),
-//   then `|`, `~`, `^`, `%` and `\x01`. Asked of the text, escapes decoded
-//   (`litTextDenotes`), not of the source's bytes: the pool decodes the template before the
-//   runtime counts, so a `\x40` is an `@` there and hides none. A text that denotes all six
-//   is refused by name below. A non-fusing separator still runs; the fusion is a speedup,
-//   not a rule.
-//
-// `${` holds one expression, not just a name: the fragment is scanned and parsed with the
-// parser's own machinery, from positions that point into the original string, so a
-// diagnostic inside an item names the line and column the user wrote.
+// The `$` interpolation of a quoted string - the same desugar `@name` takes, with two differences
+// the quoted form's rules force: the template keeps the *source* bytes, escapes and all, emitted
+// as an ordinary `"..."` literal the pool decodes exactly as the original; and the separator is
+// *chosen* - the first candidate (`@|~^%\x01`) the template's *text* does not denote (escapes
+// decoded, `litTextDenotes`). `${` holds one expression, parsed inside the original string.
 fun Parser.parseInterpolatedQuoted(raw: *Str, pos: SourcePos): ExprNode {
     val end: Int = raw.size() - 1
     var segments: List<Str> = List<Str>()
@@ -338,10 +294,9 @@ fun Parser.parseInterpolatedQuoted(raw: *Str, pos: SourcePos): ExprNode {
     return this.interpCallAt("fmtStrWith", args, pos)
 }
 
-// One expression from the inside of a `${...}`: scanned from `at` (a position inside the
-// original string) and parsed by a parser of its own, so the expression is any the language
-// takes and a diagnostic in it points where the user wrote it. The fragment must be exactly
-// one expression - anything after it is the error, not a silent drop.
+// One expression from the inside of a `${...}`: scanned from `at` and parsed by a parser of its
+// own, so the expression is any the language takes and a diagnostic in it points where the user
+// wrote it. The fragment must be exactly one expression - anything after it is the error.
 fun Parser.interpFragmentExpr(fragment: *Str, at: SourcePos): AstXmlNode {
     // The cursor starts at the fragment's first byte (`pos` indexes `source`), while the
     // line and column are the item's own, so a diagnostic inside it points where the user
@@ -377,8 +332,7 @@ fun Parser.interpFragmentExpr(fragment: *Str, at: SourcePos): AstXmlNode {
     return value.node
 }
 
-// The template of a quoted-string interpolation, as the `"..."` literal it is: the source
-// bytes as written (the escapes the pool already decodes), one separator byte per item.
+// The template of a quoted-string interpolation, as the `"..."` literal it is: the source bytes as written (the escapes the pool already decodes), one separator byte per item.
 fun Parser.interpQuotedTemplateNode(text: *Str, pos: SourcePos): ExprNode {
     var wrapped: Str = "\""
     wrapped.appendStrPtr(text)

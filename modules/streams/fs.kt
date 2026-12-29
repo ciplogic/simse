@@ -1,23 +1,16 @@
-// fs.kt
-//
-// The `streams` module: `FileStream`, the handle that reads one file line at a time, and its
-// operations. The type's layout only C++ can express (`std::ifstream`, a recycled
-// `std::string`, the readahead `Str`), so the declaration carries the materialization marker -
-// `@SmGen("cpp")` keeps the module's hand-written `filestream.hpp` struct instead of
-// generating one (specs/attributes.md) - and the method bodies are the `filestream` section of
-// the module's `_res.md`. The file and directory *operations* are the `io` module's
-// (modules/io/api.kt); a program that reads lines names both modules.
+// The `streams` module: `FileStream`, reading one file a line at a time. Its layout only C++ can
+// express, so `@SmGen("cpp")` keeps the hand-written `filestream.hpp` struct (specs/attributes.md);
+// bodies are the `filestream` section of the module's `_res.md`; file/directory operations: `io`.
 
 package streams
 
-// An open file read one line at a time. The handle is a raw pointer: `openFileStream`
-// creates it (null when it cannot be opened), `close` releases it.
+// An open file read one line at a time; the handle is a raw pointer.
 @SmGen("cpp")
 data class FileStream()
 
 // `openFileStream` creates the handle (null when the file cannot be opened), `close` releases it.
-// Read with ONE of the three reads below: `readLine` leaves the position after what it read,
-// while the other two share a readahead buffer, so mixing them skips bytes.
+// Read with ONE of the three reads below: the other two share a readahead buffer, so mixing them
+// with `readLine` skips bytes.
 @SmGen("res", "filestream", "simse_fileStream_open")
 fun openFileStream(path: Str): *FileStream
 

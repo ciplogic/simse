@@ -1,22 +1,11 @@
 package minui
 
 // The typed surface the app calls: one window with a Skia canvas over a byte buffer that SDL
-// uploads and presents. Integer coordinates everywhere - the UI is pixel art, and the wrapper
-// widens to the floats Skia asks for at the boundary, so no call site writes a float.
-//
-// A frame is: draw into the canvas (Skia), then `uiPresent` (SDL uploads the bytes as a streaming
-// texture and blits it). A screenshot is that same upload plus a read-back through the renderer,
-// so it captures the whole pipeline rather than Skia's buffer alone.
-//
-// Two decisions worth naming:
-//
-//  - **The pixel buffer is C++'s** (`winPixels`, `api.kt`), not a `List<Int8>` field here: a `Ui`
-//    value is *copied* when it is returned or assigned, so a list field's storage would move out
-//    from under the surface Skia built over it. A `Ui` is then small enough to copy freely.
-//  - **One paint, reconfigured per call.** Skia's paint is a state object; the wrapper owns one
-//    and every call sets the colour it needs, which keeps the API allocation-free and stateless
-//    from the caller's side. `uiFrame`/`uiLine` switch it to a stroke and back to a fill, so a
-//    fill after a stroke is still a fill.
+// uploads and presents; integer coordinates everywhere, the wrapper widening to Skia's floats at
+// the boundary. The pixel buffer is C++'s (`winPixels`, api.kt), not a `List<Int8>` field: a `Ui`
+// value is *copied* when returned or assigned, which would move the storage Skia points at. One
+// Skia paint, reconfigured per call (stroke calls set it back to a fill), keeps the API
+// allocation-free and stateless.
 
 data class Ui(
     var window: RawPtr,    // SDL_Window*
@@ -51,9 +40,9 @@ fun uiIsOpen(ui: *Ui): Bool {
     return ui.window != null
 }
 
-// Open the window, the renderer, the streaming texture and the Skia surface over the buffer.
-// A failure at any step closes what was opened and answers a `Ui` whose `window` is null (check it
-// with `uiIsOpen`, and `uiFailed()` for the reason).
+// Open the window, the renderer, the streaming texture and the Skia surface over the buffer. A
+// failure at any step closes what was opened and answers a `Ui` whose `window` is null (check with
+// `uiIsOpen`; `uiFailed()` for the reason).
 fun uiOpen(title: Str, size: Size, resizable: Bool, vsync: Bool): Ui {
     var ui: Ui = Ui(
         null, null, null, null, null, null, null, size.width, size.height, 0, 0,
@@ -75,14 +64,10 @@ fun uiOpen(title: Str, size: Size, resizable: Bool, vsync: Bool): Ui {
         SDL_Quit()
         return ui
     }
-    // SDL's software blitter, not the accelerated renderer: with the direct3d renderer on this
-    // machine some window sizes come back with red and blue traded - in the window itself, not just
-    // in a readback (504x592 swapped, 512x512 not, and no other difference between the two runs;
-    // the probes that show it are `build/colorprobe*.cpp`, git-ignored). The software path is
-    // pixel-exact at every tested size, and all it is asked to do is blit: Skia has drawn every
-    // pixel already. `vsync` is still passed on (the blitter ignores it; a caller that redraws only
-    // when something changed - the app below - needs no pacing, and a caller that wants the display
-    // to pace it needs the accelerated renderer).
+    // SDL's software blitter, not the accelerated renderer: with direct3d on this machine some
+    // window sizes come back with red and blue traded (the probes are `build/colorprobe*.cpp`,
+    // git-ignored); the software path is pixel-exact and all it does is blit - Skia drew every
+    // pixel. `vsync` is passed on but the blitter ignores it (display-paced callers want direct3d).
     var rendererFlags: Int = SDL_RENDERER_SOFTWARE
     if (vsync) {
         rendererFlags = rendererFlags + SDL_RENDERER_PRESENTVSYNC
@@ -173,9 +158,8 @@ fun uiPresent(ui: *Ui): Unit {
 }
 
 // A new canvas size: the window, the texture, the buffer and the Skia surface over it. The buffer
-// is C++'s and may have moved, so the surface is rebuilt on the new address (which is why this
-// exists rather than a caller poking `ui.width`). The frame's own geometry is the caller's: a
-// bigger board is a rebuilt tree, not a stretched one.
+// is C++'s and may have moved, so the surface is rebuilt on the new address - why this exists
+// rather than a caller poking `ui.width`.
 fun uiResize(ui: *Ui, size: Size): Bool {
     if (!uiIsOpen(ui) || size.width <= 0 || size.height <= 0) {
         return false
@@ -287,11 +271,9 @@ fun uiButtons(ui: *Ui): Int {
     return SDL_GetMouseState(*ui.mouseX, *ui.mouseY)
 }
 
-// Feed a synthetic mouse event through SDL's own queue: the scripted-input path (the app's
-// `--script` click entries). It is the real path - the event is written as SDL writes
-// it, polled as SDL polls it - so what a scripted run proves is what a real click would do. The
-// *mask* stays the real device's (`uiButtons`), which is why a control should take its pressed
-// state from the down/up events rather than the mask; the mask is for chording.
+// Feed a synthetic mouse event through SDL's own queue - the scripted-input path, and the real
+// path: written as SDL writes it, polled as SDL polls it. The *mask* stays the real device's
+// (`uiButtons`), which is why a control takes pressed state from the down/up events, not the mask.
 fun uiPushMouse(kind: UiEventKind, x: Int, y: Int, button: Button): Bool {
     var code: Int = 0
     if (kind == UiEventKind.MouseMove) {
@@ -307,9 +289,7 @@ fun uiPushMouse(kind: UiEventKind, x: Int, y: Int, button: Button): Bool {
 }
 
 // Feed a synthetic key event through SDL's own queue, for the scripted `:K` entries: the same bytes
-// SDL writes for a real keystroke (the loop reads `keysym.sym`, which is the ASCII value for letters
-// and digits and SDL's own number for the rest). A script can therefore press R, Escape or 1/2/3
-// without a hand on the keyboard - which is also the only way a headless run can press anything.
+// a real keystroke writes - the only way a headless run can press anything.
 fun uiPushKey(kind: UiEventKind, key: Int): Bool {
     var code: Int = 0
     if (kind == UiEventKind.KeyDown) {
@@ -333,8 +313,7 @@ fun colorArgb(color: Color): Int {
 // ---- drawing --------------------------------------------------------------
 
 // Every primitive takes the tree's own `Rect` (`Int` fields): the four floats Skia reads are built
-// from it once, in the glue (`winRect`), so no call site here converts anything and no float type
-// is named above the glue at all.
+// once in the glue (`winRect`), so no float type is named above the glue.
 
 fun uiClear(ui: *Ui, color: Color): Unit {
     sk_canvas_clear(ui.canvas, colorArgb(color))
@@ -392,8 +371,8 @@ fun uiPie(ui: *Ui, rect: Rect, startDegrees: Int, sweepDegrees: Int, color: Colo
 
 // ---- text -----------------------------------------------------------------
 
-// The two faces the UI uses, from the *system's* fonts (`DirectWrite` lives inside
-// libSkiaSharp: no .ttf ships with the example). Sizes are in pixels.
+// The two faces the UI uses, from the *system's* fonts (DirectWrite lives inside libSkiaSharp: no
+// .ttf ships). Sizes are in pixels.
 fun uiLoadFont(ui: *Ui, family: Str, size: Int, boldSize: Int): Bool {
     val manager: RawPtr = sk_fontmgr_create_default()
     if (manager == null) {

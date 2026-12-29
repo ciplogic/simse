@@ -1,10 +1,6 @@
-// xmlutil.kt
-//
-// Shared accessors over `AstXmlNode` (modules/compiler/astxml.kt, impl_specs/ast-xmlnode.md): the
-// read-only ones, so sema and emitter agree on how nodes are read, and `xmlAddChild` for
-// building. Roles and attribute keys are enums, so every lookup is an integer compare.
-//
-// Ordinary `common` functions (not prelude declarations): a file needs the `common` import.
+// xmlutil.kt — shared accessors over `AstXmlNode` (modules/compiler/astxml.kt, impl_specs/ast-xmlnode.md):
+// the read-only ones so sema and emitter agree on how nodes are read, plus `xmlAddChild` for building.
+// Roles and attribute keys are enums, so every lookup is an integer compare.
 
 package common
 import compiler
@@ -40,10 +36,9 @@ fun xmlAddChildren(node: *AstXmlNode, children: *List<AstXmlNode>): Unit {
 // a borrow (`*Str`) with no null for callers to test. A file-level `val`, never written.
 val xmlMissingAttr: Str = ""
 
-// The attribute `name`, borrowed from the node rather than copied out of it: this is the
-// compiler's most-called helper, and a `Str` return would construct and destroy a string per
-// call. A caller that only reads copies nothing; do not write through the borrow. The pointer
-// `for` is a measured choice - leave it, the cost is the data it walks (specs/memory-model.md).
+// The attribute `name`, borrowed rather than copied: the compiler's most-called helper, and a `Str`
+// return would construct and destroy a string per call. Do not write through the borrow. The
+// pointer `for` is a measured choice - the cost is the data it walks (specs/memory-model.md).
 borrow fun xmlAttr(node: *AstXmlNode, name: AstNodeAttributeKind): *Str {
     for (*attr in node.attributes) {
         if (attr.name == name) {
@@ -288,12 +283,9 @@ val xmlMissingNode: AstXmlNode = AstXmlNode(
     AstNodeKind.None, AstNodeCategory.None, List<AstNodeAttribute>(), Array<AstXmlNode>()
 )
 
-// The child whose role is `role`, *borrowed from the node* instead of copied out of it (a
-// copy costs 176 bytes here, and callers already hold `*AstXmlNode`).
-//
-// The pointer is into the node's own children block: it is valid only while that block is
-// the node's - `xmlAddChild`/`xmlAddChildren` replace it - and a write through it reaches
-// the tree. Read it; do not hold it across a write to the node.
+// The child whose role is `role`, borrowed from the node instead of copied (a copy costs 176 bytes
+// here). The pointer is into the node's own children block, valid only while that block is the
+// node's - `xmlAddChild`/`xmlAddChildren` replace it - so read it; do not hold it across a write.
 borrow fun xmlChildPtr(node: *AstXmlNode, role: AstNodeKind): *AstXmlNode {
     for (*child in node.Children) {
         if (child.name == role) {

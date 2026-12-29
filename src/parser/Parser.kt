@@ -1,10 +1,6 @@
-// Parser.kt
-//
-// The grammar parser: it consumes tokens from the scanner and builds an AstXmlNode tree
-// (impl_specs/ast-xmlnode.md). Errors are recorded in `failed`/`error`; the entry points
-// return Res.err with a positioned message.
-//
-// `for` and `when` are desugared here, so no stage downstream sees either.
+// Parser.kt - the grammar parser: consumes tokens from the scanner, builds an AstXmlNode tree
+// (impl_specs/ast-xmlnode.md). Errors are recorded in `failed`/`error`; entry points return
+// Res.err with a positioned message. `for`/`when` are desugared here, no stage downstream sees them.
 
 package parser
 import compiler
@@ -13,8 +9,7 @@ import lex
 import common
 import errors
 
-// The position travels with the expression: a parent node takes its own from the operand
-// it extends (callee, receiver or left).
+// The position travels with the expression: a parent node takes its own from the operand it extends (callee, receiver or left).
 data class ExprNode(
     var node: AstXmlNode,
 
@@ -290,8 +285,7 @@ fun parseModule(cursor: Span<Token>, fileName: *Str): Res<AstXmlNode> {
     return Res<AstXmlNode>.ok(root)
 }
 
-// Drops Space/Comment tokens and appends a synthetic Eof. A newline inside `(...)` or
-// `[...]` separates nothing: the list may be wrapped (specs/declarations.md).
+// Drops Space/Comment tokens and appends a synthetic Eof. A newline inside `(...)` or `[...]` separates nothing: the list may be wrapped (specs/declarations.md).
 fun parseModule(tokens: *List<Token>, fileName: *Str): Res<AstXmlNode> {
     var toks: List<Token> = List<Token>()
     var bracketed: Int = 0

@@ -1,7 +1,5 @@
-// LinearFormPrint.kt
-//
-// Printing and reading the IL: `printIlBody`/`printIlUnit`, the per-op comments, and the
-// node helpers the extractor builds with.
+// LinearFormPrint.kt: printing and reading the IL - `printIlBody`/`printIlUnit`, the per-op
+// comments, and the node helpers the extractor builds with.
 
 package linear
 import compiler

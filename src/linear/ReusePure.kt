@@ -1,33 +1,14 @@
-// ReusePure.kt
-//
-// A *pure* call of an unchanged variable answers the same value every time, so one call is enough: a
-// body that views the same string over and over (`spanOfStr(name) == "Int" || ...`, the shape
-// `semIsBuiltinType` has) keeps one view and tests every label against it. The reuse is at the IL
-// (impl_specs/linear-il.md): after the expression lowering every operand is a slot, so "the same
-// call" is two instructions naming the same callee and the same argument slot.
-//
-// Each restriction is a *refusal* rather than a guess:
-//
-//   - only the callees the emitter called *pure* are reused - the `data` functions collected into
-//     `pureCallees` (`Codegen.kt`), such as `spanOfStr`, the length accessors, and any user `data
-//     fun`. A `data` mark is a *promise* the reuse relies on;
-//   - the argument is a frame slot this body never writes (`defCount`) and never hands to a call
-//     that could write it (`escapes`): a position in the callee's write mask (`IlMethod.writes`,
-//     the `Out` role) may be written through, which would change what a *later* view sees (a
-//     view is valid only while its source is unchanged, specs/built-in-types.md);
-//   - the first call of a key must stand in the body's first block - under the hoisted
-//     declarations, before any label or branch. It is the call that stays, so it has to dominate
-//     every use, and the first block is the one position that does; and
-//   - the slot the first call writes must have no writer outside this key's own calls: a slot
-//     written elsewhere may carry another value at a later use, and dropping a call whose result
-//     that other value clobbered would read the wrong view. When the writers are one group of
-//     calls, the value the first one wrote is still in the slot at every use (`_sm_expr1` in
-//     `semIsBuiltinType` is exactly that: nineteen calls, one slot); and
-//   - nothing is reordered, so no evaluation moves and no side effect changes.
-//
-// A slot merged into a *different* slot keeps neither its call nor its `Declaration` (nothing
-// assigns it any more); a group that shares one slot - the common case - drops the calls and keeps
-// the declaration.
+// ReusePure.kt: a *pure* call of an unchanged variable answers the same value every time, so one
+// call is enough - a body that views the same string over and over (`semIsBuiltinType`'s shape)
+// keeps one view. At the IL: "the same call" is two instructions naming the same callee and argument
+// slot. Refusals, never guesses: only callees the emitter called *pure* (`pureCallees`, `Codegen.kt`;
+// a `data` mark is a promise); the argument a frame slot this body never writes and never hands to a
+// call that could write it (`escapes` - a write-mask position may be written through, changing what
+// a later view sees); the first call of a key in the body's first block, the one position that
+// dominates every use; the slot the first call writes having no writer outside this key's own calls
+// (one group of calls keeps the first's value at every use - `_sm_expr1` in `semIsBuiltinType`:
+// nineteen calls, one slot); nothing reordered. A slot merged into a *different* slot keeps neither
+// its call nor its `Declaration`; a group sharing one slot drops the calls and keeps the declaration.
 
 package linear
 
@@ -217,8 +198,7 @@ fun ilReusePure(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
         }
         h++
     }
-    // Per key: the first call (the one that stays) and how many of the key's calls write the
-    // slot it writes.
+    // Per key: the first call (the one that stays) and how many of the key's calls write the slot it writes.
     var firstOps: Dictionary<Str, Int> = Dictionary<Str, Int>()
     var firstDsts: Dictionary<Str, Int> = Dictionary<Str, Int>()
     var sameDsts: Dictionary<Str, Int> = Dictionary<Str, Int>()

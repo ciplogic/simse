@@ -1,50 +1,16 @@
-// MergeConcat.kt
-//
-// The IL's n-ary concatenation (impl_specs/linear-il.md, "Concat"): a `+` chain over `Str` and
-// an `fmtStr` (or an `fmtStrWith` whose separator is a literal) become *one* `Concat`
-// instruction over every part, which the emitter expands into one length sum, one `resize`
-// and one slot write per part, through a pointer
-// that advances (src/rtl/_res.md's `strcat` section). The language's `+` is binary, so the lowerer
-// leaves `a + b + c` as two instructions with a `Str` temporary between them, and an `fmtStr` call
-// re-scans its format at run time; merging both back lets the emitter sum the lengths once, allocate
-// once and write each part once.
-//
-// Three shapes are rewritten, and each *refuses* rather than guesses:
-//
-//   t = a + b                       (a `Str` temp, read exactly once)
-//   s = t + c            ->   s = Concat(a, b, c)
-//
-//   t = n.toString()                (a number's text, read exactly once)
-//   s = t + c            ->   s = Concat(n, c)
-//
-//   Pack   base, item...            (the `*List<Str>` an `fmtStr`/`fmtStrWith` argument packs into)
-//   Deref  list, base
-//   Call   s, fmtStr, "<fmt>", list
-//   Call   s, fmtStrWith, '<sep>', "<fmt>", list
-//                        ->   s = Concat(piece0, item0, ..., pieceN)
-//
-// A *part* is what the emitter can append: an owned `Str`, a `Char`, a `StrView` from the program's
-// *pool* (a literal), or - only from a fold - a number or a bool (`ilConcatPartText`,
-// src/codegen/IlCodeGen.kt). A `StrView` *slot* refuses the chain, because a view may look into
-// the very `Str` the concat writes into, and so does a `+` operand that is a number: `s + n` in C++
-// appends `(char) n`, one byte, and that must stay - only a fold may turn a number into its digits.
-// A `Char` and a float fold are refused too: `Char`'s C++ type is `Int8`, so "one character" and "a
-// number" would be one part kind, and a float's length is only known by formatting it.
-//
-// The *destination* is what the emitter writes into where the instruction stands, so it has to be a
-// slot with a declaration of its own (a slot without one is declared by the instruction that assigns
-// it, and this instruction is not one assignment any more), and the chain may read it at most once,
-// as its *first* part: that is `s = s + x`, where the bytes already there are exactly what the rest
-// is appended to, so the emitter need not clear and copy them.
-//
-// A call the fusion declines is answered by the runtime's `fmtStr`, which reads the `Pack`'s
-// list - and that list holds `Str`s, whoever fills it: an item of a type the concatenation
-// appends, left standing as it was, reached C++ as `List<Str>{n}`, a *count* and not a
-// string. So after the fusion every such item of a pack into a `List<Str>` is made its text,
-// one `Concat` of the item alone (`ilPackItemsText`), spelled by the expansion that writes
-// it inside a fused chain. A literal number or bool never comes that far - the constants
-// pass makes it a string (`ilStringified`, ConstIl.kt) - and an item of any other type is
-// its `toString` before there is a pack at all (`ilStringItem`, LinearFormExpr.kt).
+// MergeConcat.kt: the IL's n-ary concatenation (impl_specs/linear-il.md, "Concat") - a `+` chain over
+// `Str` and an `fmtStr`/`fmtStrWith` (literal separator) become *one* `Concat` over every part, which
+// the emitter expands into one length sum, one `resize` and one slot write per part
+// (src/rtl/_res.md's `strcat` section). Three shapes, each refusing rather than guessing: a `Str`
+// temp or a number's text read exactly once, and the `Pack`/`Deref`/`Call` of an `fmtStr`. A *part*
+// is what the emitter can append (`ilConcatPartText`, src/codegen/IlCodeGen.kt): an owned `Str`, a
+// `Char`, a pooled literal, or - only from a fold - a number or bool; a `StrView` slot refuses (it
+// may look into the `Str` the concat writes into), as do a raw number operand (C++ appends
+// `(char) n`), a `Char` (`Int8` would blur part kinds) and a float fold. The *destination* needs a
+// declaration of its own and is read at most once, as the first part (`s = s + x`). When the fusion
+// declines, every appended-type item of a pack into a `List<Str>` is made its text, one `Concat` of
+// the item alone (`ilPackItemsText`); a literal number never comes that far (`ilStringified`,
+// ConstIl.kt) and any other type is its `toString` already (`ilStringItem`, LinearFormExpr.kt).
 
 package linear
 
@@ -105,12 +71,10 @@ fun ilConcatUseCounts(il: *IlBody): List<Int> {
     return counts
 }
 
-// Whether a format text is one the fusion may split: a string literal. Escapes are fine,
-// because the split never decodes: the pieces are the source's own substrings re-pooled as
-// written (so each decodes exactly as the whole literal would have), and the item count is
-// checked against the *source's* separator bytes - an escape cannot hide one, since the
-// bytes of `\x7C` are not a `|` byte, and a template whose source and decoded counts could
-// disagree is one whose separators were never spelled as separators at all.
+// Whether a format text is one the fusion may split: a string literal. Escapes are fine, the split
+// never decodes: the pieces are the source's own substrings re-pooled as written, and the item count
+// is checked against the *source's* separator bytes (`\x7C` is no `|` byte) - a template whose source
+// and decoded counts could disagree never spelled its separators as separators.
 fun ilConcatSplittable(text: *Str): Bool {
     if (text.size() < 2 || text[0] != '\"' || text[text.size() - 1] != '\"') {
         return false
@@ -444,8 +408,7 @@ data class IlConcatFuser(
 
     // The `Pack`/`Deref`/`Call` shape of `fmtStr("<literal>", item...)` and of
     // `fmtStrWith('<separator>', "<literal>", item...)`: the parts, or an empty list.
-    // Consumes the two instructions the call's list took, so it runs only once every check
-    // has passed.
+    // Consumes the two instructions the call's list took, so it runs only once every check has passed.
     fun fmtStrParts(op: *IlOp): List<Int> {
         return this.fmtParts(op, false)
     }
@@ -693,18 +656,14 @@ fun ilPackItemIsStr(il: *IlBody, item: Int): Bool {
     return !xmlIsEmpty(typeNode) && !ilConcatIsHandle(*typeNode) && ilTypeText(typeNode) == "Str"
 }
 
-// The items of a `Pack` into a `List<Str>` are `Str`s. The fusion takes a pack whole when it
-// fires; when it declines - a template or a separator read from a name, a count that does
-// not line up - the runtime's `fmtStr` reads the list, and an item of a type the
-// concatenation appends stood there as it was: the emitter spelled `List<Str>{n}`, and C++
-// read the number as the list's *count* - the item gone, the template printed unfilled
-// (`x|y` for `x14y`). Such an item is its text now: one `Concat` of the item alone, written
-// where the pack stands and spelled by the expansion that writes the same item inside a
-// fused chain, so a fused call and a declined one answer alike. What is left alone is a
-// `Str` already: a literal number or bool, which the constants pass makes a string
-// (`ilStringified`, ConstIl.kt), and an item of any other type, which the extractor made its
-// `toString` (`ilStringItem`, LinearFormExpr.kt). The new slots are declared with the
-// body's own, ahead of every branch, as the for-walk's are.
+// The items of a `Pack` into a `List<Str>` are `Str`s. When the fusion declines a pack - a template
+// or separator read from a name, a count that does not line up - the runtime's `fmtStr` reads the
+// list, and an appended-type item stood there as it was: the emitter spelled `List<Str>{n}`, C++
+// read the number as the list's *count* (`x|y` for `x14y`). Such an item is its text now: one
+// `Concat` of the item alone, written where the pack stands and spelled by the same expansion a
+// fused chain uses. Left alone: a `Str` already, a literal number or bool (`ilStringified`,
+// ConstIl.kt), and any other type's `toString` (`ilStringItem`, LinearFormExpr.kt). The new slots are
+// declared with the body's own, ahead of every branch, as the for-walk's are.
 fun ilPackItemsText(il: *IlBody, fuser: *IlConcatFuser): Bool {
     var declares: List<IlOp> = List<IlOp>()
     var ops: List<IlOp> = List<IlOp>()

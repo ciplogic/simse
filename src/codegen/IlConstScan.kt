@@ -1,14 +1,8 @@
-// IlConstScan.kt
-//
-// The constant-globals analysis on the form (`linear/ConstGlobals.kt`): the candidates are
-// the module-level declarations; whether one stays constant is read off the ops of every
-// body the program emits (`ilConstScanUnit`). Every body is lowered by the reach
-// (`IlReach.kt`), which runs this scan's lowering as it goes - before the optimizer's
-// constant fold first runs (`ConstIl.kt`), so the table it reads is whole. What the lowerer
-// makes of each plain body and destructor is kept in `Emitter.ilHeldUnits` and handed to the
-// body's own emission (`emitSyntaxAt`), so no body is lowered twice - except a suspending one,
-// which the scan lowers as the plain body it is written as and `ilScanTasks` lowers again as
-// the task it becomes, the coloring having read the calls in between.
+// IlConstScan.kt — The constant-globals analysis on the form (`linear/ConstGlobals.kt`):
+// constancy is read off the ops of every emitted body (`ilConstScanUnit`). The reach runs
+// this scan's lowering as it goes - before the optimizer's fold first reads the table - and
+// the held forms go to the bodies' own emission: no body lowered twice, save a suspending one,
+// re-lowered as a task by `ilScanTasks`.
 
 package codegen
 
@@ -105,10 +99,9 @@ fun Emitter.ilLowerForScan(index: Int, fn: *CgFn, decl: *AstXmlNode, facts: *Sem
 }
 
 // The suspending bodies as the tasks they become: `collectAsync` has colored them, over the
-// bodies the scan lowered. The filter is `ilConstScanFunction`'s and so is its hold on the
-// failure state - a body the task lowering refuses is reported where the emission lowers it
-// again. A task's unit is not its plain body's: the entry the scan held is given up, and the
-// task's whole lowering stands in `ilHeldTasks` under the same index.
+// bodies the scan lowered. The filter and the hold on the failure state are `ilConstScanFunction`'s -
+// a refused task lowering is reported where the emission lowers it again. A task's unit is not
+// its plain body's: the held entry is given up, the task's lowering stands in `ilHeldTasks`.
 fun Emitter.ilScanTasks(facts: *SemFacts): Unit {
     if (this.asyncColoredAt.size() == 0) {
         return

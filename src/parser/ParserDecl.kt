@@ -1,8 +1,6 @@
-// ParserDecl.kt
-//
-// Declarations and types: the module, imports, declarations, functions and type
-// expressions. Extension methods on `Parser` (Parser.kt), which is what lets the parser
-// be read in pieces; they use only its public state.
+// ParserDecl.kt - declarations and types: module, imports, declarations, functions, type
+// expressions. Extension methods on `Parser` (Parser.kt), which lets the parser be read in
+// pieces; they use only its public state.
 
 package parser
 import compiler
@@ -47,9 +45,8 @@ fun Parser.parseRoot(): AstXmlNode {
             imports.append(this.parseImport())
         } else {
             val decl: AstXmlNode = this.parseDecl()
-            // A `union class` carries its implicit tag enum as a `UnionTag` child; hoist it
-            // to the module as an ordinary `Enum` declaration, before the class, so sema
-            // and the emitter see one top-level enum and the class beside it.
+            // A `union class`'s implicit tag enum arrives as a `UnionTag` child; hoist it to the
+            // module as an ordinary `Enum` before the class.
             val tag: AstXmlNode = xmlChild(decl, AstNodeKind.UnionTag)
             if (!xmlIsEmpty(tag)) {
                 var top: AstXmlNode = tag
@@ -99,10 +96,9 @@ fun Parser.parseDecl(): AstXmlNode {
         }
 
         "data" -> {
-            // `data class` is a data class; `data fun` marks a *pure* function - no side
-            // effects, the result a function of its receiver and arguments - which lets
-            // the reuse pass merge a repeated call of an unchanged argument
-            // (`linear/ReusePure.kt`).
+            // `data fun` marks a *pure* function - the result a function of its receiver and
+            // arguments - letting the reuse pass merge a repeated call of an unchanged
+            // argument (`linear/ReusePure.kt`).
             if (this.peek(1).text == "class") {
                 return this.parseDataClass()
             }
@@ -120,10 +116,9 @@ fun Parser.parseDecl(): AstXmlNode {
         }
 
         "suspend" -> {
-            // `suspend fun`: the declaration's body may wait, so the lowering turns it into
-            // a ref-counted task and a call to it is a suspension (impl_specs/async.md).
-            // The modifier is the whole marker - the signature keeps the plain return type
-            // and there is no `Async<T>`.
+            // `suspend fun`: the body may wait, so the lowering turns it into a ref-counted task
+            // and a call into a suspension (impl_specs/async.md); the signature keeps the plain
+            // return type, no `Async<T>`.
             if (this.peek(1).text == "fun") {
                 this.advance()
                 return this.parseFunction("", List<Str>(), false, true, false, false)
@@ -137,13 +132,10 @@ fun Parser.parseDecl(): AstXmlNode {
         }
 
         "borrow" -> {
-            // `borrow fun`: the body only *reads* its receiver and parameters and never
-            // writes through them, so a caller may hand it a pointer
-            // (impl_specs/escape-analysis.md). The flag is the *borrowness* proof - weaker
-            // than `data`, which also promises the result is a function of the arguments.
-            // `borrow operator fun` stacks with the operator modifier, the way the
-            // attribute-led stack in `parseAttributedDecl` lets `data`/`suspend`/`borrow`
-            // combine - an operator declaration can carry the proof too.
+            // `borrow fun`: the body only *reads* its receiver and parameters, so a caller may
+            // hand it a pointer (impl_specs/escape-analysis.md) - weaker than `data`, which also
+            // promises the result is a function of the arguments. `borrow operator fun` stacks
+            // the modifiers, like the attribute-led stack in `parseAttributedDecl`.
             if (this.peek(1).text == "fun") {
                 this.advance()
                 return this.parseFunction("", List<Str>(), false, false, true, false)
@@ -162,10 +154,9 @@ fun Parser.parseDecl(): AstXmlNode {
         }
 
         "operator" -> {
-            // `operator fun get`/`set` (specs/functions.md, "Operator functions"): the
-            // declaration implements the index syntax - `x[i]` is `x.get(i)` and
-            // `x[i] = v` is `x.set(i, v)` - the way Kotlin's operator convention spells
-            // it. The modifier is contextual (not a reserved word), like `borrow`.
+            // `operator fun get`/`set` (specs/functions.md): the declaration implements the
+            // index syntax - `x[i]` is `x.get(i)`, `x[i] = v` is `x.set(i, v)`. Contextual
+            // keyword (not reserved), like `borrow`.
             if (this.peek(1).text == "fun") {
                 this.advance()
                 return this.parseFunction("", List<Str>(), false, false, false, true)
@@ -195,10 +186,9 @@ fun Parser.parseDecl(): AstXmlNode {
 
         "native", "ref" -> {
             // `native class` / `ref class` (specs/memory-model.md): the layout word replaces
-            // `data` - a native class is a data class whose generated struct keeps the host's
-            // alignment instead of the language's 4-byte packing, and a ref class is recorded
-            // and changes nothing yet. `parseDataClass` consumes the word itself, expecting
-            // `class` after it.
+            // `data` - a native class is a data class keeping the host's alignment instead of
+            // the language's 4-byte packing; a ref class is recorded and changes nothing yet.
+            // `parseDataClass` consumes the word itself, expecting `class` after it.
             if (this.peek(1).text != "class") {
                 this.fail("expected 'class' after '" + text + "'")
                 return this.emptyNode()
@@ -222,10 +212,9 @@ fun Parser.parseDecl(): AstXmlNode {
         }
 
         "protocol" -> {
-            // `protocol [Name] fun <T, ...> T.method(params): Ret` (specs/declarations.md,
-            // "Protocols"): a named single-method contract. The declaration is a Function
-            // whose `Protocol` attribute names the contract; it is never emitted. Contextual
-            // keyword, like `borrow`/`operator`, so the word stays usable as a name.
+            // `protocol [Name] fun <T, ...> T.method(params): Ret` (specs/declarations.md): a
+            // named single-method contract; never emitted. Contextual keyword, like
+            // `borrow`/`operator`, so the word stays usable as a name.
             return this.parseProtocol()
         }
 
@@ -279,12 +268,10 @@ fun Parser.parseAttributedDecl(
     }
     // An attribute rides on its own line, so the separator before the declaration is skipped.
     this.skipSeparators()
-    // `@SmGen(...) data fun f(...)` marks a pure function and `@SmGen(...) suspend fun f(...)`
-    // a suspending one (`data`/`suspend` are modifiers, the attribute selects the C++).
-    // A *type* may carry the attribute too (specs/attributes.md): the materialization
-    // marker. An attribute on a data class or enum class names the type C++ that is
-    // hand-written (a header, or a resource section) so the emitter must not generate
-    // the struct; an unmarked prelude type is generated from its declaration.
+    // `@SmGen(...) data fun f(...)` marks a pure function, `@SmGen(...) suspend fun f(...)`
+    // a suspending one (the attribute selects the C++). A *type* may carry the attribute too
+    // (specs/attributes.md): the materialization marker, or a name for the hand-written type
+    // C++ so the emitter must not generate the struct; an unmarked prelude type is generated.
     if (this.checkText("data") && this.peek(1).text == "class") {
         if (attrIsMarker(attrName)) {
             this.fail("'@" + attrName + "' marks a function")
@@ -335,18 +322,11 @@ fun Parser.parseAttributedDecl(
     return this.parseFunction(attrName, args, isPure, isSuspend, isBorrow, isOperator)
 }
 
-// `protocol [Name] fun [Name] [<T, ...>] T.method(params): Ret` (specs/declarations.md,
-// "Protocols"): a named single-method contract, satisfied by any extension or class-body
-// method that matches the signature.
-// The name may precede `fun` (`protocol Printable fun ...`) or follow it (`protocol fun
-// Printable<T> T.toString() ...`), the spelling the language is migrating to; the token
-// after `fun` is the name only when it is not the receiver's own type (a receiver type is
-// followed by `.`). The type parameters may be spelled after the name/`fun` - the protocol's
-// own, the subject first - the way a function spells them after its name
-// (`T.toString<T>()`), or both. The protocol name defaults to the method name, so an
-// unnamed `protocol fun T.toString(): Str` is the `toString` protocol. The declaration is a
-// Function node with no body: the checker reads its signature, the emitter never writes C++
-// for it.
+// `protocol [Name] fun [Name] [<T, ...>] T.method(params): Ret` (specs/declarations.md): a named
+// single-method contract, satisfied by any matching extension or class-body method. The name may
+// precede or follow `fun` (after `fun` it is a name only when not the receiver's own type); type
+// parameters may be spelled after the name/`fun`, or both; the name defaults to the method name.
+// A body-less Function node: the checker reads it, the emitter never writes C++.
 fun Parser.parseProtocol(): AstXmlNode {
     val pos: SourcePos = this.peek(0).pos
     this.advance()
@@ -357,9 +337,8 @@ fun Parser.parseProtocol(): AstXmlNode {
     if (!this.expectText("fun")) {
         return this.emptyNode()
     }
-    // The name after `fun`: an identifier that is not the start of the receiver
-    // (`Foo.` is a receiver, `Foo<T>`/`Foo T.` a name). Both positions together are one
-    // name too many.
+    // The name after `fun`: an identifier that is not the start of the receiver (`Foo.` is a
+    // receiver); both positions together are one name too many.
     if (this.checkKind(TokenKind.Identifier) && this.peek(1).text != ".") {
         if (protocolName != "") {
             this.fail("name the protocol before 'fun' or after it, not both")
@@ -528,10 +507,9 @@ fun Parser.parseStaticVar(): AstXmlNode {
     return node
 }
 
-// The `: Base` clause of a class header: the base's *name*, or "" when the class declares
-// none. The colon itself is optional, so one function serves both header positions. A base
-// with type arguments is not part of the form: it is refused here, at the type argument,
-// rather than left to fail later as an unknown name.
+// The `: Base` clause of a class header: the base's *name*, or "" when the class declares none.
+// The colon itself is optional, so one function serves both header positions. A base with type
+// arguments is refused here rather than left to fail later as an unknown name.
 fun Parser.parseBaseName(): Str {
     if (!this.expectText(":")) {
         return ""
@@ -561,9 +539,8 @@ fun Parser.parseDataClass(): AstXmlNode {
         }
     }
 
-    // `data class Derived(...) : Base` (specs/declarations.md, "Inheritance"): the base may
-    // be named before the field list (Kotlin's position) or after it, so `Derived(val z: Z) :
-    // Base` reads the base at the end of the header. One spelling only; naming it twice is
+    // `data class Derived(...) : Base` (specs/declarations.md, "Inheritance"): the base may be
+    // named before the field list or after it. One spelling position only; naming it twice is
     // reported rather than silently taking the later one.
     var baseName: Str = ""
     if (this.checkText(":")) {
@@ -667,20 +644,11 @@ fun Parser.parseDataClass(): AstXmlNode {
     return node
 }
 
-// `union class U(var A: T, ...)` (specs/declarations.md): a discriminated union - one field
-// is live at a time, named by the tag enum. Beyond parsing the class itself (the shape is a
-// data class's), this synthesizes two things:
-//
-//   - the implicit `Sm<Name>Types` enum (`None` first, then one member per field), carried
-//     as a `UnionTag` child for `parseRoot` to hoist beside the class; and
-//   - the tag surface as ordinary method declarations, marked `IsUnionGenerated`:
-//     `getTypeOf()`, `isOfType(typeToCheck)`, `setNone()`, and per field a `get<Field>()`
-//     (a `*T`: the live arm's address, or `null` when the tag says another arm), a
-//     `set<Field>(value)` that also moves the tag, and an `initByValue(value)` arm
-//     constructor.
-//
-// The emitter writes their C++ inline with the struct (`emitUnionClass`) because the tag is
-// not a Simse field its IL could name; the checker resolves them like any method.
+// `union class U(var A: T, ...)` (specs/declarations.md): a discriminated union - one field live
+// at a time, named by the tag enum. Beyond the class (a data class's shape) it synthesizes the
+// implicit `Sm<Name>Types` enum (a `UnionTag` child for `parseRoot` to hoist) and the tag surface
+// as `IsUnionGenerated` methods (`getTypeOf`, `isOfType`, `setNone`, per field `get<Field>`,
+// `set<Field>`, `initByValue`); the emitter writes their C++ inline (`emitUnionClass`).
 fun Parser.parseUnionClass(): AstXmlNode {
     val pos: SourcePos = this.peek(0).pos
     var node: AstXmlNode = this.parseDataClass()
@@ -751,8 +719,7 @@ fun Parser.unionEnumMember(memberName: *Str, pos: SourcePos): AstXmlNode {
 
 // One generated method declaration: no body (the emitter writes it), no receiver child (the
 // checker reads `this` as the enclosing class), marked `IsUnionGenerated`. `fieldName` is the
-// arm the method belongs to, carried as `Text` so the emitter writes `_type = Tag::<field>`
-// without re-deriving it (empty for the tag-wide methods).
+// arm, carried as `Text` so the emitter writes `_type = Tag::<field>` without re-deriving it.
 fun Parser.unionMethod(
     methodName: *Str, params: *List<AstXmlNode>, ret: AstXmlNode, pos: SourcePos, fieldName: *Str
 ): AstXmlNode {
@@ -764,15 +731,10 @@ fun Parser.unionMethod(
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.HasReceiver, "false"))
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.IsPure, "false"))
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.IsSuspend, "false"))
-    // The generated surface is marked `borrow` - the author's word, for declarations whose
-    // body no proof can read. It is sound for the *parameters*, which is the fact the
-    // auto-borrow fixpoint needs: `get<Field>`/`getTypeOf`/`isOfType`/`setNone` take nothing
-    // or an enum tag, and `set<Field>`/`initByValue` copy the value *into* the arm - none of
-    // them writes through a parameter it is handed. (The receiver is another matter - a
-    // setter moves the tag - but a receiver is never borrowed: the emitter passes it as
-    // `T* self` regardless.) Without the mark every generated method blocks the fixpoint by
-    // name, and every function that dispatches on a union tag - a `when` over
-    // `u.getTypeOf()` - is borrow-dirty by association.
+    // The generated surface is marked `borrow` - sound for the *parameters* (none of them is
+    // written through; a receiver moves the tag but is never borrowed, the emitter passes
+    // `T* self` regardless). Without the mark every generated method blocks the fixpoint by
+    // name, and every function dispatching on a union tag is borrow-dirty by association.
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.IsBorrow, "true"))
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.IsOperator, "false"))
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.IsUnionGenerated, "true"))

@@ -1,7 +1,4 @@
-// TypeInferExpr.kt
-//
-// `SemInfer`'s inference: scopes and lookups, and the expression and call return types.
-// Extension methods on `SemInfer` (TypeInfer.kt has the class).
+// TypeInferExpr.kt - `SemInfer`'s inference: scopes and lookups, and the expression and call return types. Extension methods on `SemInfer` (TypeInfer.kt has the class).
 
 package sema
 import compiler
@@ -17,8 +14,7 @@ fun SemInfer.popScope(): Unit {
     this.scopes.removeAt(this.scopes.size() - 1)
 }
 
-// One expression, typed against the caller's (flat) frame `names`; the scope is pushed
-// and popped so the call leaves nothing behind, and `names` is borrowed, not copied.
+// One expression, typed against the caller's (flat) frame `names`; the scope is pushed and popped so the call leaves nothing behind, and `names` is borrowed, not copied.
 fun SemInfer.typeOf(e: *AstXmlNode, names: *Dictionary<Str, AstXmlNode>): AstXmlNode {
     this.pushScope()
     this.baseScope = names
@@ -68,8 +64,7 @@ fun semSpellableName(name: *Str, types: *Dictionary<Str, AstXmlNode>, typeParams
     return semIsRtlTypeName(name)
 }
 
-// Whether the emitter can spell this type in this body: an out-of-scope type parameter
-// or an undeclared name would not compile, so both mean "leave it to `auto`".
+// Whether the emitter can spell this type in this body: an out-of-scope type parameter or an undeclared name would not compile, so both mean "leave it to `auto`".
 fun semSpellable(
     typeNode: *AstXmlNode, types: *Dictionary<Str, AstXmlNode>, typeParams: *List<Str>
 ): Bool {
@@ -158,8 +153,7 @@ fun semHandleType(kind: AstNodeCategory, inner: *AstXmlNode): AstXmlNode {
     )
 }
 
-// A data class member type with the class's type parameters bound to the
-// receiver's arguments (`Box<Int>.value` with `value: T` is `Int`).
+// A data class member type with the class's type parameters bound to the receiver's arguments (`Box<Int>.value` with `value: T` is `Int`).
 fun semInstantiateMember(decl: *AstXmlNode, base: *AstXmlNode, memberType: AstXmlNode): AstXmlNode {
     if (xmlIsEmpty(memberType)) {
         return xmlEmptyNode()
@@ -243,11 +237,10 @@ fun semMemberType(
     return xmlEmptyNode()
 }
 
-// The element an index reads off a value of type `baseType` - the built-in container shapes:
-// a `Char` off a `Str`, the element of a generic container (`SmallVector`'s and `Dictionary`'s
-// second argument, every other container's first), the pointee of a raw pointer. `baseType` is
-// the receiver's type as the oracle resolved its aliases; a declared `operator get` is asked
-// before this one is. Empty where none of these answers.
+// The element an index reads off a value of type `baseType` - the built-in container shapes: a
+// `Char` off a `Str`, the element of a generic container (`SmallVector`/`Dictionary` second arg,
+// others' first), the pointee of a raw pointer. A declared `operator get` is asked first. Empty
+// where none of these answers.
 fun semIndexElementType(types: *Dictionary<Str, AstXmlNode>, baseType: *AstXmlNode): AstXmlNode {
     // The receiver through a `typealias`: `StrView` is `Span<Char>`, so a view's
     // index is the span's element (`Char`) where the bare alias would leave it `?`.
@@ -260,14 +253,10 @@ fun semIndexElementType(types: *Dictionary<Str, AstXmlNode>, baseType: *AstXmlNo
     }
     if (xmlKind(base) != AstNodeCategory.TypeGeneric) {
         val pointee: *AstXmlNode = xmlChildPtr(baseType, AstNodeKind.Inner)
-        // A raw pointer indexed with no container underneath is C pointer
-        // arithmetic: the element is the pointee, one handle layer off - `ps[i]`
-        // over a `ps: *Cell` is a `Cell`, over a `**Cell` it is the `*Cell`. A
-        // pointer to a container never reaches this arm: its element is the
-        // container's (the generic arms above answered). The typed-IL step-2 rule
-        // (impl_specs/typed-il.md): the element's type comes from the pointee, so
-        // a place over it (`ps[i].v = ...`) is typed all the way down, and the
-        // emitter spells the member access through the address (`->`, not `.`).
+        // A raw pointer indexed with no container underneath is C pointer arithmetic: the
+        // element is the pointee, one handle layer off (`ps[i]` over a `ps: *Cell` is a `Cell`).
+        // The typed-IL step-2 rule (impl_specs/typed-il.md): the element's type comes from the
+        // pointee, so a place over it is typed all the way down.
         if (xmlKind(baseType) == AstNodeCategory.TypePointer && !xmlIsEmpty(pointee)) {
             return semReRole(*pointee, AstNodeKind.Type)
         }
@@ -287,11 +276,10 @@ fun semIndexElementType(types: *Dictionary<Str, AstXmlNode>, baseType: *AstXmlNo
     return semReRole(typeArgs[0], AstNodeKind.Type)
 }
 
-// `x[i]` for a receiver whose type declares `operator fun get` (specs/functions.md): the
-// index syntax is the call, so the read's type is that `get`'s return type, its receiver and
-// index bound. Empty when no operator matches - a built-in index shape decides then.
-// `recv` is the receiver's type with its handle read off and its aliases resolved;
-// `indexType` is the index's, which only a generic operator's binding reads.
+// `x[i]` for a receiver whose type declares `operator fun get` (specs/functions.md): the read's
+// type is that `get`'s return type, its receiver and index bound; empty when none matches - a
+// built-in index shape decides then. `recv` is the receiver's type, handle off and aliases
+// resolved; `indexType` is the index's (only a generic operator's binding reads it).
 fun semOperatorGetReturn(
     facts: *SemFacts, recv: AstXmlNode, indexType: AstXmlNode
 ): AstXmlNode {
@@ -333,8 +321,7 @@ fun semOperatorGetReturn(
     return xmlEmptyNode()
 }
 
-// One handle layer off, the type a `*x` node has: the pointee of a `*T`, the raw pointer
-// inside a `&T` - and for a value, the pointer to it, since `*x` over a value is its address.
+// One handle layer off, the type a `*x` node has: the pointee of a `*T`, the raw pointer inside a `&T` - and for a value, the pointer to it, since `*x` over a value is its address.
 fun semDerefType(operand: *AstXmlNode): AstXmlNode {
     if (xmlIsEmpty(operand)) {
         return xmlEmptyNode()

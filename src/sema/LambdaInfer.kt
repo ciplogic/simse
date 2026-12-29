@@ -1,25 +1,8 @@
-// LambdaInfer.kt
-//
-// The parameter types a lambda's own body can prove for the parameters it omitted - the
-// `val f = { s -> ... }` shape, where no expected callable type and no annotation names them
-// (impl_specs/linear-il.md's lowering). Three constraint sites, each a refusal
-// rather than a guess, because a Simse closure is monomorphic: it cannot stand for a
-// polymorphic function, so an ambiguous parameter stays untyped and the emitter's own
-// diagnostic answers for it.
-//
-//   - *pass-through*: the parameter is argument `j` of a plain call, and every arity-matching
-//     non-extension declaration of the callee agrees on that parameter's type;
-//   - *a member call's receiver*: `p.m(args)` where every non-native method named `m` that
-//     takes those arguments agrees on its receiver - the argument types this round knows bind
-//     the method's own type parameters (`xs.append(3)` is `List<Int>`'s), and a type parameter
-//     left unbound refuses;
-//   - *a field selector*: `p.f` where exactly one non-generic data class in the facts declares
-//     a field `f`.
-//
-// The sites are iterated to a fixed point over the body with the parameters already proved in
-// scope: one parameter's proof is another site's argument type. A proved parameter a later
-// round's site disagrees with is withdrawn and dead - the join of the sites the body actually
-// has is the answer, never a subset of it.
+// LambdaInfer.kt - the parameter types a lambda's own body proves for parameters it omitted
+// (the `val f = { s -> ... }` shape; impl_specs/linear-il.md). Three constraint sites, each a
+// refusal rather than a guess: *pass-through* (a plain call's argument), *a member call's
+// receiver* (`p.m(args)`), *a field selector* (`p.f`). Iterated to a fixed point; a proved
+// parameter a later site disputes is withdrawn and dead.
 
 package sema
 import compiler
@@ -47,10 +30,9 @@ fun semLambdaSlotOf(paramNames: *List<Str>, name: *Str): Int {
     return -1
 }
 
-// The type a constraint site sees for one argument: a literal's own, or a name the round
-// already knows (an annotated parameter, a proved one, an enclosing capture). Anything else -
-// a local the walker does not infer, a nested expression - is unknown, and a site that needs
-// it refuses.
+// The type a constraint site sees for one argument: a literal's own, or a name the round already
+// knows (an annotated or proved parameter, an enclosing capture). Anything else is unknown, and
+// a site that needs it refuses.
 fun semLambdaArgType(argNode: *AstXmlNode, known: *Dictionary<Str, AstXmlNode>): AstXmlNode {
     val kind: AstNodeCategory = xmlKind(argNode)
     when (kind) {
@@ -85,8 +67,7 @@ fun semLambdaArgType(argNode: *AstXmlNode, known: *Dictionary<Str, AstXmlNode>):
     return xmlEmptyNode()
 }
 
-// One site's candidate joined into a parameter's state: empty candidates change nothing, the
-// first stands, and a disagreement refuses - dead, when the parameter was already proved.
+// One site's candidate joined into a parameter's state: empty candidates change nothing, the first stands, and a disagreement refuses - dead, when the parameter was already proved.
 fun semLambdaJoin(params: *List<SemLambdaParam>, slot: Int, candidate: AstXmlNode): Unit {
     if (slot < 0 || slot >= params.size()) {
         return
@@ -126,11 +107,9 @@ fun semTypeMentionsAny(typeNode: *AstXmlNode, names: *List<Str>): Bool {
     return false
 }
 
-// The receiver a member call's candidates agree on: every declaration named `name` that is a
-// member - a method with its receiver, or a `this:`-parameter native extension - takes
-// `argNodes.size()` arguments, binds its type parameters from the argument types this round
-// knows, and its receiver - so substituted - must agree across them all. A receiver still
-// naming an unbound type parameter refuses (the call site alone cannot spell it).
+// The receiver a member call's candidates agree on: every member declaration named `name` taking
+// that many arguments, its type parameters bound from the argument types this round knows. A
+// receiver still naming an unbound type parameter refuses (the call site alone cannot spell it).
 fun semLambdaReceiverOf(
     facts: *SemFacts, name: *Str, argNodes: *List<AstXmlNode>, known: *Dictionary<Str, AstXmlNode>
 ): AstXmlNode {
@@ -172,10 +151,9 @@ fun semLambdaReceiverOf(
     return semLambdaValueParam(agreed)
 }
 
-// The parameter type a closure should *take* for a constraint the callee spells as a borrow:
-// a `*T` parameter of the callee receives the address of a value, so the closure takes the
-// value `T` and the body's own call borrows its storage - the same shape an un-borrowed
-// declaration has, and the one a literal argument at the closure's call converts to. A raw
+// The parameter type a closure should *take* for a constraint the callee spells as a borrow: a
+// `*T` callee parameter receives an address, so the closure takes the value `T` and its body's
+// own call borrows - the shape a literal argument at the closure's call converts to. A raw
 // pointer (`*Unit`) keeps itself: its pointee is not a value.
 fun semLambdaValueParam(typeNode: AstXmlNode): AstXmlNode {
     if (xmlKind(typeNode) != AstNodeCategory.TypePointer) {
@@ -244,18 +222,17 @@ fun semLambdaParamOf(
     return semLambdaValueParam(agreed)
 }
 
-// A type's own name with every `typealias` in the way walked (`StrView` is `Span<Char>`;
-// a generic alias carries its arguments into the target, `Row<Int>` is `List<Int>`), the
-// free-function shape of `semResolveTypeAlias` for the walker, which has facts but no
-// `SemInfer`.
+// A type's own name with every `typealias` in the way walked (`StrView` is `Span<Char>`; a
+// generic alias carries its arguments into the target) - the free-function shape of
+// `semResolveTypeAlias` for the walker, which has facts but no `SemInfer`.
 fun semLambdaResolveAlias(facts: *SemFacts, typeNode: AstXmlNode): AstXmlNode {
     return semResolveTypeAlias(typeNode, facts.types)
 }
 
-// The type every receiver-matching non-native method named `name` agrees on for parameter
-// `at` of a *member* call: the receiver the round knows binds the method's own parameters,
-// then the argument types it knows. The twin of `semLambdaReceiverOf` for the argument side
-// of the same call - and refuses the same ways.
+// The type every receiver-matching non-native method named `name` agrees on for parameter `at`
+// of a *member* call: the receiver the round knows binds the method's own parameters, then the
+// argument types it knows. The argument-side twin of `semLambdaReceiverOf` - refuses the same
+// ways.
 fun semLambdaMemberParamOf(
     facts: *SemFacts, name: *Str, at: Int, recvType: AstXmlNode, argNodes: *List<AstXmlNode>,
     known: *Dictionary<Str, AstXmlNode>
@@ -315,8 +292,7 @@ fun semLambdaMemberParamOf(
     return semLambdaValueParam(agreed)
 }
 
-// The one class that declares a field `name`: a *non-generic* data class only - a generic
-// owner's type arguments are not spelled by the field read, so it refuses.
+// The one class that declares a field `name`: a *non-generic* data class only - a generic owner's type arguments are not spelled by the field read, so it refuses.
 fun semLambdaFieldOwner(facts: *SemFacts, name: *Str): AstXmlNode {
     var agreed: Str = ""
     for (*typeName in facts.types.keys()) {

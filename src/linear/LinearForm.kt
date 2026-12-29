@@ -1,9 +1,7 @@
-// LinearForm.kt
-//
-// The linear IL, per body: control flow is labels and jumps, so a pass or a backend reads
-// one instruction at a time without knowing about scopes (impl_specs/linear-il.md). The
-// tables hold what instructions refer to by index: `types`, `vars` (the frame), `pool`,
-// `methods`, `labels`, `ops`, `lines` (each op's line). A type is an `AstXmlNode` subtree.
+// LinearForm.kt: the linear IL, per body - control flow is labels and jumps, so a pass or a backend
+// reads one instruction at a time without knowing about scopes (impl_specs/linear-il.md). The tables
+// hold what instructions refer to by index: `types`, `vars` (the frame), `pool`, `methods`, `labels`,
+// `ops`, `lines`; a type is an `AstXmlNode` subtree.
 
 package linear
 
@@ -96,8 +94,7 @@ enum class IlOpKind {
 
     // The fused concatenation (MergeConcat.kt): the parts of a `+` chain over `Str`, or of
     // an `fmtStr`/`fmtStrWith`, whose lengths are summed once and whose bytes are appended once
-    // (`ilConcatStatements`, src/codegen/IlCodeGen.kt). The lowerer never builds one;
-    // the fusion does.
+    // (`ilConcatStatements`, src/codegen/IlCodeGen.kt). The lowerer never builds one; the fusion does.
     Concat,
     Return,
     ReturnVoid,
@@ -110,11 +107,10 @@ enum class IlOpKind {
     // operand's kind, the text the `Deref`-over-a-value spelled.
     Addr,
 
-    // A span over a container's storage - `spanOf(c)`, `spanOfArray(c)`, `spanOfStr(c)` - as
-// one operation (`impl_specs/linear-form-plan.md`, step 9). Laid out as a `Call` with one
-// argument - the destination, the conversion's record, the address the span borrows - and
-// spelled as that call; what the opcode adds is the borrow itself, which a pass reads
-// without asking the callee's name.
+    // A span over a container's storage - `spanOf(c)`, `spanOfArray(c)`, `spanOfStr(c)` - as one
+// operation (`impl_specs/linear-form-plan.md`, step 9). Laid out as a `Call` with one argument and
+// spelled as that call; what the opcode adds is the borrow itself, which a pass reads without asking
+// the callee's name.
     SpanOf
 }
 
@@ -127,18 +123,15 @@ data class IlMethod(
     var staticBase: Int,
     var returnType: Int,
 
-// The type of the value the call *answers*, by the rules for the call as written - where that
-// is not the destination's own type (`returnType`, a declaration's). The spelling reads it
-// where it reads the destination's: a call answering a handle into a value slot is read
-// through (`s = *(f())`, `s: Str` and `f(): *Str`), and the typed fold asks whether the
-// expression is of the slot's type. -1 where the rules name none.
+// The type of the value the call *answers*, by the rules for the call as written - where that is not
+// the destination's own type (`returnType`, a declaration's). A call answering a handle into a value
+// slot is read through (`s = *(f())`, `s: Str` and `f(): *Str`); -1 where the rules name none.
     var valueType: Int,
     var argTypes: List<Int>,
 
 // The package the resolved declaration lives in, for a plain function whose name
 // several packages declare: the emitter spells this one's C++ name instead of the
-// first-collected declaration's (`xmlSkipMisc` over a cursor and over a parser). ""
-// keeps the name-based resolution.
+// first-collected declaration's (`xmlSkipMisc` over a cursor and over a parser). "" keeps the name-based resolution.
     var packageName: Str,
 
 // Whether a `Method`'s receiver is one the emitter passes as `T* self` - a value or a raw-pointer
@@ -152,25 +145,21 @@ data class IlMethod(
 // closure by its class, a plain function by its (package-qualified) name.
     var symbol: Str,
 
-// The argument positions the callee writes, comma-separated, the receiver at 0 - the IL's
-// record of "the callee writes this" (impl_specs/linear-form-plan.md, step 3): the machine
-// step's out slot, a mutator's receiver. From the borrow fixpoint's table
-// (`bpWritesNames`), and for a name it does not carry from one rule: a handle-typed
-// position is written unless the callee is proved to write nothing. "" writes nothing.
+// The argument positions the callee writes, comma-separated, the receiver at 0 - the IL's record of
+// "the callee writes this" (impl_specs/linear-form-plan.md, step 3). From the borrow fixpoint's table
+// (`bpWritesNames`), and for a name it does not carry: a handle-typed position is written unless the
+// callee is proved to write nothing. "" writes nothing.
     var writes: Str,
 
-// Whether the callee may *move* the buffer of what it writes - the declaration's own
-// `grows` mark (`bpGrowsMark`), else the name-level closure (`bpGrowsNames`). A write
-// that replaces storage is a different fact from one that fills it: the promotion's Box
-// rule weighs a written slot as a construction of it only when the write cannot have
-// moved the buffer out from under the box.
+// Whether the callee may *move* the buffer of what it writes - the declaration's own `grows` mark
+// (`bpGrowsMark`), else the name-level closure (`bpGrowsNames`). The promotion's Box rule weighs a
+// written slot as a construction of it only when the write cannot have moved the buffer out from under the box.
     var grows: Bool,
 
-// The argument positions this call passes as the *place itself* (`&slot` at an `Out`
-// position, `convertArgument`'s place rule - impl_specs/linear-form-plan.md, step 3b),
-// comma-separated, the receiver at 0 for a `Method` record. Carried on the call's method
-// record rather than on the slot so a slot written by an `Out` call (`tryAdvance(&m, &x)`)
-// and later passed as a pointer argument (`f(x)`) is spelled `&x` only at the out call.
+// The argument positions this call passes as the *place itself* (`&slot` at an `Out` position,
+// `convertArgument`'s place rule - impl_specs/linear-form-plan.md, step 3b), the receiver at 0 for a
+// `Method`. Carried on the record rather than on the slot, so a slot written by an `Out` call
+// (`tryAdvance(&m, &x)`) and later passed as a pointer argument (`f(x)`) is spelled `&x` only at the out call.
     var places: Str,
 
 // What the call is when no declaration answers it (`IlCallSurface`): the wrap over a machine
@@ -178,33 +167,28 @@ data class IlMethod(
 // `ilCallSurface` (`CallSurface.kt`), asked once at extraction; the emitter reads this.
     var surface: IlCallSurface,
 
-// For a `Method` record, the declared receiver function the call *spells* - the emitter's
-// own lookup (`findExtensionFn`), asked once at extraction (`spellingTarget`): the first
-// function of the name that takes the call's arity and whose receiver unifies with the
-// receiver slot's type. An index into the program's function facts (`SemFacts.functions`),
-// which the emitter fills from its own `functions` list, in order, so it is the same index
-// there. -1 when none does (a native's member, a machine's generated step, a protocol's
+// For a `Method` record, the declared receiver function the call *spells* - the emitter's own lookup
+// (`findExtensionFn`), asked once at extraction (`spellingTarget`). An index into the program's
+// function facts (`SemFacts.functions`), which the emitter fills from its own list in order, so it is
+// the same index there. -1 when none does (a native's member, a machine's generated step, a protocol's
 // dispatch) and for every other record kind.
     var declAt: Int,
 
 // For a `Method` record, the native extension the call spells - the emitter's own lookup
-// (`findNativeExt`): the first of the name, in the native table's order, that takes the
-// call's arity and whose receiver unifies with the receiver slot's type. An index into the
-// facts' native extensions for the name (`SemFacts.nativeExtensions`), which the emitter
-// fills from its own table, in order. -1 when none does and for every other record kind.
+// (`findNativeExt`): the first of the name, in table order, that takes the arity and whose receiver
+// unifies. An index into `SemFacts.nativeExtensions`, which the emitter fills in order. -1 when none
+// does and for every other record kind.
     var nativeAt: Int,
 
 // For a `Method` record whose `nativeAt` names a native extension, whether the
 // declaration's receiver pattern is a handle (`&T`/`*T`/PList): the host takes the receiver
-// as it stands; a value receiver reads through one (`ilNativeReceiverArg`). False for every
-// other record.
+// as it stands; a value receiver reads through one (`ilNativeReceiverArg`). False for every other record.
     var nativeRecvHandle: Bool,
 
-// Whether the callee is a call the borrow fixpoint could not place: not a construction,
-// not proved to write nothing under its own name, not `mutates`-marked, with no write
-// signature of its own (`ilCallUnplaced`; `ilWritesOf` reads the same three tables). Such a
-// callee may write what no mask names - a file-level variable, a value parameter it mutates
-// through - so the for-walk refuses it whatever its operands (`ForWalkIl.kt`).
+// Whether the callee is a call the borrow fixpoint could not place: not a construction, not proved to
+// write nothing under its own name, not `mutates`-marked, no write signature (`ilCallUnplaced`;
+// `ilWritesOf` reads the same three tables). Such a callee may write what no mask names, so the
+// for-walk refuses it whatever its operands (`ForWalkIl.kt`).
     var unplaced: Bool
 )
 
@@ -219,8 +203,7 @@ data class IlBody(
     var typeNodes: List<AstXmlNode>,
 
 // What the *type pass* proved for every name in this body, more than the frame's slots
-// carry: a machine-typed (`..T`) slot stays typed from this without a statement tree
-// (impl_specs/for.md).
+// carry: a machine-typed (`..T`) slot stays typed from this without a statement tree (impl_specs/for.md).
     var inferredTypes: Dictionary<Str, AstXmlNode>,
     var vars: List<IlVar>,
     var pool: List<Str>,
@@ -229,15 +212,12 @@ data class IlBody(
     var ops: List<IlOp>,
     var lines: List<Int>,
 // The column beside each line, from the statement the extraction stood on: a report the
-// IL carries points where the statement was written, not at the declaration
-// (impl_specs/linear-form-plan.md, step 2).
+// IL carries points where the statement was written, not at the declaration (impl_specs/linear-form-plan.md, step 2).
     var cols: List<Int>,
 
-// The names a body reads as values or spells as an explicit generic callee that are
-// neither a slot nor a static: a top-level function (`namePackages`, its declaration's
-// package) or a native (`nameSymbols`, its C++ symbol). Filled by the extractor
-// (`noteValueName`, the explicit instantiation), read by the spelling (`ilNameText`, the
-// generic callee) - the emitter no longer searches its tables for them.
+// The names a body reads as values or spells as an explicit generic callee that are neither a slot nor
+// a static: a top-level function (`namePackages`) or a native (`nameSymbols`). Filled by the extractor
+// (`noteValueName`), read by the spelling - the emitter no longer searches its tables for them.
     var namePackages: Dictionary<Str, Str>,
     var nameSymbols: Dictionary<Str, Str>,
 
@@ -246,14 +226,11 @@ data class IlBody(
 // as a value - points where the program wrote it, as the checker's walk used to.
     var nameUseLines: Dictionary<Str, Int>,
     var nameUseCols: Dictionary<Str, Int>,
-// What the body's *syntax* says that no op spells, recorded as the body is lowered and read by
-// the emitter's reach off the held unit (`codegen/IlReach.kt`) - the lowerer is the one place
-// that sees both the parser's node and the form. The source's string literals, quoted as
-// written: never one the lowering invented, which `StringTable.spelling` spells `Str("...")`
-// and pooling would change the emitted C++. The `for` template's two calls by name - the
-// machine's wrap and the step (`ForTemplate`, the parser's stamp). And whether the body
-// indexes a plain name, through a deref or not: a loop of the kind the span binding may take
-// (`SpanHoistIl.kt`), which reaches a prelude *machine* on `Span` and nothing else.
+// What the body's *syntax* says that no op spells, recorded as lowered, read by the emitter's reach
+// off the held unit (`codegen/IlReach.kt`) - the lowerer sees both the parser's node and the form.
+// The source's string literals, quoted as written (pooling would change the emitted C++); the `for`
+// template's wrap and step by name (`ForTemplate`); whether the body indexes a plain name - a loop
+// the span binding may take (`SpanHoistIl.kt`), reaching a prelude *machine* on `Span` and nothing else.
     var sourceLiterals: List<Str>,
     var forWraps: Dictionary<Str, Int>,
     var forSteps: Dictionary<Str, Int>,
@@ -285,13 +262,10 @@ data class IlFunction(
     // Filled where the natives table lives (`ilFunctionFor`), read where the types are.
     var plusAssignParams: Dictionary<Str, Bool>,
 
-// The name the program wrote for a field of `self` this body's frame was made into, by the
-// member it is emitted as: a task's fields are `_sm_f<id>` (LinearFormTask.kt). A machine
-// lowered from the syntax carries the frame's names as its fields (`MachineIl.kt`), so the
-// table
-// is empty for one. Read by a pass that
-// names what it finds in a flattened body as the program wrote it (the span binding,
-// SpanHoistIl.kt).
+// The name the program wrote for a field of `self` this body's frame was made into, by the member it
+// is emitted as: a task's fields are `_sm_f<id>` (LinearFormTask.kt); a machine lowered from the
+// syntax carries the frame's names as its fields (`MachineIl.kt`), so the table is empty for one.
+// Read by a pass that names a flattened body's findings as the program wrote them (SpanHoistIl.kt).
     var stateNames: Dictionary<Str, Str>
 )
 
@@ -381,12 +355,11 @@ data class IlExtractor(
     var frameNamesStale: Bool,
     var lastArgWasPlace: Bool,
 
-// The lowerer's (LinearFormLower.kt). `scopes` is a stack of a source name to its slot,
-// innermost last; `declaredIn` the names each list declares at its own level (the rename's
-// rule: a list nested in another gives way); `elements`, per list, a `for` template's out
-// slot by the loop variable its binding merges into; `freeNames` the names met where no
-// scope binds them; `reserved` what the body's C++ scope already declares. The counters
-// number the lowerer's expression slots and its labels, per body.
+// The lowerer's (LinearFormLower.kt). `scopes` is a stack of a source name to its slot, innermost
+// last; `declaredIn` the names each list declares at its own level (a list nested in another gives
+// way); `elements`, per list, a `for` template's out slot by the loop variable its binding merges
+// into; `freeNames` the names met where no scope binds them; `reserved` what the body's C++ scope
+// already declares. The counters number the lowerer's expression slots and labels, per body.
     var scopes: List<Dictionary<Str, Int>>,
     var declaredIn: List<Dictionary<Str, Bool>>,
     var elements: List<Dictionary<Str, Str>>,
@@ -480,12 +453,10 @@ fun ilSplitParams(text: Str): List<Str> {
 }
 
 // A lambda's body with a trailing expression rewritten to the `return` it stands for - the
-// single-expression body, and the last statement of a multi-statement one (Kotlin's `{ ...;
-// result }` tail; a bare name or an operation is not a statement the extractor could keep,
-// and a call the extractor could keep would leave the closure without its result). A lambda
-// the expected callable types as answering `Unit` keeps its single expression as a
-// *statement*: a `return <void call>` is not a value the emitter can declare (`isUnitValue`
-// sees the print/println shape, not an arbitrary void member call).
+// single-expression body, and the last statement of a multi-statement one (a bare name or an operation
+// is not a statement the extractor could keep, and a kept call would leave the closure without its
+// result). A lambda the expected callable types as answering `Unit` keeps its expression a
+// *statement*: a `return <void call>` is not a value the emitter can declare.
 fun ilLambdaStatements(body: *List<AstXmlNode>, unitResult: Bool): List<AstXmlNode> {
     var out: List<AstXmlNode> = List<AstXmlNode>()
     var tail: Int = -1
@@ -558,10 +529,8 @@ fun ilEmptySemantics(): SemBody {
 
 
 // The IL of one body the parser wrote: lowered from the syntax straight to ops, in one pass
-// (LinearFormLower.kt) - the structured statements to labels, every value that is not one
-// operation to a slot, a declaration typed as it is made, a name resolved through the body's
-// scopes. `reserved` is what the emitter declares in the body's scope (its parameters,
-// `self`).
+// (LinearFormLower.kt) - the structured statements to labels, every value that is not one operation
+// to a slot, a declaration typed as it is made, a name resolved through the body's scopes.
 fun ilLowerUnit(
     fn: *IlFunction, body: *List<AstXmlNode>, file: *Str, reserved: *List<Str>
 ): IlUnit {

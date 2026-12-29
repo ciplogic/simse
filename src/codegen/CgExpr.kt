@@ -1,9 +1,5 @@
-// CgExpr.kt
-//
-// The type predicates the emitter shares: the pointee of a handle, whether a type is a
-// handle or an indexable container, pattern unification, and the program-wide semantic facts
-// the printer's type questions read. The expressions the IL spells are printed by
-// `IlPrint.kt`. Extension methods on `Emitter` (Codegen.kt).
+// CgExpr.kt — The type predicates the emitter shares: pointee of a handle, handle/indexable
+// tests, pattern unification, and the program-wide facts. Printing is `IlPrint.kt`.
 
 package codegen
 import compiler

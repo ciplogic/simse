@@ -1,7 +1,4 @@
-// ParserExpr.kt
-//
-// The Pratt expression parser: unary, postfix and primary forms, the lambda form, and
-// the string-comparison view wrapping. Extension methods on `Parser` (Parser.kt).
+// ParserExpr.kt - the Pratt expression parser: unary, postfix and primary forms, the lambda form, and the string-comparison view wrapping. Extension methods on `Parser` (Parser.kt).
 
 package parser
 import compiler
@@ -29,11 +26,9 @@ fun Parser.parseExpr(minBindingPower: Int): ExprNode {
                 this.advance()
             }
         }
-        // The range words are *identifier* operators (`a until b`), so they meet the Pratt
-        // loop as names with no binding power of their own; they bind at the `..` level and
-        // only on their own line, the way Kotlin's infix calls do. `!in` scans as `!` plus
-        // `in`, so it is recognized here, in operator position, before `!` could read as a
-        // unary - which it never is after a complete left operand.
+        // The range words are *identifier* operators (`a until b`): they bind at the `..` level,
+        // on their own line only. `!in` scans as `!` plus `in`, so it is recognized here before
+        // `!` could read as a unary - which it never is after a complete left operand.
         val opPos: SourcePos = this.peek(0).pos
         var op: Str = this.peek(0).text
         val sugarCallee: Str = rangeSugarCallee(op)
@@ -59,10 +54,9 @@ fun Parser.parseExpr(minBindingPower: Int): ExprNode {
         if (this.failed) {
             return this.emptyExpr()
         }
-        // `a..b` and its words are the prelude's range methods (src/rtl/Range.kt), called on
-        // the left operand; `x in c` / `x !in c` are `c.contains(x)` (negated). Both are
-        // desugared here, so no stage downstream - sema, the linear pass, the emitters -
-        // sees the operator.
+        // `a..b` and its words are the prelude's range methods (src/rtl/Range.kt) on the left
+        // operand; `x in c` / `x !in c` are `c.contains(x)` (negated). Desugared here, so no
+        // downstream stage sees the operator.
         if (op == ".." || infixSugar) {
             left = this.receiverCall1At(left, sugarCallee, right, opPos)
             continue
@@ -75,10 +69,9 @@ fun Parser.parseExpr(minBindingPower: Int): ExprNode {
             left = test
             continue
         }
-        // One side of a comparison against a string literal is wrapped in `spanOfStr`: the
-        // test reads a view of the place instead of copying it into a `Str` temporary, and
-        // a `*Str` operand is not read at all. Only a *place* is wrapped - a call's or an
-        // operation's result is materialised anyway, so a view of it would only add work.
+        // One side of a comparison against a string literal is wrapped in `spanOfStr`: the test
+        // reads a view instead of copying. Only a *place* is wrapped - a call's result is
+        // materialised anyway, so a view of it would only add work.
         var lhsNode: AstXmlNode = left.node
         var rhsNode: AstXmlNode = right.node
         if (this.isStringCompareOp(op)) {
@@ -193,11 +186,9 @@ fun Parser.parsePostfix(): ExprNode {
             if (!this.expectText(")")) {
                 return this.emptyExpr()
             }
-            // A trailing `{ ... }` is the call's last argument (Kotlin's trailing lambda):
-            // `f(x) { body }` is `f(x, { body })`, and the brace form is where a multi-line
-            // lambda body is spelled - a parenthesized lambda's body must start on the
-            // arrow's line. Only on the call's own line, so a `{` opening a block after a
-            // *statement* (`f(x)` then a block) is not swallowed.
+            // A trailing `{ ... }` is the call's last argument (Kotlin's trailing lambda), and
+            // the brace form is where a multi-line lambda body is spelled. Only on the call's
+            // own line, so a `{` opening a block after a *statement* is not swallowed.
             if (this.checkText("{")) {
                 val trailing: ExprNode = this.parseBraceLambda()
                 if (this.failed) {
@@ -215,10 +206,9 @@ fun Parser.parsePostfix(): ExprNode {
                 AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprCall, attrs, kids.toArray())
             expr = ExprNode(node, expr.line, expr.column)
         } else if (this.checkText("{")) {
-            // The paren-less trailing lambda (`twice { 41 }`): the brace opens the call
-            // itself, the callee standing alone. A `{` never follows a complete expression
-            // otherwise - blocks belong to the statement forms that consume them - so this
-            // cannot take a block away from anything.
+            // The paren-less trailing lambda (`twice { 41 }`): a `{` never follows a complete
+            // expression otherwise - blocks belong to the statement forms that consume them -
+            // so this cannot take a block away from anything.
             val trailing: ExprNode = this.parseBraceLambda()
             if (this.failed) {
                 return this.emptyExpr()
@@ -297,9 +287,9 @@ fun Parser.parsePostfix(): ExprNode {
 }
 
 // A string token's text: the ordinary quoted literal as written, or the quoted literal a
-// backtick string's raw content spells (litRawString) - so everything downstream, the
-// when guards and StrView resolution included, sees one kind of text. An interpolated
-// backtick string never reaches it: parsePrimary desugars it first (ParserInterp.kt).
+// backtick string's raw content spells (litRawString) - so everything downstream sees one kind
+// of text. An interpolated backtick string never reaches it: parsePrimary desugars it first
+// (ParserInterp.kt).
 fun Parser.stringTokenText(text: *Str): Str {
     if (text.size() > 0 && text[0] == '`') {
         return litRawString(text)
@@ -528,15 +518,10 @@ fun Parser.tryParseLambda(): ExprNode {
     return ExprNode(node, pos.line, pos.column)
 }
 
-// `{ x -> ... }`, `{ x: Int -> ... }`, `{ ... }`: the brace lambda a call's *trailing*
-// argument takes (the only place a `{` follows a complete expression). The parameter list
-// is tentative - names, then `->` - because `{ f(a) }` and `{ x }` are bodies, so a list
-// that does not end in `->` is rewound and the block has no parameters. With no declared
-// parameter, a body that names `it` gets one: `it` is the single implicit parameter the
-// way it is in Kotlin, and a nested lambda's `it` is its own (the scan stops at a lambda).
-//
-// The node is the same shape `tryParseLambda` builds, so every downstream stage - the
-// checker's scope, the closure class, the call's inference - reads one lambda form.
+// `{ x -> ... }`, `{ ... }`: the brace lambda a call's *trailing* argument takes (the only place
+// a `{` follows a complete expression). The parameter list is tentative - names, then `->` - and
+// a list not ending in `->` is rewound; with no declared parameter, a body naming `it` gets one
+// (a nested lambda's `it` is its own). Same node shape `tryParseLambda` builds.
 fun Parser.parseBraceLambda(): ExprNode {
     val pos: SourcePos = this.peek(0).pos
     this.advance()
@@ -610,8 +595,7 @@ fun Parser.parseBraceLambda(): ExprNode {
     return ExprNode(node, pos.line, pos.column)
 }
 
-// Whether a brace lambda's body names `it`, so the implicit single parameter exists. The
-// walk stops at a nested lambda (its `it` is its own) and never crosses into one.
+// Whether a brace lambda's body names `it`, so the implicit single parameter exists. The walk stops at a nested lambda (its `it` is its own) and never crosses into one.
 fun braceBodyUsesIt(stmts: *List<AstXmlNode>): Bool {
     for (stmt in stmts) {
         if (nodeNamesIt(stmt)) {

@@ -1,61 +1,10 @@
-// ConstIl.kt
-//
-// Constants and branches on the form: the statement optimizer's `foldConst`, `foldAll` (the
-// arithmetic, the comparison and the `toString` folds) and `foldBranch` as one pass over the
-// instruction list, to a fixed point.
-//
-//   t = 5;  u = t + 1;      ->   u = 6;          (a slot written once, with a literal)
-//   t = 4 * 5;              ->   t = 20;
-//   t = 3 > 2;              ->   t = true;
-//   t = 42.toString();      ->   t = "42";
-//   t = limit;              ->   t = 10;         (a file-level constant, `ConstGlobals.kt`)
-//   if (true) goto L;      ->   goto L;          if (false) goto L;  ->  (gone)
-//
-// A slot the body writes exactly once, with a literal, and never hands out, stands for that
-// literal at every read after the write - in an operand that takes a value, never a place: an
-// address, a receiver a store goes through - until a label or a `goto` clears it, since a jump
-// may land between the write and the read. Deliberately not a dataflow analysis, as the
-// statement pass was not.
-//
-// "Never hands out" is read more exactly than the statement pass could read it. The facts
-// count every argument of a call as handed out, since a callee may write what it is given;
-// but the call's record says which positions it writes, and the emitter says which it spells
-// by an address. A slot whose every read is an operand that takes a value that no callee
-// writes is not handed out at all - so a local handed to a call by value stands for its
-// literal there (`out += text`, which is `plusAssign(out, text)` on the form and was not a
-// call yet when the statement pass read it), and so does a temporary the extractor made of a
-// literal argument (`println(10)` is `t = 10;  println(t)`).
-//
-// Three kinds of read are not that, and each stopped the corpus at a `List<Str>{5}` that
-// is not a C++ value:
-//
-//   - a method's receiver, which the emitter spells by its address, a place the literal is
-//     not - except the one call the pass takes whole, `toString` with no arguments on a
-//     number or a bool, where the receiver is never spelled;
-//   - an argument of a call the tables did not place (`IlMethod.unplaced`): no declaration
-//     says whether the emitter spells it by value or by the slot's address - a task factory
-//     picks the overload that borrows (`tellTask(s, xs)`, `stress/task-spawn-copy`) - and a
-//     literal has no storage to lend;
-//   - an element of a `Pack` that is not of the list's own type: a `List<Str>` packs a
-//     number or a bool as its text (the stringification builtins' items, `"n is $n"`), so the
-//     literal stands there as a string literal, and any other conversion is left alone;
-//   - a slot the literal is not a value of: a narrow `Int` wraps what does not fit (`Int8`
-//     holds 300 as 44), so a literal stands for its slot only in range and of its type
-//     (`ilLiteralFits`).
-//
-// An operation over literals is its value: `Int` only for the arithmetic (a `Float64` fold
-// needs a spelling that parses back to the same bits), and only into a slot of an `Int`'s
-// width - the statement pass computed in `Int` whatever the destination was, which an `Int64`
-// destination would read wrong. A division or a remainder by 0 or -1, or a shift past 31, is
-// left alone: those are undefined, not values. A comparison of two `Int` or two `Bool`
-// literals is the `Bool`. `toString` on an `Int` or a `Bool` literal is the constant's text.
-// A branch on a literal is the `goto` it always takes, or nothing.
-//
-// The rules feed one another in the order the statement passes ran in a round: a constant
-// global is a literal, a slot written once with a literal stands for it at its reads, and
-// what that leaves between literals folds. What a fold writes - a literal into a slot written
-// once - is available to the reads after it in the same walk, and the walk runs again until
-// nothing moves.
+// ConstIl.kt: constants and branches on the form - arithmetic, comparison, `toString` and math
+// folds, the power-of-two division peephole, and `foldBranch`, one pass over the instruction list to
+// a fixed point. A slot written exactly once, with a literal that fits, never handed out, stands for
+// that literal at every read that takes a value - not a place (a receiver spelled by address, except
+// the `toString` taken whole), not an argument of a call the tables did not place
+// (`IlMethod.unplaced`), not a `Pack` element of another type (a `List<Str>` packs a number as its
+// text). A label or `goto` clears what is known; deliberately not a dataflow analysis.
 
 package linear
 
@@ -63,8 +12,7 @@ import compiler
 
 import common
 
-// The pool entry of a literal, added when the body has none. A literal operand is negative:
-// it names `pool[-1-n]`.
+// The pool entry of a literal, added when the body has none. A literal operand is negative: it names `pool[-1-n]`.
 fun ilLiteral(il: *IlBody, text: Str): Int {
     var i: Int = 0
     while (i < il.pool.size()) {
@@ -321,11 +269,9 @@ fun ilIntLiteralText(text: Str): Str {
     return text
 }
 
-// Whether the literal is a value of the slot's own type, so that it may stand for the slot
-// where the slot is read by value: the slot is of a simple value type of the literal's kind
-// (`ilConstTypeKind`), and a narrow `Int` can hold it. An `Int8` wraps what does not fit -
-// `Int8 = 300` reads 44 - and a `Char` literal in an `Int` slot is a number the emitter would
-// spell as a character.
+// Whether the literal is a value of the slot's own type, so it may stand for the slot read by value:
+// a simple value type of the literal's kind (`ilConstTypeKind`), and a narrow `Int` that can hold it
+// (`Int8 = 300` reads 44; a `Char` literal in an `Int` slot is a number the emitter would spell as a character).
 fun ilLiteralFits(il: *IlBody, slot: Int, literal: Int): Bool {
     if (slot < 0 || slot >= il.vars.size()) {
         return false
@@ -359,8 +305,7 @@ fun ilLiteralFits(il: *IlBody, slot: Int, literal: Int): Bool {
     return value.value() >= low && value.value() <= high
 }
 
-// Whether `toString` on the slot folds whole: the two kinds the fold reads, a `Bool` and an
-// `Int` of a 32-bit width.
+// Whether `toString` on the slot folds whole: the two kinds the fold reads, a `Bool` and an `Int` of a 32-bit width.
 fun ilToStringFolds(il: *IlBody, slot: Int): Bool {
     if (ilIsNarrowInt(il, slot)) {
         return true
@@ -388,8 +333,7 @@ fun ilPackRead(il: *IlBody, op: *IlOp, slot: Int): Int {
     return 0
 }
 
-// Whether a slot's declared type is an `Int` of a 32-bit width - the widths the arithmetic
-// fold computes in.
+// Whether a slot's declared type is an `Int` of a 32-bit width - the widths the arithmetic fold computes in.
 fun ilIsNarrowInt(il: *IlBody, slot: Int): Bool {
     if (slot < 0 || slot >= il.vars.size()) {
         return false
@@ -518,20 +462,12 @@ fun ilIsToString(op: *IlOp, il: *IlBody): Bool {
 
 // ---- the math folds (was src/parser/FoldMath.kt, a pre-sema tree rewrite) ---------------
 //
-// The math module's wrappers (`modules/math/api.kt`, `@SmGen("res", "libm", ...)`) fold
-// whole when their arguments are literals, and a float division by an exact power of two
-// becomes the multiplication by the reciprocal. Both are bit-identical rewrites: an
-// identity only where the correctly rounded function's answer is known exactly (a zero
-// keeps its sign, `pow`'s C99 corner answers), never an evaluated approximation; and a
-// scaling by 2^k, exact in both directions for every input - signs, zeros, infinities,
-// NaNs and subnormals included - with the reciprocal's decimal spelling round-tripping
-// because powers of two are finite decimals. An integer division never qualifies: it
-// truncates, and `x / 2` is not `x * 0.5`.
-//
-// The tree pass gated a *name* ("every declaration of it is the module's wrapper"); the
-// record gates a *call* - `method.symbol` is the wrapper's for its name, so a program's
-// own same-named `sin` never folds and the module's always does, whatever else the
-// program declares.
+// The math module's wrappers fold whole on literal arguments, and a float division by an exact power
+// of two becomes the multiplication by the reciprocal - both bit-identical rewrites: an identity only
+// where the correctly rounded answer is known exactly (a zero keeps its sign, `pow`'s C99 corners),
+// a 2^k scaling exact for every input, and never an integer division (it truncates). The tree pass
+// gated a *name*; the record gates a *call* - `method.symbol` is the wrapper's, so a program's own
+// same-named `sin` never folds and the module's always does.
 
 // Whether `symbol` is the math module's wrapper for `name`: most names own one symbol,
 // the float-widened ones two (`simse_math_sin` and `simse_math_sinf`).
@@ -723,8 +659,7 @@ fun ilZeroAsFloat(text: Str): Str {
 }
 
 // The multiplication the division peephole spells: the symbol operand is a *positive*
-// pool index (a `Text` operand, not a literal's encoded negative), so the texts go in by
-// this add-or-find.
+// pool index (a `Text` operand, not a literal's encoded negative), so the texts go in by this add-or-find.
 fun ilPoolEnter(il: *IlBody, text: Str): Int {
     var i: Int = 0
     while (i < il.pool.size()) {
@@ -737,12 +672,10 @@ fun ilPoolEnter(il: *IlBody, text: Str): Int {
     return il.pool.size() - 1
 }
 
-// The reciprocal of a power-of-two float literal's text, as another exact float
-// spelling; "" when the text is not an exact power of two (or not a plain decimal).
-// The integer-significand family (`2.0`, `4.0`, `1024.0`) answers `"0." + 5^k padded
-// to k digits` (2^-4 is 0.0625); the fraction family (`0.5`, `0.25`, `0.125` - the
-// texts whose fraction is 5^k in exactly k digits) answers `2^k + ".0"`. A sign
-// travels; an exponent form or a non-power-of-two declines.
+// The reciprocal of a power-of-two float literal's text, as another exact float spelling; "" when
+// the text is not an exact power of two (or not a plain decimal). The integer-significand family
+// answers `"0." + 5^k padded to k digits` (2^-4 is 0.0625); the fraction family (the fraction 5^k in
+// exactly k digits) answers `2^k + ".0"`. A sign travels; an exponent form declines.
 fun ilPow2Reciprocal(text: Str): Str {
     if (text.size() == 0 || text.find("e") != -1 || text.find("E") != -1) {
         return ""
@@ -807,8 +740,7 @@ fun ilPow2Reciprocal(text: Str): Str {
         return sign + "0." + frac + digits
     }
     // The fraction family: `0.<5^k>` where the fraction has exactly k digits and no
-    // leading zero (`0.5`, `0.25`, `0.125` - deeper powers carry a leading zero, like
-    // 0.0625, and decline here).
+    // leading zero (`0.5`, `0.25`, `0.125` - deeper powers carry a leading zero, like 0.0625, and decline here).
     if (!ilAllZeros(intPart) || fracPart.size() == 0 || fracPart[0] == '0') {
         return ""
     }
@@ -880,8 +812,7 @@ fun ilMathFold(il: *IlBody, name: Str, symbol: Str, operands: List<Int>, from: I
     if (name == "abs") {
         if (argc == 1) {
             val text: Str = ilLiteralText(il, operands[from])
-            // A float literal only (`ilLiteralKindOfText`): `abs(-2)` is the integer's
-            // own and stays.
+            // A float literal only (`ilLiteralKindOfText`): `abs(-2)` is the integer's own and stays.
             if (ilLiteralKindOfText(text) == IlLiteralKind.Float && text.size() > 0 && text[0] == '-') {
                 return ilLiteral(il, text.substr(1, text.size() - 1))
             }
@@ -968,8 +899,7 @@ fun ilFoldOp(il: *IlBody, op: *IlOp): Opt<IlOp> {
                 return ()
             }
             if (ilArithOp(*symbol)) {
-                // Into a slot of the width the fold computes in; an `Int64` destination is
-                // left to the C++.
+                // Into a slot of the width the fold computes in; an `Int64` destination is left to the C++.
                 if (!ilIsNarrowInt(il, dst)) {
                     return ()
                 }
@@ -998,8 +928,7 @@ fun ilFoldOp(il: *IlBody, op: *IlOp): Opt<IlOp> {
         }
         // The division peephole: `x / <an exact power of two>` is `x * <the reciprocal>`,
         // bit-identical for every input (the header). A float spelling only - an integer
-        // division truncates - and the built-in spelling only: a division a declared
-        // operator implements is that call.
+        // division truncates - and the built-in spelling only: a division a declared operator implements is that call.
         if (symbol == "/" && op.operands.size() >= 4
             && (op.operands.size() < 5 || op.operands[4] < 0)
         ) {
@@ -1008,8 +937,7 @@ fun ilFoldOp(il: *IlBody, op: *IlOp): Opt<IlOp> {
                 val reciprocal: Str = ilPow2Reciprocal(right)
                 if (reciprocal != "") {
                     // The two operands spell differently: the symbol is a `Text` operand
-                    // (a positive pool index), the reciprocal a literal `Value` (the
-                    // encoded negative).
+                    // (a positive pool index), the reciprocal a literal `Value` (the encoded negative).
                     var times: IlOp = ilWithOperand(*op, 3, ilLiteral(il, reciprocal))
                     times = ilWithOperand(*times, 1, ilPoolEnter(il, "*"))
                     return (times)
@@ -1027,8 +955,7 @@ fun ilFoldOp(il: *IlBody, op: *IlOp): Opt<IlOp> {
         if (il.methods[record].kind != IlMethodKind.Method || il.methods[record].name != "toString") {
             // The math identities: a call whose record names one of the module's wrappers,
             // its arguments literal, is the answer the correctly rounded function gives
-            // (`ilMathFold`'s table). A free call's arguments start at operand 2, the
-            // destination and the record before them.
+            // (`ilMathFold`'s table). A free call's arguments start at operand 2, the destination and the record before them.
             val method: IlMethod = *il.methods[record]
             if (method.kind == IlMethodKind.Function
                 && ilMathSymbol(method.name, method.symbol)
@@ -1077,8 +1004,7 @@ fun ilFoldConstantsRound(il: *IlBody): Bool {
     val facts: IlFacts = ilFactsOf(il)
 
     // The slots written exactly once, with a literal that is a value of their type and that
-    // nothing hands out: the literal each stands for (1 - an operand no literal has - when
-    // none).
+    // nothing hands out: the literal each stands for (1 - an operand no literal has - when none).
     var writes: List<Int> = List<Int>(slots, 0)
     var literalOf: List<Int> = List<Int>(slots, 1)
     var i: Int = 0

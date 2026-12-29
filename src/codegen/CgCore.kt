@@ -1,8 +1,5 @@
-// CgCore.kt
-//
-// The emitter's core: diagnostics, the source-map line, the node builders it makes for
-// itself, the name/package tables, and the collection pass. Extension methods on
-// `Emitter` (Codegen.kt).
+// CgCore.kt — Emitter core: diagnostics, the source-map line, node builders, the
+// name/package tables, and the collection pass. Extension methods on `Emitter` (Codegen.kt).
 
 package codegen
 import compiler
@@ -38,10 +35,8 @@ fun Emitter.line(level: Int, text: Str): Unit {
 }
 
 // The amalgamation's source map, one comment per emitted declaration: the *file* a body
-// came from, not the line. The line made the comment move whenever any body above it moved
-// a line, so a small edit to one file rewrote thousands of lines of the emitted C++ (and of
-// every `expected.cpp` golden); the file alone is what a reader of the one emitted file
-// needs, and it keeps the amalgamation stable across edits that do not change a declaration.
+// came from, not the line - a line moved whenever any body above it moved one, rewriting
+// thousands of emitted lines and goldens; the file alone keeps the amalgamation stable.
 fun Emitter.sourceComment(posNode: *AstXmlNode): Unit {
     // A prelude body is the compiler's own RTL, not the program being built: naming its
     // source would put a machine-specific path in the user's file.
@@ -67,8 +62,7 @@ fun Emitter.genericTypeExpr(name: *Str, args: *List<AstXmlNode>): AstXmlNode {
 
 // The receiver type of a class method: `Name<A, B>` for a generic class. Each argument
 // takes the `TypeArg` role a written one has, so the receiver unifies with a concrete
-// `Name<Int>` (`unifyType` reads the arguments by role, and a `Type`-roled one would look
-// like a receiver with no arguments at all).
+// `Name<Int>` (`unifyType` reads the arguments by role).
 fun Emitter.classReceiver(decl: *AstXmlNode): AstXmlNode {
     val typeParams: List<Str> = xmlTypeParamNames(decl)
     if (typeParams.size() == 0) {
@@ -190,8 +184,7 @@ fun Emitter.collectPackages(): Unit {
     }
 }
 
-// The prefix of a package; empty for `rtl` and for a name no package can be
-// attributed to.
+// The prefix of a package; empty for `rtl` and unknown names.
 fun Emitter.nsPrefix(packageName: *Str): Str {
     val prefix: *Str = this.nsPrefixes.getPtr(packageName)
     if (prefix != null) {
@@ -267,8 +260,7 @@ fun Emitter.collect(): Unit {
                 val symbol: Str = declared.Value
                 this.nativeSymbols.insert(declName, symbol)
                 // The C++ is elsewhere but linked in already, so the declaration is what
-                // call sites need; a generator whose text is emitted declares the symbol
-                // itself.
+                // call sites need; an emitting generator declares the symbol itself.
                 if (sourceGenDeclaresPrototype(generator)) {
                     this.nativeDecls.append(CgNativeDecl(decl, input.fileName, symbol, input.prelude))
                 }
@@ -344,11 +336,9 @@ fun Emitter.sretHeavyReturn(node: *AstXmlNode): Bool {
     return name == "Str" || this.types.has(name)
 }
 
-// One function declaration's eligibility for the out-parameter ABI: a plain (non-generic,
-// non-operator, non-suspending, non-machine) function with a body, whose C++ the emitter
-// writes here, returning one heavy value - and whose name no code holds as a *value* (a
-// comparator, a `Func<...>` argument), because those calls must keep the C++ signature the
-// callable's type expects.
+// Eligibility for the out-parameter ABI: a plain (non-generic, non-operator, non-machine)
+// function with a body returning one heavy value, whose name no code holds as a *value* -
+// such calls must keep the signature the callable's type expects.
 fun Emitter.sretEligible(fn: *CgFn): Bool {
     val decl: *AstXmlNode = *fn.decl
     if (!fn.hasBody || fn.isNative) {
@@ -382,15 +372,9 @@ fun Emitter.sretEligible(fn: *CgFn): Bool {
     return true
 }
 
-// A `&T`-returning free function whose every return builds the value it hands back -
-// `return &Ctor(...)` - is a *fresh-handle* one: the box exists only because the authored
-// ABI returns a handle. For one of those the emitter also writes a value twin
-// `void <name>_v(T* _sm_out, ...)` - the same body with every construction stored into the
-// caller's storage - which a call whose handle never escapes takes
-// (`PromoteRefs.ilPromoteFind`'s fresh-call arm rewrites the call); the authored `Ref<T>`
-// ABI stays for every other call, so both spellings of one function live in one program.
-// The body's answer is the held unit's ops (`ilFreshReturns`): every `Return` is the
-// destination of a construction and no lambda hides anywhere.
+// A `&T`-returning free function whose every return builds the handed-back value is a
+// *fresh-handle* one: the emitter writes a value twin `void <name>_v(T* _sm_out, ...)` that
+// a non-escaping call takes (`PromoteRefs.ilPromoteFind` rewrites it; see `ilFreshReturns`).
 fun Emitter.freshHandleEligible(at: Int, fn: *CgFn): Bool {
     val decl: *AstXmlNode = *fn.decl
     if (!fn.hasBody || fn.isNative || fn.prelude) {
@@ -445,13 +429,9 @@ fun Emitter.freshHandleEligible(at: Int, fn: *CgFn): Bool {
     return ilFreshReturns(*held.unit)
 }
 
-// Whether every `return` of the unit's body builds the value it hands back (`&Ctor(...)`),
-// with at least one return and no lambda anywhere (its returns are its own, and a capture
-// could hold the very handle the twin removes the box from). The construction is the
-// `CallCtor` that defines the returned slot, and the slot is the temporary the expression
-// wrote (`IlVarKind.Expression`): a named local (`var c = &Ctor(...); return c`) is a
-// handle the body bound, not the expression shape the twin's caller storage replaces.
-// Anything else defines it, or no construction does, refuses.
+// Whether every `return` builds the handed-back value (`&Ctor(...)`), with at least one
+// return and no lambda anywhere: the returned slot must be the `Expression` temporary a
+// `CallCtor` defines - a named local bound first refuses, as does any other definer.
 fun ilFreshReturns(unit: *IlUnit): Bool {
     if (unit.closures.size() > 0 || unit.lambdas.size() > 0) {
         return false
@@ -494,11 +474,9 @@ fun ilFreshReturns(unit: *IlUnit): Bool {
     return returns > 0
 }
 
-// The fresh-handle twins: eligibility over the collected functions, each twin registered
-// in the out-parameter set under its own key (so a retargeted call resolves through
-// `IlEmit`'s sret arm) and the `pkg|name` pair recorded for the promotion pass. A program
-// that already declares the twin's name keeps the authored ABI only - a synthetic name
-// must never capture a real declaration.
+// The fresh-handle twins: each registered in the out-parameter set under its own key (so a
+// retargeted call resolves through `IlEmit`'s sret arm), the `pkg|name` pair recorded for
+// the promotion pass. A name collision with a real declaration keeps the authored ABI.
 fun Emitter.collectFreshHandles(): Unit {
     this.freshHandles = Dictionary<Str, Bool>()
     if (epNoEscape()) {
@@ -568,11 +546,8 @@ fun Emitter.ilUnitValueUses(unit: *IlUnit, used: *Dictionary<Str, Bool>): Unit {
 // written (`collect` fills `this.functions` before this runs).
 fun Emitter.collectSretFns(): Unit {
     // A function held as a value keeps the by-value signature (`std::function` and the
-    // emitter's forwarding overloads convert against it), so the ABI cannot change under
-    // it. The names are the bodies' own: a name a local or a static binds resolves in the
-    // lowerer and never reaches the tables, so a read of a same-named local keeps nothing
-    // off the set. The held units are the reach's (`collectReach`), so this runs after
-    // it (`CgTask.kt`), before any emission reads the set.
+    // emitter's forwarding overloads convert against it); body-bound local/static names
+    // never reach the tables. Runs after `collectReach` (`CgTask.kt`), before emission reads.
     var used: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (*held in this.ilHeldStatics) {
         if (held.ready) {
@@ -651,11 +626,8 @@ fun Emitter.collectFacts(): SemFacts {
 }
 
 // A machine class is named after its creating function (`Str_splitIter_yieldable`), so two
-// yielding overloads of one name would claim one class and the second factory would write
-// fields the first typed (`splitIter(StrView)` / `splitIter(Char)`). For an overloaded name
-// the parameter types are appended (`semMachineParamSuffix`); the field is what
-// `emitFunction` and `semMachineType` both read, so a slot's class is the struct's name. Runs
-// before anything reads a suffix; idempotent, so a second `collectFacts` recomputes it.
+// yielding overloads of one name would claim one class; an overloaded name appends the
+// parameter types (`semMachineParamSuffix`). Runs before anything reads a suffix; idempotent.
 fun Emitter.computeMachineSuffixes(): Unit {
     for (*fn in this.functions) {
         fn.machineSuffix = ""
@@ -700,7 +672,6 @@ fun Emitter.fillFacts(facts: *SemFacts): Unit {
                 fn.packageName, fn.isNative, fn.machineSuffix
             )
         )
-        // The name index beside the list (`SemFacts.functionsByName`).
         val named: *List<Int> = facts.functionsByName.getPtr(fn.name)
         if (named != null) {
             named.append(index)
@@ -766,8 +737,6 @@ fun smMachineIterName(): Str {
     return "_SmIter"
 }
 
-// The C++ template parameters a function is emitted with: its own, then the machine's class
-// when its receiver is a machine pattern (`this.machineIter`).
 fun Emitter.fnTemplateParams(fn: *CgFn): List<Str> {
     var params: List<Str> = List<Str>()
     for (templateParam in fn.templateParams) {
@@ -814,9 +783,8 @@ fun Emitter.typeName(name: *Str, posNode: *AstXmlNode): Str {
             return name
         }
         // A *materialized* type (`@SmGen("cpp")`/`@SmGen("res")`) keeps its bare name in any
-        // package: its C++ is hand-written and cannot know the per-compilation `nsN_` prefix,
-        // so a module can carry one under its declared name (`streams`' `FileStream`) exactly
-        // as the prelude does.
+        // package: its hand-written C++ cannot know the per-compilation `nsN_` prefix
+        // (`streams`' `FileStream`).
         val decl: *AstXmlNode = this.types.getPtr(name)
         if (decl != null && this.typeIsRaw(decl)) {
             return name
@@ -830,11 +798,9 @@ fun Emitter.typeName(name: *Str, posNode: *AstXmlNode): Str {
     return "/*unsupported*/"
 }
 
-// The target of a non-generic `typealias` a spelling resolves through: the alias is a
-// language-level name, and the emitted C++ spells what it names (`StrView` is
-// `Span<Char>` everywhere), so no `using` has to be carried for it. A *generic* alias keeps
-// its name (the emitted `using` template) - substituting its parameters here is a job of its
-// own. Empty when the type is not such an alias.
+// The target of a non-generic `typealias` a spelling resolves through: the emitted C++
+// spells what it names (`StrView` is `Span<Char>` everywhere), so no `using` is carried. A
+// *generic* alias keeps its name (the emitted `using` template). Empty when not such an alias.
 fun Emitter.typeAliasTarget(typeNode: *AstXmlNode): AstXmlNode {
     var current: AstXmlNode = typeNode
     var resolved: Bool = false
@@ -927,11 +893,9 @@ fun Emitter.type(typeExpr: *AstXmlNode): Str {
         }
 
         AstNodeCategory.TypeYield -> {
-            // A machine (`..T`): the class the lowering built for the creating function.
-            // It is registered by the emitter, not declared by the program, so `typeName`
-            // cannot spell it - hence the qualification here (`semMachineType`). A machine
-            // *pattern* inside a machine receiver's own function spells the template
-            // parameter the caller's machine arrived as.
+            // A machine (`..T`): the class the lowering built, registered by the emitter -
+            // not declared by the program, hence the qualification here (`semMachineType`).
+            // A machine *pattern* in a machine receiver's own fn spells the caller's parameter.
             val name: Str = xmlAttr(typeExpr, AstNodeAttributeKind.Name)
             if (name == "") {
                 if (this.machineIter) {

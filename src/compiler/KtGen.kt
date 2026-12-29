@@ -1,10 +1,6 @@
-// KtGen.kt
-//
-// The `kt` generator: `@SmGen("kt", section)`. Its implementation is *Simse source* read
-// from `<section>:source` (the tree's resources first, the compiler's second), handed back
-// as `ReparseRequired` for the driver to parse with the program (`sourceGenReparseSource`).
-// The declaration gets nothing, not even a prototype: the generated function's own
-// declaration is what a call binds to (impl_specs/generators.md).
+// KtGen.kt — the `kt` generator: `@SmGen("kt", section)`. Its implementation is *Simse source* read
+// from `<section>:source` (the tree's resources first, the compiler's second), handed back as
+// `ReparseRequired`; the declaration gets nothing, not even a prototype - what a call binds to.
 
 package compiler
 

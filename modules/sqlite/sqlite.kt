@@ -1,11 +1,8 @@
 package sqlite
 
-// The friendly layer over the raw bindings (api.kt): every fallible operation is a
-// `Res`, binds travel as `SqlValue`, rows reach a lambda as a borrowed `Row` or come
-// back materialized as `RowValue` lists the `linq` module can pipeline over. The query
-// builder is `builder.kt`, a layer of its own. The module carries no C++ at all: the
-// `native` declarations in api.kt are the whole binding, and `rawPtr` spells the one
-// pointer-sized constant the C API asks for (SQLITE_TRANSIENT).
+// The friendly layer over the raw bindings (api.kt): every fallible operation is a `Res`, binds
+// travel as `SqlValue`, rows reach a lambda as a borrowed `Row` or come back materialized as
+// `RowValue` lists. The query builder is `builder.kt`; the module carries no C++ at all.
 
 // ---- the constants a caller spells -------------------------------------------
 
@@ -21,9 +18,8 @@ val SQLITE_TEXT: Int = 3
 val SQLITE_BLOB: Int = 4
 val SQLITE_NULL: Int = 5
 
-// The destructor argument sqlite3_bind_text takes: SQLITE_TRANSIENT, `((void*)-1)` -
-// the constant only `rawPtr` can spell. The statement copies the text, so the caller's
-// `Str` may die first.
+// The destructor argument sqlite3_bind_text takes: SQLITE_TRANSIENT, `((void*)-1)` - only `rawPtr`
+// can spell it. The statement copies the text, so the caller's `Str` may die first.
 val SQLITE_TRANSIENT_ADDR: Int64 = -1
 
 fun SQLITE_TRANSIENT(): RawPtr {
@@ -135,9 +131,8 @@ fun bindAll(stmt: RawPtr, values: List<SqlValue>): Res<Int> {
     return Res<Int>.ok(values.size())
 }
 
-// Prepares, binds and runs a statement to completion, calling `row` for every row of
-// the result with a borrowed view. The statement is finalized on every path; the answer
-// is the row count. The one call most readers want.
+// Prepares, binds and runs a statement to completion, calling `row` for every row with a borrowed
+// view; finalized on every path, answers the row count. The one call most readers want.
 fun query(db: RawPtr, sql: Str, values: List<SqlValue>, row: (*Row) -> Unit): Res<Int> {
     val stmt: Res<RawPtr> = prepare(db, sql)
     if (!stmt.isOk()) {
@@ -192,9 +187,8 @@ fun execBind(db: RawPtr, sql: Str, values: List<SqlValue>): Res<Int> {
 
 // ---- the row views and values -----------------------------------------------------
 
-// A borrowed view of the row `sqlite3_step` is sitting on: valid inside the `query`
-// lambda, no copies. The getters convert the way SQLite does - an INTEGER column reads
-// as text and a TEXT column reads as a number without complaint.
+// A borrowed view of the row `sqlite3_step` is sitting on: valid inside the `query` lambda, no
+// copies. The getters convert the way SQLite does - INTEGER reads as text, TEXT as a number.
 data class Row(var stmt: RawPtr, var width: Int)
 
 fun Row.getInt(index: Int): Int64 {
@@ -217,14 +211,12 @@ fun Row.columnCount(): Int {
     return this.width
 }
 
-// `SqlValue` is a bind value and a materialized cell: one arm live, `SqlValue()` the SQL
-// NULL. Construction picks the arm by the value's type - `SqlValue(7)`,
-// `SqlValue(2.5)`, `SqlValue("text")` - and a `when (v)` over `I`/`F`/`T`/`None`
-// reads it back.
+// `SqlValue` is a bind value and a materialized cell: one arm live, `SqlValue()` the SQL NULL.
+// Construction picks the arm by the value's type (`SqlValue(7)`, `SqlValue("text")`); a
+// `when (v)` over `I`/`F`/`T`/`None` reads it back.
 union class SqlValue(var I: Int64, var F: Float64, var T: Str)
 
-// The cell as text: an integer or a float prints, a null is the empty string, a text is
-// itself. What `Row.getStr` answers for any column.
+// The cell as text: an integer or a float prints, a null is the empty string, a text is itself.
 fun SqlValue.asText(): Str {
     val tag: SmSqlValueTypes = this.getTypeOf()
     if (tag == SmSqlValueTypes.I) {
@@ -239,9 +231,8 @@ fun SqlValue.asText(): Str {
     return ""
 }
 
-// A materialized row: the column names and the cells of one step, valid after the
-// statement is gone. What `queryRows` answers a list of, and what the `linq` module
-// pipelines over.
+// A materialized row: the column names and the cells of one step, valid after the statement is
+// gone; what `queryRows` answers a list of and `linq` pipelines over.
 data class RowValue(var names: List<Str>, var values: List<SqlValue>)
 
 fun RowValue.columnCount(): Int {
@@ -308,9 +299,8 @@ fun RowValue.isNull(name: Str): Bool {
     return true
 }
 
-// The whole result set, materialized: rows outlive the statement and can be filtered,
-// mapped and sorted by the `linq` operators. The breadth a `query` lambda does not need
-// and a report does.
+// The whole result set, materialized: rows outlive the statement and can be filtered, mapped and
+// sorted by the `linq` operators - the breadth a report needs and a `query` lambda does not.
 fun queryRows(db: RawPtr, sql: Str, values: List<SqlValue>): Res<List<RowValue>> {
     val stmt: Res<RawPtr> = prepare(db, sql)
     if (!stmt.isOk()) {

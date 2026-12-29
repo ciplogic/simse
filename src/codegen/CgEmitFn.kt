@@ -1,8 +1,5 @@
-// CgEmitFn.kt
-//
-// Emitting bodies: `emitFunctions`/`emitFunction`, the frame's scope and receiver, the
-// emitted-type set, and `unInit` (the destructor). Extension methods on `Emitter`
-// (Codegen.kt).
+// CgEmitFn.kt — Emitting bodies: `emitFunctions`/`emitFunction`, the frame's scope and
+// receiver, the emitted-type set, and `unInit` (the destructor). Extensions on `Emitter`.
 
 package codegen
 
@@ -21,8 +18,7 @@ fun Emitter.emitFunctions(prototypeOnly: Bool, facts: *SemFacts): Unit {
     }
     var i: Int = 0
     while (i < this.functions.size()) {
-        // A prelude body is emitted only when the program reaches it
-        // (`reachesPreludeBody`), so it costs a program only what it uses.
+        // A prelude body is emitted only when reached (`reachesPreludeBody`).
         val fn: *CgFn = *this.functions[i]
         if (fn.prelude && !this.reachesPreludeBody(fn)) {
             i++
@@ -81,9 +77,8 @@ fun Emitter.collectMachineClasses(): Unit {
     }
 }
 
-// The C++ class of the machine a yielding function lowers to: its own name, prefixed with
-// the receiver's outer type for an extension (`machineName`), qualified by the package, and
-// with the suffix that tells same-named declarations apart (`semMachineParamSuffix`). For a
+// The C++ class of the machine a yielding function lowers to: package-qualified
+// `machineName` + `_yieldable` + the overload suffix (`semMachineParamSuffix`). For a
 // generic function the class is a template, and this is its name without the parameters.
 fun Emitter.yieldClassName(fn: *CgFn): Str {
     return this.qualify(fn.packageName, this.machineName(fn.decl)) + "_yieldable" + fn.machineSuffix
@@ -91,8 +86,7 @@ fun Emitter.yieldClassName(fn: *CgFn): Str {
 
 // Whether a struct's field type names, by value, a machine class this pass writes and has
 // not written yet - through an argument too (`List<..Int>` holds it). Through a pointer or
-// a reference nothing below has to be complete. A class no function of the pass writes is
-// not this order's to place.
+// a reference nothing below has to be complete; a class no pass function writes is not ours.
 fun Emitter.holdsUnwrittenMachine(typeNode: *AstXmlNode): Bool {
     if (xmlIsEmpty(typeNode)) {
         return false
@@ -116,12 +110,9 @@ fun Emitter.holdsUnwrittenMachine(typeNode: *AstXmlNode): Bool {
     return false
 }
 
-// Called where a struct is about to be written on the prototype pass, with whether any of
-// its fields holds an unwritten machine (`holdsUnwrittenMachine`). True - and the function
-// has joined the waiting list - when it waits: the struct goes after that machine, and is
-// written by `emitWaitingStructs` once the function that makes the machine has been written.
-// A machine written already does not wait, so a program whose structs stand in their
-// dependencies' order is emitted exactly as it stands. At the pass's end nothing waits.
+// True - and the function joins the waiting list - when its struct holds an unwritten
+// machine (`holdsUnwrittenMachine`): the struct is written by `emitWaitingStructs` once the
+// machine's function has been written. A machine written already does not wait.
 fun Emitter.structWaits(className: *Str, waits: Bool): Bool {
     if (!waits || this.structsFinal) {
         return false
@@ -264,15 +255,11 @@ fun Emitter.collectTypeNames(node: *AstXmlNode): Unit {
     }
 }
 
-// The prelude types the program reaches, closed over the field types of the *prelude*
-// structs it names: naming AstXmlNode reaches AstNodeAttribute, which reaches
-// AstNodeAttributeKind, and so on. A program that never names the compiler AST carries
-// none of it; the compiler itself names it everywhere and carries it all. The seed is
-// `referencedTypes` - which the reach (`collectReach`) closed over the reached prelude bodies,
-// and which collectTypeNames filled from the program itself, so the fields of a program
-// struct are already here and only the prelude structs need walking.
-//
-// The pointer form on every walk: a value binds a copy per element.
+// The prelude types the program reaches, closed over the *prelude* structs' field types
+// (naming AstXmlNode reaches AstNodeAttribute, ...); a program never naming the compiler AST
+// carries none of it. Seeded by `referencedTypes` (the reach, `collectReach`, and the
+// program itself filled it), so only prelude structs need walking. Pointer-form walks: a
+// value binds a copy per element.
 fun Emitter.computeEmittedTypes(): Dictionary<Str, Bool> {
     var out: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     val seed: List<Str> = this.referencedTypes.keys()
@@ -280,9 +267,8 @@ fun Emitter.computeEmittedTypes(): Dictionary<Str, Bool> {
         out.insert(*name, true)
     }
     // `Span` is named by the runtime's own sections (`strtable`, `strops`, the print
-    // overloads), not only by a program's declarations, so it is emitted for every program -
-    // the role the header had. (`StrView`, the alias, has no C++ name: every spelling is
-    // emitted as `Span<Char>`.)
+    // overloads), so it is emitted for every program - the role the header had. (`StrView`,
+    // the alias, has no C++ name: every spelling is emitted as `Span<Char>`.)
     out.insert("Span", true)
     var changed: Bool = true
     while (changed) {
@@ -494,7 +480,6 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
         selfK = NameKind.Value
     }
 
-    // The entry point keeps its unprefixed name; every other function is prefixed.
     var fnName: Str = "main"
     if (!isMain) {
         fnName = this.qualify(fn.packageName, fn.name)
@@ -567,8 +552,7 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
         this.curSretOut = ""
     }
     // The body is lowered from the syntax straight to ops (`emitSyntaxAt`,
-    // src/linear/LinearFormLower.kt): the structured control flow to labels and jumps, every
-    // value that is not one operation to a typed slot, a declaration typed as it is made.
+    // src/linear/LinearFormLower.kt).
     val fnNameDiag: Str = fn.name
     diagTrace("codegen", `fn @fnNameDiag: emitting, body stages begin`)
     // What the emitter declares in the body's scope; a local's frame name keeps off these.
@@ -596,11 +580,9 @@ fun Emitter.emitFunction(fn: *CgFn, prototypeOnly: Bool, facts: *SemFacts): Unit
     }
 }
 
-// The value twin of a fresh-handle function (`CgCore.freshHandleEligible`): the same
-// parameters and the same body, emitted `void <name>_v(T* _sm_out, ...)` with every
-// return's `&Ctor(...)` stored into the caller's storage - the ABI a promoted call takes
-// (`PromoteRefs` rewrites the call to the twin; `IlEmit`'s twin branches spell the body).
-// The authored `Ref<T>` function stays for every other call site.
+// The value twin of a fresh-handle function (`CgCore.freshHandleEligible`): the same body,
+// emitted `void <name>_v(T* _sm_out, ...)` with every return's `&Ctor(...)` stored into the
+// caller's storage (`PromoteRefs` rewrites calls to it; `IlEmit`'s twin branches spell it).
 fun Emitter.emitFreshTwin(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototypeOnly: Bool): Unit {
     this.curDecl = * fn.decl
     this.curSretOut = ""
@@ -663,11 +645,9 @@ data class CgCallableArg(
 )
 
 // A generic function whose callable parameter type mentions its own type parameters gets a
-// forwarding overload: the callable is taken as its own template parameter and converted
-// in the forwarding call. MSVC will not deduce a type parameter through a dependent
-// `std::function` argument when the argument is a closure or a named function - it works
-// when the argument already *is* a `Func<...>`, which is why the declared signature stays:
-// the overload is less specialized, so partial ordering keeps using it there.
+// forwarding overload (the callable becomes its own template parameter). MSVC will not
+// deduce a type parameter through a dependent `std::function` argument unless it already
+// *is* a `Func<...>`; the declared signature stays because the overload loses partial ordering.
 fun Emitter.emitDeducedCallableOverload(
     fn: *CgFn, decl: *AstXmlNode, ret: Str, fnName: Str, prototypeOnly: Bool
 ): Unit {
@@ -808,11 +788,9 @@ fun cgTypeMentions(node: *AstXmlNode, names: *List<Str>): Bool {
 // The instruction-list backend lives in `src/codegen/IlCodeGen.kt`: the IL's types and
 // the walks that spell a body's instructions are extension functions on `Emitter` there.
 
-// `unInit` is a type's destructor. The struct declares `~T()` (`emitDataClass`) and this
-// emits the definition, `T::~T() { ... }`, where a body belongs - after the prototypes, so the
-// body may call anything. The receiver is C++'s `this` rather than a `self` parameter, which
-// is what the closure spelling already means (`inClosureMethod`); the frame's `self` slot is
-// what `this` names, so the body reaches its fields through `this->`.
+// `unInit` is a type's destructor: the struct declares `~T()` (`emitDataClass`), this emits
+// the definition where a body belongs - after the prototypes, so the body may call anything.
+// The receiver is C++'s `this` (`inClosureMethod`); the frame's `self` slot is what it names.
 fun Emitter.emitUninit(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts, prototypeOnly: Bool): Unit {
     if (prototypeOnly) {
         // Declared inside the struct, which `emitDataClass` writes.

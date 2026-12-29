@@ -1,38 +1,19 @@
-// MergeSlotsIl.kt
-//
-// One slot per type and block, instead of one per local (the statement optimizer's
-// `mergeLocals`, on the form):
-//
-//   Str a;  Str b;                    Str a;
-//   ...  a = x.toString();  ...   ->  ...  a = x.toString();  ...
-//   L4:;  b = y.toString();           L4:;  a = y.toString();
-//
-// `a` and `b` are each written once and read once inside one block, so neither is live while
-// the other is, and both are declared at the top of the body. Sharing one slot is one fewer
-// object constructed and destroyed - for a `Str`, a `List` or a class, which the C++ compiler
-// does not overlap. A scalar buys no stack either way (it is already a register), only a
-// shorter declaration.
-//
-// A flag is the case the plain block test misses. A `Bool` local's one read is usually the
-// `if` that closes the block it was written in, and that jump stands in the *next* block
-// (`IlFacts.blocks` counts a boundary where it starts), so the same-block test rejects the
-// very flags an if-chain makes. The flag is dead once the branch decided, and the branch is
-// reached only by falling out of the block that wrote it, so a `Bool` written in one block
-// and read by the next block's opening conditional shares too. Only `Bool`: a `Str`/object
-// slot wants its block to hold it.
-//
-// Each restriction is a refusal: the slot is a local's or the lowering's own expression slot
-// declared bare at the top of the body (a parameter, a slot declared where it is initialised
-// and the extractor's temporaries are not candidates), its storage is never handed out
-// (`IlFacts.escapes`), it is written once and read once, the read after the write, and both
-// in one block - or the flag's case.
+// MergeSlotsIl.kt: one slot per type and block, instead of one per local (the statement optimizer's
+// `mergeLocals`, on the form): two slots each written once and read once inside one block, neither
+// live while the other is, share one - one fewer object constructed and destroyed (a `Str`, a
+// `List`, a class; a scalar buys only a shorter declaration). The flag case the plain block test
+// misses: a `Bool` local's one read is usually the `if` that closes its block, and that jump stands
+// in the *next* block (`IlFacts.blocks` counts a boundary where it starts), so a `Bool` written in
+// one block and read by the next block's opening conditional shares too - only `Bool`: a `Str`/
+// object slot wants its block to hold it. Each restriction is a refusal: a local's or expression
+// slot declared bare at the top, storage never handed out (`IlFacts.escapes`), written once, read
+// once after the write, both in one block - or the flag's case.
 
 package linear
 
 import common
 
-// A local that may share its slot: the slot, its type's text, where it is written, and the
-// block the write falls in.
+// A local that may share its slot: the slot, its type's text, where it is written, and the block the write falls in.
 data class IlMergeLocal(
     var slot: Int,
 
@@ -157,8 +138,7 @@ fun ilMergeSlots(il: *IlBody): Bool {
     }
 
     // The write and the read of a merged slot name its owner; its declaration goes. The slot
-    // stays in the frame, named by no instruction: a declaration is printed for a `Declare`,
-    // and this one's is gone.
+    // stays in the frame, named by no instruction: a declaration is printed for a `Declare`, and this one's is gone.
     var ops: List<IlOp> = List<IlOp>()
     var lines: List<Int> = List<Int>()
     var cols: List<Int> = List<Int>()

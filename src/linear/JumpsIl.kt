@@ -1,33 +1,15 @@
-// JumpsIl.kt
-//
-// The jump cleanup on the form - the statement optimizer's `threadJumps` and `foldLabels`
-// and the peephole's two passes, as one pass over the instruction list:
-//
-//   goto L8;  ...  L8:;  goto L1;   ->   goto L1;  ...
-//   L14:;  L12:;  L9:;             ->   L14:;
-//   goto L5;  L5:;                 ->   L5:;
-//   return x;  y = 1;  L2:;        ->   return x;  L2:;
-//   L3:;   (nothing jumps to L3)   ->   (gone)
-//
-// A jump lands on a label, and what follows it is either another label or an unconditional
-// `goto`: landing there is landing wherever that goes. So the label a jump to `L` lands on
-// (`ilJumpLands`) is the first label of the run `L` stands in - or, when a `goto T` follows
-// the run, the same, asked of `T`. Every jump names that label and the labels it replaces
-// go; then what no path reaches goes: a jump to the label right after it, and the
-// instructions after a `goto` or a `return`, up to the next label. A round can expose the
-// next (a conditional branch to its own label, dropped, leaves a label a `goto` now
-// follows), so the pass runs to a fixed point, under a guard.
-//
-// Nothing is reordered and no instruction moves: a write keeps its place, so evaluation
-// order and side effects stand. What goes is a label no jump names, a jump to the next
-// instruction, and instructions no path reaches.
+// JumpsIl.kt: the jump cleanup on the form - the statement optimizer's `threadJumps` and `foldLabels`
+// as one pass: threads a jump through label runs and trailing gotos (`ilJumpLands`), drops the
+// labels replaced, then what no path reaches - a jump to the label right after it, the instructions
+// after a `goto` or `return` up to the next label, a label no jump names. A round can expose the
+// next, so it runs to a fixed point under a guard. Nothing is reordered and no instruction moves: a
+// write keeps its place, so evaluation order and side effects stand.
 
 package linear
 
 import common
 
-// Whether an instruction ends every path that reaches it: nothing after it runs before the
-// next label.
+// Whether an instruction ends every path that reaches it: nothing after it runs before the next label.
 fun ilIsTerminator(kind: IlOpKind): Bool {
     return kind == IlOpKind.Goto || kind == IlOpKind.Return || kind == IlOpKind.ReturnVoid
 }

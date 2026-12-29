@@ -1,29 +1,12 @@
-// LinearFormLower.kt
-//
-// The lowerer: the parser's statements read straight to ops, in one pass. A body used to go
-// through three statement stages before the extractor read it - the lowering and its rounds
-// (control flow to labels, every value bound to a temporary), a type pass over the
-// statements, the finishing (a rename, the `for` bindings, the hoisting) - all deleted with
-// step 3 (`impl_specs/linear-form-next-session.md`); the ops are made here, and the form's
-// own passes finish the job (`impl_specs/linear-il.md`, "The optimizer on the form"). What
-// it does, in the order a body meets it:
-//
-//   - a name resolves through the body's scopes (`varIndex`): a local is its slot from its
-//     declaration to the end of its block, by the name the source wrote it under, and the
-//     tree is never renamed. A name the frame cannot take as it is is spelled
-//     `_sm_<name>_<n>` in the frame alone (`frameNameFor`).
-//   - `if`, `while`, `break` and `continue` are labels and jumps; a short-circuit condition
-//     is a jump per leaf.
-//   - a declaration is typed by the rules and placed with the frame (`lowerOneDecl`); the
-//     three statement shapes the parser makes are recognized before they lower: the
-//     `_sm_ctor` block a parenthesized `return` desugars to, a destructuring bind, and a
-//     `for`'s element binding, which is its slot.
-//   - a value that is not one operation is the lowerer's expression slot (`freshExprSlot`),
-//     typed by the rules; a short-circuit in a value position is one slot and a guard jump
-//     per operand but the last.
-//
-// Extension methods on `IlExtractor` (LinearForm.kt). Every body is lowered here; there is
-// no label form left to read.
+// LinearFormLower.kt: the lowerer - the parser's statements read straight to ops, in one pass; the
+// form's own passes finish the job (`impl_specs/linear-il.md`, "The optimizer on the form").
+// Extension methods on `IlExtractor` (LinearForm.kt); every body is lowered here, there is no label
+// form left to read. A name resolves through the body's scopes (`varIndex`), and a name the frame
+// cannot take is spelled `_sm_<name>_<n>` in the frame alone (`frameNameFor`); `if`/`while`/`break`/
+// `continue` are labels and jumps; a declaration is typed by the rules and placed with the frame
+// (`lowerOneDecl`), three parser shapes recognized before they lower (the `_sm_ctor` block, a
+// destructuring bind, a `for`'s element binding); a value that is not one operation is the lowerer's
+// expression slot (`freshExprSlot`), a short-circuit one slot and a guard jump per operand but the last.
 
 package linear
 
@@ -123,16 +106,12 @@ fun ilLoopElementBinding(loop: *AstXmlNode): *AstXmlNode {
     return * xmlMissingNode
 }
 
-// The name a declaration's slot takes in the frame: the program's own, unless the frame
-// cannot hold it so - a parameter or the body's C++ scope has it, an earlier slot has it,
-// the body met it free before this declaration (a use that stood for a file-level val or a
-// function, which the local would take once it is declared at the top), an enclosing list
-// declares it, or its own initializer names it (`val x = x + 1` means what `x` meant
-// before). Then it is `_sm_<name>_<n>`: the counter after an underscore, a shape none of
-// the names the compiler makes for itself has, and one the span binding reads the program's
-// name back from (`ilSpanSourceName`). The compiler's own names (`_sm_`) are unique in a
-// body and are never spelled over. A name the body meets free *after* a local of it was
-// declared gives that local way too, as it is met (`noteFreeName`).
+// The name a declaration's slot takes in the frame: the program's own, unless the frame cannot hold
+// it so - a parameter or the body's C++ scope has it, an earlier slot has it, the body met it free
+// before this declaration, an enclosing list declares it, or its own initializer names it
+// (`val x = x + 1` means what `x` meant before). Then it is `_sm_<name>_<n>`, a shape none of the
+// compiler's own names has, and one the span binding reads the program's name back from
+// (`ilSpanSourceName`). A name met free *after* a local of it was declared gives that local way too (`noteFreeName`).
 fun IlExtractor.frameNameFor(source: Str, init: *AstXmlNode): Str {
     if (source.startsWith("_sm_")) {
         return source
@@ -164,13 +143,11 @@ fun IlExtractor.shadowName(source: Str): Str {
     return candidate
 }
 
-// A name the body met where no scope of it binds `name`: a file-level val, a function, a
-// type - or a local of another block, whose block has ended. It is the enclosing scopes'
-// from there on, so a declaration of it later gives way (`frameNameFor`); and a local the
-// body already declared under that name gives way *now*: its slot is renamed, in the frame
-// alone - every op names a slot by its index, so only the spelling moves, and the frame's
-// name-keyed tables (the emitter's among them) read a static by its bare name again. A call
-// record named as the slot (a call through a callable local) is renamed with it.
+// A name the body met where no scope of it binds `name`: a file-level val, a function, a type - or a
+// local of another block, whose block has ended. A declaration of it later gives way (`frameNameFor`);
+// and a local the body already declared under that name gives way *now*: its slot is renamed, in the
+// frame alone - every op names a slot by its index, so only the spelling moves. A call record named
+// as the slot is renamed with it.
 fun IlExtractor.noteFreeName(wanted: Str): Unit {
     if (this.freeNames.has(wanted)) {
         return
@@ -213,8 +190,7 @@ fun ilMentionsName(node: *AstXmlNode, name: Str): Bool {
     return false
 }
 
-// The position the next ops are written at: a statement's own, restored after its
-// expressions were read at theirs.
+// The position the next ops are written at: a statement's own, restored after its expressions were read at theirs.
 fun IlExtractor.at(line: Int, column: Int): Unit {
     this.line = line
     this.col = column
@@ -321,8 +297,7 @@ fun IlExtractor.lowerOneDecl(stmt: *AstXmlNode): Unit {
     if (byValue) {
         // `var x = T(a)`: the construction convention. The declaration stays with its
         // initializer, and the backend routes it through `T.initByValue` - a call on the slot
-        // by name, so the name is bound first (its initializer cannot mean it: the frame
-        // name above saw to that).
+        // by name, so the name is bound first (its initializer cannot mean it: the frame name above saw to that).
         this.emit(IlOpKind.DeclareInit, ilOps1(slot))
         this.bindName(name, slot)
         val setter: AstXmlNode = this.ilInitByValueStmt(name, init)
@@ -346,8 +321,7 @@ fun IlExtractor.lowerOneDecl(stmt: *AstXmlNode): Unit {
         return
     }
     // Declared at the top of the body with the frame (`run` writes the `Declare`s); the
-    // initializer is an assignment where the declaration stood, so evaluation order does
-    // not move.
+    // initializer is an assignment where the declaration stood, so evaluation order does not move.
     this.hoisted.append(slot)
     this.hoistedLines.append(this.line)
     if (!xmlIsEmpty(init)) {
@@ -412,8 +386,7 @@ fun IlExtractor.lowerDestructure(stmt: *AstXmlNode, binders: Str): Bool {
 }
 
 // Whether `init` is `T(args)` for a type `T` that declares an `initByValue` extension: the
-// construction convention (`var x = T(a)`), as against a plain constructor call
-// (`SemInfer.isInitByValueCtor`).
+// construction convention (`var x = T(a)`), as against a plain constructor call (`SemInfer.isInitByValueCtor`).
 fun IlExtractor.ilIsInitByValueCtor(init: *AstXmlNode): Bool {
     if (xmlKind(init) != AstNodeCategory.ExprCall) {
         return false
@@ -768,8 +741,7 @@ fun IlExtractor.shortCircuitInto(slot: Int, e: *AstXmlNode, op: Str, end: Str, l
     if (last) {
         return
     }
-    // The operand just evaluated is the guard: `||` is decided by a true one, `&&` by a
-    // false one.
+    // The operand just evaluated is the guard: `||` is decided by a true one, `&&` by a false one.
     if (op == "||") {
         this.emit(IlOpKind.IfTrue, ilOps2(slot, this.labelIndex(end)))
     } else {

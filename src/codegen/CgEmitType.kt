@@ -1,8 +1,5 @@
-// CgEmitType.kt
-//
-// Emitting the declarations: forward types, classes, enums, type aliases, name
-// collection, and the native/static/resource/string tables. Extension methods on
-// `Emitter` (Codegen.kt).
+// CgEmitType.kt — Emitting the declarations: forward types, classes, enums, type aliases,
+// name collection, and the native/static/resource/string tables. Extensions on `Emitter`.
 
 package codegen
 import compiler
@@ -37,9 +34,8 @@ fun Emitter.emitStatics(): Unit {
 }
 
 // Whether a prelude static's storage is emitted. The reach records calls, not variable
-// reads, so a prelude static's reach is the reach of the code that reads it: the storage and
-// the install that fills it are the resources pair (`resourcesInstall` is recorded when the
-// program carries a table, `resourcesEntries` when the API is called).
+// reads, so a prelude static's reach is the reach of the code that reads it: for
+// `resourceStore`, the resources pair (`resourcesInstall`/`resourcesEntries`).
 fun Emitter.staticReached(entry: *CgStatic): Bool {
     val name: Str = xmlAttr(entry.decl, AstNodeAttributeKind.Name)
     if (name == "resourceStore") {
@@ -69,16 +65,9 @@ fun Emitter.needsStaticInit(): Bool {
 }
 
 // The generated initialization pass (specs/statics.md), run before `main`'s body so the
-// language owns the order; a program must not depend on one static initializing before
-// another. The resource table is built first: `Resources` is an API over it, not a program
-// static, so a static initializer that reads a resource sees the install already done.
-//
-// The initializers are bodies (`cgStaticInitBody`): each file's, as the statements
-// `name = initializer`, lowered, typed, finished and spelled from the IL as any function's
-// body is. They used to be spelled from the syntax alone (`expr` on the initializer), which
-// gave them none of the lowering a body gets - a lambda in one was refused - and kept a call
-// spelled by name here after the extraction had already decided it. One body per file, in
-// today's order, so a report names the file its initializer stands in.
+// language owns the order; the resource table is built first, so an initializer reading a
+// resource sees the install done. The initializers are bodies (`cgStaticInitBody`): lowered
+// and spelled from the IL as any body is, one per file, so a report names its file.
 fun Emitter.emitStaticInit(facts: *SemFacts): Unit {
     if (!this.needsStaticInit()) {
         return
@@ -143,12 +132,9 @@ fun cgStaticInitStmt(entry: *CgStatic, init: *AstXmlNode): AstXmlNode {
     return stmt
 }
 
-// One file's initializers, as a body: lowered as every body is (`emitSyntaxAt`), and its
-// text spelled in a block of its own inside the function above. The body has no declaration
-// of its own, so one is made for it - no parameters, no receiver, positioned at the file's
-// first initializer - and the destructor's is the precedent (`emitUninit`). The block is
-// what keeps the bodies apart: each is lowered on its own and numbers its slots from the
-// first, so in one scope they would meet.
+// One file's initializers, as a body: lowered as every body is (`emitSyntaxAt`), spelled in
+// a block of its own; a synthetic declaration stands in for it (`emitUninit` is the
+// precedent). Per-file blocks keep the bodies apart - each numbers its slots from the first.
 fun Emitter.cgStaticInitBody(
     stmts: *List<AstXmlNode>, file: Str, at: *AstXmlNode, facts: *SemFacts, measure: Bool,
     cacheAt: Int
@@ -170,7 +156,6 @@ fun Emitter.cgStaticInitBody(
     this.setActiveConstraints(*decl)
     this.machineIter = false
     this.beginScope(*fn, NameKind.Value, xmlEmptyNode())
-    // The initializers are `name = value` statements, lowered as any body is.
     val reserved: List<Str> = this.cgReservedNames(*decl, false, false)
     this.dumpIl(*fn, *decl, stmts, facts, *reserved)
     this.line(1, "{")
@@ -188,13 +173,11 @@ fun Emitter.cgStaticInitBody(
     this.line(1, "}")
 }
 
-// Every aggregate the program declares, named before any is defined: packages are
-// emitted in source order and a generated struct may hold a pointer to another package's
-// type, so the definition would otherwise come too late.
+// Every aggregate the program declares, named before any is defined: a generated struct
+// may hold a pointer to another package's type, so the definition would come too late.
 // A type whose C++ is hand-written: a prelude declaration carrying the cpp generator (a
-// header, already included) or the res generator (a resource section). The emitter skips
-// it and the header/section defines it. An unmarked type is generated from its
-// declaration, like a program type (specs/attributes.md).
+// header, already included) or the res generator (a resource section); the emitter skips it
+// and the header/section defines it. An unmarked type is generated from its declaration.
 fun Emitter.typeIsRaw(decl: *AstXmlNode): Bool {
     val generator: Str = xmlAttr(decl, AstNodeAttributeKind.Generator)
     return generator == "cpp" || generator == "res"
@@ -231,12 +214,10 @@ fun Emitter.emitForwardTypes(emitted: *Dictionary<Str, Bool>): Unit {
     }
 }
 
-// The aggregate definitions, in scan order except where a declaration must go first: a struct
-// field that holds another declaration's type *by value* needs it complete, so that
-// declaration is pulled forward (`emitTypeByName`). A handle - `*T`, `&T`, `Array<T>`,
-// `Span<T>`, `RawArray<T>`, `PList<T>` - stores a pointer, so its element is no dependency.
-// Without the pull, a declaration that moves later in the scan (a module) makes the generated
-// C++ read "uses undefined struct".
+// The aggregate definitions, in scan order except where a declaration must go first: a
+// struct field that holds another declaration's type *by value* needs it complete, so it is
+// pulled forward (`emitTypeByName`). A handle stores a pointer, so its element is no
+// dependency; without the pull, C++ reads "uses undefined struct".
 fun Emitter.emitTypes(emitted: *Dictionary<Str, Bool>): Unit {
     // The winner of a shared name (`typePackage`) -> the file that declares it, and whether
     // that file is the prelude (a prelude type is emitted only when the program reaches it).
@@ -440,9 +421,8 @@ fun Emitter.emitDataClass(decl: *AstXmlNode): Unit {
     this.sourceComment(decl)
     val tmpl: Str = this.templateClause(typeParams)
     // Generated aggregates follow the language's 4-byte packing rule
-    // (specs/memory-model.md) - except a `native class`, whose whole point is to mirror a
-    // native layout, so the packing is not applied and the struct keeps the host's
-    // alignment.
+    // (specs/memory-model.md) - except a `native class`, which mirrors a native layout and
+    // keeps the host's alignment.
     val nativeLayout: Bool = xmlAttr(decl, AstNodeAttributeKind.IsNativeClass) == "true"
     if (!nativeLayout) {
         this.line(0, "SIMSE_PACK_PUSH")
@@ -474,19 +454,12 @@ fun Emitter.emitDataClass(decl: *AstXmlNode): Unit {
 }
 
 // A `union class`: the tag, the arms, the tag comparison, and the generated surface as free
-// functions (the method convention: the receiver is the first parameter). The arms live in
-// a generated base (`Sm<Name>Storage`) rather than in the class itself, because *which
-// form* the storage takes follows the arms. When every arm is trivially copyable the base
-// declares only the empty default constructor and the whole class stays trivially copyable -
-// copies, returns and destruction are the plain value operations. When an arm owns storage
-// (`Str`, a `List`, a handle, ...) the base carries the managed form: a destructor that
-// destroys the live arm by tag, copy/move constructors and assignments, and setters that
-// place the new arm after destroying the old one, reached through `simse_destroy` (src/rtl/types.hpp). A *generic*
-// union cannot decide the form when it is emitted, so it gets `Sm<Name>Storage<SmManaged,
-// T...>` with both partial specializations and picks one from the actual arm types
-// (`SmUnionManaged<...>` in src/rtl/types.hpp): `Opt2<Int>` is the trivial form,
-// `Opt2<Str>` the managed one. The tag enum itself is a separate declaration, emitted just
-// before by `emitTypeByName`.
+// functions (receiver = first parameter). The arms live in a generated base
+// (`Sm<Name>Storage`) whose *form follows the arms*: all-trivial arms keep the whole class
+// trivially copyable; an arm owning storage gets the managed form (destructor/copy/move
+// through `simse_destroy`, src/rtl/types.hpp). A generic union emits both partial
+// specializations and picks per instantiation (`SmUnionManaged<...>`): `Opt2<Int>` trivial,
+// `Opt2<Str>` managed. The tag enum is emitted just before, by `emitTypeByName`.
 fun Emitter.emitUnionClass(decl: *AstXmlNode): Unit {
     this.setActiveTypeParams(xmlTypeParamNames(decl))
     val name: Str = xmlAttr(decl, AstNodeAttributeKind.Name)
@@ -581,12 +554,10 @@ fun Emitter.emitUnionClass(decl: *AstXmlNode): Unit {
         }
         val methodName: Str = xmlAttr(method, AstNodeAttributeKind.Name)
         val symbol: Str = this.qualify(this.typePackage(name), methodName)
-        // Two arms of one type (`union class U(var User: Str, var Email: Str)`) would share
-        // one C++ `initByValue` signature, so only the first such arm is emitted: a by-value
-        // construction resolves to the earlier field, the `Res2<Str>` convention. A generic
-        // union keeps both and constrains the later one out (below), because its arm types
-        // are only known per instantiation. The later field stays reachable through
-        // `set<Field>`.
+        // Two same-typed arms (`union class U(var User: Str, var Email: Str)`) would share
+        // one C++ `initByValue` signature, so only the first such arm is emitted (the
+        // `Res2<Str>` convention). A generic union keeps both and constrains the later one
+        // out (below); the later field stays reachable through `set<Field>`.
         if (!generic && methodName == "initByValue" && xmlCount(method, AstNodeKind.Param) == 1
             && this.unionArmTypeSeen(fields, xmlAttr(method, AstNodeAttributeKind.Text))
         ) {
@@ -606,11 +577,9 @@ fun Emitter.emitUnionClass(decl: *AstXmlNode): Unit {
             this.line(0, tmpl)
         }
         // A generic union's one-argument `initByValue` arms are picked at C++ by the
-        // argument's type; an instantiation that makes two arms' types equal (`Res2<Str>`)
-        // would be an ambiguous call, so every arm but the first is constrained out when an
-        // earlier arm has the same type - the earlier arm wins. A concrete union with two
-        // same-typed arms was already handled above (the later arm's `initByValue` is not
-        // emitted), so it needs no constraint here.
+        // argument's type; an instantiation making two arms' types equal would be ambiguous,
+        // so every arm but the first is constrained out. A concrete union was handled above
+        // (the later arm is not emitted) and needs no constraint here.
         if (generic && methodName == "initByValue" && xmlCount(method, AstNodeKind.Param) == 1) {
             val constraint: Str = this.unionInitConstraint(fields, xmlAttr(method, AstNodeAttributeKind.Text))
             if (constraint != "") {
@@ -671,10 +640,8 @@ fun Emitter.unionArmTypeSeen(fields: *List<AstXmlNode>, fieldName: *Str): Bool {
 }
 
 // One generated method's C++ body. The arm comes from the method's `Text` attribute (the
-// field name the parser recorded), so `set`/`get`/`initByValue` never re-match types here.
-// Every arm write goes through the storage's own `set<Field>` - plain assignment in the
-// trivial form, destroy-and-place in the managed one - so a generic union's body is the
-// same C++ for every instantiation and the form stays the storage's business.
+// field name the parser recorded). Every arm write goes through the storage's `set<Field>` -
+// plain assignment or destroy-and-place - so one body serves both forms.
 fun Emitter.emitUnionMethodBody(method: *AstXmlNode, methodName: *Str, tagType: *Str): Unit {
     val fieldName: Str = xmlAttr(method, AstNodeAttributeKind.Text)
     if (methodName == "getTypeOf") {
@@ -729,16 +696,12 @@ fun Emitter.emitUnionStorageTemplate(
     this.line(0, "};")
 }
 
-// The storage's members, one indent level inside the struct. Both forms carry a
-// user-provided default constructor whose body starts no arm: the union's implicit one is
-// deleted as soon as an arm has a non-trivial *or absent* default constructor
-// (`Opt<StrView>`'s `Span` has none), and the empty `None` value must not construct an arm
-// at all - the tag's own member initializer is what a fresh value reads. The trivial form
-// adds nothing else, so the storage - and the class derived from it - stays trivially
-// copyable. The managed form owns the copy/move constructors, the destructor and the
-// assignments, because a union's own are deleted as soon as one arm is non-trivial; every
-// path that places an arm does it by hand, so nothing stays constructed. Either form's
-// `set<Field>` moves the tag as it writes, and `setNone` is the empty tag.
+// The storage's members. Both forms carry a user-provided default constructor that starts no
+// arm: the union's implicit one is deleted once an arm has a non-trivial *or absent* default
+// constructor (`Opt<StrView>`'s `Span` has none), and `None` must not construct an arm. The
+// trivial form adds nothing else, so it stays trivially copyable; the managed form owns
+// copy/move/destructor/assignments (a union's own are deleted once an arm is non-trivial).
+// Either form's `set<Field>` moves the tag as it writes; `setNone` is the empty tag.
 fun Emitter.emitUnionStorageMembers(
     fields: *List<AstXmlNode>, tagType: *Str, storageName: *Str, managed: Bool
 ): Unit {
@@ -837,13 +800,9 @@ fun Emitter.emitUnionStorageMembers(
 }
 
 // Whether an arm's C++ type is *not* trivially copyable, so a *concrete* union gets the
-// managed form (a generic union decides per instantiation in C++, with `SmUnionManaged`,
-// because a bare type parameter's triviality is only known there). Conservative by design:
-// only a type proven trivial stays in the plain form, and guessing managed for a trivial
-// type costs the struct its triviality, never correctness. A `typealias` is followed, a
-// data class (a union class included) is trivial when every field is, an enum and the
-// scalars are, and `Span`/`StrView` are; everything else - `Str`, the containers, the
-// handles, the callables, an unknown name - is managed.
+// managed form (a generic union decides per instantiation, via `SmUnionManaged`).
+// Conservative: only a proven-trivial type stays plain - a wrong guess costs triviality,
+// never correctness. Scalars, enums, `Span`/`StrView`, all-trivial-field classes: trivial.
 fun Emitter.unionArmManaged(typeNode: *AstXmlNode): Bool {
     var guard: Int = 0
     var current: AstXmlNode = typeNode
@@ -1196,14 +1155,9 @@ fun Emitter.emitStringTable(): Unit {
 }
 
 // Whether a prelude body is one the program reaches: its name is called, and - for an
-// extension - the program names the receiver's type too (impl_specs/for.md), whichever way
-// the extension is written (`cgReceiverPattern`: the dot form's receiver, or the `this:`
-// parameter's). A body reached only by its name used to take the `this:` form for a
-// receiver that names nothing, and every body of the name came along with it: `get` reached
-// for the `Span` operator carried `Dictionary.get` and the `Opt` it answers into every
-// program with a span. Under the for-walk, a machine's wrap the second collection knows per
-// machine is reached by the machines the planned forms still build (`reachAfterWalk`,
-// CgReach.kt).
+// extension - the program names the receiver's type too (impl_specs/for.md;
+// `cgReceiverPattern` is the dot form's receiver, or the `this:` parameter's). A machine's
+// wrap is reached by the machines the planned forms still build (`reachAfterWalk`, CgReach.kt).
 fun Emitter.reachesPreludeBody(fn: *CgFn): Bool {
     if (!fn.hasBody) {
         return false
@@ -1252,11 +1206,9 @@ fun Emitter.preludeReceiverNamed(name: *Str): Bool {
 }
 
 // Whether a prelude body is a machine on the `Span` type for a program that may bind a span
-// on the form (`cgSpanIndexed`): the tree's binding, when there was one, named the type in
-// the syntax, and by that name the span's iterator was told from the one it shares it with
-// (`iterValues` over a range). The type itself is not marked reached for it - a body reached
-// by it would name the type in the fixpoint, and with it every operator of the `Span`, which
-// the form's read through a span does not call.
+// on the form (`cgSpanIndexed`): the binding named the type in the syntax, by which the
+// span's iterator is told from the range one (`iterValues`). The type is not marked reached
+// for it - that would pull in every `Span` operator the form's read never calls.
 fun Emitter.spanMachineReached(fn: *CgFn): Bool {
     if (!cgSpanIndexed || fn.isNative || !semMachineYielder(fn.decl)) {
         return false
@@ -1289,12 +1241,9 @@ fun Emitter.collectInitByValueTypes(): Unit {
 }
 
 // A type name the program reaches - one a declaration writes, or one a lowered body's tables
-// name (`IlReach.kt`): in `referencedTypes`. A prelude typealias names its target: `StrView`
-// *is* `Span<Char>` everywhere, so what the alias reaches is what the target reaches. The
-// prelude operators are the reason this matters: they are reached by a receiver's *type
-// name* (the fixpoint's operator rule), and a body that indexes its `StrView` parameter
-// (`fmtStrWith`'s template walk) names the alias and, through it, `Span` - without the
-// resolution the emitted body called a `get` nothing declared.
+// name (`IlReach.kt`). A prelude typealias names its target (`StrView` *is* `Span<Char>`):
+// prelude operators are reached by a receiver's *type name*, and a body indexing its
+// `StrView` parameter (`fmtStrWith`) must reach `Span` through the alias.
 fun Emitter.reachTypeName(name: Str): Unit {
     this.referencedTypes.insert(name, true)
     val alias: *AstXmlNode = this.types.getPtr(name)
@@ -1307,11 +1256,9 @@ fun Emitter.reachTypeName(name: Str): Unit {
 }
 
 // What the program's *declarations* reach, never the prelude's own: every type a signature,
-// a field, a static or an alias writes (`collectTypeNames`), and a derived class's base - an
-// attribute, not a type node, which would not otherwise reach `referencedTypes`: a prelude
-// base is emitted only when it is there (`computeEmittedTypes`), and a value conversion
-// needs the struct complete. A body is not read here: its reach is its unit's
-// (`collectReach`, IlReach.kt), and a static's initializer is lowered as one.
+// a field, a static or an alias writes (`collectTypeNames`), plus a derived class's base -
+// an attribute, not a type node; a prelude base is emitted only when reached
+// (`computeEmittedTypes`) and a value conversion needs it complete. Bodies: not read here.
 fun Emitter.collectDeclReach(node: *AstXmlNode): Unit {
     val role: AstNodeKind = node.name
     if (role == AstNodeKind.Body || role == AstNodeKind.Init) {

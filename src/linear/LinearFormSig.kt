@@ -53,8 +53,7 @@ fun makeIlSignatures(): List<IlSignature> {
         IlSignature(IlOpKind.CallIndirectVoid, "Var,Value..."),
         IlSignature(IlOpKind.CallCtor, "Var,Type,Value..."),
         // A container built from values in one instruction: `List<T>{v1, ...}`. The
-        // destination's type says which container; the values are elements, which is what
-        // the pack builds on.
+        // destination's type says which container; the values are elements, which is what the pack builds on.
         IlSignature(IlOpKind.Pack, "Var,Value..."),
         IlSignature(IlOpKind.Concat, "Var,Value..."),
         IlSignature(IlOpKind.Return, "Value"),
@@ -253,8 +252,7 @@ fun ilTypeText(typeNode: *AstXmlNode): Str {
         }
 
         AstNodeCategory.TypeYield -> {
-            // A machine (`..T`): `?` when nothing named the class, the class and its type
-            // arguments otherwise.
+            // A machine (`..T`): `?` when nothing named the class, the class and its type arguments otherwise.
             val name: Str = xmlAttr(typeNode, AstNodeAttributeKind.Name)
             if (name == "") {
                 return "?"
@@ -320,8 +318,7 @@ fun ilReceiverTypeText(typeNode: *AstXmlNode): Str {
     return "*" + ilTypeText(typeNode)
 }
 
-// The rule the table leaves implicit: the first `Var` operand of an op that produces a
-// value is where the value goes.
+// The rule the table leaves implicit: the first `Var` operand of an op that produces a value is where the value goes.
 fun ilWritesDestination(kind: IlOpKind): Bool {
     // Written out rather than derived: deriving it needs to know which operands produce a value.
     when (kind) {
@@ -519,8 +516,7 @@ fun ilOpcodeTokens(kind: IlOpKind): *List<Str> {
     return *ilOperandTokenTable[at]
 }
 
-// What operand `index` of `op` is, from the signature table: the opcode's tokens, split
-// once.
+// What operand `index` of `op` is, from the signature table: the opcode's tokens, split once.
 fun ilOperandKind(op: *IlOp, index: Int): IlOperandKind {
     val tokens: *List<Str> = ilOpcodeTokens(op.kind)
     if (tokens == null) {
@@ -588,16 +584,11 @@ fun ilWritesHas(writes: *Str, position: Int): Bool {
     return false
 }
 
-// The argument positions a callee writes, comma-separated, the receiver at 0: the mask a
-// method record carries (`IlMethod.writes`). The borrow fixpoint's table is the source -
-// proved bodies and the author's `mutates` marks (`bpWritesNames`, the receiver seeded at
-// 0 exactly as this mask spells it). A name the table does not carry - a machine's
-// generated step, a native without a mark, a body the fixpoint could not attribute -
-// answers with the callee's own signature: a position whose declared parameter is a handle
-// is written (the machine contract's `tryAdvance(current: *TItem)` writes its out slot
-// whatever the argument's own slot type spells), then narrowed by the marks - a `mutates`
-// mark to the receiver, and a callee proved to write nothing to none. No declaration at
-// all, the argument types are what is left: a handle-typed position is written.
+// The argument positions a callee writes, comma-separated, the receiver at 0: the mask a method
+// record carries (`IlMethod.writes`). The borrow fixpoint's table is the source (`bpWritesNames`).
+// A name the table does not carry answers with the callee's own signature: a handle-typed position
+// is written (the machine contract's `tryAdvance(current: *TItem)`), then narrowed by the marks - a
+// `mutates` mark to the receiver, proved-nothing to none; no declaration at all, a handle-typed position is written.
 fun ilWritesOf(name: *Str, argTypes: *List<Int>, il: *IlBody, target: *AstXmlNode): Str {
     val proved: *Str = bpWritesNames.getPtr(name)
     if (proved != null) {
@@ -696,8 +687,7 @@ fun ilDeclParamIsHandle(typeNode: *AstXmlNode): Bool {
 // Whether this call may move the buffer of what it writes: the resolved declaration's own
 // `grows` mark (`bpGrowsMark`), where there is one - the Str `initByValue` carries it and
 // the union's does not, a distinction the name-level table cannot make - else the
-// name-level closure (`bpGrowsNames`), which a name shared with a growing declaration
-// answers yes to.
+// name-level closure (`bpGrowsNames`), which a name shared with a growing declaration answers yes to.
 fun IlExtractor.ilCallGrows(name: *Str, target: *AstXmlNode): Bool {
     if (!xmlIsEmpty(target)) {
         return bpGrowsMark(target)
@@ -753,8 +743,7 @@ fun ilOpReadsSlot(il: *IlBody, op: *IlOp, slot: Int): Bool {
 }
 
 // What operand `index` of `op` is, the mask consulted: a `Value` position the callee
-// writes is `Out` (impl_specs/linear-form-plan.md, step 3). Everything else is the
-// signature table's answer.
+// writes is `Out` (impl_specs/linear-form-plan.md, step 3). Everything else is the signature table's answer.
 fun ilOperandKindIn(il: *IlBody, op: *IlOp, index: Int): IlOperandKind {
     if (ilOperandIsOut(il, op, index)) {
         return IlOperandKind.Out

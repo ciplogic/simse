@@ -1,8 +1,6 @@
-// IlEmit.kt
-//
-// Emitting the IL: the per-op text (`ilEmitOps`), the closure and machine classes and the
-// task methods. `Emitter` extension functions; IlCodeGen.kt holds the IL model and walks,
-// IlConcat.kt the concatenation expansion.
+// IlEmit.kt — Emitting the IL: the per-op text (`ilEmitOps`), the closure and machine classes
+// and the task methods. IlCodeGen.kt holds the IL model and walks, IlConcat.kt the concat
+// expansion. `Emitter` extension functions.
 
 package codegen
 
@@ -20,13 +18,10 @@ fun Emitter.ilLine(out: *Str, level: Int, text: Str): Unit {
     out.append('\n')
 }
 
-// One body, instruction by instruction: each instruction is one statement of the
-// emitted C++ (a `Declare` pairs with the instruction that writes it).
-// The out-parameter rewrite's key for one Call op: the `sretFns` key the definition side
-// used (`qualify(package, name)`), "" when the call is not an out-parameter one. The
-// record carries the declaration (`IlMethod.declAt`) and its package, or a native's
-// symbol; a call no declaration answers (a callable value, a builtin conversion, a
-// generated helper) and an indirect call keep their own ABI and answer "".
+// One body, instruction by instruction: each instruction is one statement of the emitted C++
+// (a `Declare` pairs with the instruction that writes it). The out-parameter rewrite's key for
+// one Call op: the `sretFns` key the definition side used, "" when the call is not an
+// out-parameter one - a call no declaration answers and an indirect call keep their own ABI.
 fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
     val op: *IlOp = *il.ops[opIndex]
     val hasDst: Bool = this.ilDst(op) >= 0
@@ -51,14 +46,11 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
     val call: IlVal = this.ilCallVal(il, frame, opIndex)
     val callee: IlVal = call.kids[0]
     // The key the definition side used: `qualify(package, name)` of the declaration the
-    // extraction chose for the spelling (`IlMethod.declAt`), so the ABI the call spells
-    // and the head the renderer emits name one declaration. A method no declaration
-    // answers is a native extension (a symbol whose ABI is as declared) or a
-    // protocol/member-access shape, neither of which the out-parameter rewrite covers.
-    // The free-call lanes below stop at a name without a declaration: guessing by name
-    // alone rewrote a callable value's call (`f(3)`) into the ABI of a same-named
-    // function, and a bare name several packages declare is a different C++ symbol than
-    // the one the spelling names.
+    // extraction chose, so the ABI the call spells and the head the renderer emits name one
+    // declaration. A method no declaration answers is a native extension or a protocol shape,
+    // neither covered by the rewrite. The free-call lanes stop at a name without a declaration:
+    // guessing by name alone rewrote a callable value's call into the ABI of a same-named
+    // function.
     if (method.kind == IlMethodKind.Method) {
         if (callee.kind == IlValKind.Member) {
             val recv: IlVal = callee.kids[0]
@@ -82,10 +74,9 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
         }
         return ""
     }
-    // A plain call's declaration: its own package and name. A record with no declaration
-    // is a call through a callable value, a builtin conversion or a generated helper - no
-    // declaration's ABI - and a static call (`staticBase >= 0`) is not a free function
-    // either.
+    // A plain call's declaration: its own package and name. A record with no declaration is a
+    // call through a callable value, a builtin conversion or a generated helper - no
+    // declaration's ABI; a static call (`staticBase >= 0`) is not a free function either.
     if (method.kind == IlMethodKind.Function && method.staticBase < 0 && method.declAt >= 0
         && method.declAt < this.functions.size()
     ) {
@@ -97,10 +88,8 @@ fun Emitter.ilSretKey(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
     return ""
 }
 
-// The call's by-value text, split at its own parenthesis - the callee head
-// (`ns1_printName`, `Str::fromBytes`) and the argument text - so the sret spelling is
-// `head(&dst, args)`. The printer spells every callee shape: a free name, an
-// extension's free function with its receiver conversion, a static base.
+// The call's by-value text, split at its own parenthesis - the callee head and the argument
+// text - so the sret spelling is `head(&dst, args)`. The printer spells every callee shape.
 fun Emitter.ilSretCallText(il: *IlBody, frame: *IlFrame, opIndex: Int): Str {
     val call: IlVal = this.ilCallVal(il, frame, opIndex)
     return this.ilValText(il, frame, call, 0, xmlEmptyNode())
@@ -115,10 +104,9 @@ fun Emitter.ilSretRet(key: Str): Str {
     return *text
 }
 
-// Whether `slot` is one of the twin body's aliased returns (only asked while
-// `curTwinOut` is set): a `&T` slot whose single definition is the boxed construction -
-// the twin has no storage of its own for it, the caller's `_sm_out` is where the value
-// lives, so its declaration prints nothing and its return is the plain exit.
+// Whether `slot` is one of the twin body's aliased returns (only asked while `curTwinOut` is
+// set): a `&T` slot whose single definition is the boxed construction - the twin has no storage
+// of its own, the caller's `_sm_out` is where the value lives, so its declaration prints nothing.
 fun Emitter.ilTwinAliased(il: *IlBody, frame: *IlFrame, slot: Int): Bool {
     if (this.curTwinOut == "" || slot < 0 || slot >= il.vars.size()) {
         return false
@@ -270,10 +258,9 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
             val def: Int = this.ilIntAt(frame.defOp, slot, -1)
             if (def != i + 1) {
                 if (def < 0) {
-                    // The extractor's own report outranks the shape message: a slot the
-                    // failed lowering left behind (a call that could not resolve declares
-                    // its destination before reporting) is the report's consequence, not a
-                    // second error of its own.
+                    // The extractor's own report outranks the shape message: a slot the failed
+                    // lowering left behind is the report's consequence, not a second error of
+                    // its own.
                     for (u in 0 until il.ops.size()) {
                         if (il.ops[u].kind == IlOpKind.Unsupported) {
                             return IlText(false, "", this.ilUnsupportedFailure(il, u))
@@ -349,12 +336,9 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
         if (dst >= 0 && kind == IlOpKind.BinaryOp) {
             // `x op= v` resolved as an operator before the fold: `+=` against a matching
             // `plusAssign` declaration is the in-place append (`out += part` on a Str,
-            // `parts += item` on a List - src/rtl/rtl.kt names the C++), and every compound
-            // op falls back to the fold of its binary, spelled here because the pool's
-            // compound ops are not binaries the expression path knows. The compound form
-            // only ever arrives here from a *local slot* compound assignment
-            // (`assignCompound`), so the receiver is a variable the call can take by
-            // reference.
+            // `parts += item` on a List - src/rtl/rtl.kt names the C++). Every compound op
+            // falls back to the fold of its binary, spelled here because the pool's compound
+            // ops are not binaries the expression path knows; the receiver is a local slot.
             val opIndexPA: Int = this.ilOpOperand(op.operands, 1)
             if (opIndexPA >= 0 && opIndexPA < il.pool.size()
                 && isCompoundAssignOp(il.pool[opIndexPA])
@@ -386,9 +370,6 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                     i++
                     continue
                 }
-                // No `plusAssign` (or not a `+=`): the fold of the compound's binary,
-                // spelled here because the pool's compound ops are not binaries the
-                // expression path knows.
                 val lhsPA: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 2), 0)
                 val rhsPA: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 3), 0)
                 var foldRecord: Int = -1
@@ -536,12 +517,10 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 var spanDirect: Bool = false
                 val base: IlVal = this.ilSlotVal(il, frame, this.ilOpOperand(op.operands, 0), 0)
                 val index: IlVal = this.ilOperandVal(il, frame, this.ilOpOperand(op.operands, 1), 0)
-                // A span write goes through its pointer directly: the operator set is a
-                // generic template whose declaration can trail the use in the amalgamation,
-                // and the direct spelling is the faster one anyway (the span hoist writes).
-                // The base's type is read through a `typealias` first (`StrView` is
-                // `Span<Char>`): spelled as the alias, a write went out as `set` on the alias
-                // and cl.exe refused it (C2664), a right program that did not build.
+                // A span write goes through its pointer directly: the operator set is a generic
+                // template whose declaration can trail the use, and the direct spelling is
+                // faster. The base's type is read through a `typealias` first: spelled as the
+                // alias, cl.exe refused the write (C2664), a right program that did not build.
                 val rawType: AstXmlNode = ilVarType(il, this.ilOpOperand(op.operands, 0))
                 val baseType: AstXmlNode = this.resolveAlias(*rawType)
                 if (xmlKind(baseType) == AstNodeCategory.TypeGeneric
@@ -737,20 +716,18 @@ fun ilUnsupportedText(il: *IlBody, op: *IlOp): Str {
     return "an unsupported shape"
 }
 
-// Whether a refusal is the compiler's, not the author's: a statement kind or an expression
-// kind the extractor has no arm for is a gap in the compiler (a shape the lowering should
-// never produce), and the report says so instead of sending the reader hunting for a
-// mistake that is not theirs.
+// Whether a refusal is the compiler's, not the author's: a shape the extractor has no arm for
+// is a gap in the compiler (the lowering should never produce it), and the report says so
+// instead of sending the reader hunting for a mistake that is not theirs.
 fun ilUnsupportedInternal(what: *Str): Bool {
     return what == "statement" || what == "structured statement reached the IL"
             || what == "expression"
 }
 
-// One refusal, reported: the author's fails here - the message with its hint, positioned at
-// the op's own statement (`impl_specs/linear-form-plan.md`, step 2) - and the reason string
-// keeps the old `unsupported:` spelling for the caller's classification; the compiler's
-// travels bare, for `emitUnit` to name the body, since a gap in the compiler is nobody's
-// mistake to fix at a line.
+// One refusal, reported: the author's fails here - message with hint, positioned at the op's
+// own statement (impl_specs/linear-form-plan.md, step 2) - the reason string keeps the old
+// `unsupported:` spelling for the caller's classification; the compiler's travels bare, for
+// `emitUnit` to name the body, since a gap in the compiler is nobody's mistake to fix at a line.
 fun Emitter.ilUnsupportedFailure(il: *IlBody, opIndex: Int): Str {
     val what: Str = ilUnsupportedText(il, *il.ops[opIndex])
     if (ilUnsupportedInternal(what)) {

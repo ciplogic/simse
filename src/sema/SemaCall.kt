@@ -1,7 +1,4 @@
-// SemaCall.kt
-//
-// `Analyzer`'s call checks: views, handles, arity and the extension-call form. Extension
-// methods on `Analyzer` (Sema.kt).
+// SemaCall.kt - `Analyzer`'s call checks: views, handles, arity and the extension-call form. Extension methods on `Analyzer` (Sema.kt).
 
 package sema
 import compiler
@@ -10,8 +7,7 @@ import parser
 import common
 import errors
 
-// `<base>Task` is the factory the task lowering declares for a suspending function `base`
-// (`Emitter.asyncFactory`): a name no declaration carries, because the emitter builds it.
+// `<base>Task` is the factory the task lowering declares for a suspending function `base` (`Emitter.asyncFactory`): a name no declaration carries, because the emitter builds it.
 fun Analyzer.isTaskFactoryName(name: *Str): Bool {
     if (!name.endsWith("Task")) {
         return false
@@ -37,8 +33,7 @@ fun semaParamCountsText(overloads: *List<AstXmlNode>, generic: Bool, typeArgCoun
     return joinStrs(*counts, ", ")
 }
 
-// Whether a parameter type is a *view*: `Span<T>`, `StrView`, or a program
-// `typealias` reaching one (followed one hop at a time, as `Emitter.resolveAlias`).
+// Whether a parameter type is a *view*: `Span<T>`, `StrView`, or a program `typealias` reaching one (followed one hop at a time, as `Emitter.resolveAlias`).
 fun Analyzer.isViewType(typeNode: *AstXmlNode): Bool {
     if (semaIsSpanType(typeNode)) {
         return true
@@ -75,8 +70,7 @@ fun Analyzer.isViewType(typeNode: *AstXmlNode): Bool {
     return false
 }
 
-// `exprType` looked through the wrappers whose value is their operand's (`copy(x)`,
-// `*x`, `&x`): peeling to the operand is what the view check wants.
+// `exprType` looked through the wrappers whose value is their operand's (`copy(x)`, `*x`, `&x`): peeling to the operand is what the view check wants.
 fun Analyzer.viewArgBase(arg: *AstXmlNode): AstXmlNode {
     val kind: AstNodeCategory = xmlKind(arg)
     if (kind == AstNodeCategory.ExprDeref || kind == AstNodeCategory.ExprRef
@@ -91,10 +85,9 @@ fun Analyzer.viewArgBase(arg: *AstXmlNode): AstXmlNode {
     return this.exprType(arg)
 }
 
-// Whether some overload of `callee` with `argCount` parameters would take `arg` for
-// parameter `index`: a non-view parameter takes the argument, and a view parameter
-// takes it when the argument is (or may be) a view. `checkCallArity` sees only the
-// first arity match, but two overloads may differ in parameter shape.
+// Whether some overload of `callee` with `argCount` parameters would take `arg` for parameter
+// `index`: a non-view parameter takes the argument, a view parameter takes it when the argument
+// is (or may be) a view - overloads may differ in parameter shape.
 fun Analyzer.viewArgHasOverload(callee: *Str, argCount: Int, index: Int, arg: *AstXmlNode): Bool {
     val overloads: *List<AstXmlNode> = this.functions.getPtr(callee)
     if (overloads == null) {
@@ -187,10 +180,9 @@ fun Analyzer.checkCallArity(call: *AstXmlNode): Unit {
         }
     }
 
-    // A builtin type's construction (`List<T>(0)`, `Array<T>(count)`) is not a function
-    // call: no declaration collects it, and the emitter lowers it itself. `print`/`println`
-    // are the emitter's own spellings (`semaIsBuiltinCall`), `<base>Task` the task
-    // lowering's factory (`isTaskFactoryName`).
+    // A builtin type's construction (`List<T>(0)`) is not a function call: no declaration
+    // collects it, and the emitter lowers it itself. `print`/`println` are the emitter's own
+    // spellings, `<base>Task` the task lowering's factory (`isTaskFactoryName`).
     if (semaIsBuiltinType(name) || semaIsBuiltinCall(name) || this.isTaskFactoryName(name)) {
         return
     }
@@ -242,12 +234,10 @@ fun Analyzer.checkCallArity(call: *AstXmlNode): Unit {
     )
 }
 
-// A `union class` construction (`specs/declarations.md`): at most one value, chosen by its
-// type, because only one arm can be live. Zero arguments construct `None`; one argument
-// must match a field's type - the call is then routed through that field's generated
-// `initByValue` arm (`var x = U(v)`). When several fields share the argument's type the
-// earlier one is the arm (`Res2<Str>`'s convention), so no diagnostic: the later field is
-// set by name (`set<Field>`).
+// A `union class` construction (specs/declarations.md): at most one value, chosen by its type -
+// only one arm can be live. Zero arguments construct `None`; one must match a field's type, and
+// the call routes through that field's `initByValue`. With several same-typed fields, the
+// earlier is the arm (`Res2<Str>`'s convention); the later is set by name.
 fun Analyzer.checkUnionConstruction(
     call: *AstXmlNode, name: *Str, decl: *AstXmlNode, argCount: Int
 ): Unit {
@@ -345,8 +335,7 @@ fun Analyzer.unionArgType(arg: *AstXmlNode): AstXmlNode {
     return this.exprType(arg)
 }
 
-// A type node through its `typealias`es, one hop at a time (the shape `isViewType` follows):
-// `typealias MyInt = Int` and `Int` are one field type, while two enums never are.
+// A type node through its `typealias`es, one hop at a time (the shape `isViewType` follows): `typealias MyInt = Int` and `Int` are one field type, while two enums never are.
 fun Analyzer.unionResolveAlias(typeNode: *AstXmlNode): AstXmlNode {
     var current: AstXmlNode = typeNode
     var guard: Int = 0
@@ -391,11 +380,9 @@ fun semaSameType(a: *AstXmlNode, b: *AstXmlNode): Bool {
     return true
 }
 
-// The receiver's type when the checker tracks it (a local/parameter, a literal, a field
-// read, a member call, or the machine a wrap builds); empty when unknown.
-//
-// Which expression kinds the checker asks about is its own question; no rule for a kind
-// lives here. Each is typed by the one oracle, `SemInfer.infer` (`oracleType`,
+// The receiver's type when the checker tracks it (a local/parameter, a literal, a field read,
+// a member call, or the machine a wrap builds); empty when unknown. Which kinds the checker asks
+// about is its own question; each is typed by the one oracle, `SemInfer.infer` (`oracleType`,
 // impl_specs/linear-form-plan.md, step 7), against the checker's own scopes.
 fun Analyzer.exprType(expr: *AstXmlNode): AstXmlNode {
     val kind: AstNodeCategory = xmlKind(expr)
@@ -414,9 +401,9 @@ fun Analyzer.exprType(expr: *AstXmlNode): AstXmlNode {
 }
 
 // One expression's type from the single oracle (`semTypeOfExpr`): the checker's scopes,
-// outermost first so an inner binding wins, are its frame - `this` included, as the
-// binding the checker declared for it. The frame is flattened once per scope change, not
-// per question (`oracleNames`). The facts are the file's (`buildOracleFacts`).
+// outermost first so an inner binding wins, are its frame - `this` included. The frame is
+// flattened once per scope change, not per question (`oracleNames`); the facts are the file's
+// (`buildOracleFacts`).
 fun Analyzer.oracleType(expr: *AstXmlNode): AstXmlNode {
     if (this.oracleNamesStale) {
         this.oracleNames = Dictionary<Str, AstXmlNode>()
@@ -454,8 +441,7 @@ fun Analyzer.oracleType(expr: *AstXmlNode): AstXmlNode {
     return semTypeOfExpr(expr, *this.oracleFacts, *ctx, *this.oracleNames)
 }
 
-// The receiver a function declares, whichever spelling: the `fun T.f()` receiver child, or
-// the first parameter named `this` (`fun f(this: T)`). Empty when the function has none.
+// The receiver a function declares, whichever spelling: the `fun T.f()` receiver child, or the first parameter named `this` (`fun f(this: T)`). Empty when the function has none.
 fun semaReceiverPattern(fn: *AstXmlNode): AstXmlNode {
     val receiver: *AstXmlNode = xmlChildPtr(fn, AstNodeKind.Receiver)
     if (!xmlIsEmpty(receiver)) {
@@ -464,8 +450,7 @@ fun semaReceiverPattern(fn: *AstXmlNode): AstXmlNode {
     return semExtensionReceiver(fn)
 }
 
-// A `..element` node for the checker's own bindings. The C++ class is named by
-// `semMachineType` at the call site; the checker only needs the element type.
+// A `..element` node for the checker's own bindings. The C++ class is named by `semMachineType` at the call site; the checker only needs the element type.
 fun semMachineOfElement(element: AstXmlNode): AstXmlNode {
     var node: AstXmlNode = AstXmlNode(
         AstNodeKind.Type, AstNodeCategory.TypeYield, List<AstNodeAttribute>(), Array<AstXmlNode>()
@@ -484,10 +469,9 @@ fun semPointerOf(pointee: AstXmlNode): AstXmlNode {
 }
 
 // `for` is lowered into the declaration of the machine it iterates (`_sm_for<n>`,
-// impl_specs/for.md), whose initializer is an invisible `iterValues()`/`iter()` wrap:
-// the template's stamp on the declaration is the marker, and something is iterable when
-// that wrap resolves. Reporting here names the user's line rather than the generated
-// statement.
+// impl_specs/for.md), whose initializer is an invisible `iterValues()`/`iter()` wrap: the
+// template's stamp on the declaration is the marker, and something is iterable when that wrap
+// resolves. Reporting here names the user's line, not the generated statement.
 fun Analyzer.checkForIterable(stmt: *AstXmlNode): Unit {
     val init: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Init)
     if (xmlIsEmpty(init) || !semaIsForMachine(stmt)) {
@@ -556,8 +540,7 @@ fun Analyzer.hasWrap(wrap: *Str, receiverType: *AstXmlNode): Bool {
     return false
 }
 
-// The receiver's outer type, ignoring handles and type arguments - and following a
-// `typealias`, so a view (`StrView` is `Span<Char>`) matches the span's own extensions.
+// The receiver's outer type, ignoring handles and type arguments - and following a `typealias`, so a view (`StrView` is `Span<Char>`) matches the span's own extensions.
 fun Analyzer.semaReceiverOuter(actual: AstXmlNode): AstXmlNode {
     var current: AstXmlNode = actual
     var guard: Int = 0
@@ -588,11 +571,10 @@ fun Analyzer.semaReceiverOuter(actual: AstXmlNode): AstXmlNode {
     return current
 }
 
-// The span a container's `for` iterates through, or "" when the receiver is not a container
-// the prelude can view: `List` through `spanOf`, `Array` through `spanOfArray` (a name of its
-// own - the extractor refuses two same-arity overloads of a plain call), `Str` through
-// `spanOfStr`. A `Span`/`StrView` is already a span, and a machine or a user type is somebody
-// else's `iter`.
+// The span a container's `for` iterates through, or "" when the receiver is not a container the
+// prelude can view: `List` through `spanOf`, `Array` through `spanOfArray` (its own name - the
+// extractor refuses two same-arity overloads of a plain call), `Str` through `spanOfStr`; a
+// `Span`/`StrView` is already a span, and a machine or user type is somebody else's `iter`.
 fun Analyzer.spanConversion(receiverType: *AstXmlNode): Str {
     val outer: AstXmlNode = this.semaReceiverOuter(*receiverType)
     val kind: AstNodeCategory = xmlKind(outer)
@@ -615,11 +597,10 @@ fun Analyzer.spanConversion(receiverType: *AstXmlNode): Str {
 }
 
 // A `for` over a `List`/`Array`/`Str` iterates its *span*: the wrap's receiver becomes
-// `spanOf(c)` (or `spanOfArray(c)`/`spanOfStr(c)`), so the span's `iterValues`/`iter` is the one
-// iterator machine a program carries, and the machine's C++ class is named after the span
-// (`semMachineType`), not the container. The lowering hoists the view into a function-scope
-// slot, so it outlives the loop (`stress/collections`'s for-temporary part). A `Span`/`StrView`
-// receiver is already a span; a machine or a user type is left as written.
+// `spanOf(c)`, so the span's `iterValues`/`iter` is the one iterator machine a program carries,
+// and the machine's C++ class is named after the span, not the container; the lowering hoists
+// the view into a function-scope slot, so it outlives the loop. A `Span`/`StrView` receiver is
+// already a span; a machine or user type is left as written.
 fun Analyzer.spanForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     val machineDecl: *AstXmlNode = *stmts[index]
     if (xmlKind(machineDecl) != AstNodeCategory.StmtVarDecl) {
@@ -677,12 +658,10 @@ fun Analyzer.spanForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
 
 // ---- helpers of the `for` rewrites ----------------------------------------------------------
 //
-// The `for` template's element binding, read by the `for` promotion and by the lowering's
-// last pass; a renamed node's `Name`. The for-walk itself is made on the linear form
-// (src/linear/ForWalkIl.kt, impl_specs/for-walk.md).
+// The `for` template's element binding, read by the promotion and the lowering's last pass; the
+// for-walk itself is made on the linear form (src/linear/ForWalkIl.kt, impl_specs/for-walk.md).
 
-// A node's line for a trace: the number, or `?` when the node carries none - a missing
-// position shows as one instead of reading as a line.
+// A node's line for a trace: the number, or `?` when the node carries none - a missing position shows as one instead of reading as a line.
 fun semaTraceLine(node: *AstXmlNode): Str {
     val line: Int = xmlLine(*node)
     if (line <= 0) {
@@ -704,8 +683,8 @@ fun Analyzer.semaPromoRefuse(pass: Str, candidate: Str, reason: Str, at: *AstXml
 
 // The `for` template's element binding: `val x = _sm_item<n>`, the slot its machine's step
 // fills (ParserStmt.parseFor). The binding's name when `stmt` is the one for `machineName`
-// and still reads the slot by name, empty when it is not - the one definition of the shape
-// the `for` promotion reads. The template stamps the binding (`ForTemplate`, `ForMachine`).
+// and still reads the slot by name, "" otherwise - the one definition of the shape the `for`
+// promotion reads.
 fun semaForElementBinding(stmt: *AstXmlNode, machineName: Str): Str {
     if (xmlKind(stmt) != AstNodeCategory.StmtVarDecl) {
         return ""
@@ -723,12 +702,10 @@ fun semaForElementBinding(stmt: *AstXmlNode, machineName: Str): Str {
     return xmlAttr(stmt, AstNodeAttributeKind.Name)
 }
 
-// The `for` template's element binding in its *machine* form - `val x = _sm_item<n>`, the
-// initializer naming the out slot itself - answers that slot's name, empty for any other
-// statement. What reads it is the lowering's last pass, which folds the binding into its
-// slot (`bindLoopElement`, src/linear/LinearFormLower.kt). The template
-// stamps the binding (`ForTemplate = "binding"`); a binding whose initializer was
-// rewritten - the pointer wrap's, an index or a place - is no longer this shape.
+// The element binding in its *machine* form - the initializer naming the out slot itself -
+// answers that slot's name, empty for any other statement. The lowering's last pass folds the
+// binding into its slot (`bindLoopElement`, src/linear/LinearFormLower.kt); a binding whose
+// initializer was rewritten (the pointer wrap's, an index or a place) is no longer this shape.
 fun semaForElementSlot(stmt: *AstXmlNode): Str {
     if (xmlKind(stmt) != AstNodeCategory.StmtVarDecl) {
         return ""
@@ -769,8 +746,7 @@ fun semaRenameAll(node: *AstXmlNode, from: Str, to: Str): Unit {
     }
 }
 
-// A position as a node's attributes carry it, and a plain name expression with that
-// position: a fresh node per site - the tree shares nothing between uses.
+// A position as a node's attributes carry it, and a plain name expression with that position: a fresh node per site - the tree shares nothing between uses.
 fun semaPosAttrs(line: Int, column: Int): List<AstNodeAttribute> {
     var attrs: List<AstNodeAttribute> = List<AstNodeAttribute>()
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Line, line.toString()))
@@ -796,14 +772,10 @@ fun Analyzer.semaReceiverNameMatches(pattern: *AstXmlNode, actual: *AstXmlNode, 
     return false
 }
 
-// The type of what a `for` iterates: a name, a handle read through explicitly, a literal,
-// a field read (`this.functions`, `box.items`), an indexed element (`lists[0]`), a member
-// call (`xs.toArray()`), a type construction, or a declared function's return type. Unknown
-// stays silent.
-//
-// Like `exprType`, the kinds are the checker's question and the answer is the oracle's:
-// the literal, index and plain-call kinds are the ones this question adds
-// (`impl_specs/linear-form-plan.md`, step 7).
+// The type of what a `for` iterates: a name, a handle read through explicitly, a literal, a
+// field read, an indexed element, a member call, a construction, or a declared return type;
+// unknown stays silent. Like `exprType`, the answer is the oracle's - the literal, index and
+// plain-call kinds are the ones this question adds (impl_specs/linear-form-plan.md, step 7).
 fun Analyzer.iteratedType(expr: *AstXmlNode): AstXmlNode {
     val kind: AstNodeCategory = xmlKind(expr)
     if (kind == AstNodeCategory.ExprName
@@ -820,8 +792,7 @@ fun Analyzer.iteratedType(expr: *AstXmlNode): AstXmlNode {
     return xmlEmptyNode()
 }
 
-// Reports an arity mismatch only when a receiver-compatible extension exists but no
-// overload takes the argument count; unknown receiver types stay silent.
+// Reports an arity mismatch only when a receiver-compatible extension exists but no overload takes the argument count; unknown receiver types stay silent.
 fun Analyzer.checkExtensionCallArity(call: *AstXmlNode): Unit {
     val callee: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
     if (xmlKind(callee) != AstNodeCategory.ExprMember) {
@@ -905,23 +876,18 @@ fun Analyzer.checkExtensionCallArity(call: *AstXmlNode): Unit {
 
 // The `for` promotion (impl_specs/for.md, "iter"): a `for (x in c)` over a *deep* element (a
 // `Str`, or a data class holding one) becomes the pointer wrap `iter` when the body only reads
-// `x`. The parser chose the wrap before types were known - a machine has no pointer form - so the
-// choice is made here: the receiver type is resolved, `iter` must exist for it, the element
-// must be worth it (`bpDeepElement`, from the borrow pass's analysis), and the body must prove
-// read-only (`bpLoopReadOnly`, the parameter rule). The value form copies - and, for a `Str`,
-// allocates - on every iteration; the pointer form hands out the element's place instead.
-// `--no-borrow` turns it off with the rest of the rewrite.
+// `x`. The parser chose the wrap before types were known, so the choice is made here: `iter`
+// must exist, the element must be worth it (`bpDeepElement`), the body must prove read-only
+// (`bpLoopReadOnly`). The value form copies - and, for a `Str`, allocates - per iteration;
+// the pointer form hands out the element's place. `--no-borrow` turns it off.
 fun Analyzer.promoteForLoops(stmts: *List<AstXmlNode>): Unit {
     for (i in 0 until stmts.size()) {
         val stmt: *AstXmlNode = *stmts[i]
         // The one statement list the analysis walk does not promote itself: a bare block's
-        // body (parser-synthesized code - the `&&`/`||` desugar - lives there). An `if`'s
-        // arms and a `while`'s body are promoted by `analyzeStmt` *while the scope that
-        // declares their locals is still up* (`SemaAnalyze.kt`), so re-walking them here -
-        // after that scope popped - could only re-ask the same questions with the roots'
-        // types gone, and every refusal it printed was a phantom (`type unknown` for a
-        // loop the in-scope pass had already refused for its real reason, `template` for
-        // one it had bound and rewritten).
+        // body (parser-synthesized code - the `&&`/`||` desugar). An `if`'s arms and a `while`'s
+        // body are promoted by `analyzeStmt` *while their declaring scope is still up*
+        // (`SemaAnalyze.kt`); re-walking here would re-ask with the roots' types gone - every
+        // refusal a phantom (`type unknown`, `template`).
         if (xmlKind(*stmt) == AstNodeCategory.StmtBlock) {
             val blockBody: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Body)
             val nested: List<AstXmlNode> = xmlChildren(blockBody, AstNodeKind.Stmt)
@@ -939,8 +905,7 @@ fun Analyzer.promoteForLoops(stmts: *List<AstXmlNode>): Unit {
     }
 }
 
-// One statement: the machine declaration a `for` desugars to (`var _sm_forN = c.iterValues()`). Its
-// loop follows in the same list, and the promotion is the wrap's name.
+// One statement: the machine declaration a `for` desugars to (`var _sm_forN = c.iterValues()`). Its loop follows in the same list, and the promotion is the wrap's name.
 fun Analyzer.promoteForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     val machineDecl: *AstXmlNode = *stmts[index]
     if (xmlKind(machineDecl) != AstNodeCategory.StmtVarDecl) {
@@ -1006,8 +971,7 @@ fun Analyzer.promoteForAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     }
 }
 
-// Only a `List`/`Array`/`Span` of a deep element is promoted: a user type's `iter`, a receiver
-// whose element cannot be named, and a non-deep element are all left as written.
+// Only a `List`/`Array`/`Span` of a deep element is promoted: a user type's `iter`, a receiver whose element cannot be named, and a non-deep element are all left as written.
 fun Analyzer.promoteElementDeep(receiverType: *AstXmlNode): Bool {
     if (xmlKind(receiverType) != AstNodeCategory.TypeGeneric) {
         return false
@@ -1023,8 +987,7 @@ fun Analyzer.promoteElementDeep(receiverType: *AstXmlNode): Bool {
     return bpDeepElement(*args[0])
 }
 
-// The `while` the parser wrote for this machine: it follows the machine's declaration (an index
-// declaration may sit between) and its condition is the machine's `advance()`.
+// The `while` the parser wrote for this machine: it follows the machine's declaration (an index declaration may sit between) and its condition is the machine's `advance()`.
 fun Analyzer.forLoopIndex(stmts: *List<AstXmlNode>, index: Int): Int {
     var j: Int = index + 1
     var guard: Int = 0
@@ -1042,8 +1005,7 @@ fun Analyzer.forLoopIndex(stmts: *List<AstXmlNode>, index: Int): Int {
     return -1
 }
 
-// The value binding the template wrote first in the loop body: `val x = _sm_item<n>`, the
-// slot the machine's step fills.
+// The value binding the template wrote first in the loop body: `val x = _sm_item<n>`, the slot the machine's step fills.
 fun Analyzer.loopElementName(body: *List<AstXmlNode>, machineName: Str): Str {
     for (*stmt in body) {
         val bound: Str = semaForElementBinding(stmt, machineName)
@@ -1054,13 +1016,10 @@ fun Analyzer.loopElementName(body: *List<AstXmlNode>, machineName: Str): Str {
     return ""
 }
 
-// The place promotion (impl_specs/for.md, "Auto-promotion", the binding form): a
-// `val x = <place>` whose initializer is a member/index chain rooted at a plain name - the
-// `val it = r.items[i]` a `while` loop writes, the shape the `for` promotion already
-// borrows - becomes the element's *place* when the element is deep and the rest of the
-// block only reads it. The value form deep-copies (and, when a `Str` is anywhere in the
-// element, allocates) per binding; the place form is one address the block's reads go
-// through. `--no-borrow` turns it off with the rest of the rewrite.
+// The place promotion (impl_specs/for.md, "Auto-promotion"): a `val x = <place>` whose
+// initializer is a member/index chain rooted at a plain name becomes the element's *place* when
+// the element is deep and the rest of the block only reads it. The value form deep-copies (and,
+// with a `Str` in the element, allocates) per binding; the place form is one address.
 fun Analyzer.promotePlaceAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     val decl: *AstXmlNode = *stmts[index]
     if (xmlKind(decl) != AstNodeCategory.StmtVarDecl) {
@@ -1106,10 +1065,9 @@ fun Analyzer.promotePlaceAt(stmts: *List<AstXmlNode>, index: Int): Unit {
         this.semaPromoRefuse("promotePlace", name, "the block does not only read it", decl)
         return
     }
-    // The declaration's initializer becomes `*(place)` - `*x` is the address of a value,
-    // so the binding is the element's place - and the declared type wraps the element in
-    // a pointer. The Init child is replaced whole (the node itself is shared with the
-    // facts the proof read).
+    // The initializer becomes `*(place)` - `*x` is the address of a value, so the binding is
+    // the element's place - and the declared type wraps the element in a pointer. The Init
+    // child is replaced whole (the node itself is shared with the facts the proof read).
     var place: AstXmlNode = *init
     place.name = AstNodeKind.Operand
     var wrap: AstXmlNode = AstXmlNode(
@@ -1157,8 +1115,7 @@ fun Analyzer.promotePlaceAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     }
 }
 
-// `*expression`: the address of what the expression denotes. On a counted reference it is
-// the box's raw pointer (`specs/memory-model.md`, "Expression semantics").
+// `*expression`: the address of what the expression denotes. On a counted reference it is the box's raw pointer (`specs/memory-model.md`, "Expression semantics").
 fun semaDerefOf(operand: AstXmlNode, line: Int, column: Int): AstXmlNode {
     var inner: AstXmlNode = operand
     inner.name = AstNodeKind.Operand
@@ -1170,12 +1127,10 @@ fun semaDerefOf(operand: AstXmlNode, line: Int, column: Int): AstXmlNode {
     return deref
 }
 
-// The argument a span conversion takes for a container: the expression itself, or - when
-// the container is a counted reference - `*expression`. The conversions take a raw pointer
+// The argument a span conversion takes for a container: the expression itself, or - when the
+// container is a counted reference - `*expression`. The conversions take a raw pointer
 // (`spanOf(items: *List<T>)`), and a `&T` argument is not read through for a `*T` parameter
-// (`specs/memory-model.md`, "Automatic dereference"): the inference cannot name `T` from
-// it, and a `for` over one or a loop indexing one did not compile - `cannot infer type
-// parameter 'T' of 'spanOf'`.
+// (specs/memory-model.md): the inference cannot name `T` from it (`cannot infer type parameter 'T'`).
 fun semaSpanArgument(
     argument: AstXmlNode, receiverType: AstXmlNode, line: Int, column: Int
 ): AstXmlNode {
@@ -1185,8 +1140,7 @@ fun semaSpanArgument(
     return semaDerefOf(argument, line, column)
 }
 
-// The plain name a member/index place chain is rooted at, or "" when the expression is
-// not a place: every link must be a field read or an index, and the root a name.
+// The plain name a member/index place chain is rooted at, or "" when the expression is not a place: every link must be a field read or an index, and the root a name.
 fun Analyzer.placeRootName(place: *AstXmlNode): Str {
     var walk: *AstXmlNode = place
     var guard: Int = 0

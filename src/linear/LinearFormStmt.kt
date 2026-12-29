@@ -1,7 +1,5 @@
-// LinearFormStmt.kt
-//
-// `IlExtractor`'s statement walk: statements, assignments and the operand/place readers.
-// Extension methods on `IlExtractor` (LinearForm.kt); LinearFormFrame.kt has the frame.
+// LinearFormStmt.kt: `IlExtractor`'s statement walk - statements, assignments and the operand/place
+// readers. Extension methods on `IlExtractor` (LinearForm.kt); LinearFormFrame.kt has the frame.
 
 package linear
 
@@ -35,13 +33,10 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
         AstNodeCategory.StmtAssign -> {
             val target: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Target)
             val value: *AstXmlNode = xmlChildPtr(stmt, AstNodeKind.Value)
-            // The check (impl_specs/linear-form-plan.md, step 1): the value against the
-            // target's own type, where the target is a name or a field - the shapes whose
-            // type the rules answer from the frame. A compound assignment is not compared:
-            // its value is the raw right-hand operand, and the operation's own typing
-            // (`Str += Char` appends) is the emitter's `+=` resolution. Anything else (an
-            // index, a deref) is not compared either: the element/place typing is the
-            // passes' business, and a report that guesses is worse than none.
+            // The check (impl_specs/linear-form-plan.md, step 1): the value against the target's own
+            // type, where the target is a name or a field. A compound assignment is not compared (its
+            // value is the raw operand, its typing the emitter's `+=` resolution), and neither is an
+            // index or a deref: a report that guesses is worse than none.
             if (semCheckTypes()
                 && !isCompoundAssignOp(xmlAttr(stmt, AstNodeAttributeKind.Op))
                 && (xmlKind(target) == AstNodeCategory.ExprName
@@ -61,15 +56,13 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
                 this.emitReturn(false, -1)
             } else if (this.isUnitValue(value)) {
                 // `return println(x)` (or any call that answers nothing): the call is the
-                // statement and the return answers nothing - a `void` slot is not a value
-                // the emitter can declare.
+                // statement and the return answers nothing - a `void` slot is not a value the emitter can declare.
                 this.call(-1, value)
                 this.emitReturn(false, -1)
             } else {
                 val retSlot: Int = this.operandOf(value)
                 // `return null`: the declared return type is the place the value fills. A
-                // lambda body's return is proved after extraction (`lambdaReturnOf`), so a
-                // null there keeps its `?` until then.
+                // lambda body's return is proved after extraction (`lambdaReturnOf`), so a null there keeps its `?` until then.
                 if (xmlKind(value) == AstNodeCategory.ExprNullLit && !xmlIsEmpty(this.fn.decl)) {
                     val declared: AstXmlNode = xmlChild(this.fn.decl, AstNodeKind.ReturnType)
                     if (!xmlIsEmpty(declared) && ilIsHandleType(declared)) {
@@ -78,8 +71,7 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
                 }
                 // The check (impl_specs/linear-form-plan.md, step 1): the returned value
                 // against the declared return, where one is written and neither side is a
-                // machine or nothing (a lambda body has no declaration - its contract is
-                // checked at its own extraction).
+                // machine or nothing (a lambda body has no declaration - its contract is checked at its own extraction).
                 if (semCheckTypes() && !xmlIsEmpty(this.fn.decl)) {
                     val declared: AstXmlNode = xmlChild(this.fn.decl, AstNodeKind.ReturnType)
                     if (!xmlIsEmpty(declared)
@@ -125,8 +117,7 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
 
         AstNodeCategory.StmtBlock -> {
             // The parser's block: a scope of its own - unless it is the construction a
-            // parenthesized `return` desugars to, which collapses to the return
-            // (`lowerCtorBlock`).
+            // parenthesized `return` desugars to, which collapses to the return (`lowerCtorBlock`).
             if (this.lowerCtorBlock(stmt)) {
                 return
             }
@@ -146,8 +137,7 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
 
         AstNodeCategory.StmtBreak, AstNodeCategory.StmtContinue -> {
             // A jump to the innermost loop's end, or to its condition. Sema is the only place
-            // that checks the legality: a parser's statement outside every loop is not a
-            // program that got this far.
+            // that checks the legality: a parser's statement outside every loop is not a program that got this far.
             var target: Str = this.breakTo
             if (xmlKind(stmt) == AstNodeCategory.StmtContinue) {
                 target = this.continueTo
@@ -161,8 +151,7 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
         }
 
         AstNodeCategory.StmtYield -> {
-            // A machine's suspension (`LinearFormMachine.kt`); in any other body it is not
-            // a program that got this far.
+            // A machine's suspension (`LinearFormMachine.kt`); in any other body it is not a program that got this far.
             if (this.machine != 0 && this.lowerYield(stmt)) {
                 return
             }
@@ -178,8 +167,7 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
 }
 
 // The end of a path: `retSlot` the value returned when `hasValue`, a slot or a literal's
-// operand. A machine's body ends its paths through the instance instead (`machineReturn`,
-// LinearFormMachine.kt).
+// operand. A machine's body ends its paths through the instance instead (`machineReturn`, LinearFormMachine.kt).
 fun IlExtractor.emitReturn(hasValue: Bool, retSlot: Int): Unit {
     if (this.machine == IL_MACHINE_TASK) {
         // A task answers by its `result` field, and finishes with `tasksFinish()`.
@@ -209,12 +197,10 @@ fun IlExtractor.emitReturn(hasValue: Bool, retSlot: Int): Unit {
     }
 }
 
-// Whether the statement is a `for` template's element binding that lowered to its slot: the
-// binding shape (`semaForElementSlot`), the merge the *enclosing* list recorded for the loop
-// (the loop is a statement there; the body's own scope holds the merges of loops nested in
-// it), and the variable bound in the loop body to the slot its machine's step fills
-// (`bindLoopElement`). Read at the body's level, the merge is never found, and every
-// iteration copies its element into a second slot of the variable's name.
+// Whether the statement is a `for` template's element binding that lowered to its slot: the binding
+// shape (`semaForElementSlot`), the merge the *enclosing* list recorded for the loop, and the variable
+// bound in the loop body to the slot the machine's step fills (`bindLoopElement`). Read at the body's
+// level the merge is never found, and every iteration copies its element into a second slot.
 fun IlExtractor.isElementBinding(stmt: *AstXmlNode): Bool {
     val itemName: Str = semaForElementSlot(stmt)
     val loopName: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
@@ -289,14 +275,10 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
                 )
                 return
             }
-            // A parameter of handle type is its *pointee* for a plain assignment as well:
-            // `out = x` on an `out: *T` writes through the pointer - the short spelling of
-            // `*out = x`, the same place-ness `out += x` gives a handle below, and the one
-            // `p.x` already reads with ("Automatic dereference": a handle in a position
-            // whose type is known is the value it denotes). A value that is itself the
-            // handle type still rebinds the borrow, so the guard compares the pointee. The
-            // name must *be* the parameter's: a local of the same name (`var expected:
-            // AstXmlNode` in a function of an `expected: *AstXmlNode`) is the target.
+            // A parameter of handle type is its *pointee* for a plain assignment as well: `out = x` on
+            // an `out: *T` writes through the pointer - the short spelling of `*out = x` ("Automatic
+            // dereference"). A value that is itself a handle still rebinds the borrow, so the guard
+            // compares the pointee; the name must *be* the parameter's, a local of the same name wins.
             val slot: Int = this.varIndex(name)
             var handleAt: Int = 0
             while (handleAt < this.fn.paramNames.size() && slot >= 0
@@ -359,25 +341,17 @@ fun IlExtractor.assign(stmt: *AstXmlNode, target: *AstXmlNode, value: *AstXmlNod
                 )
                 return
             }
-            // The receiver is extracted first - a slot's number is its creation order, and
-            // the numbering is emission (`expected.cpp.out` compares it byte for byte).
-            // A store through an index read (`span[i].f = v`) lands in the getter's
-            // temporary - the read is a value (specs/functions.md) - so the write is lost,
-            // and the check speaks before the lowering builds it.
+            // The receiver is extracted first - a slot's number is its creation order, and the
+            // numbering is emission (`expected.cpp.out` compares it byte for byte). A store through an
+            // index read (`span[i].f = v`) lands in the getter's temporary, and the check speaks.
             if (xmlKind(lhs) == AstNodeCategory.ExprIndex && this.isOperatorIndex(lhs)) {
                 this.tcReportIndexTemp(lhs, target, `this store writes a temporary`)
             }
             val recvSlot: Int = this.receiverOf(lhs)
-            // The value read into the position's own type, when the rules cannot name the
-            // value and the position can: `e = listOf()` on a `List<Int>` field - no
-            // argument and no written type argument names the element, so the call's
-            // rules-type is empty, and the field is the element type's only source. Left to
-            // the generic path the call would spell the literal as the native the
-            // declaration names, typed by the declaration's own `List<T>`, which no frame
-            // can spell. Gated to the literal - asked of the declaration the call resolves
-            // to (`ilCallIsListLiteral`), never of its spelling - because a value the rules
-            // cannot name otherwise (a machine's own `?`-typed result among them) stays as
-            // it is.
+            // The value read into the position's own type, when the rules cannot name the value and
+            // the position can: `e = listOf()` on a `List<Int>` field - the call's rules-type is
+            // empty, and the field is the element type's only source. Gated to the literal (asked of
+            // the declaration, `ilCallIsListLiteral`): a value the rules cannot name otherwise stays as it is.
             var fieldSlot: Int = -1
             if (xmlKind(value) == AstNodeCategory.ExprCall
                 && xmlIsEmpty(this.exprType(value))
@@ -467,11 +441,9 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
                 )
                 return
             }
-            // A parameter of handle type is its *pointee* for a compound assignment:
-            // `out += x` on an `out: *Str` reads and writes through the pointer - the
-            // short spelling of `*out += x`, the same read-through every value position
-            // gives a handle, and the one that keeps `+` meaning the pointee's operator
-            // rather than pointer arithmetic the language does not have. The name must be
+            // A parameter of handle type is its *pointee* for a compound assignment: `out += x` on an
+            // `out: *Str` reads and writes through the pointer, which keeps `+` meaning the pointee's
+            // operator rather than pointer arithmetic the language does not have. The name must be
             // the parameter's own (`assign`'s rule).
             val named: Int = this.varIndex(name)
             var handleAt: Int = 0
@@ -490,8 +462,7 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
                         // (the `out.append(ch)` precedent) and C++ binds the reference.
                         if (op == "+=" && this.fn.plusAssignParams.has(name)) {
                             // The synthetic `p.plusAssign(x)`: children carry their roles by
-                            // name (`attach`'s rename idiom), because `call` reads them by
-                            // role - Callee, Receiver, Arg.
+                            // name (`attach`'s rename idiom), because `call` reads them by role - Callee, Receiver, Arg.
                             var recvPA: AstXmlNode = *target
                             recvPA.name = AstNodeKind.Receiver
                             var calleePA: AstXmlNode = AstXmlNode(
@@ -515,8 +486,7 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
                             return
                         }
                         // The temp and the fold type as the *pointee*: a deref-shaped node
-                        // of the target is what infers that (`*p`'s type), the same node
-                        // form the explicit deref path builds.
+                        // of the target is what infers that (`*p`'s type), the same node form the explicit deref path builds.
                         var pointee: AstXmlNode = AstXmlNode(
                             AstNodeKind.Expr, AstNodeCategory.ExprDeref,
                             List<AstNodeAttribute>(), Array<AstXmlNode>()
@@ -536,8 +506,7 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
             val slot: Int = this.varIndex(name)
             if (slot >= 0) {
                 // The native `plusAssign` first (the emitter's `+=` arm), else the record
-                // of the binary the compound folds to: the emitter spells the compound
-                // forms from that record.
+                // of the binary the compound folds to: the emitter spells the compound forms from that record.
                 val compoundValue: Int = this.operandOf(value)
                 var compoundRecord: Int = -1
                 if (op == "+=") {
@@ -575,8 +544,7 @@ fun IlExtractor.assignCompound(target: *AstXmlNode, op: Str, value: *AstXmlNode)
             }
             // The base is located once; the read and the write both name the field on it.
             // A compound store through an index read (`span[i].x += 1`) loses the fold the
-            // same way a plain one loses the write: the read and the write land on the
-            // getter's temporary, and the check speaks.
+            // same way a plain one loses the write: the read and the write land on the getter's temporary, and the check speaks.
             if (xmlKind(lhs) == AstNodeCategory.ExprIndex && this.isOperatorIndex(lhs)) {
                 this.tcReportIndexTemp(lhs, target, `this store writes a temporary`)
             }
@@ -675,13 +643,11 @@ fun IlExtractor.operandValueType(slot: Int, e: *AstXmlNode): AstXmlNode {
 
 // One operand of a binary operation: read through the handle it is, because the operation
 // is on *values* (`out + separator` with `separator: *Str` is `out + *separator`; the
-// `*T -> T` row of impl_specs/linear-il.md). A handle against a different type, or against
-// `null`, is left alone.
+// `*T -> T` row of impl_specs/linear-il.md). A handle against a different type, or against `null`, is left alone.
 fun IlExtractor.binaryOperand(me: *AstXmlNode, other: *AstXmlNode, slot: Int): Int {
     if (xmlKind(me) == AstNodeCategory.ExprNullLit) {
         // `null` is typed from the position it stands in (`ilTypeNullOperand`), but it has
-        // no pointee *value* to read through - the one operand the handle rule never
-        // touches, typed or not.
+        // no pointee *value* to read through - the one operand the handle rule never touches, typed or not.
         return slot
     }
     val mine: AstXmlNode = this.operandValueType(slot, me)
@@ -763,11 +729,9 @@ fun IlExtractor.operandOf(expr: *AstXmlNode): Int {
     return this.freshSlotText("?")
 }
 
-// A null literal compared against a typed operand: the placeholder slot takes the other
-// side's type, so the instruction reads over two typed slots instead of a `?` (the
-// comparison is over handles of one shape - `ui.window != null` is `RawPtr != RawPtr`). The
-// C++ is unchanged: the slot still folds at its use (`ilFolded`), where the destination
-// spells the null.
+// A null literal compared against a typed operand: the placeholder slot takes the other side's type,
+// so the instruction reads over two typed slots instead of a `?` (`ui.window != null` is
+// `RawPtr != RawPtr`). The C++ is unchanged: the slot still folds at its use (`ilFolded`).
 fun IlExtractor.ilTypeNullOperand(me: *AstXmlNode, other: *AstXmlNode, slot: Int): Unit {
     if (xmlKind(me) != AstNodeCategory.ExprNullLit || slot < 0 || slot >= this.out.vars.size()) {
         return
@@ -806,11 +770,9 @@ fun IlExtractor.ilIsFunctionRef(arg: *AstXmlNode): Bool {
     return this.varIndex(nameText) < 0 && !this.fn.captures.has(nameText)
 }
 
-// A construction's fill argument (`List<Step>(4, twice)`) stands where an *element* does:
-// the constructed type names the element, and a function-name reference takes it when the
-// position itself declared nothing (a native template's parameters are in no table the
-// extractor reads). The slot still folds at its use, so the C++ is the name spelled where
-// it always was.
+// A construction's fill argument (`List<Step>(4, twice)`) stands where an *element* does: the
+// constructed type names the element, and a function-name reference takes it when the position itself
+// declared nothing. The slot still folds at its use, so the C++ is the name spelled where it always was.
 fun IlExtractor.ilTypeElementFill(callee: *AstXmlNode, arg: *AstXmlNode, slot: Int): Unit {
     if (slot < 0 || slot >= this.out.vars.size() || !xmlIsEmpty(ilVarType(this.out, slot))) {
         return
@@ -841,12 +803,10 @@ fun IlExtractor.ilTypeElementStore(recv: *AstXmlNode, value: *AstXmlNode, slot: 
     this.setSlotType(slot, element)
 }
 
-// Writes `e` into `slot`, one instruction per operation: a value the lowering produces is
-// one operation deep. In a body lowered from the syntax the ops are written at `e`'s own
-// position - a receiver that is a call, an argument that is one (`m.toList().size()`): the
-// nested `into`s each take their node's and give the position back - so a report the
-// spelling makes of one names the expression it was read from. A synthesized node carries no
-// position (0), and the position stands.
+// Writes `e` into `slot`, one instruction per operation: a value the lowering produces is one
+// operation deep. The ops are written at `e`'s own position - the nested `into`s each take their
+// node's and give the position back - so a report the spelling makes names the expression it was read
+// from; a synthesized node carries no position (0), and the position stands.
 fun IlExtractor.into(slot: Int, e: *AstXmlNode): Unit {
     if (xmlLine(e) <= 0) {
         this.intoAt(slot, e)
@@ -914,8 +874,7 @@ fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
                 )
                 return
             }
-            // The check (impl_specs/linear-form-plan.md, step 1): a member the receiver's
-            // own type does not declare.
+            // The check (impl_specs/linear-form-plan.md, step 1): a member the receiver's own type does not declare.
             if (semCheckTypes()) {
                 this.tcCheckMemberRead(lhs, fieldName, e)
             }
@@ -1007,9 +966,8 @@ fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
                 && !this.isOperatorIndex(operand)
             ) {
                 // A chain that is a place: the address *is* the place slot. (A call's result is not a
-                // place.) A deref's slot is the pointer it reads through (`receiverOf`), so `*(*p)`
-                // is `p` - never the address of a copy of the pointee, which is what an argument
-                // converted to a `*T` parameter used to build. An operator index is not a place:
+                // place.) A deref's slot is the pointer it reads through (`receiverOf`), so `*(*p)` is
+                // `p` - never the address of a copy of the pointee. An operator index is not a place:
                 // the value slot below is addressed instead.
                 this.emit(IlOpKind.SetVar, ilOps2(slot, this.receiverOf(operand)))
                 return
@@ -1045,8 +1003,7 @@ fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
 
 // A read of a place: the value behind it, as a slot, read through `receiverOf` - so
 // reading `a[i].f` borrows the element rather than copying it into a temporary. A value the
-// rules could not type is typed once lowered, where the frame's question names it
-// (`typeValueFromFrame`).
+// rules could not type is typed once lowered, where the frame's question names it (`typeValueFromFrame`).
 fun IlExtractor.valueOf(e: *AstXmlNode): Int {
     if (xmlKind(e) == AstNodeCategory.ExprName) {
         return this.nameOf(e)
@@ -1138,8 +1095,7 @@ fun IlExtractor.isOperatorIndex(e: *AstXmlNode): Bool {
         if (xmlAttr(fn.decl, AstNodeAttributeKind.IsOperator) != "true") {
             continue
         }
-        // Bound first: the matcher takes pointers, and `*` of a field of a pointed-to fact
-        // is the copy trap (`agents.md`).
+        // Bound first: the matcher takes pointers, and `*` of a field of a pointed-to fact is the copy trap (`agents.md`).
         val pattern: AstXmlNode = fn.receiver
         val params: List<Str> = fn.templateParams
         if (semaUnifyReceiver(*pattern, *resolved, *params)) {
@@ -1149,12 +1105,10 @@ fun IlExtractor.isOperatorIndex(e: *AstXmlNode): Bool {
     return false
 }
 
-// The report for a place rooted at an index read (`span[i].f = v`, or `f(span[i])` at a
-// `*T` parameter): the read is the getter's *value* (specs/functions.md), so the store or
-// the address lands on a temporary and is lost. `clause` says which; the way out is the
-// span's own `atPtr(i)`, named when the receiver is a span through its aliases. The check
-// speaks and the lowering goes on - the transpile fails on the report, the way the type
-// checks do.
+// The report for a place rooted at an index read (`span[i].f = v`, or `f(span[i])` at a `*T`
+// parameter): the read is the getter's *value* (specs/functions.md), so the store or address lands on
+// a temporary and is lost. The way out is the span's `atPtr(i)`, named when the receiver is a span.
+// The check speaks and the lowering goes on - the transpile fails on the report, as the type checks do.
 fun IlExtractor.tcReportIndexTemp(index: *AstXmlNode, at: *AstXmlNode, clause: *Str): Unit {
     if (!semCheckTypes()) {
         return
@@ -1242,13 +1196,11 @@ fun IlExtractor.staticAddr(e: AstXmlNode): Int {
     return slot
 }
 
-// The check for a member read (impl_specs/linear-form-plan.md, step 1): a member the
-// receiver's own type does not declare is a mistake C++ used to report, in C++'s names.
-// The check speaks only where the rules can name both sides: the receiver's type resolves,
-// names a declared class or one of the scalars, and mentions no type parameter of the
-// enclosing body (a generic body resolves at instantiation). A machine or a closure class -
-// which the lowering built, and which no declaration in the program names - reports
-// nothing, and so does any type the facts do not hold.
+// The check for a member read (impl_specs/linear-form-plan.md, step 1): a member the receiver's own
+// type does not declare, a mistake C++ used to report in C++'s names. It speaks only where the rules
+// can name both sides: the receiver's type resolves, names a declared class or a scalar, and mentions
+// no type parameter of the enclosing body. A machine's or closure's class, which the lowering built
+// and no declaration names, reports nothing - as does any type the facts do not hold.
 fun IlExtractor.tcCheckMemberRead(lhs: *AstXmlNode, member: *Str, at: *AstXmlNode): Unit {
     val receiverType: AstXmlNode = this.exprType(lhs)
     if (xmlIsEmpty(receiverType) || xmlKind(receiverType) == AstNodeCategory.TypeYield) {
@@ -1292,14 +1244,12 @@ fun IlExtractor.tcCheckMemberRead(lhs: *AstXmlNode, member: *Str, at: *AstXmlNod
     )
 }
 
-// The check for a member call that resolved to no declaration (impl_specs/linear-form-plan.md,
-// step 1). The overload zone is the name *this receiver's type* declares: several
-// declarations of the name on one receiver answer one C++ overload set, and resolution
-// among them is C++'s, so a report would guess. A name the receiver carries nowhere - not
-// on its class, not as an extension, not as a native's - is the compiler's to refuse:
-// `List.insert` was the shape that slipped (`Dictionary.insert` kept the check silent, and
-// the call spelled the C++ container's own member, an iterator position), and so was
-// `toString` on an enum (`Int.toString` kept it silent, and the C++ did not compile).
+// The check for a member call that resolved to no declaration (impl_specs/linear-form-plan.md, step
+// 1). The overload zone is the name *this receiver's type* declares: several declarations on one
+// receiver answer one C++ overload set, resolution among them is C++'s, so a report would guess; a
+// name the receiver carries nowhere is the compiler's to refuse (`List.insert` was the shape that
+// slipped - `Dictionary.insert` kept the check silent and the call spelled an iterator position - and
+// so was `toString` on an enum).
 fun IlExtractor.tcCheckMemberCall(lhs: *AstXmlNode, calleeName: *Str, at: *AstXmlNode): Unit {
     val receiverType: AstXmlNode = this.exprType(lhs)
     if (xmlIsEmpty(receiverType) || xmlKind(receiverType) == AstNodeCategory.TypeYield) {
@@ -1323,12 +1273,10 @@ fun IlExtractor.tcCheckMemberCall(lhs: *AstXmlNode, calleeName: *Str, at: *AstXm
     if (typeName.isEmpty()) {
         return
     }
-    // The overload zone, narrowed to the receiver: a declaration of the name that takes
-    // this receiver's type keeps the call with C++ (`callTarget` declines an ambiguity;
-    // the spelling reaches a same-named overload). No declaration of the name takes it -
-    // `Dictionary.insert` beside a `List` receiver - and the call is refused here. A
-    // scalar's every operation is an extension (`Int.toString`), so the question runs
-    // before the scalar branch: a name no declaration takes on a scalar is the mistake.
+    // The overload zone, narrowed to the receiver: a declaration of the name that takes this
+    // receiver's type keeps the call with C++ (`callTarget` declines an ambiguity). No declaration
+    // takes it and the call is refused here. A scalar's every operation is an extension
+    // (`Int.toString`), so the question runs before the scalar branch.
     if (tcReceiverDeclaresName(this.fn.facts, calleeName, receiverType)) {
         return
     }
@@ -1395,10 +1343,9 @@ fun IlExtractor.receiverOf(e: *AstXmlNode): Int {
     when (kind) {
         AstNodeCategory.ExprName -> {
             // A file-level static is not a frame slot: as a base it is its own *address*, so a call
-            // that mutates it reaches the storage (`names.append(x)` appends to `names`) - unless
-            // the static is itself a handle, when its *value* is the base, as a local handle's is
-            // (`stress/global-ptr-list`: `names.size()` on `var names: *List<Str>` took the
-            // variable's address, `**List<Str>`, for a receiver the method takes as `*List<Str>`).
+            // that mutates it reaches the storage (`names.append(x)` appends to `names`) - unless the
+            // static is itself a handle, when its *value* is the base (`stress/global-ptr-list`:
+            // `names.size()` on `var names: *List<Str>` took the variable's address, `**List<Str>`).
             val name: Str = xmlAttr(e, AstNodeAttributeKind.Name)
             if (this.isStaticName(name)) {
                 if (ilIsHandleType(*this.exprType(e))) {
@@ -1463,13 +1410,11 @@ fun IlExtractor.nameOf(e: *AstXmlNode): Int {
         return slot
     }
     if (name == "this") {
-        // In a machine's body the receiver is its own slot (`LinearFormMachine.kt`): `self`
-        // there is the instance.
+        // In a machine's body the receiver is its own slot (`LinearFormMachine.kt`): `self` there is the instance.
         if (this.receiverSlot >= 0) {
             return this.receiverSlot
         }
-        // By its slot, never by the name `self`: a local the program calls `self` shadows
-        // that name wherever it is in scope.
+        // By its slot, never by the name `self`: a local the program calls `self` shadows that name wherever it is in scope.
         if (this.selfSlot >= 0) {
             return this.selfSlot
         }
@@ -1498,14 +1443,11 @@ fun IlExtractor.nameOf(e: *AstXmlNode): Int {
     return fresh
 }
 
-// A non-local name that is no static, read as a value: a top-level function or a native
-// standing as an argument. Its resolution is recorded on the body for the spelling
-// (`IlBody.namePackages`/`nameSymbols`), the answer the emitter's tables used to be
-// searched for; where it stands is recorded beside it (`IlBody.nameUseLines`/`nameUseCols`),
-// for the report a suspending function's name used as a value makes. A function of the merged
-// prelude, which carries no package, is recorded under the empty one: its body is reached by
-// the name like any call's (`codegen/IlReach.kt` reads it there). A name no fact answers
-// records nothing - the raw name is what is spelled.
+// A non-local name that is no static, read as a value: a top-level function or a native standing as
+// an argument. Its resolution is recorded on the body for the spelling (`IlBody.namePackages`/
+// `nameSymbols`) and where it stands beside it (`nameUseLines`/`nameUseCols`), for the report a
+// suspending function's name used as a value makes. A merged-prelude function records under the empty
+// package (`codegen/IlReach.kt` reads it there); a name no fact answers records nothing.
 fun IlExtractor.noteValueName(name: Str, line: Int, col: Int): Unit {
     if (this.out.namePackages.has(name) || this.out.nameSymbols.has(name)) {
         return

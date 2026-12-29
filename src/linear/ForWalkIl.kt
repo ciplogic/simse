@@ -1,24 +1,8 @@
-// ForWalkIl.kt
-//
-// The for-walk on the form (impl_specs/for-walk.md; impl_specs/linear-form-plan.md, step 9).
-//
-// A `for` over a span's own machine is the counter walk: the span bound once, a counter from
-// 0, the element read through the span before the counter steps. The walk reads the template
-// the extraction leaves - the machine built from what is iterated, the loop whose condition
-// is the machine's step - by its ops, and proves each loop off its ops: the frame's types,
-// each call's record, and which ops are the loop's. Nothing is read off a name, so a loop
-// written to the template's shape is found too, and answered for by the same gates.
-//
-// Under `--diagnostics walk` it traces each decision, one line per loop; the rewrite of what
-// it proved is `ForWalkRewrite.kt`.
-//
-// The template comes in two placements. In a plain body the machine, the counter and the loop
-// variable are slots. A body the flattening made (impl_specs/yield.md, async.md) keeps every
-// named local in a field of the state object: the machine is a field, read through its
-// address each step; the counter is a field; the step fills the loop variable's field through
-// a slot standing for it. A loop is found the same way in both, and its proof is run on
-// storages - a slot, a field of one, an element of one - so that `total = ...` (a write of
-// `self.total`) is not taken for a write of `self.xs`.
+// ForWalkIl.kt: the for-walk on the form (impl_specs/for-walk.md; linear-form-plan.md, step 9) - the
+// counter walk over the extraction's `for` template, each loop proved off its ops, nothing off a name;
+// `--diagnostics walk` is the trace, `ForWalkRewrite.kt` the rewrite. Slots in a plain body, fields of
+// the state object in a flattened one (impl_specs/yield.md, async.md); proofs run on storages - a
+// slot, a field of one, an element of one - so `total = ...` is not taken for a write of `xs`.
 
 package linear
 
@@ -54,8 +38,7 @@ data class IlForLoop(
 
     // The indexed form (`for ((v, i) in xs)`): the counter, which op `counterInitAt` set to -1
     // before the header and the body's first ops bump. A slot (`counter`), or the field
-    // `counterObject.counterField` of the state object in a flattened body. All -1 in the
-    // value form.
+    // `counterObject.counterField` of the state object in a flattened body. All -1 in the value form.
     var counter: Int,
     var counterInitAt: Int,
     var counterObject: Int,
@@ -63,8 +46,7 @@ data class IlForLoop(
 
     // A flattened body keeps the machine in the field `machineObject.machineField` - op
     // `machineStoreAt` puts it there - and the step fills the field
-    // `elementObject.elementField` through the slot standing for it. Each -1 where the loop's
-    // own is a slot.
+    // `elementObject.elementField` through the slot standing for it. Each -1 where the loop's own is a slot.
     var machineStoreAt: Int,
     var machineObject: Int,
     var machineField: Int,
@@ -156,8 +138,7 @@ fun ilForPoolIs(il: *IlBody, operand: Int, text: Str): Bool {
 }
 
 // Every `for` in the body, in op order: a machine's step right before the jump on its
-// answer. The shape is the parser's template (ParserStmt.parseFor) and any loop written to
-// it.
+// answer. The shape is the parser's template (ParserStmt.parseFor) and any loop written to it.
 fun ilForLoops(il: *IlBody): List<IlForLoop> {
     var found: List<IlForLoop> = List<IlForLoop>()
     var i: Int = 1
@@ -176,12 +157,10 @@ fun ilForLoops(il: *IlBody): List<IlForLoop> {
     return found
 }
 
-// The loop whose step is op `stepAt`. Back from the step lies its group - the out slot's
-// declaration, and in a flattened body the address of the machine's field and the loop
-// variable's field - closed by the header label. The header is there when the body can jump
-// back: a body that always leaves (`break`, `return`) has none, the flattening having dropped
-// it with its back edge. Then the machine and the counter are looked for before the group:
-// `at` is the header's op, or the op that closes the group.
+// The loop whose step is op `stepAt`. Back from the step lies its group - the out slot's declaration,
+// and in a flattened body the address of the machine's field and the loop variable's field - closed by
+// the header label, present when the body can jump back (the flattening drops it with its back edge
+// when the body always leaves). The machine and the counter are looked for before the group.
 fun ilForLoopAt(il: *IlBody, stepAt: Int): IlForLoop {
     val step: IlOp = il.ops[stepAt]
     var loop: IlForLoop = IlForLoop(
@@ -262,8 +241,7 @@ fun ilForBuilt(il: *IlBody, loop: *IlForLoop, preEnd: Int): Unit {
 
 // The indexed form's counter. The body's first ops bump it - `c = c + 1`, then the index is
 // bound from it; in a flattened body the field is read, bumped and written back - and the
-// template set it to -1 between the machine's construction and the loop. Without both, the
-// loop is the value form.
+// template set it to -1 between the machine's construction and the loop. Without both, the loop is the value form.
 fun ilForCounter(il: *IlBody, loop: *IlForLoop, preEnd: Int): Unit {
     var at: Int = loop.stepAt + 2
     if (at >= il.ops.size()) {
@@ -407,28 +385,15 @@ fun ilForLoopsInside(
     return all
 }
 
-// The ops of a loop, each read inside its extent - from its header (its step, without a
-// header) to where the loop ends (`ilForLoopEnd`):
-//
-// - those reached forward from the header: fall-through, and the jumps that stay inside the
-//   extent. A return stops the walk. Code the header never reaches - after a return, or past
-//   a jump out - is not read, though it stands inside the extent: an `if` whose then-branch
-//   ends in the loop puts its else-branch between the loop and the loop's exit label.
-// - those that reach a jump back to the header without passing it - the natural loop of the
-//   header, which does not follow a return either.
-//
-// A body the flattening made (impl_specs/yield.md, async.md) needs both. A yield is a
-// return: the body's part before one is reached from the header and never reaches the back
-// edge, and the part after it - the label the next call resumes at - reaches the back edge
-// and is never reached from the header inside this function. The entry's jump to that label
-// stands before the header, and is the back edge itself when the yield was the body's last
-// statement: so a jump back is one that stands inside the extent, wherever it came from.
-//
-// A part after a yield that only leaves the loop is in neither set. Nothing of the loop runs
-// after it: the walk reads the span at the header and at the element, both before.
-//
-// Without a header nothing jumps back: the loop is what its step reaches, up to where it
-// leaves. `ilForRefusal` keeps the machine when no op past the header is named.
+// The ops of a loop, each read inside its extent (header to `ilForLoopEnd`; the step, without a
+// header) by two walks: forward from the header (fall-through and inside jumps, a return stopping -
+// code the header never reaches, after a return or past a jump out, is not read though it stands in
+// the extent), backward over the header's natural loop. A flattened body (impl_specs/yield.md,
+// async.md) needs both: a yield is a return - the part before it never reaches the back edge, the part
+// after (the resume label) is never reached from the header, and its entry jump stands before the
+// header, the back edge itself when the yield was the body's last statement. A part after a yield that
+// only leaves the loop is in neither set - nothing of the loop runs after it. Without a header the
+// loop is what its step reaches; `ilForRefusal` keeps the machine when no op past the header is named.
 fun ilForLoopInside(
     il: *IlBody, loop: *IlForLoop, loops: *List<IlForLoop>, exits: *List<Int>, index: Int,
     jumpers: *List<List<Int>>, labelAt: *List<Int>
@@ -502,14 +467,11 @@ fun ilForLoopInside(
     return inside
 }
 
-// One past the last op a loop may own. Where the exit follows the body - every layout but one
-// - it is the label the condition's jump goes to.
-//
-// The one is an exit threaded into an enclosing loop's header: the label stands before the
-// loop, which is then the last thing the enclosing loop's body does, so its ops may run to
-// that loop's exit label - the innermost loop around it whose exit follows its own header.
-// Where no loop around it names the end, the body's end is taken: more is read than the
-// loop's, never less.
+// One past the last op a loop may own. Where the exit follows the body - every layout but one - it is
+// the label the condition's jump goes to. The one is an exit threaded into an enclosing loop's header:
+// the label stands before the loop, the last thing the enclosing body does, so the ops may run to that
+// loop's exit - the innermost loop around it whose exit follows its own header, else the body's end:
+// more is read than the loop's, never less.
 fun ilForLoopEnd(
     il: *IlBody, loop: *IlForLoop, loops: *List<IlForLoop>, exits: *List<Int>, index: Int
 ): Int {
@@ -537,11 +499,10 @@ fun ilForLoopEnd(
     return end
 }
 
-// A storage - where a value lives - as the gates' key. A named variable is its slot (`5`),
-// a field of one `5.items`, an element `5.items.[]`, a file-level variable `@name`, and a
-// place in one `@name.items`. Two storages overlap when one is the other or a place inside
-// it: writing `5` moves `5.items`, writing `5.items` moves `5.items.[]`, and `5.total` is
-// none of `5.items`'s.
+// A storage - where a value lives - as the gates' key: a named variable is its slot (`5`), a field of
+// one `5.items`, an element `5.items.[]`, a file-level variable `@name`, a place in one `@name.items`.
+// Two storages overlap when one is the other or a place inside it: writing `5` moves `5.items`,
+// writing `5.items` moves `5.items.[]`, and `5.total` is none of `5.items`'s.
 fun ilForInside(inner: Str, outer: Str): Bool {
     return inner.size() > outer.size() && inner.startsWith(outer + ".")
 }
@@ -569,14 +530,12 @@ fun ilForStorageAdd(out: *List<Str>, storage: Str): Unit {
     }
 }
 
-// The storages a slot's value is placed on, or is an address of - each with `suffix` added
-// when the op that made the slot selected a place in it (`.items`, `.[]`). A named variable
-// is its own storage - and, when it is built as an address of a place, that place's too
-// (`p = &c`, `p = &box.parts`). A temporary is what made it: a member or an index read, an
-// address, a copy. The walk's root is what the loop iterates is placed on, and an operand
-// naming an overlapping storage is what its gates read.
-//
-// `cache` answers per slot for the body; `progress` cuts a cycle of copies.
+// The storages a slot's value is placed on, or is an address of - each with `suffix` added when the op
+// that made the slot selected a place in it (`.items`, `.[]`). A named variable is its own storage -
+// and, built as an address of a place, that place's too (`p = &c`, `p = &box.parts`); a temporary is
+// what made it. The walk's root is what the loop iterates is placed on, and an operand naming an
+// overlapping storage is what its gates read. `cache` answers per slot for the body; `progress` cuts a
+// cycle of copies.
 fun ilForStorages(
     il: *IlBody, slot: Int, suffix: Str, depth: Int, out: *List<Str>,
     cache: *Dictionary<Str, List<Str>>, progress: *List<Str>
@@ -673,12 +632,10 @@ fun ilForDefStorages(
     }
 }
 
-// What a span slot borrows, when a place names it. Its one definition is the conversion
-// (`SpanOf s, spanOf, xs`: the storages of what it converted), a copy of another span slot,
-// or an address of a place - a flattened body binds the span into a field of the state
-// object, whose one store is followed to the value it bound. A span none of these made is
-// placed on its own storage: a parameter's, a variable's. One nothing names (a call's
-// result) has none.
+// What a span slot borrows, when a place names it. Its one definition is the conversion (`SpanOf s,
+// spanOf, xs`: the storages of what it converted), a copy of another span slot, or an address of a
+// place - a flattened body binds the span into a state field, whose one store is followed. A span none
+// of these made is placed on its own storage; one nothing names (a call's result) has none.
 fun ilForBorrowed(
     il: *IlBody, slot: Int, depth: Int, out: *List<Str>,
     cache: *Dictionary<Str, List<Str>>, progress: *List<Str>
@@ -877,8 +834,7 @@ fun ilForHandleKept(il: *IlBody, slot: Int): Bool {
 }
 
 // The operand index at which `op` reads `slot`, -1 when none. Only an operand that names a
-// slot: a call's method record is an index into another table, and one that equals a
-// slot's number is no read of it.
+// slot: a call's method record is an index into another table, and one that equals a slot's number is no read of it.
 fun ilForOperandOf(op: *IlOp, slot: Int): Int {
     var j: Int = 0
     while (j < op.operands.size()) {
@@ -911,8 +867,7 @@ fun ilForOpRefusal(
 ): Str {
 
     // The storage itself: defined, written, its address taken as a file-level variable's. A
-    // call's `Out` argument is the call's own fact: a mutator's receiver is written through,
-    // not rebound.
+    // call's `Out` argument is the call's own fact: a mutator's receiver is written through, not rebound.
     if (op.kind == IlOpKind.SetStatic && op.operands.size() >= 1 && op.operands[0] >= 0) {
         if (ilForOverlapsAny("@" + ilPoolText(il, op.operands[0]), storages)) {
             return "rebind: the file-level variable written"
@@ -930,10 +885,9 @@ fun ilForOpRefusal(
     }
 
     // A field of the storage written (a member chain to it: `this.items = ...`,
-    // `box.parts.depth = ...`), a value stored through an address of it, an element of the
-    // storage's own container written (`grid[i] = v` under a loop over `grid[i]`: the element
-    // may be the storage). An element write through the storage itself is stable: it goes
-    // through the buffer, and does not move it.
+    // `box.parts.depth = ...`), a value stored through an address of it, an element of the storage's
+    // own container written (`grid[i] = v` under a loop over `grid[i]`). An element write through the
+    // storage itself is stable: it goes through the buffer, and does not move it.
     if (op.kind == IlOpKind.SetField && op.operands.size() >= 3 && op.operands[0] >= 0) {
         if (ilForPlaceTouches(
                 il, op.operands[0], "." + ilPoolText(il, op.operands[1]), storages, cache, progress
@@ -1031,13 +985,10 @@ fun ilForOpRefusal(
     return ""
 }
 
-// Why a loop keeps its machine, "" when it walks - the walk's own proof
-// (impl_specs/for-walk.md): no rebind of the storage the span borrows, no address of it
-// kept, no call that writes it. A range needs no proof. A span over a storage nothing names
-// (a call's result) has none to run: nothing in the loop can reach what it borrows.
-//
-// `inside` is the loop's ops. The step's own record is placed by the machine's contract
-// (`ilCallUnplaced`): it fills the slot it is handed.
+// Why a loop keeps its machine, "" when it walks - the walk's own proof (impl_specs/for-walk.md): no
+// rebind of the storage the span borrows, no address of it kept, no call that writes it. A range needs
+// no proof; a span over a storage nothing names has none to run. `inside` is the loop's ops; the
+// step's own record is placed by the machine's contract (`ilCallUnplaced`): it fills the slot it is handed.
 fun ilForRefusal(
     il: *IlBody, loop: *IlForLoop, inside: *List<Bool>,
     closures: *List<IlClosure>, source: *IlForSource, cache: *Dictionary<Str, List<Str>>,
@@ -1059,13 +1010,11 @@ fun ilForRefusal(
     if (!known) {
         return "loop: its ops are not named by the layout"
     }
-    // A flattened body's value form: the walk's counter is a slot of its own there, and a
-    // slot does not survive a yield, which is a return (`ForWalkRewrite.kt`). The indexed
-    // form's counter is the template's field and does. Where the loop holds a return the
-    // counter is kept in the field the loop's machine went into - the prototype pass writes
-    // it an `Int` there - and that field is the plan's to record: the plan is the first walk
-    // over a body and the only one before the state class is written. After it the field is
-    // there exactly when it was recorded; a body the plan does not take is refused as before.
+    // A flattened body's value form: the walk's counter is a slot there, and a slot does not survive
+    // a yield, which is a return (`ForWalkRewrite.kt`); the indexed form's counter is the template's
+    // field and does. Where the loop holds a return the counter is kept in the field the loop's
+    // machine went into - the plan's to record, being the first walk over a body and the only one
+    // before the state class is written; after it the field is there exactly when it was recorded.
     // A loop over a machine of its own is not of the walk's shape, whatever its counter.
     if (loop.machineObject >= 0 && !ilForIndexed(loop) && ilForReturns(il, inside)
         && source.kind != IlForSourceKind.Other
@@ -1210,17 +1159,13 @@ fun ilCountBump(counts: *Dictionary<Str, Int>, name: Str): Unit {
     counts.insert(name, count + 1)
 }
 
-// The reach's IL counter: for every op of `il.ops` that spells a call, one call of its
-// method's name. The method record is read the way `ilForStep` reads the step's; an op that
-// names no record (a construction) is skipped. A call through a function value *has* a
-// record, under the slot's own name - it is counted, and `reachAfterWalk` leaves a name no
-// declaration answers out. A name no syntax calls - the lowering's own, the for-walk's -
-// is in the table and nowhere else, which is what makes the table a seed of the reach's
-// second collection (`CgReach.kt`).
-//
-// A call of a name in `wraps` - a `for` template's machine wrap - builds the machine its
-// destination is typed as, and that machine's class joins `built`: which machines the forms
-// still make is then known exactly, one wrap per machine.
+// The reach's IL counter: for every op of `il.ops` that spells a call, one call of its method's name
+// (the record read the way `ilForStep` reads the step's; an op naming no record, a construction,
+// skipped). A call through a function value *has* a record, under the slot's own name - it is counted,
+// and `reachAfterWalk` leaves a name no declaration answers out. A name no syntax calls - the
+// lowering's own - is in the table and nowhere else, which makes the table a seed of the reach's
+// second collection (`CgReach.kt`). A call of a name in `wraps` - a `for` template's machine wrap -
+// builds the machine its destination is typed as, and that machine's class joins `built`: one wrap per machine.
 fun ilCountCallsTo(
     il: *IlBody,
     counts: *Dictionary<Str, Int>,
@@ -1257,8 +1202,7 @@ fun ilCountUnitCallsTo(
     }
 }
 
-// A type spelling's outer name: `Span_iterValues_yieldable<Int>` is
-// `Span_iterValues_yieldable`.
+// A type spelling's outer name: `Span_iterValues_yieldable<Int>` is `Span_iterValues_yieldable`.
 fun ilOuterName(typeText: Str): Str {
     val at: Int = typeText.find("<")
     if (at < 0) {

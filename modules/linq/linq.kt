@@ -1,30 +1,11 @@
-// linq.kt
-//
-// A LINQ-style pipeline over machines (impl_specs/for.md, impl_specs/yield.md): the
-// operators are extensions on the *pointer* machine a container's span hands out
-// (`..*T`), so a chain copies no element - every lambda receives the element's place.
-// Each operator is itself a machine: `select` maps, `where` filters, `take`/`skip`
-// bound the walk, and `toList` drains the chain into a list.
-//
-// The receiver is stepped by hand (`this.advance()`), not with a `for`: a `for` machine
-// would have to live across the operator's own yield, and that is a field a yielding
-// body cannot hold yet (impl_specs/yield.md). The filter is `where`, not `when`: `when`
-// is a statement keyword.
-//
-// A machine receiver makes the operator's machine a template over the source machine's
-// class (`semMachineReceiver`), so the receiver's type parameter is listed in the
-// operator's own `<...>` (`fun ..*T.select<T, U>`) - the same rule `Span<T>.iter<T>`
-// follows.
-//
-// A pipeline is pointer-typed end to end: `for (p in chain)` binds each element's place
-// (`*T`), so a read copies nothing, and `toList()` drains the chain into values when
-// copies are wanted.
+// A LINQ-style pipeline over pointer machines (impl_specs/for.md, impl_specs/yield.md): the
+// operators are extensions on `..*T` (a chain copies no element), each itself a machine stepped
+// by hand - a `for` machine cannot live across an operator's own yield yet. `where`, not `when`.
 
 package linq
 
-// A list as the pointer machine the operators take. A container's `for` is rewritten to
-// its span's machine (`spanOf(xs).iter()`, impl_specs/for.md); this is that same walk
-// spelled as an ordinary extension, so a pipeline can start at the list itself.
+// A list as the pointer machine the operators take: the same walk a container's `for` rewrites to
+// (`spanOf(xs).iter()`, impl_specs/for.md), spelled as an extension so a pipeline can start here.
 fun List<T>.iter<T>(): ..*T {
     var i: Int = 0
     val len = this.size()
@@ -34,10 +15,9 @@ fun List<T>.iter<T>(): ..*T {
     }
 }
 
-// `select`: each element through `f`, lazily, as a *pointer* machine like every other
-// operator: the mapped value lives in a machine field across the yield, and the machine
-// hands out its place (`..*U`), so a chain stays pointer-typed end to end and the next
-// operator's lambda still reads in place. The place is valid until the next advance.
+// `select`: each element through `f`, lazily, as a *pointer* machine: the mapped value lives in a
+// machine field across the yield and the machine hands out its place (`..*U`), so the chain stays
+// pointer-typed end to end. The place is valid until the next advance.
 fun Yieldable<*T>.select<T, U>(f: (*T) -> U): ..*U {
     var item: *T
     while (this.tryAdvance(&item)) {
@@ -94,10 +74,8 @@ fun Yieldable<*T>.toList<T>(): List<T> {
     return out
 }
 
-// `forEach`: the effect terminal. The elements are handed to `action` for its side effects
-// and nothing is collected - a loop that wants no result at all (a call, a print, an append)
-// ends here instead of draining into a list it would discard. The lambda captures by value,
-// so an accumulator it writes is captured as a pointer (`&target`).
+// `forEach`: the effect terminal - elements handed to `action`, nothing collected. The lambda
+// captures by value, so an accumulator it writes is captured as a pointer (`&target`).
 fun Yieldable<*T>.forEach<T>(action: (*T) -> Unit): Unit {
     var item: *T
     while (this.tryAdvance(&item)) {
@@ -105,15 +83,10 @@ fun Yieldable<*T>.forEach<T>(action: (*T) -> Unit): Unit {
     }
 }
 
-// `splitIter`: `Str.split` as a source machine, yielding each part as it is found - a
-// `StrView` into the receiver, so a part costs no allocation at all (`toString()` is the one
-// call that copies) and a pipeline drains or filters the parts without the `List<Str>`
-// `split` builds first. The separator is a view, not a `Str`: every call site passes a
-// literal, and a literal already is a view, so a separator is never copied and a one-byte
-// separator is a byte scan inside `find`. The separation rule is `split`'s
-// (`simse_str_split`, src/rtl/_res.md): an empty separator is the whole string as one part,
-// and an empty part is yielded like any other (`"a,,b,"` is four parts). The views borrow
-// the receiver, which must outlive the chain, as with every source (`List.iter`'s contract).
+// `splitIter`: `Str.split` as a source machine - each part a `StrView` into the receiver (no
+// allocation; `toString()` copies; the views borrow the receiver, which must outlive the chain).
+// The rule is `split`'s (`simse_str_split`, src/rtl/_res.md): an empty separator yields the whole
+// string as one part, and an empty part is yielded like any other (`"a,,b,"` is four parts).
 fun Str.splitIter(separator: StrView): ..*StrView {
     var source: StrView = spanOfStr(this)
     if (separator.size() == 0) {
@@ -135,10 +108,9 @@ fun Str.splitIter(separator: StrView): ..*StrView {
     }
 }
 
-// The byte-separator form: one byte compare per position instead of `findView`'s windowed
-// compare, and the split the parser's comma-separated lists want. The two overloads are two
-// machine classes (`Str_splitIter_yieldable_StrView` and `..._Char`), so each has its own
-// separator field (`semMachineParamSuffix`).
+// The byte-separator form: one byte compare per position instead of `findView`'s windowed compare.
+// The two overloads are two machine classes, so each has its own separator field
+// (`semMachineParamSuffix`).
 fun Str.splitIter(separator: Char): ..*StrView {
     var source: StrView = spanOfStr(this)
     var len: Int = source.size()

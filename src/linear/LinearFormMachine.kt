@@ -1,25 +1,11 @@
-// LinearFormMachine.kt
-//
-// A machine's body, lowered: the method the runtime calls, read straight from the syntax as
-// any body is (LinearFormLower.kt), with the suspension and the resumption written as ops.
-// The field pass then makes the instance (`MachineIl.kt`): which slots live in it, and their
-// uses through it.
-//
-// A function that yields is a state machine (`impl_specs/yield.md`): its locals live in an
-// instance, a `yield` hands a value out and returns, and the next call enters where the
-// last one returned. So the lowering of its body is the lowering of the method:
-//
-//   yield v          SetField self, current, v;  SetField self, branch, k;
-//                    Return true;  Label LYk
-//   return           SetField self, branch, -1;  Return false      (a `return` with a
-//                    value is refused in a machine that yields: `emitReturn`)
-//   the top          b = self->branch; if (b == -1) goto LYend; if (b == k) goto LYk; ...
-//   the end          LYend:; self->branch = -1; return false
-//
-// A task's body (`impl_specs/async.md`) is lowered the same way (`LinearFormTask.kt`): a
-// call that suspends is the child's factory, `tasksSuspendAt`, a return and the label; a
-// `return` is `tasksFinish()`. Which local is a field, and `this->x` for every use, is the
-// pass's (`MachineIl.kt`): the body is lowered as the source wrote it.
+// LinearFormMachine.kt: a machine's body, lowered - the method the runtime calls, read straight from
+// the syntax (LinearFormLower.kt), with the suspension and resumption as ops. A function that yields
+// is a state machine (impl_specs/yield.md): `yield v` is `SetField self, current, v;
+// SetField self, branch, k; Return true; Label LYk`; `return` is `branch = -1; Return false` (a
+// valued `return` in a machine that yields is refused, `emitReturn`); the top dispatches on
+// `self->branch`. A task's body is lowered the same way (`LinearFormTask.kt`, impl_specs/async.md).
+// Which local is a field, and `this->x` for every use, is `MachineIl.kt`'s: the body is lowered as
+// the source wrote it.
 
 package linear
 
@@ -112,8 +98,7 @@ fun ilLowerMachine(
         }
         p++
     }
-    // The receiver is a parameter here, under the name the source gives it (`this`); `self`
-    // is the instance.
+    // The receiver is a parameter here, under the name the source gives it (`this`); `self` is the instance.
     var i: Int = 0
     while (i < extractor.out.vars.size()) {
         if (extractor.out.vars[i].name == "this" && extractor.out.vars[i].kind == IlVarKind.Argument) {
@@ -206,8 +191,7 @@ fun IlExtractor.machineTest(entry: List<IlOp>, literal: Str, label: Int): List<I
 // its type. One the rules could not name is refused - it would otherwise stay a local of
 // the step, re-entered empty at the next resume. The
 // report stands at the declaration. A `for` over a machine a call creates is the one shape
-// the source writes that has no type to make a field of (`_sm_for<n>` is the lowerer's name
-// for the loop's slot).
+// the source writes that has no type to make a field of (`_sm_for<n>` is the lowerer's name for the loop's slot).
 fun IlExtractor.machineRefuseUntyped(): Unit {
     for (s in 0 until this.out.vars.size()) {
         val kind: IlVarKind = this.out.vars[s].kind

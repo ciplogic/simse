@@ -1,24 +1,10 @@
 package http
 
-// The `http` module: a minimal blocking HTTP/HTTPS client over WinINet (`wininet.dll` -
-// present on every Windows install, ARM64 included), built on the `native` generator
-// (impl_specs/native-interop.md). Nothing is linked and no import library is needed; the
-// DLL is resolved on first call, exactly as `examples/http/sockets` does for `ws2_32.dll`.
-//
-// `httpGet` is the whole surface: the response body as bytes-as-`Char`s, or a `Res` error
-// naming the step that failed plus the platform's code and message. A response with a
-// non-2xx status is *not* an error - WinINet hands the body over either way (the raw
-// natives below are there when a caller wants headers or the status code).
-//
-// The spellings are WinINet's ANSI ones: a `Str` is the byte string the `A`-suffixed APIs
-// take, so a URL with non-ASCII characters must arrive percent-encoded (as it must in a
-// request line anyway), and the response bytes come back exactly as they arrived - no
-// charset translation.
+// The `http` module: a minimal blocking HTTP/HTTPS client over WinINet (`wininet.dll`; nothing is
+// linked, the DLL resolved on first call - impl_specs/native-interop.md). `httpGet` is the whole
+// surface; a non-2xx status is *not* an error. ANSI spellings: percent-encode URLs, bytes untranslated.
 
-// ---- the WinINet exports, resolved from wininet.dll ----
-//
-// The Simse names carry an `internet` prefix so they cannot collide with a program's own
-// words; the second attribute argument is the exported symbol.
+// ---- the WinINet exports, resolved from wininet.dll (`internet` prefix avoids collisions) ----
 
 @SmGen("native", "wininet.dll", "InternetOpenA")
 fun internetOpen(agent: Str, accessType: Int, proxy: *Int8, proxyBypass: *Int8, flags: Int): RawPtr
@@ -35,10 +21,8 @@ fun internetCloseHandle(handle: RawPtr): Int
 @SmGen("native", "wininet.dll", "InternetSetOptionA")
 fun internetSetOption(handle: RawPtr, option: Int, value: *Int, length: Int): Int
 
-// ---- the ABI glue (the module's `_res.md`): constants, buffers, the boundary copies ----
-//
-// The WinINet constants live in C++ (`wininet.h`): the flag word does not fit a signed
-// `Int` literal, and the header's names are the documentation.
+// ---- the ABI glue (the module's `_res.md`): the WinINet constants live in C++ (`wininet.h`, the
+// flag word not fitting a signed `Int` literal) ----
 
 @SmGen("res", "httpglue", "simse_http_flags")
 fun httpFlags(): Int
@@ -49,20 +33,17 @@ fun httpConnectOption(): Int
 @SmGen("res", "httpglue", "simse_http_receiveTimeout")
 fun httpReceiveOption(): Int
 
-// The step's failure, as text: the platform's code and message for the last WinINet
-// failure, read immediately after the failing call (the glue calls `GetLastError` /
-// `FormatMessageA`; see `_res.md`).
+// The step's failure, as text: the platform's code and message for the last WinINet failure, read
+// immediately after the failing call (the glue calls `GetLastError` / `FormatMessageA`; see `_res.md`).
 @SmGen("res", "httpglue", "simse_http_errorText")
 fun httpErrorText(step: Str): Str
 
-// Sizes the caller's `buffer` for one request's reads: the buffer is a plain local that
-// outlives the loop, not a value returned across a move (which is also why this is an
-// `init` and not a `buffer(size): List<Char>` factory).
+// Sizes the caller's `buffer` for one request's reads: a plain local that outlives the loop, not a
+// value returned across a move (why this is an `init`, not a `buffer(size): List<Char>` factory).
 @SmGen("res", "httpglue", "simse_http_bufferInit")
 fun httpBufferInit(buffer: *List<Char>, size: Int): Unit
 
-// Appends the `count` bytes at `bytes` to the response being accumulated: one block copy,
-// not a `Char` at a time.
+// Appends the `count` bytes at `bytes` to the response: one block copy, not a `Char` at a time.
 @SmGen("res", "httpglue", "simse_http_append")
 fun httpAppend(out: *List<Char>, bytes: *Char, count: Int): Unit
 
@@ -77,9 +58,8 @@ fun httpChunk(): Int {
     return 16384
 }
 
-// The connect/receive bound, in milliseconds: WinINet's own defaults can hold a caller for
-// a minute against a host that answers nothing. A caller that needs another bound can
-// reach `internetSetOption` itself.
+// The connect/receive bound, in milliseconds: WinINet's own defaults can hold a caller for a minute
+// against a host that answers nothing; a caller needing another bound reaches `internetSetOption`.
 fun httpTimeout(): Int {
     return 15000
 }
@@ -123,8 +103,7 @@ fun httpGet(url: Str): Res<List<Char>> {
     return Res<List<Char>>.ok(out)
 }
 
-// `httpGet`'s bytes as an owned `Str`: the convenience for a text response, with the same
-// error text.
+// `httpGet`'s bytes as an owned `Str`: the convenience for a text response, same error text.
 fun httpGetText(url: Str): Res<Str> {
     val body: Res<List<Char>> = httpGet(url)
     if (!body.isOk()) {

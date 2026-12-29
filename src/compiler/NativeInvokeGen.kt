@@ -1,18 +1,6 @@
-// NativeInvokeGen.kt
-//
-// The `native` generator: `@SmGen("native", library[, symbol])`. The declaration's C++ is a
-// *run-time* binding to a symbol in a native shared library - the P/Invoke shape
-// (impl_specs/native-interop.md): the generator emits a thunk that resolves the symbol once
-// with `LoadLibraryA`/`GetProcAddress` on Windows and `dlopen`/`dlsym` elsewhere, and calls
-// through it, so the program links nothing and
-// needs no header. The declaration itself is an ordinary body-less method with a Simse
-// signature; the *thunk* is what a call reaches (`ctx.symbol`).
-//
-// The reader of the declaration writes the signature the way C# writes a `[DllImport]`
-// one - the Simse types are the ABI's (`Int32` is `int`, `*Int8` is a pointer) - and the
-// generator maps them to the C++ the loader needs. A handle crosses as `void*` and comes back
-// through a cast, which is exactly the raw-pointer reinterpretation a union-style native API
-// (SDL's event, say) wants and cannot spell in Simse.
+// NativeInvokeGen.kt — the `native` generator: `@SmGen("native", library[, symbol])`, a *run-time*
+// binding to a symbol in a native shared library, the P/Invoke shape (impl_specs/native-interop.md);
+// the thunk resolves once, the program links nothing, and the thunk is what a call reaches.
 
 package compiler
 
@@ -117,9 +105,8 @@ fun nativeInvokeEmit(ctx: *SourceGenContext): SourceGenTransform {
         thunkSig, nativeSig, library, symbol, args, nativeInvokeDefault(retValue), nativeInvokeCall(retValue, args)
     )
 
-    // The thunk is named from the declaration, not the package, so two packages may collide on
-    // one name. The same binding (library and symbol) shares the thunk; a different one is
-    // refused rather than silently mis-bound (`Sections.add` is last-write-wins).
+    // The thunk is named from the declaration, so two packages may collide on one name: the same
+    // binding (library and symbol) shares the thunk, a different one is refused, not mis-bound.
     val bindKey: Str = `@library::@symbol`
     val prior: Opt<Str> = ctx.state.definitions.get(thunk)
     if (prior.hasValue()) {
@@ -238,14 +225,9 @@ fun nativeInvokeValueType(typeNode: *AstXmlNode): Str {
     return ""
 }
 
-// The C++ type of a *parameter*'s Simse type. It is `nativeInvokeValueType`'s spelling except
-// for the case a library's ABI asks for constantly: a pointer to a type the generator cannot name,
-// which is the platform's own struct mirrored by a `native class` (`*SkRect`, a `*SYSTEMTIME`).
-// The argument crosses as the address (`(void*) rect`, `nativeInvokeArgExpr`) and the function
-// pointer's own slot is `void*` already (`nativeInvokeNativeType`), so the thunk spells it `void*`
-// too - the callee reads it as its own type, which is the whole point of a mirrored struct.
-//
-// A *return* keeps the strict spelling: a thunk returning `void*` into a `T*` is not C++.
+// The C++ type of a *parameter*'s Simse type - `nativeInvokeValueType`'s spelling except when the
+// pointer targets a type it cannot name (a mirrored platform struct): `void*`, which the callee
+// reads as its own type. A *return* keeps the strict spelling - `void*` into `T*` is not C++.
 fun nativeInvokeParamType(typeNode: *AstXmlNode): Str {
     if (xmlKind(typeNode) != AstNodeCategory.TypePointer) {
         return nativeInvokeValueType(typeNode)

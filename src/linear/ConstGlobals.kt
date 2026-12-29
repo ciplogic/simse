@@ -1,16 +1,9 @@
-// ConstGlobals.kt
-//
-// Constant globals, and the program-wide analysis that decides which one. A global becomes
-// its literal only when no body writes it or takes its address: a `SetStatic` names the
-// variable written, a `GetStaticAddr` its address taken (a method's receiver and a handle
-// argument alike), a `GetStatic` alone is a read. The candidate is a file-level variable
-// whose declared type and initializer are one simple literal, read off the declaration
-// (`ilConstCandidate`); a local or a parameter that shadows the name is a slot on the form,
-// so it is no fact about the global.
-//
-// The table is read on the form (`ConstIl.kt`): a read of one, a `GetStatic` naming it, is
-// the literal it holds. The analysis came here from `src/optimizations/FoldGlobals.kt` with
-// the constant folds; what did not come is the statement walk that applied it.
+// ConstGlobals.kt: constant globals, and the program-wide analysis that decides which one. A global
+// becomes its literal only when no body writes it or takes its address (a `SetStatic` names the
+// variable written, a `GetStaticAddr` its address taken; a `GetStatic` alone is a read). The
+// candidate is a file-level variable whose declared type and initializer are one simple literal
+// (`ilConstCandidate`); a shadowing local is a slot on the form, no fact about the global. The table
+// is read on the form (`ConstIl.kt`): a `GetStatic` naming one is the literal it holds.
 
 package linear
 
@@ -108,8 +101,7 @@ fun ilLiteralKindOf(e: *AstXmlNode): IlLiteralKind {
     return IlLiteralKind.None
 }
 
-// A file-level `val`/`var` whose initializer is a literal of its simple type; anything else is
-// not a candidate.
+// A file-level `val`/`var` whose initializer is a literal of its simple type; anything else is not a candidate.
 fun ilConstCandidate(decl: *AstXmlNode, out: *List<IlConstGlobal>, names: *List<Str>): Unit {
     val typeNode: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.Type)
     val init: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.Init)
@@ -139,8 +131,7 @@ fun ilConstScanDecls(module: *AstXmlNode): Unit {
 
 // One body's ops, scanned for the global rules on the form: a `SetStatic` names the variable
 // written, a `GetStaticAddr` its address taken, and a `GetStatic` alone is a read. `writes`
-// is false for a static initializer's own body, whose top-level `SetStatic`s are its
-// initializers, not writes.
+// is false for a static initializer's own body, whose top-level `SetStatic`s are its initializers, not writes.
 fun ilConstScanOps(body: *IlBody, writes: Bool): Unit {
     for (*op in body.ops) {
         if (op.kind == IlOpKind.SetStatic && writes && op.operands.size() >= 1) {

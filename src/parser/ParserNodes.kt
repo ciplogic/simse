@@ -1,7 +1,4 @@
-// ParserNodes.kt
-//
-// The small node and expression builders shared by the statement and expression parsers,
-// including the ones the `for` desugaring uses. Extension methods on `Parser` (Parser.kt).
+// ParserNodes.kt - the small node and expression builders shared by the statement and expression parsers, including the `for` desugaring's. Extension methods on `Parser` (Parser.kt).
 
 package parser
 import compiler
@@ -10,8 +7,7 @@ import lex
 import common
 
 
-// Builders for the `for` desugaring below. Every node they make carries the `for`
-// token's position, so a diagnostic points at the line the user wrote.
+// Builders for the `for` desugaring below. Every node they make carries the `for` token's position, so a diagnostic points at the line the user wrote.
 
 fun Parser.varDeclNode(name: *Str, isVar: Bool, typeNode: *AstXmlNode, init: *ExprNode, pos: SourcePos): AstXmlNode {
     var attrs: List<AstNodeAttribute> = this.posAttrs(pos.line, pos.column)
@@ -108,8 +104,7 @@ fun Parser.iterCall(target: *ExprNode, pos: SourcePos, wrap: *Str): ExprNode {
     return ExprNode(call, pos.line, pos.column)
 }
 
-// `&operand`: the address-of form an out slot takes - `machine.tryAdvance(&slot)`, the
-// `for` template's step, where the callee is the one that writes the operand.
+// `&operand`: the address-of form an out slot takes - `machine.tryAdvance(&slot)`, the `for` template's step, where the callee is the one that writes the operand.
 fun Parser.refExprAt(operand: *ExprNode, pos: SourcePos): ExprNode {
     var attrs: List<AstNodeAttribute> = this.posAttrs(pos.line, pos.column)
     var node: AstXmlNode = AstXmlNode(AstNodeKind.Expr, AstNodeCategory.ExprRef, attrs, Array<AstXmlNode>())
@@ -117,8 +112,7 @@ fun Parser.refExprAt(operand: *ExprNode, pos: SourcePos): ExprNode {
     return ExprNode(node, pos.line, pos.column)
 }
 
-// `<receiver>.<method>(<arg>)`, for a receiver that is an expression rather than a name
-// (`x in c` is `c.contains(x)`, `a..b` is `a.rangeTo(b)`).
+// `<receiver>.<method>(<arg>)`, for a receiver that is an expression rather than a name (`x in c` is `c.contains(x)`, `a..b` is `a.rangeTo(b)`).
 fun Parser.receiverCall1At(receiver: *ExprNode, method: *Str, arg: *ExprNode, pos: SourcePos): ExprNode {
     var memberAttrs: List<AstNodeAttribute> = this.posAttrs(pos.line, pos.column)
     memberAttrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, method))

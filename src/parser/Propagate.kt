@@ -1,21 +1,7 @@
-// Propagate.kt
-//
-// `x!!` is the success payload of a `Res<T>`, or the failure of the enclosing function,
-// propagated out of it. A rewrite, not a semantic feature - the `for` precedent
-// (impl_specs/for.md): `Parser.kt`'s parsePostfix records the operator and this pass expands
-// it *before sema sees the tree*, so no later stage has an operator to know about.
-//
-// `Res`'s error arm is always a `Str` (specs/core-types.md), so a differing return type has
-// nothing to remap on the failure side: the message is carried across as it is, and no
-// `errorAs` wrapper is needed. When the operand's declared type *is* the enclosing return
-// type, the failure path returns the operand itself (`return _sm_prop1`) - a move of the
-// union instead of a rebuilt one - which is why the pass reads local and parameter type
-// nodes first.
-//
-// The operand is evaluated once, into a temp; the payload read and the failure test both read
-// it. Positions the expansion cannot express (a `!!` inside a larger expression, or inside a
-// lambda body, whose return type the pass does not know) are diagnosed rather than left to
-// the C++ compiler.
+// Propagate.kt - `x!!` is the success payload of a `Res<T>`, or the failure of the enclosing
+// function, propagated out of it: a rewrite expanded before sema sees the tree (the `for`
+// precedent, impl_specs/for.md). `Res`'s error arm is always a `Str` (specs/core-types.md);
+// inexpressible positions are diagnosed, not left to the C++ compiler.
 
 package parser
 import compiler
@@ -108,8 +94,7 @@ fun propNotOk(temp: Str, line: Int, column: Int): AstXmlNode {
     return node
 }
 
-// The temp the operand is evaluated into: untyped, so the type pass spells it (or leaves it
-// an `auto`).
+// The temp the operand is evaluated into: untyped, so the type pass spells it (or leaves it an `auto`).
 fun propTempDecl(name: Str, init: AstXmlNode, line: Int, column: Int): AstXmlNode {
     var attrs: List<AstNodeAttribute> = propAttrs(line, column)
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Name, name))
@@ -132,8 +117,7 @@ fun propReturn(value: AstXmlNode, line: Int, column: Int): AstXmlNode {
     return node
 }
 
-// `if (<cond>) { <ret> }`: the expansion's whole control flow, at the level of the statement
-// it replaces.
+// `if (<cond>) { <ret> }`: the expansion's whole control flow, at the level of the statement it replaces.
 fun propIfReturn(cond: AstXmlNode, ret: AstXmlNode, line: Int, column: Int): AstXmlNode {
     var node: AstXmlNode = AstXmlNode(
         AstNodeKind.Stmt, AstNodeCategory.StmtIf,
@@ -151,8 +135,7 @@ fun propIfReturn(cond: AstXmlNode, ret: AstXmlNode, line: Int, column: Int): Ast
     return node
 }
 
-// The statement with one child role replaced (the old child dropped): what puts the payload
-// read where the operand was.
+// The statement with one child role replaced (the old child dropped): what puts the payload read where the operand was.
 fun propReplaceChild(like: *AstXmlNode, role: AstNodeKind, replacement: AstXmlNode): AstXmlNode {
     var node: AstXmlNode = AstXmlNode(like.name, like.kind, like.attributes, Array<AstXmlNode>())
     for (*child in like.Children) {
@@ -240,12 +223,10 @@ fun propResInner(typeNode: *AstXmlNode): AstXmlNode {
     return arg
 }
 
-// Every typed local of a function body, by name.
-// The statements of a `Then`/`Else`/`Body` region. The parser wraps a region's statements in
-// one container node whose category is `None` (`Parser.container`), so stepping into a region
-// means reading the container's `Stmt` children - passing the container on as if it were a
-// statement is what made a `!!` inside an `if`/`while` body report "must be the whole
-// right-hand side".
+// The statements of a `Then`/`Else`/`Body` region: the parser wraps them in one container node
+// (`Parser.container`), so stepping into a region means reading the container's `Stmt` children
+// - passing the container on as a statement is what made a `!!` inside an `if`/`while` body
+// report "must be the whole right-hand side".
 fun propRegionStmts(owner: *AstXmlNode, role: AstNodeKind): List<AstXmlNode> {
     val region: *AstXmlNode = xmlChildPtr(owner, role)
     if (xmlIsEmpty(region)) {
@@ -287,8 +268,7 @@ fun propCollectParams(state: *PropState, decl: *AstXmlNode): Unit {
     }
 }
 
-// The failure path: the operand itself when its declared type is what the function returns (a
-// move of the union), otherwise a rebuilt `Res<returnInner>` carrying the same message.
+// The failure path: the operand itself when its declared type is what the function returns (a move of the union), otherwise a rebuilt `Res<returnInner>` carrying the same message.
 fun propFailure(state: *PropState, temp: Str, operand: *AstXmlNode, line: Int, column: Int): AstXmlNode {
     if (xmlKind(operand) == AstNodeCategory.ExprName) {
         val name: Str = xmlAttr(operand, AstNodeAttributeKind.Name)
@@ -304,13 +284,9 @@ fun propFailure(state: *PropState, temp: Str, operand: *AstXmlNode, line: Int, c
     return propReturn(propCall1(propMember(head, "err", line, column), read, line, column), line, column)
 }
 
-// One statement expanded in place: the temp, the failure test, and the payload read - where
-// the statement carried the `!!`. Answers false when the statement is not a position the
-// expansion can express.
-//
-// `return x!!` is deliberately not a position: `!!` yields the *payload*, so returning it
-// would return a `T` where the function answered a `Res` - the failure path is the only part
-// of `!!` that a `return` has a use for, and `return x` (without the operator) is how that is
+// One statement expanded in place: the temp, the failure test, and the payload read; answers
+// false when the statement is not a position the expansion can express. `return x!!` is
+// deliberately not one: `!!` yields the *payload*, so `return x` is how the failure path is
 // spelled.
 fun propExpand(state: *PropState, stmt: *AstXmlNode, out: *List<AstXmlNode>): Bool {
     val kind: AstNodeCategory = xmlKind(stmt)
@@ -373,8 +349,7 @@ fun propAppendList(target: *AstXmlNode, role: AstNodeKind, kind: AstNodeCategory
     xmlAddChild(target, AstXmlNode(role, kind, List<AstNodeAttribute>(), kids.toArray()))
 }
 
-// The structured statement with its regions replaced by their expanded selves; every other
-// child (a condition, a `for`'s parts) is kept as it was.
+// The structured statement with its regions replaced by their expanded selves; every other child (a condition, a `for`'s parts) is kept as it was.
 fun propRebuild(
     stmt: *AstXmlNode, thenOut: *List<AstXmlNode>,
     elseOut: *List<AstXmlNode>, bodyOut: *List<AstXmlNode>
@@ -481,8 +456,7 @@ fun propLambdaTarget(call: *AstXmlNode, argIndex: Int, declarations: *List<AstXm
     return xmlChild(paramType, AstNodeKind.ReturnType)
 }
 
-// One lambda body rewritten in place, with the result type its parameter names as the target.
-// `propFind` stops at a nested lambda, so a lambda inside a lambda is the recursion's business.
+// One lambda body rewritten in place, with the result type its parameter names as the target. `propFind` stops at a nested lambda, so a lambda inside a lambda is the recursion's business.
 fun propRewriteLambdaBody(lambda: *AstXmlNode, target: AstXmlNode, fileName: *Str): Str {
     val body: *AstXmlNode = xmlChildPtr(lambda, AstNodeKind.Body)
     if (xmlIsEmpty(body)) {
@@ -625,8 +599,7 @@ fun propRewriteDecl(decl: *AstXmlNode, fileName: *Str, declarations: *List<AstXm
     return ""
 }
 
-// Every declaration of one parsed module, each function's and each lambda's `!!` expanded. Answers
-// "" when the module is clean, or one positioned diagnostic.
+// Every declaration of one parsed module, each function's and each lambda's `!!` expanded. Answers "" when the module is clean, or one positioned diagnostic.
 fun propRewriteModule(module: *AstXmlNode, fileName: *Str, declarations: *List<AstXmlNode>): Str {
     val decls: List<AstXmlNode> = xmlDecls(module)
     for (*decl in decls) {

@@ -1,6 +1,4 @@
-// IlMachine.kt
-//
-// The closure and machine classes and the task methods (`impl_specs/yield.md`,
+// IlMachine.kt — The closure and machine classes and the task methods (`impl_specs/yield.md`,
 // `impl_specs/async.md`). `Emitter` extension functions.
 
 package codegen
@@ -93,11 +91,9 @@ data class IlMachineMade(var unit: IlUnit, var fields: List<IlMachineField>, var
 // and the parameter's own name: the factory fills the instance from its parameters.
 var ilMachineParamFields: Dictionary<Str, Str> = Dictionary<Str, Str>()
 
-// A machine's method as the lowerer's body context: the instance is the frame's `self` - the
-// class as `closureSymbol`, its declaration as `selfDecl` - the source's receiver a
-// parameter named as the source names it (`this`), then the declaration's parameters, and
-// what a plain function's context carries (`ilFunctionFor`). No types proved ahead: the
-// lowerer types as it goes.
+// A machine's method as the lowerer's body context: the instance is the frame's `self`
+// (`closureSymbol`/`selfDecl`), then the receiver and the declaration's parameters
+// (`ilFunctionFor`). No types proved ahead: the lowerer types as it goes.
 fun Emitter.ilMachineFor(
     fn: *CgFn, decl: *AstXmlNode, className: *Str, selfDecl: AstXmlNode, symbol: Str,
     facts: *SemFacts
@@ -135,15 +131,10 @@ fun Emitter.ilMachineFor(
     return info
 }
 
-// Whether op `at` is the kit's refusal: an `Unsupported` whose text says `yield:`, as the
-// three the kit writes do - a `this` parameter that is not the receiver, a slot with no type
-// (`LinearFormMachine.kt`), a `return` with a value (`emitReturn`). It is the kit's wherever
-// it stands, a dead run included: a field is a member of a class, and is declared by its
-// type. Any other refusal - a shape the lowerer has no arm for - is the body's own, as in any
-// body: reported where it is spelled, and gone with the dead run it stands in. The prefix is
-// the kit's own: the task's kit refuses with `suspend: ` (`LinearFormMachine.kt`), and the
-// pass that takes
-// its bodies asks for that prefix here.
+// Whether op `at` is the kit's refusal: an `Unsupported` whose text says `yield:` - a `this`
+// that is not the receiver, a slot with no type, a `return` with a value - the kit's wherever
+// it stands, a dead run included. Any other refusal is the body's own, reported where spelled.
+// The task's kit refuses with `suspend: `; the pass that takes its bodies asks for that here.
 fun ilIsMachineRefusal(il: *IlBody, at: Int): Bool {
     val op: IlOp = *il.ops[at]
     return op.kind == IlOpKind.Unsupported && ilUnsupportedText(il, op).startsWith("yield: ")
@@ -173,11 +164,9 @@ fun Emitter.ilMachineMadeFor(
 fun Emitter.ilLowerYieldable(
     fn: *CgFn, decl: *AstXmlNode, className: *Str, facts: *SemFacts
 ): IlMachineMade {
-    // The class is not registered yet - its fields are what the pass decides. The lowerer
-    // needs to know only that the body is a method's: a declaration of the class with no
-    // fields says so. The body's symbol is the class's own: a lambda in the body is named
-    // after it (`<class>_closure<n>`, `lambdaOf`), at namespace scope, as the statement
-    // rewrite stamped it.
+    // The class is not registered yet - a declaration with no fields tells the lowerer only
+    // that the body is a method's. The body's symbol is the class's own: a lambda in the body
+    // is named after it (`<class>_closure<n>`, `lambdaOf`).
     var provisional: AstXmlNode = AstXmlNode(
         AstNodeKind.DataClass, AstNodeCategory.DataClass, List<AstNodeAttribute>(), Array<AstXmlNode>()
     )
@@ -230,10 +219,9 @@ fun Emitter.ilLowerYieldable(
     return IlMachineMade(lowered.unit, instance.fields, info)
 }
 
-// The field a parameter of a machine's function is in the instance, keyed by the class
-// and the parameter's own name: the factory fills the instance from its parameters. A
-// field keeps the frame's name unless that names a member of the machine or an earlier
-// field (`ilMachineFieldName`); every parameter the pass made a field of is in the table.
+// The field a parameter of a machine's function is in the instance, keyed by the class and the
+// parameter's own name: the factory fills the instance from its parameters. A field keeps the
+// frame's name unless that names a machine member or an earlier field (`ilMachineFieldName`).
 fun ilMachineParamField(className: *Str, name: Str): Str {
     val found: *Str = ilMachineParamFields.getPtr(`@className|@name`)
     if (found != null) {
@@ -282,15 +270,12 @@ fun Emitter.emitMachineLowered(
     val tmplParams: List<Str> = this.fnTemplateParams(fn)
     // The closures the advance body constructs. The machine struct holds them *by value* (a
     // lambda local is a field), and the machine is emitted in the prototypes section - before
-    // the `closures` section renders - so each class is defined right here, on the fly, with
-    // its invoke declared: the struct that carries it and the body that calls it both see a
-    // complete type. The later `emitClosureClasses` skips the marked structs.
+    // the `closures` section renders - so each class is defined right here, with its invoke
+    // declared. The later `emitClosureClasses` skips the marked structs.
     val savedClosureTable: Dictionary<Str, Str> = this.closureTypes
     var dryClosures: List<IlClosure> = List<IlClosure>()
-    // And what the body answers for the whole class: a field no method reads, in no lambda of
-    // one either, is left out of the struct below and out of the factory (`emitYieldable`),
-    // and its stores are taken out of the method (`ilDropDeadFieldStores`). Asked by name,
-    // whatever the base. Recorded on the planning stage's run too.
+    // What the body answers for the whole class: a field no method reads, in no lambda either,
+    // is left out of the struct and the factory, its stores dropped (`ilDropDeadFieldStores`).
     var fieldReads: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     ilRecordFieldReads(*made.unit, *fieldReads)
     for (*held in made.unit.closures) {
@@ -339,10 +324,9 @@ fun Emitter.emitMachineLowered(
     this.line(1, `@elemTypeText @currentNameText{};`)
     for (*field in made.fields) {
         if (this.cgWalkedFieldDead(className, *field.name)) {
-            // A `for` the walk rewrote kept its machine in this field, and builds none now.
-            // Registered still (`registerMachineType`): the stores the rewrite takes out were
-            // read. Where that loop holds a yield, the walk's counter is kept in the field
-            // across it: an `Int`.
+            // A `for` the walk rewrote kept its machine in this field, and builds none now;
+            // registered still, since the dropped stores were read. Where that loop holds a
+            // yield, the walk's counter is kept in the field across it: an `Int`.
             if (this.cgWalkedCounterField(className, *field.name)) {
                 val counterNameText: Str = field.name
                 this.line(1, `Int @counterNameText{};`)
@@ -402,11 +386,9 @@ fun Emitter.emitMachineLowered(
         fn, decl, className, this.machineDecl, *className, facts
     )
     if (ilShow()) {
-        // `--showLinearRepresentation`: the method as a run without the flag emits it - a
-        // second lowering, its own unit, as `dumpSyntaxUnit` lowers one (`IlCodeGen.kt`).
-        // Never the unit about to be emitted: the dump runs the optimizer, the fusion, the
-        // promotion, the reuse and the merge on what it is given, and a body passed through
-        // them twice is not the one `emitUnit` reads.
+        // `--showLinearRepresentation`: a second lowering, its own unit - never the unit about
+        // to be emitted, since the dump runs the passes on what it is given and a body passed
+        // through them twice is not the one `emitUnit` reads.
         val shown: IlMachineMade = this.ilLowerYieldable(fn, decl, className, facts)
         this.dumpUnit(*shown.unit, facts)
     }
@@ -422,12 +404,10 @@ fun Emitter.emitMachineLowered(
     }
     this.line(0, "}")
     this.line(0, "")
-    // The one-method surface the `Yieldable` protocol names (`tryAdvance(current:
-    // *TItem): Bool`): step, and when there is an element write it through the caller's
-    // slot - the callee hands the element out instead of exposing a `current` field. A
-    // wrapper over the machine's own step: `advance`/`current` stay the ABI the parse-time
-    // `for` desugar reads, and every authored machine-receiver body calls this one
-    // (`modules/linq`, `toValues`).
+    // The one-method surface the `Yieldable` protocol names (`tryAdvance(current: *TItem):
+    // Bool`): step, and when there is an element write it through the caller's slot instead of
+    // exposing a `current` field. `advance`/`current` stay the ABI the parse-time `for` desugar
+    // reads; every authored machine-receiver body calls this one (`modules/linq`, `toValues`).
     if (tmpl != "") {
         this.line(0, tmpl)
     }
@@ -462,11 +442,9 @@ fun Emitter.emitYieldable(
     }
 
     // A machine is emitted once: the prototype pass writes the class and the factory's
-    // declaration, the definition pass only fills the factory in. The planning stage
-    // (`planProgramBodies`, CgReach.kt; `countingIlCalls` is on while it writes a definition)
-    // writes neither - its capture is the factory's, performed by the bodies pass. It runs the
-    // machine dry, nothing written and the mark left unset, for what the run finds out: the
-    // for-walk's rewrites in the methods, the fields they leave dead, and the calls.
+    // declaration, the definition pass fills the factory in. The planning stage writes
+    // neither - its capture is the factory's, performed by the bodies pass; it runs the
+    // machine dry for what the run finds out: the for-walk's rewrites, the dead fields, the calls.
     val planning: Bool = this.countingIlCalls
     if (!this.emittedYieldables.has(className)) {
         val made: IlMachineMade = this.ilMachineMadeFor(fn, decl, className, facts)
@@ -588,11 +566,9 @@ fun Emitter.failFromInfo(info: *IlFunction, message: *Str): Unit {
 }
 
 // The IL's own post-pass (src/linear/MergeConcat.kt): a `+` chain over `Str` and an
-// `fmtStr`/`fmtStrWith` whose format is a literal become one `Concat` instruction, which the emitter
-// expands into one length sum, one `resize` and one slot write per part
-// (`ilConcatStatements`) - one buffer, allocated once, each part written once. The
-// primitives' C++ is a *generated* section, so its reach is recorded as well as spelled: the
-// same rule the `main` argument list's `append` follows (src/rtl/rtl.kt).
+// `fmtStr`/`fmtStrWith` whose format is a literal become one `Concat` instruction - one length
+// sum, one `resize`, one slot write per part (`ilConcatStatements`). The primitives' C++ is a
+// *generated* section, so their reach is recorded as well as spelled, as `append`'s is.
 fun Emitter.ilFuseConcatUnit(unit: *IlUnit): Unit {
     var fused: Bool = ilFuseConcat(*unit.body)
     for (*lambda in unit.lambdas) {
@@ -611,11 +587,9 @@ fun Emitter.ilFuseConcatUnit(unit: *IlUnit): Unit {
 }
 
 // A body is emitted from its instruction list - the IL is the *only* codegen
-// (impl_specs/linear-il.md). One it cannot spell is an extractor bug, so it fails. A body
-// the parser wrote enters by `emitSyntaxAt`: lowered from the syntax straight to ops
-// (`ilLowerUnit`, src/linear/LinearFormLower.kt), then emitted as every body is. `reserved`
-// is what the emitter declares in the body's C++ scope (its parameters, `self`), which a
-// local's frame name keeps off.
+// (impl_specs/linear-il.md); one it cannot spell is an extractor bug, so it fails. A body the
+// parser wrote enters by `emitSyntaxAt`: lowered straight to ops (`ilLowerUnit`), then emitted
+// as every body is. `reserved` is what the emitter declares in the body's C++ scope.
 fun Emitter.emitSyntaxAt(
     info: *IlFunction, body: *List<AstXmlNode>, file: *Str, reserved: *List<Str>,
     level: Int, measure: Bool, cacheAt: Int
@@ -656,23 +630,18 @@ fun Emitter.emitUnit(unit: *IlUnit, info: *IlFunction, level: Int, measure: Bool
         baseline = ilVerifyBaseline(unit)
         ilVerifyMachineStep(unit, *baseline)
     }
-    // The optimizer on the form (src/linear/OptimizeIl.kt), a round of the jump cleanup
-    // (src/linear/JumpsIl.kt), the constants and the branches (src/linear/ConstIl.kt) and the
-    // dead stores and the declarations they leave (src/linear/DeadIl.kt), to a fixed point.
-    // Checked like the passes after it: what they add is their own against the extraction's.
-    // Timed with the local merge, as the optimizer.
+    // The optimizer on the form (src/linear/OptimizeIl.kt): jump cleanup, constants and
+    // branches, dead stores, to a fixed point - checked like the passes after it, timed with
+    // the local merge.
     diagStageStart()
     ilOptimizeUnit(unit)
     diagStageEnd(CompileStage.Optimize)
     if (ilVerify()) {
         ilVerifyStage(unit, *baseline, "the optimizer")
     }
-    // The span binding, made on the form (src/linear/SpanHoistIl.kt) - the only binding,
-    // the tree-level pass (`SemaCall.kt`, `hoistSpanAt`) being deleted. Before the for-walk,
-    // as the tree's was before any walk: the pass reads the loops the program wrote, and
-    // never a counter walk the walk makes of one - and the body as extracted, before the
-    // concat fusion, the reference promotion and the reuse. A pass like the walk, and
-    // checked like one: what it adds is its own against the extraction's.
+    // The span binding, made on the form (src/linear/SpanHoistIl.kt) - the only binding, the
+    // tree-level pass being deleted. Before the for-walk: it reads the loops the program wrote,
+    // never a counter walk the walk makes of one, and the body as extracted. Checked like a pass.
     ilSpanHoistUnit(unit, info)
     if (ilVerify()) {
         ilVerifyStage(unit, *baseline, "the span binding")
@@ -714,13 +683,11 @@ fun Emitter.emitUnit(unit: *IlUnit, info: *IlFunction, level: Int, measure: Bool
     if (ilVerify()) {
         ilVerifyStage(unit, *baseline, "the local merge")
     }
-    // The reach's IL counter (`CgReach.kt`, ForWalkIl.kt), while the planning stage runs
-    // only: every call this body - and every lambda it constructs - still makes after the
-    // last IL pass, a walk rewrite included, by callee name. `ilCallsSeen` keeps the
-    // program's totals: what the forms still call, the second collection keeps
-    // (`reachAfterWalk`) - a template's name a refused loop still builds, and the walk's own
-    // callee, which no syntax names. A wrap the forms still call builds its machine, whose
-    // class joins `cgReachMachines`.
+    // The reach's IL counter (`CgReach.kt`, ForWalkIl.kt), while the planning stage runs only:
+    // every call this body - and every lambda it constructs - still makes after the last IL
+    // pass, by callee name. `ilCallsSeen` keeps the program's totals: what the forms still
+    // call, the second collection keeps (`reachAfterWalk`). A wrap the forms still call builds
+    // its machine, whose class joins `cgReachMachines`.
     if (this.countingIlCalls) {
         var bodyCounts: Dictionary<Str, Int> = Dictionary<Str, Int>()
         ilCountUnitCallsTo(unit, *bodyCounts, *cgReachWrapNames, *cgReachMachines)

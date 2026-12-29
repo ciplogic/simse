@@ -1,33 +1,6 @@
-// Diagnostics.kt
-//
-// `--diagnostics <topics>`: per-stage trace output, on stderr, off unless asked for. The
-// flag takes a comma-separated topic list (`--diagnostics sema,il`) or `all`. The
-// topics are the stages in compile order:
-//
-// - `driver`  - the CLI's own spans: the output written, the wall time;
-// - `parse`   - every file and prelude module parsed, with its declaration count;
-// - `gen`     - the source generators: the generated modules, the resource sections;
-// - `borrow`  - the auto-borrow pass: the fixpoint's tables, then what `--showBorrow`
-//               reports (the flag bridges to that report);
-// - `escape`  - the escape-parameter pass, bridged to `--showEscape` the same way;
-// - `sema`    - the analysis and the rewrites: which `for` was span-converted, promoted,
-//               place-promoted or refused (with the reason);
-// - `async`   - the suspension coloring: how many task functions the program reached;
-// - `il`      - the extracted IL per body, op counts after the fusion and the reuse;
-// - `codegen` - the emitter's phases: sections, reached names, task/prototype/body passes.
-// - `reach`   - the reach off the held units (`codegen/IlReach.kt`), sorted: the names and
-//               the types the first reach decided by, then the names again where the
-//               generators read them;
-// - `time`    - one line at the end, in milliseconds: the compile's stages (reading and
-//               parsing, generators, the rewrites before the analysis, analysis, emission),
-//               the emission's steps (collection, tables, types, statics, prototypes,
-//               initializers, bodies, generators), a body's stages (extraction, the IL's
-//               optimizer, concat fusion, reference promotion, pure-call reuse, spelling),
-//               and the rest of the body pass.
-//
-// Convention: `diagTrace(topic, text)` prints nothing unless the topic is on, but its
-// arguments are built eagerly - so anything past a constant goes behind
-// `if (diagOn(topic)) { ... }`, and the flag-off path pays nothing.
+// Diagnostics.kt — `--diagnostics <topics>`: per-stage trace output on stderr, off unless asked for;
+// the flag takes a comma-separated topic list or `all`, the topics being the stages in compile order.
+// `diagTrace` builds its arguments eagerly, so anything past a constant goes behind `if (diagOn(topic))`.
 
 package compiler
 import io
@@ -80,9 +53,8 @@ fun diagTrace(topic: Str, text: Str): Unit {
     }
 }
 
-// The `time` topic's first table: the stages of a body, in the order it meets them - the
-// IL's extraction, its optimizer, its three passes and the spelling. The emitter's steps
-// are `CgStep` (src/codegen/CgTask.kt) and the compile's stages `DriverStage`
+// The `time` topic's first table: the stages of a body, in the order it meets them. The emitter's
+// steps are `CgStep` (src/codegen/CgTask.kt) and the compile's stages `DriverStage`
 // (src/compiler/Driver.kt).
 enum class CompileStage {
     Extract,
@@ -123,7 +95,6 @@ fun diagStageEnd(stage: CompileStage): Unit {
     }
 }
 
-// The six totals' sum.
 fun diagStageTotal(): Int64 {
     return diagStageMicros[0] + diagStageMicros[1] + diagStageMicros[2] + diagStageMicros[3]
         + diagStageMicros[4] + diagStageMicros[5]

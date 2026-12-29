@@ -1,20 +1,9 @@
-// OptimizeIl.kt
-//
-// The optimizer on the form. A body is extracted into instructions and optimized there, one
-// instruction at a time. The passes that rewrote the lowered statements moved here one at a
-// time, each deleted from the statements once its twin here held - the rule the linear form's
-// plan set (impl_specs/linear-form-plan.md, "What this plan does not do") - and
-// `src/optimizations/` is gone with the statement lowering itself (step 3): the form's own
-// passes are the only ones left.
-//
-// A pass stands among the form's own - the span binding, the for-walk, the concat fusion, the
-// reference promotion and the reuse - in the emitter's order (`emitUnit`,
-// src/codegen/IlMachine.kt), and is checked like one of them under `--verify-il`
-// (src/linear/VerifyIl.kt), by the stage's name.
-//
-// What a pass asks of a body is its facts (`IlFacts`): per instruction the slots it reads
-// and the slots it writes, and the block it falls in; once per body, the slots whose storage
-// is handed out.
+// OptimizeIl.kt: the optimizer on the form - a body is extracted into instructions and optimized
+// there, one instruction at a time; the form's own passes are the only ones left
+// (impl_specs/linear-form-plan.md, step 3). A pass stands among the form's own in the emitter's
+// order (`emitUnit`, src/codegen/IlMachine.kt), checked under `--verify-il` by the stage's name.
+// What a pass asks of a body is its facts (`IlFacts`): per instruction the slots it reads and
+// writes, and the block it falls in; once per body, the slots whose storage is handed out.
 
 package linear
 
@@ -50,8 +39,7 @@ fun ilIsBoundary(kind: IlOpKind): Bool {
 }
 
 // A call: one that names a declaration or a callable slot, and takes arguments it may read,
-// keep or write through. A construction and a pack take values too, but copy them into their
-// fields and elements.
+// keep or write through. A construction and a pack take values too, but copy them into their fields and elements.
 fun ilIsCall(kind: IlOpKind): Bool {
     when (kind) {
         IlOpKind.Call, IlOpKind.CallVoid, IlOpKind.SpanOf -> {
@@ -94,8 +82,7 @@ fun ilStrIntAt(map: *Dictionary<Str, Int>, key: Str, missing: Int): Int {
 // Whether the read `at` of the address `temp` uses it in place: in the block it was taken
 // in, and through an instruction that spends it - a field or an element read or written
 // through it, a call that takes it as an argument, the next address built on it. A read in
-// another block, or one that keeps the address (a copy into a slot, a return, a
-// construction's field), hands it on.
+// another block, or one that keeps the address (a copy into a slot, a return, a construction's field), hands it on.
 fun ilAddressSpent(il: *IlBody, facts: *IlFacts, temp: Int, takenAt: Int, at: Int): Bool {
     if (facts.blocks[at] != facts.blocks[takenAt]) {
         return false
@@ -114,24 +101,15 @@ fun ilAddressSpent(il: *IlBody, facts: *IlFacts, temp: Int, takenAt: Int, at: In
     return ilIsCall(op.kind) && op.operands.size() > ilArgBase(op.kind)
 }
 
-// A body's facts: one walk over its instructions, then one over the addresses it takes.
-//
-// A slot's storage is handed out by - an argument of a call, a construction or a pack (a `*T`
-// parameter keeps its address, and a callee may keep what it is given); the source of an
-// address (`Addr`), of a box, of a load through a pointer (`Deref`), and the pointer a store
-// goes through (`Store`) - the shapes that were a name under `&`/`*` or in an argument's
-// place in the statements. The value such a store writes is only read. A copy's source
-// (`CopyValue`) is copied and is not.
-//
-// An address into a slot (`FieldAddr`, `IndexAddr`) is that slot's storage as long as some
-// read of it lives: one in another block, or one that keeps it, hands the *root* out - the
-// slot the chain of addresses starts from. A read that spends it in place, in the block it was
-// taken in, hands nothing on: `xs[i].append(x)` takes `xs[i]`'s address and hands it to the
-// call, as the statements' path did.
-//
-// One read no operand spells is counted here: a call through a slot of callable type names
-// the slot by its method record (`ilNamedCallee`), so the slot is read, and handed out for a
-// pass's purposes - the read stays where the name says, whatever a pass does to operands.
+// A body's facts: one walk over its instructions, then one over the addresses it takes. A slot's
+// storage is handed out by - an argument of a call, a construction or a pack (a `*T` parameter keeps
+// its address); the source of an address (`Addr`), of a box, of a load through a pointer (`Deref`),
+// and the pointer a store goes through (`Store`) - the value such a store writes is only read; a
+// copy's source (`CopyValue`) is copied and is not. An address into a slot (`FieldAddr`,
+// `IndexAddr`) is that slot's storage as long as some read of it lives: one in another block, or one
+// that keeps it, hands the *root* out; a read that spends it in place hands nothing on
+// (`xs[i].append(x)`). One read no operand spells is counted: a call through a callable-typed slot
+// names it by its method record (`ilNamedCallee`), so the slot is read, and handed out.
 fun ilFactsOf(il: *IlBody): IlFacts {
     val slots: Int = il.vars.size()
     var facts: IlFacts = IlFacts(
@@ -164,8 +142,7 @@ fun ilFactsOf(il: *IlBody): IlFacts {
         }
         val writesDst: Bool = ilWritesDestination(op.kind)
         // The operand whose storage a load, a box, an address or a store through a pointer
-        // reaches: the pointer or the value of a `Deref`/`Box`/`Addr`, the pointer of a `Store`
-        // (its value is only read).
+        // reaches: the pointer or the value of a `Deref`/`Box`/`Addr`, the pointer of a `Store` (its value is only read).
         val addressSource: Bool = op.kind == IlOpKind.Deref || op.kind == IlOpKind.Box
                 || op.kind == IlOpKind.Addr
         val storedThrough: Bool = op.kind == IlOpKind.Store
@@ -229,14 +206,11 @@ fun ilFactsOf(il: *IlBody): IlFacts {
     return facts
 }
 
-// The optimizer's passes over one unit, as the emitter runs them after the extraction: the
-// jump cleanup first (`JumpsIl.kt`), so the reads a constant may stand for are not cut by a
-// jump that goes; then the constants and the branches (`ConstIl.kt`); the cleanup again, for
-// a branch that became a `goto` or nothing; and last the dead stores and the declarations
-// they leave (`DeadIl.kt`) - a slot a constant stood for, a branch that went. The form's own
-// passes after them read a body whose jumps land where they end and without what no
-// instruction reads. Answers whether any body changed. (The local merge stands apart, last of
-// all: `MergeSlotsIl.kt`.)
+// The optimizer's passes over one unit, as the emitter runs them after the extraction: the jump
+// cleanup first (`JumpsIl.kt`), then the constants and the branches (`ConstIl.kt`), the cleanup
+// again, and last the dead stores and declarations (`DeadIl.kt`). The form's own passes read a body
+// whose jumps land where they end and without what no instruction reads. Answers whether any body
+// changed. (The local merge stands apart, last of all: `MergeSlotsIl.kt`.)
 fun ilOptimizeUnit(unit: *IlUnit): Bool {
     // To a fixed point, as the statement optimizer's own loop was: what one round drops - a
     // branch on a literal, the `goto` and the label that hid behind it - brings a write and a

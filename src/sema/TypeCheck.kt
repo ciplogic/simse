@@ -1,17 +1,7 @@
-// TypeCheck.kt
-//
-// The assignability check (impl_specs/linear-form-plan.md, steps 1 and 1b): the compiler
-// computes the types and compares them - an argument against its parameter, an initializer
-// against its declaration, a value against its assignment's target, a return against the
-// declared return, a member against its class - and a comparison that fails is an *error*,
-// the compiler's, at the expression's own line, in the language's names. Before 2026-11-27
-// it computed the types and declined to compare, so an ordinary type mistake reached
-// cl.exe as an error in the generated code (`Span<Char>` where `Str` was written).
-// `--no-check-types` turns the comparison off. It runs where the two types already are -
-// the extractor's argument conversion and statement walk - and reports through `tcReport`,
-// one line per finding, which the driver prints and fails on. The comparison is
-// `semArgumentReaches`, the one definition the conversion and the check share, so a shape
-// the conversion converts is exactly a shape the check allows.
+// TypeCheck.kt - the assignability check (impl_specs/linear-form-plan.md, steps 1 and 1b): the
+// compiler computes the types and compares them - argument vs parameter, initializer vs
+// declaration, value vs target, return vs declared - a failure is the compiler's *error* at the
+// expression's own line. `--no-check-types` turns it off; the check is `semArgumentReaches`.
 
 package sema
 import compiler
@@ -63,17 +53,14 @@ fun tcArticleText(typeNode: *AstXmlNode): Str {
     return "a"
 }
 
-// The stringification builtins, whose argument conversion is the emitter's business, not
-// the call's: `print`/`println` take any value (the runtime overloads spell the number),
-// and `fmtStr`/`fmtStrWith` take parts of any type (the expansion appends a numeric part
-// through its own helper). A part the rules type as a number is the interface, not a
-// mistake.
+// The stringification builtins, whose argument conversion is the emitter's business, not the
+// call's: `print`/`println` take any value, `fmtStr`/`fmtStrWith` take parts of any type. A part
+// the rules type as a number is the interface, not a mistake.
 fun tcIsStringifyBuiltin(name: *Str): Bool {
     return name == "print" || name == "println" || name == "fmtStr" || name == "fmtStrWith"
 }
 
-// Whether a type node names one of the given type parameters, at any depth. The linear
-// package has its own walk (`ilTypeMentions`); this is the same question for the checks.
+// Whether a type node names one of the given type parameters, at any depth. The linear package has its own walk (`ilTypeMentions`); this is the same question for the checks.
 fun tcTypeMentionsAny(typeNode: *AstXmlNode, names: *List<Str>): Bool {
     if (names.size() == 0) {
         return false
@@ -100,27 +87,20 @@ fun tcIsRawPtr(typeNode: *AstXmlNode): Bool {
             && xmlAttr(typeNode, AstNodeAttributeKind.Name) == "RawPtr"
 }
 
-// The numeric scalars, which convert to one another implicitly - both ways, the way the C++
-// the emitter writes computes it (a narrowing is a warning there, `C4244`, and spelling the
-// narrowing explicitly is `impl_specs/linear-form-plan.md` step 2's business). `Bool` is
-// not in the set: a truth value is not a number.
+// The numeric scalars, which convert to one another implicitly - both ways, the way the emitted
+// C++ computes it (a narrowing is a warning there, `C4244`). `Bool` is not in the set: a truth
+// value is not a number.
 fun tcIsNumericName(name: *Str): Bool {
     return name == "Int" || name == "Int8" || name == "Int16" || name == "Int32"
             || name == "Int64" || name == "Float32" || name == "Float64" || name == "Char"
 }
 
-// Whether a value of type `actual` reaches a position declared `param`: the conversion
-// table (specs/functions.md, "Handles at a call") as one question, so the conversion
-// (`IlExtractor.convertArgument`) and the check read the same definition. Only the *handle*
-// is inferred - a `*T`/`&T` position reads a same-pointee value or handle through, a `*T`
-// position takes a value's address, a `&T` boxes - so the *pointees* are what is compared,
-// through the callee's own type parameters, a derived-to-base value included (specs/
-// declarations.md). A `Str` reaches a view parameter as a view of itself (`spanOfStr`), the
-// type pass's own overload rule (`SemInfer.argReachesParam`). Any `*T` widens to `RawPtr`
-// (specs/memory-model.md). A type the rules cannot name, one that names the enclosing
-// body's own type parameter (a generic body resolves at instantiation), or a parameter that
-// is one of the callee's bare type parameters (the receiver binds it) reaches: nothing to
-// compare, nothing to report.
+// Whether a value of type `actual` reaches a position declared `param`: the conversion table
+// (specs/functions.md, "Handles at a call") as one question, so the conversion
+// (`IlExtractor.convertArgument`) and the check read the same definition. Only the *handle* is
+// inferred, so the *pointees* are compared (derived-to-base included). A `Str` reaches a view
+// parameter as a view of itself (`spanOfStr`); any `*T` widens to `RawPtr`; a type the rules
+// cannot name reaches - nothing to compare.
 fun semArgumentReaches(
     callee: *AstXmlNode, param: *AstXmlNode, actual: *AstXmlNode,
     types: *Dictionary<Str, AstXmlNode>, scopeParams: *List<Str>
@@ -150,11 +130,9 @@ fun semArgumentReaches(
     if (semaIsSpanType(givenR) && semIsStrType(wantedR)) {
         return true
     }
-    // A parameter that names a type nothing declares - not a builtin, not a program type -
-    // is a type parameter this call's own signature does not declare, so the receiver or
-    // the call's explicit instantiation binds it (`Opt2<T>.initByValue(value: T)`, the
-    // construction convention): the sides cannot be compared here, and the construction is
-    // what ties them.
+    // A parameter naming a type nothing declares - not a builtin, not a program type - is a
+    // type parameter this call's own signature does not declare, so the receiver or explicit
+    // instantiation binds it (`Opt2<T>.initByValue(value: T)`, the construction convention).
     if (xmlKind(wantedR) == AstNodeCategory.TypeNamed) {
         val wantedName: Str = xmlAttr(wantedR, AstNodeAttributeKind.Name)
         if (!tcIsBuiltinName(wantedName) && types.getPtr(wantedName) == null) {
@@ -180,10 +158,9 @@ fun semArgumentReaches(
     if (xmlKind(actual) == AstNodeCategory.TypePointer && tcIsRawPtr(wantedR)) {
         return true
     }
-    // Two callable shapes answer each other when their contracts do: the parameters in
-    // order and the return. `semUnifyType` does not walk a `TypeFunction`, and a callable
-    // *value* argument (a variable of type `(Int) -> Int`) reaches a callable parameter
-    // exactly when the shapes agree - the same check the lambda contract makes at emission.
+    // Two callable shapes answer each other when their contracts do: the parameters in order
+    // and the return. `semUnifyType` does not walk a `TypeFunction`; the same check the lambda
+    // contract makes at emission.
     if (xmlKind(wantedR) == AstNodeCategory.TypeFunction
         && xmlKind(givenR) == AstNodeCategory.TypeFunction
     ) {
@@ -192,8 +169,7 @@ fun semArgumentReaches(
     return false
 }
 
-// Two callable types agree when the parameter counts match, each parameter pair agrees
-// (the same reach question, in order), and the returns agree.
+// Two callable types agree when the parameter counts match, each parameter pair agrees (the same reach question, in order), and the returns agree.
 fun tcCallablesAgree(
     wanted: *AstXmlNode, given: *AstXmlNode,
     types: *Dictionary<Str, AstXmlNode>, scopeParams: *List<Str>
@@ -218,8 +194,7 @@ fun tcCallablesAgree(
     return semArgumentReaches(xmlEmptyNode(), wantedRet, givenRet, types, scopeParams)
 }
 
-// The scalar types, which have no members at all: every operation on them is a call of an
-// extension (`toString`, `size`), so a member *read* is a mistake whatever the name.
+// The scalar types, which have no members at all: every operation on them is a call of an extension (`toString`, `size`), so a member *read* is a mistake whatever the name.
 fun tcIsScalarName(name: *Str): Bool {
     return name == "Int" || name == "Int8" || name == "Int16" || name == "Int32"
             || name == "Int64" || name == "Float32" || name == "Float64" || name == "Bool"
@@ -246,13 +221,11 @@ fun tcIsUnionGenerated(member: *Str): Bool {
             || member.startsWith("get") || member.startsWith("set")
 }
 
-// The receiver a declaration takes, whichever way its extension is written: the dot
-// form's (`fun Str.trim()`, `SemFnFact.receiver`), or - a `this:`-parameter extension's
-// receiver is that first parameter (`SemFnFact.isExtension`, `SemFnFact.receiver` empty
-// for exactly these) - the parameter's type. Empty for a plain function, which is no
-// member at all. One rule for every reader: the checker's (`tcReceiverDeclaresName`) and
-// the lowering's (`spellingTarget`), which read it differently once, and a `this:`-form
-// body's call fell to the C++ member spelling.
+// The receiver a declaration takes, whichever way its extension is written: the dot form's
+// (`fun Str.trim()`), or - a `this:`-parameter extension's receiver is that first parameter
+// (`SemFnFact.receiver` empty for exactly these) - the parameter's type; empty for a plain
+// function. One rule for the checker (`tcReceiverDeclaresName`) and the lowering
+// (`spellingTarget`); a `this:`-form call fell to the C++ member spelling.
 fun semFnReceiverPattern(fact: *SemFnFact): AstXmlNode {
     var pattern: AstXmlNode = fact.receiver
     if (xmlIsEmpty(pattern)) {
@@ -265,17 +238,15 @@ fun semFnReceiverPattern(fact: *SemFnFact): AstXmlNode {
 }
 
 // Whether any declaration of `name` - a class-body method, an extension (`fun T.m` or a
-// `this:` parameter), or a `native fun` extension - takes `receiverType` as its receiver,
-// both sides through their `typealias` chains. This is the overload zone narrowed to the
-// receiver (`tcCheckMemberCall`): the name one type declares is not another type's member,
-// and a call on a receiver no declaration of the name takes is the compiler's to refuse,
-// not C++ overload resolution's to answer.
+// `this:` parameter), or a `native fun` extension - takes `receiverType` as its receiver, both
+// sides through their `typealias` chains. The overload zone narrowed to the receiver
+// (`tcCheckMemberCall`): no declaration taking it means the compiler refuses, not C++ overload
+// resolution.
 fun tcReceiverDeclaresName(facts: *SemFacts, name: *Str, receiverType: *AstXmlNode): Bool {
     // The receiver in its two views, both through their `typealias` chains: the pointee's
-    // (a `*StrView` is the `Span<Char>` its value-side extensions declare) and the handle
-    // as it stands (a declaration may spell the pointer itself,
-    // `fun fileSize(this: *FileStream)`). `semUnifyType` strips the actual's handle where
-    // the pattern is a value, so the handle view answers the value spellings too.
+    // (a `*StrView` is the `Span<Char>` its value-side extensions declare) and the handle as
+    // it stands (`fun fileSize(this: *FileStream)`); `semUnifyType` strips the actual's handle
+    // where the pattern is a value, so the handle view answers the value spellings too.
     val valueRecv: AstXmlNode = semResolveTypeAlias(semPointee(receiverType), *facts.types)
     val fullRecv: AstXmlNode = semResolveTypeAlias(receiverType, *facts.types)
     if (xmlIsEmpty(valueRecv) && xmlIsEmpty(fullRecv)) {

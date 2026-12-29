@@ -1,8 +1,6 @@
-// TypeInfer.kt
-//
-// The type rules: expression types against a frame, and the call and return types
-// (`TypeInferCall.kt`). It is not a reifier: a type parameter in scope is a good type to
-// spell. An empty `AstXmlNode` is "no/unknown type".
+// TypeInfer.kt - the type rules: expression types against a frame, and the call and return types
+// (`TypeInferCall.kt`). Not a reifier: a type parameter in scope is a good type to spell; an
+// empty `AstXmlNode` is "no/unknown type".
 
 package sema
 import compiler
@@ -24,8 +22,7 @@ fun semGenericType(name: *Str, args: *List<AstXmlNode>): AstXmlNode {
     return node
 }
 
-// The built-in (RTL) type names: they keep their C++ spelling and need no declaration
-// to be usable in a type position. The emitter calls this one list (`cgIsRtlTypeName`).
+// The built-in (RTL) type names: they keep their C++ spelling and need no declaration to be usable in a type position. The emitter calls this one list (`cgIsRtlTypeName`).
 fun semIsRtlTypeName(name: *Str): Bool {
     when (name) {
         "Int", "Int8", "Int16", "Int32", "Int64" -> {
@@ -69,8 +66,7 @@ fun semExtensionReceiver(decl: *AstXmlNode): AstXmlNode {
     return xmlEmptyNode()
 }
 
-// How many leading parameters are the receiver (1 or 0); a call's arguments convert
-// against the parameters after it.
+// How many leading parameters are the receiver (1 or 0); a call's arguments convert against the parameters after it.
 fun semReceiverParams(decl: *AstXmlNode): Int {
     if (xmlIsEmpty(semExtensionReceiver(decl))) {
         return 0
@@ -82,8 +78,7 @@ fun semIsExtensionDecl(decl: *AstXmlNode): Bool {
     return !xmlIsEmpty(semExtensionReceiver(decl))
 }
 
-// Whether `param` is one of `decl`'s own type parameters, bare (`T`, not `List<T>`):
-// the receiver, not this call, binds it.
+// Whether `param` is one of `decl`'s own type parameters, bare (`T`, not `List<T>`): the receiver, not this call, binds it.
 fun semIsBareTypeParam(decl: *AstXmlNode, param: *AstXmlNode): Bool {
     if (xmlIsEmpty(decl) || xmlIsEmpty(param)) {
         return false
@@ -100,8 +95,7 @@ fun semIsBareTypeParam(decl: *AstXmlNode, param: *AstXmlNode): Bool {
     return false
 }
 
-// The node re-rooted under `role`: the emitter looks children up by role, so a type
-// re-used from another position must be re-rooted (as `renameRole` does for `Inner`).
+// The node re-rooted under `role`: the emitter looks children up by role, so a type re-used from another position must be re-rooted (as `renameRole` does for `Inner`).
 fun semReRole(node: AstXmlNode, role: AstNodeKind): AstXmlNode {
     if (node.name == role) {
         return node
@@ -115,10 +109,9 @@ fun semOne(node: *AstXmlNode): List<AstXmlNode> {
     return listOf<AstXmlNode>(node)
 }
 
-// The same node with every child whose role is `role` replaced, in order, by
-// `replacements`. The form's `exprReplaceRole`, which this package cannot import. The
-// children are walked as places (`for (*child in ...)`, the `for` rewrite's span walk): the
-// copy this used to take was one `AstXmlNode` per child, attributes included.
+// The same node with every `role` child replaced, in order, by `replacements` - the form's
+// `exprReplaceRole`, which this package cannot import. Children are walked as places (the `for`
+// rewrite's span walk): the copy this used to take was one `AstXmlNode` per child.
 fun semReplaceRole(like: *AstXmlNode, role: AstNodeKind, replacements: *List<AstXmlNode>): AstXmlNode {
     var kids: List<AstXmlNode> = List<AstXmlNode>()
     var seen: Int = 0
@@ -140,20 +133,17 @@ fun semReplaceRole(like: *AstXmlNode, role: AstNodeKind, replacements: *List<Ast
 }
 
 
-// Whether an integer literal's magnitude does not fit an `Int32` (an `Int64` literal):
-// decimal by digit count, hexadecimal by value, the one rule `litIntLiteralIsInt64` spells
-// for both. The sign is the unary operator's, so the magnitude is what decides;
-// `0 - 2147483648` narrows back to `Int32_MIN` at its binding.
+// Whether an integer literal's magnitude does not fit an `Int32` (an `Int64` literal): decimal
+// by digit count, hexadecimal by value, the one rule `litIntLiteralIsInt64` spells for both. The
+// sign is the unary operator's, so the magnitude decides.
 fun semIsInt64Literal(text: Str): Bool {
     return litIntLiteralIsInt64(text)
 }
 
-// The wider of two numeric operand types: `Int - Int64` answers `Int64`, the way the C++
-// the emitter writes computes the expression (the usual arithmetic conversions). Empty
-// unless *both* sides are plain numeric scalars and the right one is strictly wider - a
-// tie, a declared operator, or a non-numeric operand leaves the caller's left-operand rule
-// standing. The destination-typed conversions still narrow afterwards (`val ch: Char =
-// ch - 32`), so widening the *expression* changes no call site's spelling.
+// The wider of two numeric operand types (`Int - Int64` answers `Int64`), the way the emitted
+// C++ computes the expression. Empty unless *both* sides are plain numeric scalars and the right
+// one is strictly wider - otherwise the caller's left-operand rule stands. Destination-typed
+// conversions still narrow afterwards (`val ch: Char = ch - 32`).
 fun semWiderNumeric(left: *AstXmlNode, right: *AstXmlNode): AstXmlNode {
     val leftName: Str = semNumericName(left)
     val rightName: Str = semNumericName(right)
@@ -166,8 +156,7 @@ fun semWiderNumeric(left: *AstXmlNode, right: *AstXmlNode): AstXmlNode {
     return semNamedType(rightName)
 }
 
-// The numeric scalar a type names, or "" when it is not one. `Char` ranks with `Int8`
-// (specs/built-in-types.md: same representation and arithmetic), `Int` with `Int32`.
+// The numeric scalar a type names, or "" when it is not one. `Char` ranks with `Int8` (specs/built-in-types.md: same representation and arithmetic), `Int` with `Int32`.
 fun semNumericName(typeNode: *AstXmlNode): Str {
     val base: AstXmlNode = semPointee(typeNode)
     if (xmlIsEmpty(base) || xmlKind(base) != AstNodeCategory.TypeNamed) {
@@ -220,8 +209,7 @@ fun semPointee(typeNode: *AstXmlNode): AstXmlNode {
     return current
 }
 
-// The `List<T>` a *type* names, through handles and the `PList<T>` alias; empty when not
-// a list. The *argument* side of the packing rule (`specs/functions.md`).
+// The `List<T>` a *type* names, through handles and the `PList<T>` alias; empty when not a list. The *argument* side of the packing rule (`specs/functions.md`).
 fun semListTypeOf(typeNode: *AstXmlNode): AstXmlNode {
     var base: AstXmlNode = semPointee(typeNode)
     // `PList<T>` is `&List<T>` spelled as one name, so it is a list too.
@@ -241,9 +229,9 @@ fun semListTypeOf(typeNode: *AstXmlNode): AstXmlNode {
 }
 
 // Whether a *parameter*'s type takes packed trailing arguments: a by-value `List<T>` or a
-// borrowed `*List<T>`, deliberately not the counted `&List<T>`/`PList<T>` (a packed list is
-// a throwaway temporary), and not a type reached through an alias. The checker and the
-// extractor share it.
+// borrowed `*List<T>`, deliberately not the counted `&List<T>`/`PList<T>` (a packed list is a
+// throwaway temporary) and not a type reached through an alias. The checker and the extractor
+// share it.
 fun semIsPackTarget(typeNode: *AstXmlNode): Bool {
     if (xmlIsEmpty(typeNode)) {
         return false
@@ -263,8 +251,7 @@ fun semIsPackTarget(typeNode: *AstXmlNode): Bool {
     return false
 }
 
-// Structural equality, used to refuse a second, different binding for a pattern
-// type parameter (`Map<K, K>` against `Map<Str, Int>` is not a match).
+// Structural equality, used to refuse a second, different binding for a pattern type parameter (`Map<K, K>` against `Map<Str, Int>` is not a match).
 fun semSameType(left: *AstXmlNode, right: *AstXmlNode): Bool {
     val leftKind: AstNodeCategory = xmlKind(left)
     if (leftKind != xmlKind(right)) {
@@ -307,8 +294,7 @@ fun semSameTypeList(left: *List<AstXmlNode>, right: *List<AstXmlNode>): Bool {
     return true
 }
 
-// Records `name := type`, refusing a second, different binding. An unbound pattern type
-// parameter is not an error here: the caller finds out when substitution leaves nothing.
+// Records `name := type`, refusing a second, different binding. An unbound pattern type parameter is not an error here: the caller finds out when substitution leaves nothing.
 fun semBindOne(bindings: *Dictionary<Str, AstXmlNode>, name: *Str, typeNode: *AstXmlNode): Bool {
     val existing: *AstXmlNode = bindings.getPtr(name)
     if (existing == null) {
@@ -457,8 +443,7 @@ fun semUnifyType(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *List<St
     return false
 }
 
-// The binding form of unification: what each pattern type parameter matched
-// (`List<T>` against `List<Str>` binds T := Str). `semUnifyType` is the yes/no form.
+// The binding form of unification: what each pattern type parameter matched (`List<T>` against `List<Str>` binds T := Str). `semUnifyType` is the yes/no form.
 fun semBindTypes(
     pattern: *
     AstXmlNode,
@@ -611,13 +596,10 @@ fun semBindTypes(
     return false
 }
 
-// A type resolved through its `typealias` chain, substituting a generic alias's type
-// arguments into its target (`Row<T> = List<T>`, so `Row<Int>` answers `List<Int>`); a
-// plain alias answers its target as it stands (`StrView` -> `Span<Char>`). A type that is
-// not an alias answers itself, and an alias this use under-applies (fewer arguments than
-// parameters) answers itself too - there is nothing sound to substitute. The walk is
-// shared by the checker, the type pass and the extractor, so every position that resolves
-// through an alias agrees on what it names.
+// A type resolved through its `typealias` chain, substituting a generic alias's arguments into
+// its target (`Row<Int>` -> `List<Int>`); a plain alias answers its target (`StrView` ->
+// `Span<Char>`); an under-applied alias answers itself. Shared by checker, type pass and
+// extractor, so every position resolving through an alias agrees on what it names.
 fun semResolveTypeAlias(typeNode: *AstXmlNode, types: *Dictionary<Str, AstXmlNode>): AstXmlNode {
     var current: AstXmlNode = typeNode
     var guard: Int = 0
@@ -660,8 +642,7 @@ fun semResolveTypeAlias(typeNode: *AstXmlNode, types: *Dictionary<Str, AstXmlNod
     return current
 }
 
-// Replaces every type parameter of `typeNode` from `bindings`; an empty result means one
-// was unbound and there is nothing to spell. The result is re-rooted as `AstNodeKind.Type`.
+// Replaces every type parameter of `typeNode` from `bindings`; an empty result means one was unbound and there is nothing to spell. The result is re-rooted as `AstNodeKind.Type`.
 fun semSubstitute(typeNode: *AstXmlNode, bindings: *Dictionary<Str, AstXmlNode>, typeParams: *List<Str>): AstXmlNode {
     if (xmlIsEmpty(typeNode)) {
         return xmlEmptyNode()
@@ -761,8 +742,7 @@ data class SemFnFact(
     var machineSuffix: Str
 )
 
-// The fact for one collected function: everything above, read from the declaration once.
-// `name` and `isNative` come from the emitter's `CgFn`, which read them the same way.
+// The fact for one collected function: everything above, read from the declaration once. `name` and `isNative` come from the emitter's `CgFn`, which read them the same way.
 fun semFnFact(
     decl: *AstXmlNode, receiver: *AstXmlNode, templateParams: *List<Str>, name: *Str,
     packageName: *Str, isNative: Bool, machineSuffix: Str
@@ -778,15 +758,12 @@ fun semFnFact(
     )
 }
 
-// The C++ class a `..T` machine *is* (impl_specs/yield.md): the emitter names it after
-// the creating function, prefixed with the receiver's outer type name for an extension,
-// qualified by the function's package (`List<T>.iter` is `List_iter_yieldable`). Building
-// the name at the call site is what makes the slot spellable and lets the lowerer hoist
-// the machine's storage: the type stays a `TypeYield` (name in `Name`, template args
-// in `TypeArg`, package in `Package`) so every `..T` rule still sees the category it knows.
+// The C++ class a `..T` machine *is* (impl_specs/yield.md): named after the creating function,
+// prefixed with the receiver's outer type for an extension, qualified by the package
+// (`List<T>.iter` is `List_iter_yieldable`). Naming at the call site makes the slot spellable;
+// the type stays a `TypeYield` so every `..T` rule still sees the category it knows.
 
-// The outer name of a type, ignoring handles and arguments (`*List<Int>` is `List`); the
-// emitter's `outerTypeName`, here so the pass does not reach back into codegen.
+// The outer name of a type, ignoring handles and arguments (`*List<Int>` is `List`); the emitter's `outerTypeName`, here so the pass does not reach back into codegen.
 fun semOuterTypeName(typeNode: *AstXmlNode): Str {
     if (xmlIsEmpty(typeNode)) {
         return ""
@@ -810,14 +787,10 @@ fun semOuterTypeName(typeNode: *AstXmlNode): Str {
     return xmlAttr(node, AstNodeAttributeKind.Name)
 }
 
-// The machine a call creates, as a *spellable* type: `ret` is the answered `..T`,
-// `bindings` what the call site bound, `receiver` the call's receiver type (empty for a
-// plain call). An unspellable result (not yielding, an unbound class argument) leaves the
-// declaration an `auto`.
-//
-// A receiver that is itself a machine (`fun ..*T.select<T, U>(...)`) makes the machine a
-// template over the source machine's class, so that class rides last (`emitFunction`
-// appends `_SmIter`); a call site can only spell it because it knows the receiver's type.
+// The machine a call creates, as a *spellable* type: `ret` is the answered `..T`, `bindings`
+// what the call site bound. An unspellable result leaves the declaration an `auto`. A receiver
+// that is itself a machine (`fun ..*T.select<T, U>(...)`) makes the machine a template over the
+// source machine's class, so that class rides last (`emitFunction` appends `_SmIter`).
 fun semMachineType(
     ret: *AstXmlNode, fn: *SemFnFact, bindings: *Dictionary<Str, AstXmlNode>,
     receiver: AstXmlNode
@@ -854,17 +827,15 @@ fun semMachineType(
     return node
 }
 
-// Whether a declaration's body is a machine (`..T` in return position): the functions a
-// machine class is named after.
+// Whether a declaration's body is a machine (`..T` in return position): the functions a machine class is named after.
 fun semMachineYielder(decl: *AstXmlNode): Bool {
     val ret: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.ReturnType)
     return !xmlIsEmpty(ret) && xmlKind(ret) == AstNodeCategory.TypeYield
 }
 
 // The parameter types a machine class carries when its creator's name is declared more than
-// once on one receiver: `Str_splitIter_yieldable_StrView` and `..._Char` are two classes. A
-// kind prefix keeps a handle apart from its pointee (`*T` is `PT`), so the names a
-// declaration can spell almost never collide.
+// once on one receiver (`Str_splitIter_yieldable_StrView` vs `..._Char`). A kind prefix keeps
+// a handle apart from its pointee (`*T` is `PT`), so the names almost never collide.
 fun semMachineParamSuffix(decl: *AstXmlNode): Str {
     var out: Str = ""
     for (*param in xmlChildren(decl, AstNodeKind.Param)) {
@@ -900,15 +871,13 @@ fun semTypeMangle(typeNode: *AstXmlNode): Str {
     return "u"
 }
 
-// Whether a declaration's receiver is a machine *pattern* (`..T` written by the author, not
-// a class the pass named): such a function is a template over the receiver's machine class.
+// Whether a declaration's receiver is a machine *pattern* (`..T` written by the author, not a class the pass named): such a function is a template over the receiver's machine class.
 fun semMachineReceiver(receiver: *AstXmlNode): Bool {
     return !xmlIsEmpty(receiver) && xmlKind(receiver) == AstNodeCategory.TypeYield
             && xmlAttr(receiver, AstNodeAttributeKind.Name) == ""
 }
 
-// The same over a declaration, whichever receiver spelling it uses (`fun ..T.f()` or
-// `fun f(this: ..T)`).
+// The same over a declaration, whichever receiver spelling it uses (`fun ..T.f()` or `fun f(this: ..T)`).
 fun semMachineReceiverDecl(decl: *AstXmlNode): Bool {
     if (xmlIsEmpty(decl)) {
         return false
@@ -933,8 +902,7 @@ data class SemExtFact(
     var symbol: Str
 )
 
-// Everything about the program the inference reads, filled from the emitter's own symbol
-// collection. It holds the same nodes, so filling it copies no declarations.
+// Everything about the program the inference reads, filled from the emitter's own symbol collection. It holds the same nodes, so filling it copies no declarations.
 data class SemFacts(
     var types: Dictionary<Str, AstXmlNode>,
 
@@ -948,12 +916,10 @@ data class SemFacts(
     var nativeExtensions: Dictionary<Str, List<SemExtFact>>,
     var statics: Dictionary<Str, AstXmlNode>,
 
-// The C++ symbol each native declaration reaches (`Emitter.nativeSymbols`), by name: the
-// declaration's own attribute is empty where a generator names the symbol.
+// The C++ symbol each native declaration reaches (`Emitter.nativeSymbols`), by name: the declaration's own attribute is empty where a generator names the symbol.
     var nativeSymbols: Dictionary<Str, Str>,
 
-// The package of each name's first plain function (`Emitter.functionPackages`), by name:
-// a function name standing as a value resolves to it (`IlBody.namePackages`).
+// The package of each name's first plain function (`Emitter.functionPackages`), by name: a function name standing as a value resolves to it (`IlBody.namePackages`).
     var functionPackages: Dictionary<Str, Str>
 )
 
@@ -966,13 +932,10 @@ fun semNewFacts(): SemFacts {
     )
 }
 
-// One function-like body being annotated: its declaration (which carries the parameters),
-// the type of `this`, and the type parameters in scope (class plus function).
-//
-// A *lambda* body has no declaration: its frame is its parameters plus its captures
-// (fields of the closure instance, specs/memory-model.md), seeded like parameters.
-// `paramNames` and `paramTypes` are parallel; a type may be missing where the callable
-// type supplies it.
+// One function-like body being annotated: its declaration (which carries the parameters), the
+// type of `this`, and the type parameters in scope (class plus function). A *lambda* body has
+// no declaration: its frame is its parameters plus its captures (fields of the closure
+// instance, specs/memory-model.md), seeded like parameters; a type may be missing.
 data class SemBody(
     var decl: AstXmlNode,
 
@@ -987,12 +950,10 @@ data class SemBody(
     var captures: Dictionary<Str, AstXmlNode>
 )
 
-// The empty outermost scope (`semTypeOfExpr` seeds the frame into its own pushed scope):
-// a shared, never written dictionary, so `lookup` always has one to read.
+// The empty outermost scope (`semTypeOfExpr` seeds the frame into its own pushed scope): a shared, never written dictionary, so `lookup` always has one to read.
 val semNoScope: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
 
-// Both the facts and the body are borrowed, not copied: copying the program tables per
-// question would dominate the run.
+// Both the facts and the body are borrowed, not copied: copying the program tables per question would dominate the run.
 data class SemInfer(
     var facts: *SemFacts,
     var body: *SemBody,
@@ -1006,12 +967,10 @@ data class SemInfer(
 }
 
 
-// The type of one expression, with the names in scope given explicitly: the rules asked
-// about a single node.
-//
-// The IL extractor needs this: its flat frame's synthesized slots (the place behind a read,
-// a value it must declare) have no source declaration to take a type from, and a type per
-// slot is what makes every instruction one operation over typed slots (`impl_specs/linear-il.md`).
+// The type of one expression, with the names in scope given explicitly: the rules asked about a
+// single node. The IL extractor needs this: its flat frame's synthesized slots have no source
+// declaration to take a type from, and a type per slot is what makes every instruction one
+// operation over typed slots (impl_specs/linear-il.md).
 fun semTypeOfExpr(
     expr: *AstXmlNode, facts: *SemFacts, ctx: *SemBody, names: *Dictionary<Str, AstXmlNode>
 ): AstXmlNode {
@@ -1021,10 +980,9 @@ fun semTypeOfExpr(
     )
     infer.pushScope()
     // A parameter the frame already names is a local's: the lowerer's frame is the body's
-    // scopes as it stands (`IlExtractor.frameTypes`), so a local in scope that shares a
-    // parameter's name shadows it here as it does in the source - the frame's answer wins.
-    // A flat frame (a machine's method, a lowered body) never names a parameter: the rename
-    // kept every local off those.
+    // scopes as it stands (`IlExtractor.frameTypes`), so a local sharing a parameter's name
+    // shadows it here as it does in the source. A flat frame (a machine's method) never names
+    // a parameter: the rename kept every local off those.
     val params: List<AstXmlNode> = xmlChildren(ctx.decl, AstNodeKind.Param)
     var i: Int = 0
     for (*param in params) {
@@ -1050,10 +1008,9 @@ fun semTypeOfExpr(
 }
 
 // The binary rule asked with the operands' *types* (`SemInfer.binaryFromTypes`). The lowerer's
-// frame typed an operand the rules cannot read off the syntax - a call through a local lambda
-// is typed by its call's record, where the rules read the closure's class and name nothing -
-// and this is the same rule, fed that type (`IlExtractor.typeBinaryFromOperands`). Empty when
-// the rules have no answer for the two.
+// frame typed an operand the rules cannot read off the syntax - a call through a local lambda is
+// typed by its call's record - and this is the same rule, fed that type
+// (`IlExtractor.typeBinaryFromOperands`). Empty when the rules have no answer for the two.
 fun semTypeOfBinary(
     op: Str, lhsType: AstXmlNode, rhsType: AstXmlNode, facts: *SemFacts, ctx: *SemBody
 ): AstXmlNode {

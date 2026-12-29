@@ -1,18 +1,6 @@
-// TestGen.kt
-//
-// The `--tests` build (specs/testing.md): every function a compiled module marks `@Test`
-// (specs/attributes.md, "Marker attributes") becomes one call in a generated suite, and
-// the suite's `main` replaces the program's own - a test binary runs the tests, not the
-// application. The pass runs in the driver beside the `kt` generator's reparse step
-// (impl_specs/generators.md): it reads the parsed modules before sema, so the suite it
-// hands back is checked and emitted like any program module.
-//
-// The suite is a straight-line program on purpose. A failure is an abort, not a value
-// (specs/functions.md, "Fatal errors"): `assert` inside a test writes the message to
-// stderr, flushes stdout - the `running <pkg>.<name>` line ahead of the failing test is
-// buffered until then - and the process dies with the platform's abort code, later tests
-// unrun. Nothing unwinds, so there is nothing a runner could catch; the line printed
-// ahead of each call is what says which test died.
+// TestGen.kt — the `--tests` build (specs/testing.md): every `@Test` function becomes one call in a
+// generated suite whose `main` replaces the program's own; the pass runs beside the `kt` reparse step,
+// before sema. A failure is an abort, so the `running <pkg>.<name>` line says which test died.
 
 package compiler
 
@@ -29,10 +17,9 @@ fun tgTests(): Bool {
     return testsFlag
 }
 
-// One collected test: the package it lives in (the suite imports it and calls the bare
-// name), the function's own name, and where it was declared - the position a shape
-// diagnostic names. Modules are walked in the driver's canonical-path order and
-// declarations in source order, so the suite is byte-stable for the same file set.
+// One collected test: the package it lives in (the suite imports it and calls the bare name), the
+// function's name, and where it was declared. Modules are walked in the driver's canonical-path order
+// and declarations in source order, so the suite is byte-stable for the same file set.
 data class TgTest(
     var pkg: Str,
     var name: Str,
@@ -82,10 +69,9 @@ fun tgIsMain(decl: *AstXmlNode): Bool {
         && xmlAttr(decl, AstNodeAttributeKind.HasReceiver) != "true"
 }
 
-// The pass: walk the program modules (the prelude carries no tests), collect the marked
-// functions, drop every program `main`, and answer the suite's source. `modules` is
-// mutated in place - a module holding `main` has its children rebuilt without it - and
-// `fileNames` runs parallel to it, naming each module in diagnostics.
+// The pass: walk the program modules (the prelude carries no tests), collect the marked functions,
+// drop every program `main`, and answer the suite's source. `modules` is mutated in place - a module
+// holding `main` has its children rebuilt - and `fileNames` runs parallel to it.
 fun tgSuite(modules: *List<AstXmlNode>, fileNames: *List<Str>): Res<Str> {
     var tests: List<TgTest> = List<TgTest>()
     for (m in 0 until modules.size()) {
@@ -123,10 +109,9 @@ fun tgSuite(modules: *List<AstXmlNode>, fileNames: *List<Str>): Res<Str> {
         return Res<Str>.err("--tests found no @Test function among the compiled modules")
     }
 
-    // The suite imports each test's package once, in first-seen order, and calls the bare
-    // name. Two packages sharing a test's name cannot both be imported - one `import`
-    // cannot disambiguate two declarations of one name (the `json` generator's rule) - so
-    // the second is a diagnostic rather than a surprise at the call.
+    // The suite imports each test's package once, in first-seen order, and calls the bare name. Two
+    // packages sharing a test's name cannot both be imported (one `import` cannot disambiguate two
+    // declarations of one name), so the second is a diagnostic rather than a surprise at the call.
     var packages: List<Str> = List<Str>()
     var t: Int = 0
     while (t < tests.size()) {

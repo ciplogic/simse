@@ -1,7 +1,5 @@
-// LinearFormNode.kt
-//
-// The syntax-node helpers the form's passes still build nodes with: a synthetic statement,
-// a role, a name, and the questions about a short-circuit and a void call.
+// LinearFormNode.kt: the syntax-node helpers the form's passes still build nodes with - a synthetic
+// statement, a role, a name, and the short-circuit and void-call questions.
 package linear
 
 import compiler

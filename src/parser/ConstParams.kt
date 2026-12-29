@@ -1,27 +1,6 @@
-// ConstParams.kt
-//
-// Constant parameters (impl_specs/const-params.md): a parameter every call site passes the *same
-// literal* is that constant, so it becomes a local in the body and the parameter goes away - the
-// whole program, because "every call site" is the premise and Simse is a closed world (every
-// module root is scanned and nothing links separately).
-//
-// It runs with the `!!` expansion (src/compiler/Driver.kt), once every module is parsed and
-// *before* sema, so the checker, the lowering and the emitter all see the rewritten program and
-// nothing downstream knows the optimization exists. It cannot live later: the emitter reads a
-// declaration's parameters from the AST at emit time and lowers that AST body into the IL
-// (`Codegen.kt`'s `emitFunction`), and the optimizer on the form (src/linear/OptimizeIl.kt)
-// sees one extracted body at a time - a signature is not its to move. So this is an AST-to-AST
-// rewrite beside Propagate.kt rather than a linear pass.
-//
-// The resolution is name-level, like the coloring pass (src/sema/Async.kt) and `!!`
-// (src/parser/Propagate.kt): a call spells a name and a declaration answers it. Where that
-// approximation is not good enough the pass *declines* rather than guess - every condition in
-// `cpDecide` is a bug if missed.
-//
-// Only plain-name calls (`f(x)`), only value parameters (a `*T`/`&T` takes a place, so no
-// literal is uniform for it), only syntactic literals with the same kind and the same text, and
-// only one parameter per declaration - the smallest thing worth a stress case
-// (`stress/fold-const-params`).
+// ConstParams.kt - constant parameters (impl_specs/const-params.md): a parameter every call site
+// passes the same literal becomes a local and the parameter goes away; an AST-to-AST rewrite
+// beside Propagate.kt, run before sema. Name-level like `!!`; unsure means decline (`cpDecide`).
 
 package parser
 
@@ -59,15 +38,13 @@ fun cpLiteralKey(arg: *AstXmlNode): Str {
     return ""
 }
 
-// A `*T`/`&T` parameter takes a *place*, so no literal can be uniform for it: test the declared
-// type and skip the parameter rather than trusting the argument shape.
+// A `*T`/`&T` parameter takes a *place*, so no literal can be uniform for it: test the declared type and skip the parameter rather than trusting the argument shape.
 fun cpIsPlaceType(typeNode: *AstXmlNode): Bool {
     val kind: AstNodeCategory = xmlKind(typeNode)
     return kind == AstNodeCategory.TypePointer || kind == AstNodeCategory.TypeReference
 }
 
-// The type name a literal argument's value has (`Str`, `Int`, `Float64`, `Char`, `Bool`),
-// or "" when it is not a literal. The same spelling the type rules answer (`literalTypeText`).
+// The type name a literal argument's value has (`Str`, `Int`, `Float64`, `Char`, `Bool`), or "" when it is not a literal. The same spelling the type rules answer (`literalTypeText`).
 fun cpLiteralTypeName(arg: *AstXmlNode): Str {
     val kind: AstNodeCategory = xmlKind(arg)
     if (kind == AstNodeCategory.ExprIntLit) {
@@ -88,12 +65,10 @@ fun cpLiteralTypeName(arg: *AstXmlNode): Str {
     return ""
 }
 
-// Whether a literal reaches the parameter it would fold into (the assignability question,
-// `semArgumentReaches`, in the literal-only form the fold can answer before `sema` has run):
-// numerics reach numerics both ways (the implicit conversion), a string reaches `Str` or the
-// view spelled over it, a bool reaches `Bool`. Anything else - a `Str` into an `Int`, say -
-// does not fold: the argument stays at the call, where the type check (or the C++ compiler)
-// answers it at its own line. Folding first would move the mistake into the body.
+// Whether a literal reaches the parameter it would fold into (`semArgumentReaches`, in the
+// literal-only form answerable before `sema`): numerics both ways, a string reaches `Str` or the
+// view spelled over it, a bool reaches `Bool`. Anything else does not fold - folding first would
+// move the mistake into the body, where the check (or the C++ compiler) answers at its own line.
 fun cpLiteralReaches(declared: *AstXmlNode, arg: *AstXmlNode): Bool {
     val givenName: Str = cpLiteralTypeName(arg)
     if (givenName.isEmpty()) {
@@ -116,14 +91,12 @@ fun cpLiteralReaches(declared: *AstXmlNode, arg: *AstXmlNode): Bool {
             || wantedName == "Float64" || wantedName == "Char"
 }
 
-// One plain-name call site: its arguments, in order. A node copy - the pass only reads it, so
-// the shared children block is fine.
+// One plain-name call site: its arguments, in order. A node copy - the pass only reads it, so the shared children block is fine.
 data class ConstCallSite(
     var args: List<AstXmlNode>
 )
 
-// A parameter that folds: the name it belongs to, the parameter's index, and the local that
-// replaces it (built from the parameter's declared `Type` and one call site's literal).
+// A parameter that folds: the name it belongs to, the parameter's index, and the local that replaces it (built from the parameter's declared `Type` and one call site's literal).
 data class ConstFold(
     var name: Str,
     var index: Int,
@@ -139,11 +112,9 @@ fun cpBump(counts: *Dictionary<Str, Int>, name: *Str): Unit {
     counts.insert(name, seen + 1)
 }
 
-// Every declaration a module contributes, by name: its top-level declarations and a data class's
-// methods. "Declared exactly once" is what lets a call site's name be attributed to one
-// declaration, and counting a data class (or an enum, or a type alias) as well is what keeps a
-// construction from being read as a call to a function of the same name. Both walks are lazy
-// (`where`): the pass reads declarations, it does not need a list of them.
+// Every declaration a module contributes, by name: top-level declarations and a data class's
+// methods. "Declared exactly once" attributes a call site's name to one declaration; counting a
+// data class too keeps a construction from being read as a call to a same-named function.
 fun cpCountDecls(module: *AstXmlNode, counts: *Dictionary<Str, Int>): Unit {
     for (decl in module.Children.iterOf().where((child: *AstXmlNode) -> xmlIsDecl(child))) {
         cpBump(counts, xmlAttr(decl, AstNodeAttributeKind.Name))
@@ -156,9 +127,8 @@ fun cpCountDecls(module: *AstXmlNode, counts: *Dictionary<Str, Int>): Unit {
 }
 
 // The program's fold candidates, in module then declaration order: a function with a body,
-// declared exactly once over the program and the prelude, and not `main` (the runtime calls it,
-// so its signature is not the program's to change). A *prelude* declaration is not a candidate
-// either - it has nowhere to put the local.
+// declared exactly once over the program and the prelude, and not `main` (the runtime calls it).
+// A *prelude* declaration is not a candidate either - it has nowhere to put the local.
 fun cpCollectCandidates(
     module: *AstXmlNode, counts: *Dictionary<Str, Int>,
     out: *List<AstXmlNode>, names: *Dictionary<Str, Bool>
@@ -185,8 +155,7 @@ fun cpCollectCandidates(
     }
 }
 
-// The dictionary's own list is appended to through `getPtr` (no write-back); a fresh one is
-// inserted only the first time a name is seen.
+// The dictionary's own list is appended to through `getPtr` (no write-back); a fresh one is inserted only the first time a name is seen.
 fun cpAddCall(sites: *Dictionary<Str, List<ConstCallSite>>, name: Str, args: List<AstXmlNode>): Unit {
     val existing: *List<ConstCallSite> = sites.getPtr(name)
     if (existing != null) {
@@ -224,8 +193,7 @@ fun cpCollectBound(node: *AstXmlNode, bound: *Dictionary<Str, Bool>): Unit {
     }
 }
 
-// The bindings a node introduces for its children: a function's own parameters and locals
-// (collected over its body), a class's fields, a lambda's parameters.
+// The bindings a node introduces for its children: a function's own parameters and locals (collected over its body), a class's fields, a lambda's parameters.
 fun cpAddBinding(node: *AstXmlNode, bound: *Dictionary<Str, Bool>): Unit {
     if (node.name == AstNodeKind.Function) {
         cpCollectBound(node, bound)
@@ -259,11 +227,10 @@ fun cpOpensScope(node: *AstXmlNode): Bool {
             || node.kind == AstNodeCategory.ExprLambda
 }
 
-// Gather, depth first: a plain-name call site (`ExprCall` whose callee is an `ExprName`) and a
-// name used as a *value* (an `ExprName` that is not a call's callee). Only the candidate names
-// are remembered - anything else can never fold, so storing it would only cost memory. A name
-// bound in scope at the site is skipped: `ff(3)` inside a function whose parameter is `ff` is
-// the callable's call, never the declaration's.
+// Gather, depth first: plain-name call sites and names used as a *value* (an `ExprName` that is
+// not a call's callee). Only candidate names are remembered - anything else can never fold. A
+// name bound in scope at the site is skipped: `ff(3)` inside a function whose parameter is `ff`
+// is the callable's call, never the declaration's.
 fun cpGather(
     node: *AstXmlNode, names: *Dictionary<Str, Bool>,
     sites: *Dictionary<Str, List<ConstCallSite>>, valueUsed: *Dictionary<Str, Bool>,
@@ -289,8 +256,7 @@ fun cpGather(
         }
     } else if (xmlKind(node) == AstNodeCategory.ExprName) {
         // `applyOne(21, doubleIt)` makes `doubleIt`'s signature part of a function type, and
-        // changing it breaks the use - the condition that is easy to forget, because the call
-        // sites look perfect.
+        // changing it breaks the use - easy to forget, because the call sites look perfect.
         if (node.name != AstNodeKind.Callee) {
             val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
             var hiddenUse: Bool = bound.has(name)
@@ -331,8 +297,7 @@ fun cpBuildLocal(param: *AstXmlNode, arg: *AstXmlNode): AstXmlNode {
     return node
 }
 
-// The uniform literal a position holds across every call site, or none: the first site's key
-// (empty when it is not a literal) must be non-empty and every other site's must equal it.
+// The uniform literal a position holds across every call site, or none: the first site's key (empty when it is not a literal) must be non-empty and every other site's must equal it.
 fun cpUniformLiteral(group: *List<ConstCallSite>, index: Int): Opt<Str> {
     val first: Str = cpLiteralKey(*group[0].args[index])
     if (first == "") {
@@ -349,10 +314,9 @@ fun cpUniformLiteral(group: *List<ConstCallSite>, index: Int): Opt<Str> {
 }
 
 // Whether the body writes `name`: an assignment whose target is the name, or a part of it. A
-// folded parameter becomes a `val` local, and a by-value parameter is the callee's own - writing
-// it is legal (`suspend fun overwrite(text: Str) { text = text + "de" }`, called
-// `overwrite("abc")`) - so a parameter the body writes does not fold. Before this the fold made
-// it a `val` and the body's own assignment was refused (`cannot assign to val 'text'`).
+// by-value parameter is the callee's own, so writing it is legal (`overwrite("abc")` assigning
+// `text`) - a parameter the body writes does not fold; before this the fold made it a `val` and
+// the body's assignment was refused (`cannot assign to val 'text'`).
 fun cpParamWritten(node: *AstXmlNode, name: *Str): Bool {
     if (xmlKind(node) == AstNodeCategory.StmtAssign) {
         var place: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Target)
@@ -383,10 +347,9 @@ fun cpParamWritten(node: *AstXmlNode, name: *Str): Bool {
     return false
 }
 
-// One candidate's decision, on the original program: the first parameter that is a value
-// parameter carrying the same literal at every call site. Nothing about the program is consulted
-// after the call set, the value uses and whether the body writes the parameter, so the decision
-// is a pure function of them.
+// One candidate's decision, on the original program: the first value parameter carrying the same
+// literal at every call site. Nothing is consulted after the call set, the value uses and whether
+// the body writes the parameter, so the decision is a pure function of them.
 fun cpDecide(
     decl: *AstXmlNode, sites: *Dictionary<Str, List<ConstCallSite>>,
     valueUsed: *Dictionary<Str, Bool>
@@ -426,11 +389,9 @@ fun cpDecide(
     return ()
 }
 
-// Whether a type node names one of the given type parameters, at any depth. A parameter whose
-// type mentions one is how C++ deduction binds it: folding it away leaves the call with nothing
-// to deduce from (`twice((x: Int) -> x + 1, 5)` folded on `value: T` cannot say `T = Int`), so
-// such a parameter never folds. Conservative on purpose - another parameter may still name the
-// type parameter, but "unsure means no fold".
+// Whether a type node names one of the given type parameters, at any depth: a parameter whose
+// type mentions one is how C++ deduction binds it (`twice((x: Int) -> x + 1, 5)` folded on
+// `value: T` cannot say `T = Int`), so such a parameter never folds. "Unsure means no fold".
 fun cpMentionsTypeParam(node: *AstXmlNode, typeParams: *List<Str>): Bool {
     if (typeParams.size() == 0) {
         return false
@@ -449,8 +410,7 @@ fun cpMentionsTypeParam(node: *AstXmlNode, typeParams: *List<Str>): Bool {
     return false
 }
 
-// The children with the `argIndex`-th `Arg` dropped: the parameter's own index identifies the
-// argument, because every call site was shown to pass exactly one argument per parameter.
+// The children with the `argIndex`-th `Arg` dropped: the parameter's own index identifies the argument, because every call site was shown to pass exactly one argument per parameter.
 fun cpDropArg(children: Array<AstXmlNode>, argIndex: Int): Array<AstXmlNode> {
     var kids: List<AstXmlNode> = List<AstXmlNode>()
     var seen: Int = 0
@@ -653,9 +613,8 @@ fun cpRewriteModule(
 }
 
 // The pass (impl_specs/const-params.md): the program modules, with every foldable constant
-// parameter specialized away. The walk order is fixed (module order, then declaration order) and
-// the decision is a pure function of the call set, so two runs agree byte for byte - the property
-// the bootstrap fixed point rests on.
+// parameter specialized away. Fixed walk order and a decision that is a pure function of the call
+// set, so two runs agree byte for byte - the property the bootstrap fixed point rests on.
 fun cpFoldConstParams(preludeModules: List<AstXmlNode>, modules: List<AstXmlNode>): List<AstXmlNode> {
     // 1. Declarations, by name, over the prelude and the program.
     var counts: Dictionary<Str, Int> = Dictionary<Str, Int>()

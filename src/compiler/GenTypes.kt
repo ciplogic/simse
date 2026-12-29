@@ -1,13 +1,6 @@
-// GenTypes.kt
-//
-// The source generators' registry and state (impl_specs/generators.md): the table, the
-// request record, and the compilation a generator looks at. What a generator is *told* and
-// what it *answers* - `SourceGenContext`, `SourceGenTransform` - lives in the compiler module
-// (`modules/compiler/gen.kt`), next to the AST it manipulates.
-//
-// A generator is asked in *phases*: `Declare` while the program is collected (the symbol a
-// call reaches must exist before any body), `Reparse` for source the driver will compile,
-// and `Emit` once every body is emitted, when the reach set decides what lands.
+// GenTypes.kt — the source generators' registry and state (impl_specs/generators.md); the context and
+// transform types live in `modules/compiler/gen.kt`. A generator is asked in *phases*: `Declare` while
+// the program is collected (a call's symbol must exist before any body), `Reparse`, `Emit` after bodies.
 
 package compiler
 

@@ -2,30 +2,14 @@ package minui
 
 import xml
 
-// The XML text reader.
-//
-// The `xml` module supplies the tree it parses into (`XmlNode`/`Attribute`, `modules/xml/api.kt`)
-// but not a reader, so this file is the reader - for the subset a screen needs and no more:
-//
-//   - elements with attributes in quotes, self-closing (`<label .../>`) or with content,
-//   - text content between the tags (trimmed; it becomes a `text` attribute, since `XmlNode` has
-//     no text slot - and `text` is the attribute the loader reads anyway),
-//   - comments (`<!-- ... -->`), which is what makes a hand-written screen readable,
-//   - the five predefined entities in text and attribute values (`&amp;` `&lt;` `&gt;`
-//     `&quot;` `&apos;`); anything else is an error, not silence.
-//
-// Every element carries a `line` attribute, first in its list: XML text has no line numbers, and
-// the loader's error messages are worth little without them. That attribute name is reserved -
-// the reader refuses a document that writes it.
-//
-// What is deliberately absent: namespaces, CDATA, processing instructions, a DOCTYPE, attribute
-// values without quotes, and entity *declarations*. A screen is a small, hand-written document;
-// a document that needs more than this should say so loudly, which it does - every failure is a
-// `Res` error with the line whose problem it is.
+// The XML text reader (the `xml` module has the tree, `modules/xml/api.kt`, but no reader): the
+// subset a screen needs - quoted attributes, text (trimmed, becoming the reserved `text` attribute,
+// since `XmlNode` has no text slot), comments, and the five predefined entities. Every element gets
+// a `line` attribute first (reserved; a document writing it is refused), and every failure is a
+// `Res` error with the line. No namespaces, CDATA, PIs, DOCTYPE, unquoted values, or entity declarations.
 
-// The reader's cursor: the text, where it is, and the line that position is on. A data class so a
-// helper can take it by pointer and advance it (the same shape the parser for the language itself
-// uses: `Scanner` over a `StrView`).
+// The reader's cursor: the text, where it is, the line that position is on. A data class so a
+// helper takes it by pointer and advances it (the language parser's `Scanner` shape).
 data class XmlCursor(var text: Str, var at: Int, var line: Int)
 
 // The first `+`, so the reader never allocates a StrView: `Str` indexes to `Char` directly.
@@ -55,17 +39,14 @@ fun xmlSkipSpace(c: *XmlCursor): Unit {
     }
 }
 
-// An error with the line in front of the message. The payload is `Int` and always 0: these helpers
-// only ever have a message to carry, and `Res<Unit>` - which is what they want to be - emits an
-// invalid `Res<void>` in C++ (the transpiler accepts it; the compiler of the generated code does
-// not, because a `void` field cannot exist).
+// An error with the line in front of the message. The payload is `Int` and always 0: `Res<Unit>` -
+// what these helpers want to be - emits an invalid `Res<void>` in C++ (a `void` field cannot exist).
 fun xmlFail<T>(line: Int, message: Str): Res<T> {
     return Res<T>.err("line " + line.toString() + ": " + message)
 }
 
-// A name character: letters, digits and the punctuation XML allows in a name. Deliberately
-// generous - the *element* names are checked against the loader's list, so the reader does not
-// have to be the one that knows them.
+// A name character: letters, digits and the punctuation XML allows in a name. Deliberately generous -
+// element names are checked against the loader's list.
 fun xmlNameChar(ch: Char): Bool {
     if (ch >= 'a' && ch <= 'z') {
         return true
@@ -110,9 +91,8 @@ fun xmlEntity(name: Str): Opt<Str> {
     return Opt<Str>.none()
 }
 
-// Read text into `out` up to (not including) `stop`. `xmlStepPasted`... no: the caller decides what
-// stops it - a quote for an attribute value, `<` for content - and this reads one run, decoding
-// entities. `what` names the run in an error ("attribute", "text").
+// Read text into `out` up to (not including) `stop`, decoding entities. The caller decides what
+// stops it - a quote for an attribute value, `<` for content - and `what` names the run in errors.
 fun xmlReadRun(c: *XmlCursor, stop: Char, out: *Str, what: Str): Res<Int> {
     while (!xmlAtEnd(c)) {
         val ch: Char = xmlPeek(c)

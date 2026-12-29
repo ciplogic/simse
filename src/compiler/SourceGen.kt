@@ -1,10 +1,6 @@
-// SourceGen.kt
-//
-// The source generators' manager (impl_specs/generators.md): the registered-generator table,
-// the dispatch, and the three entry points the compiler calls - `sourceGenDeclare` (codegen,
-// resolves the symbol a call reaches), `sourceGenReparseSource` (the driver, joins
-// generator-produced Simse source), and `sourceGenEmit` (codegen, places text that needs the
-// reach set). Each generator registers itself from its own file with a file-level static.
+// SourceGen.kt — the source generators' manager (impl_specs/generators.md): the registered-generator
+// table, the dispatch, and the three entry points - `sourceGenDeclare` (resolves the symbol a call
+// reaches), `sourceGenReparseSource` (the driver) and `sourceGenEmit` (needs the reach set).
 
 package compiler
 

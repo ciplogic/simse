@@ -1,12 +1,7 @@
-// ReachIl.kt
-//
-// What a lowered unit reaches, read off its ops and its tables: the analysis the emitter's
-// reach made over the syntax of every body before the bodies were held units
-// (`codegen/IlReach.kt` folds a unit's facts into the reach). Pure reads of the form, so they
-// answer for the unit as the scan lowered it - before any pass has touched it. What the ops
-// do not spell the lowerer recorded as it went (`IlBody.sourceLiterals`, `forWraps`,
-// `forSteps`, `spanIndexed`): the lowerer is the one place that sees both the parser's node
-// and the form.
+// ReachIl.kt: what a lowered unit reaches, read off its ops and its tables (`codegen/IlReach.kt`
+// folds a unit's facts into the reach). Pure reads of the form, answering for the unit as the scan
+// lowered it, before any pass. What the ops do not spell the lowerer recorded as it went
+// (`IlBody.sourceLiterals`, `forWraps`, `forSteps`, `spanIndexed`).
 
 package linear
 
@@ -158,8 +153,7 @@ fun ilReachOfBody(body: *IlBody, out: *IlReachFacts): Unit {
         }
         i++
     }
-    // What the lowerer proved for a name and no slot spells (a machine's `..T`, a type a
-    // declaration could not write).
+    // What the lowerer proved for a name and no slot spells (a machine's `..T`, a type a declaration could not write).
     for (*entry in body.inferredTypes.keys()) {
         val proved: *AstXmlNode = body.inferredTypes.getPtr(*entry)
         if (proved != null) {

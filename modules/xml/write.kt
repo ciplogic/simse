@@ -1,22 +1,11 @@
 package xml
 
-// write.kt - the serializer: an `XmlNode` tree back to XML text.
-//
-// `xmlWrite` is the compact form, one element per line of output; `xmlWritePretty`
-// indents two spaces per depth, and an element whose children are all `#text` nodes -
-// in practice, one - keeps its text inline so `<title>hi</title>` does not spread over
-// three lines. Text and attribute values go through `xmlEscape`, which escapes the five
-// characters the five predefined entities cover and nothing else; a parse-write round
-// trip of a parsed document is byte-stable against `xmlWrite`'s own output.
-//
-// What the writer does not do: namespaces (the prefix is part of the name, so it writes
-// verbatim), entity *references* beyond the five (a parse normalizes them to characters
-// first), and the XML declaration (a document that wants one prepends it - the writer
-// cannot know which encoding claim is honest).
+// write.kt - the serializer: an `XmlNode` tree back to XML text. `xmlWrite` is compact (one
+// element per line); `xmlWritePretty` indents two per depth, inlining `#text`-only elements;
+// round trips are byte-stable. Not done: namespaces (verbatim), entities beyond the five.
 
-// The five characters XML makes meaningful, escaped for text and attribute values alike.
-// The attribute form quotes with `"`, so `"` must go; escaping it in text too is harmless
-// and keeps one table.
+// The five characters XML makes meaningful, escaped for text and attribute values alike. The
+// attribute form quotes with `"`, so `"` must go; escaping it in text too keeps one table.
 fun xmlEscape(text: Str): Str {
     var out: Str = Str()
     var i: Int = 0
@@ -45,9 +34,8 @@ fun xmlWrite(node: XmlNode): Str {
     return xmlWritePretty(node, "")
 }
 
-// The pretty form: `indent` per depth (call it with "  "), a `#text`-only element inline.
-// Each recursion returns its own text - an output parameter would have to be a `*Str`,
-// and the docs are small enough that one concat per level is not worth the signature.
+// The pretty form: `indent` per depth (call it with "  "), a `#text`-only element inline. Each
+// recursion returns its own text - a `*Str` output parameter is not worth the signature.
 fun xmlWritePretty(node: XmlNode, indent: Str): Str {
     return xmlWriteLevel(node, indent, 0)
 }
@@ -73,8 +61,7 @@ fun xmlWriteLevel(node: XmlNode, indent: Str, depth: Int): Str {
         out.append('"')
         a++
     }
-    // A `#text` child is the element's own characters: written inline, unindented, and
-    // the only content an element with no element children carries.
+    // A `#text` child is the element's own characters: written inline, unindented.
     var texts: List<Str> = List<Str>()
     var elements: Int = 0
     var c: Int = 0

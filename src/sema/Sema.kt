@@ -1,8 +1,4 @@
-// Sema.kt
-//
-// The name/type-resolution pass: it consumes the AstXmlNode AST (schema in
-// impl_specs/ast-xmlnode.md). Positional information comes from the
-// `line`/`column` attributes.
+// Sema.kt - the name/type-resolution pass: consumes the AstXmlNode AST (schema in impl_specs/ast-xmlnode.md); positions come from the `line`/`column` attributes.
 
 package sema
 import compiler
@@ -10,8 +6,7 @@ import compiler
 import parser
 import common
 
-// The read-only AstXmlNode accessors (xmlAttr, xmlChild, ...) live in
-// src/common/xmlutil.kt and arrive through `import common`.
+// The read-only AstXmlNode accessors (xmlAttr, xmlChild, ...) live in src/common/xmlutil.kt and arrive through `import common`.
 
 // `type` is an empty AstXmlNode when unknown.
 data class ValueBinding(
@@ -63,8 +58,7 @@ fun semaBuiltinGenericArity(name: *Str): Int {
     return -1
 }
 
-// A handle: `&T`, `*T`, or the `PList<T>` alias of `&List<T>`. The extractor spells
-// the same rule as `ilIsHandleType`, the emitter as `Emitter.isHandleType`.
+// A handle: `&T`, `*T`, or the `PList<T>` alias of `&List<T>`. The extractor spells the same rule as `ilIsHandleType`, the emitter as `Emitter.isHandleType`.
 fun semaIsHandleType(typeNode: *AstXmlNode): Bool {
     if (xmlIsEmpty(typeNode)) {
         return false
@@ -77,15 +71,13 @@ fun semaIsHandleType(typeNode: *AstXmlNode): Bool {
             && xmlAttr(typeNode, AstNodeAttributeKind.Name) == "PList"
 }
 
-// A *view*: `Span<T>` (`StrView` is its `Span<Char>` alias, src/rtl/StrView.kt), which
-// owns no storage, so the C++ has no conversion from an owned value (`checkViewArgument`).
+// A *view*: `Span<T>` (`StrView` is its `Span<Char>` alias, src/rtl/StrView.kt), which owns no storage, so the C++ has no conversion from an owned value (`checkViewArgument`).
 fun semaIsSpanType(node: *AstXmlNode): Bool {
     return xmlKind(node) == AstNodeCategory.TypeGeneric
             && xmlAttr(node, AstNodeAttributeKind.Name) == "Span"
 }
 
-// An owned value a view cannot be handed as it stands: `Str` or `List<T>`, after
-// unwrapping handles (`*Str` names the same owned storage).
+// An owned value a view cannot be handed as it stands: `Str` or `List<T>`, after unwrapping handles (`*Str` names the same owned storage).
 fun semaIsOwnedViewSource(actual: *AstXmlNode): Bool {
     var base: *AstXmlNode = actual
     var guard: Int = 0
@@ -121,8 +113,7 @@ fun semaIsOwnedViewSource(actual: *AstXmlNode): Bool {
             && xmlAttr(base, AstNodeAttributeKind.Name) == "List"
 }
 
-// Structural unification of an extension receiver pattern against the actual type;
-// references/pointers on the actual side are auto-dereferenced.
+// Structural unification of an extension receiver pattern against the actual type; references/pointers on the actual side are auto-dereferenced.
 fun semaUnifyReceiver(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *List<Str>): Bool {
     var actualPtr: *AstXmlNode = actual
     val pk: AstNodeCategory = xmlKind(pattern)
@@ -207,8 +198,7 @@ fun semaUnifyReceiver(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *Li
     return false
 }
 
-// Whether a declaration is the machine a `for` desugaring made (`_sm_for1`,
-// ParserStmt.parseFor): the template's own fact on the node, not the name's spelling.
+// Whether a declaration is the machine a `for` desugaring made (`_sm_for1`, ParserStmt.parseFor): the template's own fact on the node, not the name's spelling.
 fun semaIsForMachine(decl: *AstXmlNode): Bool {
     return xmlAttr(decl, AstNodeAttributeKind.ForTemplate) == "machine"
 }
@@ -228,8 +218,7 @@ fun semaMachineElement(typeNode: AstXmlNode): AstXmlNode {
     return semReRole(inner, AstNodeKind.Type)
 }
 
-// The schema's spelling of a type node ("List<Int>", "*Str", "(Int) -> Bool"), for
-// diagnostics that have to name one.
+// The schema's spelling of a type node ("List<Int>", "*Str", "(Int) -> Bool"), for diagnostics that have to name one.
 fun semaTypeText(node: *AstXmlNode): Str {
     val kind: AstNodeCategory = xmlKind(node)
     when (kind) {
@@ -295,8 +284,7 @@ fun semaTypeTextList(types: *List<AstXmlNode>): Str {
     return out
 }
 
-// One participating file and its parsed Module; the Module carries the package that
-// namespaces its declarations. `prelude` marks a file the implicit `rtl` surface came from.
+// One participating file and its parsed Module; the Module carries the package that namespaces its declarations. `prelude` marks a file the implicit `rtl` surface came from.
 data class SemaInput(
     var fileName: Str,
 
@@ -316,10 +304,9 @@ data class Analyzer(
     var globalStatics: Dictionary<Str, AstXmlNode>,
     var packageDecls: Dictionary<Str, List<AstXmlNode>>,
 
-// The `protocol` declarations, by protocol name (specs/declarations.md, "Protocols"):
-// collected once for the whole compilation, like the `unInit` types, because a constraint
-// (`when T: Printable`) may name one from any module. A protocol's *method* name is its
-// node's `Name` attribute; the `Protocol` attribute is the protocol's own name.
+// The `protocol` declarations, by protocol name (specs/declarations.md): collected once for the
+// whole compilation, since a constraint may name one from any module. A protocol's *method* name
+// is its node's `Name`; the `Protocol` attribute is the protocol's own name.
     var globalProtocols: Dictionary<Str, AstXmlNode>,
     var declaredPackages: List<Str>,
 
@@ -342,15 +329,14 @@ data class Analyzer(
 // that is what `buildVisible` rebuilds (`impl_specs/linear-form-plan.md`, step 7).
     var oracleFacts: SemFacts,
 
-// The checker's scopes flattened into the oracle's frame, kept between questions: rebuilt
-// only after a scope moved or a binding was declared (`oracleType`).
+// The checker's scopes flattened into the oracle's frame, kept between questions: rebuilt only after a scope moved or a binding was declared (`oracleType`).
     var oracleNames: Dictionary<Str, AstXmlNode>,
     var oracleNamesStale: Bool,
 
-// Where a local is visible (`SemaLocals.kt`): every local the body being walked declares
-// (`bodyLocals`, collected when the walk begins), those of them the walk has not reached
-// (`laterLocals`, a count), and those whose block has ended (`deadLocals`). `bodyDepth` is
-// the body walks in progress; a lambda's inside a function's shares the function's tables.
+// Where a local is visible (`SemaLocals.kt`): every local the body declares (`bodyLocals`,
+// collected when the walk begins), those the walk has not reached (`laterLocals`, a count), and
+// those whose block has ended (`deadLocals`); `bodyDepth` is the body walks in progress - a
+// lambda's shares the function's tables.
     var bodyLocals: Dictionary<Str, Bool>,
     var laterLocals: Dictionary<Str, Int>,
     var deadLocals: Dictionary<Str, Bool>,
@@ -387,8 +373,7 @@ fun newAnalyzer(inputs: *List<SemaInput>): Analyzer {
     )
 }
 
-// Analyzes the whole compilation and returns "<fileName>:<line>:<col>: <message>"
-// diagnostics; an empty list means clean.
+// Analyzes the whole compilation and returns "<fileName>:<line>:<col>: <message>" diagnostics; an empty list means clean.
 fun analyze(inputs: *List<SemaInput>): List<Str> {
     var analyzer: Analyzer = newAnalyzer(inputs)
     analyzer.run()

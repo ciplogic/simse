@@ -1,26 +1,13 @@
-// StrView.kt
-//
-// `StrView` is a `Span<Char>` under a second name: one type, and the text operations below
-// are what the name adds (specs/built-in-types.md). The alias is a language-level name - the
-// emitted C++ spells `Span<Char>` everywhere (the emitter resolves a non-generic typealias),
-// and types.hpp keeps a `using StrView = Span<Char>;` for the hand-written C++ that prefers
-// the view's spelling. It owns nothing, valid only while the
-// bytes it points at are alive; `spanOfStr(text)` borrows its source, which must outlive the
-// view. Only what reaches a `Str`'s internals or a `Span` member stays in C++, in the
-// `strview`/`strconv` sections of src/rtl/_res.md; the rest is Simse over the generated span
-// (`src/rtl/Span.kt`) and the `setBytes` intrinsic for the owned copy (`intrinsics.kt`). A
-// comparison is the `memCompare` intrinsic (`std::memcmp` behind it, `intrinsics.hpp`), so
-// it compares in word loads and the scanner's per-entry lookups stay cheap.
+// StrView.kt — `StrView` is `Span<Char>` under a second name; the text operations below are what the
+// name adds (specs/built-in-types.md). The emitted C++ spells `Span<Char>` everywhere (types.hpp keeps
+// a `using` for hand-written C++); comparisons are the `memCompare` intrinsic (`std::memcmp`), word loads.
 
 package rtl
 
 typealias StrView = Span<Char>
 
-// The span's own members under the view's names (generated from `src/rtl/Span.kt`):
-// `size`, `isEmpty`, `slice`, `at` and `atPtr` are reached through the alias, with their
-// Simse bodies in `Span.kt` and their C++ the free functions the emitter writes for a
-// generated class (`view.slice(1)` is `slice(&view, 1)` in C++). No passthrough
-// declaration is needed - the alias resolves to the class's method.
+// The span's own members under the view's names (generated from `src/rtl/Span.kt`): `size`, `isEmpty`,
+// `slice`, `at` and `atPtr` are reached through the alias - no passthrough declaration is needed.
 
 // Read-only, so auto-borrow works the parameter: `text` is a `*Str` in the emitted signature
 // and the scanner's table lookup passes a pointer into the table, with nothing copied.
@@ -62,12 +49,9 @@ fun StrView.indexOf(sub: Str): Int {
     return this.find(sub)
 }
 
-// The view needle: compared in place, so a call site that already has a view (a literal, a
-// part of a `splitIter`) copies nothing. `find`'s `Str` parameter makes the caller
-// materialize an owned `Str` for the needle once per call. A name of its own, not a second
-// `find`: the two same-arity overloads leave the emitted call to C++, whose resolution does
-// not know the receiver's `Str` parameter was borrowed (`src/rtl/Span.kt` follows the same
-// rule for `spanOf`/`spanOfArray`).
+// The view needle: compared in place, so a call site that already has a view copies nothing (`find`'s
+// `Str` parameter materializes an owned needle per call). A name of its own, not a second `find`: two
+// same-arity overloads leave the emitted call to C++, which does not know the receiver's `Str` was borrowed.
 fun StrView.findView(sub: StrView): Int {
     val needle = sub.size()
     if (needle == 0) {
@@ -117,11 +101,9 @@ fun StrView.toString(): Str {
     return this.substr(0, this.size())
 }
 
-// `a < b` and its family: the byte compare lives here now, not in the C++ header
-// (specs/functions.md, "Operator functions"). The rule is the one `SmString::compareBytes`
-// uses - the common prefix decides, then the shorter text is the smaller one - and
-// `memCompare` is the primitive (`std::memcmp` behind it). A `Str` operand is read as a
-// view of itself at the call site, so this only ever sees views.
+// `a < b` and its family: the byte compare lives here, not in the C++ header (specs/functions.md).
+// The rule is `SmString::compareBytes`'s - the common prefix decides, then the shorter text is
+// smaller - and a `Str` operand is read as a view of itself at the call site.
 operator fun StrView.compareTo(other: StrView): Int {
     if (this.len <= other.len) {
         val diff = memCompare(this.ptr, 0, other.ptr, 0, this.len)

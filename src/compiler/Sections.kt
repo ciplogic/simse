@@ -1,12 +1,6 @@
-// Sections.kt
-//
-// The amalgamation's sink (impl_specs/generators.md): an ordered list of named pieces, the
-// emitter adding a section at a time and a generator through `add`. Rendering writes each
-// section's own text then its items, which is what keeps the step byte-neutral whichever
-// writer put the text there.
-//
-// The predefined sections are the emitter's assembly *phases*; a name the emitter does not
-// know is appended at the end. `add` is last write wins: a generator that cares checks `has`.
+// Sections.kt — the amalgamation's sink (impl_specs/generators.md): an ordered list of named pieces,
+// the emitter adding a section at a time and a generator through `add`; rendering writes each
+// section's text then its items, and unknown names append at the end. `add` is last write wins.
 
 package compiler
 
@@ -24,14 +18,9 @@ data class CapturedWrite(
     var text: Str
 )
 
-// `current` is an index into `sections`: a new section is always appended, so it never moves.
-// The capture is the emitter's planning stage (`planProgramBodies`, codegen/CgReach.kt):
-// while `capturing`, no write reaches a section. What the positional writers would add to
-// the current section fills `capture`, and a named writer's write joins `captured`. While
-// `dry` no write is kept at all: the planning stage runs a definition whose text is another
-// pass's to write - a machine's class and its methods, which the prototype pass writes where
-// the class is - and wants of it only what the run finds out, the for-walk's rewrites and
-// the calls (`Emitter.emitMachineLowered`).
+// `current` is an index into `sections`: a new section is always appended, so it never moves. The
+// capture is the emitter's planning stage (`planProgramBodies`, codegen/CgReach.kt): no write reaches
+// a section while `capturing`; while `dry` nothing is kept at all (planning only probes a definition).
 data class Sections(
     var sections: List<NamedSection>,
 
@@ -114,10 +103,9 @@ data class Sections(
         target.text.append('\n')
     }
 
-    // Append to a named section without moving `current`. The emitter writes the closure
-    // classes and their invoke functions into their own section while it walks the bodies.
-    // Under a capture the write is kept with its section's name (`add` is a generator's, and
-    // the generators run after the capture: it writes as it stands).
+    // Append to a named section without moving `current` (the emitter writes the closure classes
+    // and their invoke functions into their own section while it walks the bodies). Under a capture
+    // the write is kept with its section's name (`add` is a generator's, generators run after it).
     fun appendTo(name: *Str, text: Str): Unit {
         if (this.dry) {
             return
@@ -182,9 +170,8 @@ data class Sections(
 }
 
 // The predefined sections in assembly order (`impl_specs/generators.md`); `current` starts at
-// `includes`, the emitter's first stage. `types` comes before `strings` because the string
-// table is an array of `StrView` (a generated `Span<Char>`), and before `forward`/`resources`
-// so a hand-written section can spell the alias.
+// `includes`. `types` comes before `strings` because the string table is an array of `StrView`
+// (a generated `Span<Char>`), and before `forward`/`resources` so a hand-written section can spell the alias.
 fun sourceGenNewSections(): Sections {
     var list: List<NamedSection> = List<NamedSection>()
     list.append(NamedSection("includes", Str(), Dictionary<Str, Str>()))

@@ -1,30 +1,12 @@
-// DeadIl.kt
-//
-// Dead stores and dead locals on the form: the statement optimizer's `deadStores` and
-// `deadLocals` as one pass over the instruction list.
-//
-//   t = a + 2;   ->   (gone: nothing in the body reads t)
-//   t = f(x);    ->   f(x);      (the call is what the instruction was for)
-//   U u;         ->   (gone)     (nothing reads u or writes it: storage nothing uses, a
-//                                constructor and a destructor with it, for a `Str`, a `List`
-//                                or a class)
-//
-// A store to a slot the body never reads is a store to nothing: the value cannot be observed.
-// The slot must be one the body declares - a local, the lowering's expression slot, a
-// temporary the extractor made - and never a parameter. A call keeps running without its
-// destination; everything else goes whole, a construction and a pack among them: their
-// arguments are instructions of their own here, and each keeps its own call. (The statement
-// pass kept a construction whose argument held a call, since it could not split the two.)
-// What a dropped instruction read is unread in its turn, so one walk keeps a list: a slot
-// whose last reader went puts its own writers on it. Last, a declaration nothing names goes -
-// the other half: the store goes first, the storage it wrote is left over.
-//
-// Not a liveness analysis: a slot read anywhere in the body, before the store or after it,
-// keeps every store to it, as the statement pass kept them. And a field is not a slot: a
-// machine's method writes its state through `self`, and whether a field is read is a question
-// for every method of the class at once - not this pass's, which sees one body. It is
-// answered once per machine, where the machine is made (`ilMachineDeadFields`), and what it
-// answers is taken out before this pass runs (`ilDropDeadFieldStores`).
+// DeadIl.kt: dead stores and dead locals on the form, one pass over the instruction list. A store to
+// a slot the body never reads is a store to nothing - the slot one the body declares (a local, an
+// expression slot, an extractor's temporary), never a parameter. A call keeps running without its
+// destination; everything else goes whole (their arguments are instructions of their own here). What
+// a dropped instruction read is unread in its turn: a slot whose last reader went puts its own
+// writers on the list; last, a declaration nothing names goes. Not a liveness analysis - a slot read
+// anywhere keeps every store to it. A field is not a slot: whether a field is read is every method of
+// the class's question at once, answered once per machine (`ilMachineDeadFields`) and taken out
+// before this pass runs (`ilDropDeadFieldStores`).
 
 package linear
 

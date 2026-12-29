@@ -1,16 +1,12 @@
-// rtl.kt
-//
-// The prelude: declarations in every program's module scope, so these operations need no
-// import. A declaration's C++ is named by its `@SmGen` attribute (`native(symbol)` is the
-// `cpp` generator's sugar); one with a body is emitted like any other function.
+// rtl.kt — the prelude: declarations in every program's module scope, so these operations need no
+// import. A declaration's C++ is named by its `@SmGen` attribute (`native(symbol)` is the `cpp`
+// generator's sugar); one with a body is emitted like any other function.
 
 package rtl
 
-// `for (x in c)` is `for (x in c.iterValues())`: anything with an `iterValues` in scope is
-// iterable, and a container walks itself in order (impl_specs/for.md). A *container's* `for`
-// is rewritten to iterate its span (`spanOf`/`spanOfArray`/`spanOfStr`, sema's `for` rewrite),
-// so the span's walks below are the only iterator machines a program carries - `List`, `Array`
-// and `Str` name none of their own.
+// `for (x in c)` is `for (x in c.iterValues())`: anything with an `iterValues` in scope is iterable
+// (impl_specs/for.md). A *container's* `for` is rewritten to iterate its span, so the span's walks
+// below are the only iterator machines a program carries - `List`, `Array` and `Str` name none of their own.
 fun Span<T>.iterValues<T>(): ..T {
     var i: Int = 0
     val len = this.size();
@@ -20,12 +16,9 @@ fun Span<T>.iterValues<T>(): ..T {
     }
 }
 
-// The pointer form, `for (*x in c)`: the same walk handing out each element's *place*,
-// so a mutation through the loop variable reaches the element. It is the short name
-// because a pipeline (`modules/linq`) is pointer-typed end to end (impl_specs/for.md).
-// The place comes from `atPtr`, not `* this[i]`: an index read through `operator get`
-// is a *value*, so its address would be the address of a temporary that dies when this
-// machine's `advance` returns (specs/functions.md).
+// The pointer form, `for (*x in c)`: the same walk handing out each element's *place* (the short name
+// because a pipeline, `modules/linq`, is pointer-typed end to end). The place comes from `atPtr`, not
+// `* this[i]`: an index read through `operator get` is a *value*, whose address would be a temporary's.
 fun Span<T>.iter<T>(): ..*T {
     var i: Int = 0
     val len = this.size();
@@ -48,17 +41,9 @@ fun Array<T>.iterOf<T>(): ..*T {
     }
 }
 
-// The machine contract every `yield` body compiles to (`impl_specs/yield.md`), as the one
-// method a consumer needs: `tryAdvance` steps the machine and, when there is an element,
-// writes it through the caller's slot - the callee hands the element out, no `current`
-// field is read. `TItem` carries the element's full shape: a pointer machine's element is
-// a place (`*T`), so the slot it fills is one and a chain stays zero-copy. The lowering
-// generates `tryAdvance` beside its own step for every machine; `advance()`/`current`
-// remain the ABI the parse-time `for` desugar reads (it cannot spell `TItem` before types
-// exist) and `toPtrs`' place-of-the-source-field yield. A protocol, not an interface - a
-// constraint with no value, no boxing, no vtable (`impl_specs/protocols.md`) - and the
-// name a receiver can be spelled through: `fun Yieldable<*T>.toList<T>()` reads where
-// `fun ..*T.toList<T>()` sigils, and means the same machine pattern.
+// The machine contract every `yield` body compiles to (`impl_specs/yield.md`): `tryAdvance` steps and
+// writes the element through the caller's slot - no `current` field read; a pointer machine's place
+// element keeps a chain zero-copy. A protocol, not an interface: no boxing, no vtable.
 protocol fun Yieldable<TStateMachine, TItem> TStateMachine.tryAdvance(current: *TItem): Bool
 
 // The element as a *copy*: `..*T.toValues()` is the value machine a `for (x in m)` walks,
@@ -107,8 +92,7 @@ fun Yieldable<T>.toPtrs<T>(): ..*T {
     }
 }
 
-// A machine is already iterable: `x.iterValues()` on one *is* `x`, so `for (x in m)` and
-// iterating `m` in a `while` see the same values with no wrapper object.
+// A machine is already iterable: `x.iterValues()` on one *is* `x`.
 
 @SmGen("res", "listops", "simse_list_append", "mutates", "grows")
 fun append<T>(this: List<T>, value: T): Unit
@@ -179,10 +163,9 @@ fun Dictionary<K, V>.contains<K, V>(key: K): Bool {
     return this.has(key)
 }
 
-// In-place sort. The comparator takes its two elements *by pointer* (`(*T, *T) -> Bool`):
-// `std::sort` hands each element as a `T&`, so a pointer reads it where it lives - a by-value
-// comparator copies both elements per comparison, a heap copy per compare for a `Str`.
-// `compareLessThan` below is the `Str` ordering for the common case.
+// In-place sort. The comparator takes its two elements *by pointer* (`(*T, *T) -> Bool`): `std::sort`
+// hands each element as a `T&`, so a pointer reads it where it lives - a by-value comparator copies
+// both elements per comparison, a heap copy per compare for a `Str`. `compareLessThan` is the `Str` case.
 @SmGen("res", "dictops", "simse_list_sort", "mutates")
 fun sort<T>(this: List<T>, less: (*T, *T) -> Bool): Unit
 
@@ -192,12 +175,9 @@ fun compareLessThan(left: *Str, right: *Str): Bool {
     return spanOfStr(left) < spanOfStr(right)
 }
 
-// `Array<T>` is a fixed-length, ref-counted block: the allocation holds the element count
-// first, then the elements (specs/built-in-types.md). The empty array is a default
-// construction - a null block, no allocation; `toArray`/`toList` convert between the fixed
-// and the growable sequence, and both are loops the language spells: the copies are value
-// copies either way, and the `mutates` mark lets `toList`'s appends land on the list the
-// body built without costing the proof.
+// `Array<T>` is a fixed-length, ref-counted block: the allocation holds the element count first (specs/
+// built-in-types.md); the empty array is a null block, no allocation. `toArray`/`toList` convert between
+// the fixed and growable sequence, and the `mutates` mark lets `toList`'s appends land on the body's list.
 fun arrayEmpty<T>(): Array<T> {
     var out: Array<T>
     return out
@@ -208,20 +188,18 @@ fun arrayEmpty<T>(): Array<T> {
 @SmGen("res", "listops", "simse_array_count")
 data fun count<T>(this: Array<T>): Int
 
-// `lenOf`: the read-only length operation the language cannot otherwise spell for a `Str`
-// or a `List` (`SmallVector`-backed). `data` tells the optimizer a repeated call on an
-// unchanged value is one call, with no name whitelist anywhere (`linear/ReusePure.kt`). The
-// receiver is borrowed: `simse_lenOf` takes it by reference (src/rtl/_res.md, `lenops`).
+// `lenOf`: the read-only length operation the language cannot otherwise spell for a `Str` or a `List`.
+// `data` tells the optimizer a repeated call on an unchanged value is one call, no name whitelist
+// (`linear/ReusePure.kt`); the receiver is borrowed (`simse_lenOf` takes it by reference, src/rtl/_res.md).
 @SmGen("res", "lenops", "simse_lenOf")
 data fun size(this: Str): Int
 
 @SmGen("res", "lenops", "simse_lenOf")
 data fun size<T>(this: List<T>): Int
 
-// The `borrow` mark on a bodied declaration carries the result-provenance promise the
-// fixpoint cannot prove (it proves writes, not what a result aliases): read-only
-// parameters, and a result derived from them - a fresh block here, never a view of a
-// static or a caller's storage the body did not build.
+// The `borrow` mark carries the result-provenance promise the fixpoint cannot prove (it proves writes,
+// not what a result aliases): read-only parameters, and a result derived from them - a fresh block
+// here, never a view of a static or a caller's storage the body did not build.
 borrow fun List<T>.toArray<T>(): Array<T> {
     val count: Int = this.size()
     if (count == 0) {
@@ -249,11 +227,9 @@ borrow fun Array<T>.toList<T>(): List<T> {
     return out
 }
 
-// The construction convention: `initByValue` is an *extension* on the instance - it sets
-// the receiver and returns nothing. `return (x)` (src/parser/Parser.kt) and
-// `var y = T(x)` (src/linear/LinearForm.kt) build a `T` and call this on it. `Opt<T>` and
-// `Res<T>` declare it through their `union class` bodies (src/rtl/optres.kt), so their
-// arm constructors are the generated ones and no native stands for the convention here.
+// The construction convention: `initByValue` is an *extension* on the instance - it sets the receiver
+// and returns nothing; `return (x)` (src/parser/Parser.kt) and `var y = T(x)` (src/linear/LinearForm.kt)
+// build a `T` and call this on it. `Opt`/`Res` declare it through their union class bodies (optres.kt).
 
 // `Str`'s two constructions. The empty one is an empty method - the receiver is already the
 // default (empty) `Str`, so there is nothing to set and `Str`'s own default construction is
@@ -269,19 +245,15 @@ fun initByValue(this: Str, value: Str): Unit
 @SmGen("res", "dictops", "simse_dictionaryOf")
 fun dictionaryOf<K, V>(): Dictionary<K, V>
 
-// `getPtr` reads the value's *place*: nothing is copied, and `null` answers "absent".
-// The place is the dictionary's own storage, so it is valid until the next `insert`,
-// `remove` or `clear`. `get` copies the value out, and `has` is `getPtr` with the pointer
-// tested.
+// `getPtr` reads the value's *place*: nothing is copied, and `null` answers "absent". The place is the
+// dictionary's own storage, valid until the next `insert`, `remove` or `clear`. `get` copies the value
+// out; `has` is `getPtr` with the pointer tested.
 @SmGen("res", "dictops", "simse_dict_getPtr")
 borrow fun getPtr<K, V>(this: Dictionary<K, V>, key: K): *V
 
-// `d.get(key)`: the value for `key`, or an empty `Opt` when absent - a copy out of the
-// place `getPtr` reads, the `Opt` built here. A body, not a native: a section's text is
-// spelled whole, and this signature's `Opt` spelled the Opt machinery into every program
-// that reached `dictops` for `insert` or `contains`. (A body in the `this:` form resolves
-// at its call sites since 2026-12-28: the lowering reads an extension's receiver the way
-// the checker does, `semFnReceiverPattern`.)
+// `d.get(key)`: the value for `key`, or an empty `Opt` when absent - a copy out of the place `getPtr`
+// reads. A body, not a native: a section's text is spelled whole, and an `Opt` signature here would
+// spell the Opt machinery into every program reaching `dictops` at all (this form resolves at call sites).
 fun get<K, V>(this: Dictionary<K, V>, key: K): Opt<V> {
     val place: *V = this.getPtr(key)
     if (place == null) {
@@ -319,11 +291,9 @@ fun append(this: Str, value: Char): Unit
 @SmGen("res", "listops", "simse_str_appendStr", "mutates", "grows")
 fun appendStr(this: Str, value: Str): Unit
 
-// `out += value`: the compound assignment resolved as the in-place append (`specs/
-// functions.md`'s operator conventions; the emitter prefers this declaration and falls
-// back to `out = out + value` where no `plusAssign` matches). Both spellings name one C++
-// symbol whose overloads C++ picks by the value's type - the same-name trick `spanOf`
-// avoids, safe here because both declarations share the symbol.
+// `out += value`: the compound assignment resolved as the in-place append (specs/functions.md's
+// operator conventions; the emitter prefers this declaration and falls back to `out = out + value`).
+// Both spellings share one C++ symbol, C++ picking the overload - safe here because they agree.
 @SmGen("res", "listops", "simse_str_plusAssign", "mutates", "grows")
 operator fun plusAssign(this: Str, value: Str): Unit
 
@@ -338,10 +308,9 @@ operator fun plusAssign<T>(this: List<T>, value: T): Unit
 @SmGen("res", "listops", "simse_str_appendStrPtr", "mutates", "grows")
 fun appendStrPtr(this: Str, value: *Str): Unit
 
-// The format text with each `|` replaced, in order, by one item - `fmtStr("|:|", a, b)`.
-// The shape must have one `|` per item and the items must all be present; a call whose
-// counts do not line up (or that passes no list) gets the format back, unfilled.
-// `fmt` is a `StrView`, so a literal format is taken as it stands, without a copy.
+// The format text with each `|` replaced, in order, by one item - `fmtStr("|:|", a, b)`. The shape
+// must have one `|` per item and the items must all be present; a call whose counts do not line up
+// gets the format back, unfilled. `fmt` is a `StrView`, so a literal format is taken without a copy.
 fun fmtStr(fmt: StrView, items: *List<Str>): Str {
     if (items == null) {
         return fmt
@@ -374,11 +343,9 @@ fun fmtStr(fmt: StrView, items: *List<Str>): Str {
     return out
 }
 
-// `fmtStr` with the placeholder taken as a parameter - `fmtStrWith('@', "@=@", a, b)` - for a
-// template whose *output* needs a `|` of its own. A literal separator and template are fused
-// into the same one-buffer shape `fmtStr` gets (src/linear/MergeConcat.kt); a separator or
-// template that is not a literal, a count that does not line up, or no list at all, is
-// answered here, exactly as `fmtStr` answers those.
+// `fmtStr` with the placeholder taken as a parameter - `fmtStrWith('@', "@=@", a, b)` - for a template
+// whose *output* needs a `|` of its own. Literals are fused into the same one-buffer shape `fmtStr`
+// gets (src/linear/MergeConcat.kt); a non-literal or a count mismatch is answered here, as `fmtStr` does.
 fun fmtStrWith(separator: Char, templateText: StrView, items: *List<Str>): Str {
     if (items == null) {
         return templateText
@@ -411,24 +378,13 @@ fun fmtStrWith(separator: Char, templateText: StrView, items: *List<Str>): Str {
     return out
 }
 
-// The emitter's own concatenation, not the program's: a `+` chain over `Str` and an
-// `fmtStr`/`fmtStrWith` whose format is a literal are fused into one `Concat` instruction
-// (impl_specs/linear-il.md, "Concat"), which the emitter *expands* - one length sum, one
-// `resize`, and one slot write per part through a pointer that advances
-// (src/codegen/IlCodeGen.kt's `ilConcatStatements`). These three bodies are what an
-// expansion calls; no program names them, and the emitter records their reach itself
-// (`ilFuseConcatUnit`, src/codegen/IlMachine.kt).
-//
-// The digits are peeled *negatively* - `rest % 10` of a negative is negative, division
-// truncates toward zero - so `INT64_MIN` needs no unsigned arithmetic and the negation
-// never crosses `+9223372036854775807` (`intToStr` above peels the same way).
+// The emitter's own concatenation: a `+` chain over `Str` and a literal-format `fmtStr` fuse into one
+// `Concat` instruction (impl_specs/linear-il.md) that the emitter expands; these bodies are what an
+// expansion calls, no program names them. The digits peel *negatively*, so `INT64_MIN` needs no unsigned arithmetic.
 
-// The digit count of `value`, sign included, exact for every width: one `bitWidth64` (a
-// single `clz`-class instruction behind the intrinsic), then the log10 guess
-// `bits * 1233 / 4096` (1233/4096 is 0.3010..., log10 of 2) which is floor(log10|v|) or one
-// off, and one comparison against 10^guess settles which. `guess >= 19` happens only at
-// `INT64_MIN` - the one value whose magnitude is 2^63 - whose 19 digits and sign are 20
-// without the comparison, so 10^19 (which an `Int64` cannot hold) is never built.
+// The digit count of `value`, sign included, exact for every width: one `bitWidth64`, then the log10
+// guess `bits * 1233 / 4096` (1233/4096 is log10 of 2) - one comparison against 10^guess settles which.
+// `guess >= 19` happens only at `INT64_MIN`, whose 20 digits are answered without building 10^19.
 fun strCountDigits(value: Int64): Int {
     if (value > 0 - 10 && value < 10) {
         if (value < 0) {
@@ -457,11 +413,9 @@ fun strCountDigits(value: Int64): Int {
     return digits
 }
 
-// The digits of `value` written straight into the `count` bytes `target` already owns -
-// `strCountDigits`' answer, sign included - walking *back* through them from the least
-// significant, so no second buffer and no second pass. One division per digit (the C++
-// wrote two at a time out of a 200-byte table; a typical part is one to three digits, where
-// the table bought nothing and its static cost was real).
+// The digits of `value` written straight into the `count` bytes `target` already owns (`strCountDigits`'s
+// answer, sign included), walking *back* from the least significant - no second buffer, one division per
+// digit (a table bought nothing at one-to-three digits and its static cost was real).
 fun strAddInt(target: *Char, value: Int64, count: Int): Unit {
     var rest: Int64 = value
     if (rest > 0) {
@@ -500,11 +454,9 @@ fun strBoolView(value: Bool): StrView {
 @SmGen("res", "listops", "simse_str_reserve", "mutates", "grows")
 fun reserve(this: Str, count: Int): Unit
 
-// The first index at or after `from` where `sub` occurs, or -1 (the language's spelling of
-// npos). Written over the machine intrinsics, the way libstdc++'s own `std::string::find`
-// is: `memFindByte` (`memchr`) jumps to each candidate first byte, `memCompare`
-// (`memcmp`) confirms the rest in word loads. An empty `sub` occurs at `from` itself when
-// `from` is a legal position, which is `std::string`'s answer too.
+// The first index at or after `from` where `sub` occurs, or -1 (the language's spelling of npos), over
+// the machine intrinsics: `memFindByte` (`memchr`) jumps to each candidate first byte, `memCompare`
+// (`memcmp`) confirms the rest. An empty `sub` occurs at a legal `from`, as `std::string` answers too.
 fun Str.findFrom(sub: Str, from: Int): Int {
     val len: Int = this.size()
     val needle: Int = sub.size()
@@ -529,7 +481,6 @@ fun Str.findFrom(sub: Str, from: Int): Int {
     return 0 - 1
 }
 
-// `find` returns -1 when `sub` is absent (the language's spelling of npos).
 fun Str.find(sub: Str): Int {
     return this.findFrom(sub, 0)
 }
@@ -584,10 +535,9 @@ fun Str.substr(start: Int, len: Int): Str {
     return out
 }
 
-// The byte at `index`, as the indexer: `s[i]` is `get(s, i)` through the operator
-// convention (`specs/functions.md`), the same route `Span`'s `[]` takes - the declaration
-// was `charAt` before the indexer was uniform, and the symbol keeps its old name (reach is
-// by symbol, so the shared `get` name cannot drag the section anywhere).
+// The byte at `index`, as the indexer: `s[i]` is `get(s, i)` through the operator convention
+// (specs/functions.md), the same route `Span`'s `[]` takes. The symbol keeps its old `charAt` name
+// (reach is by symbol, so the shared `get` name cannot drag the section anywhere).
 @SmGen("res", "strops", "simse_str_charAt")
 borrow operator fun get(this: Str, index: Int): Char
 
@@ -599,7 +549,6 @@ operator fun Str.set(index: Int, value: Char): Unit {
     bytes[index] = value
 }
 
-// A byte comparison, prefix first: a longer prefix cannot match.
 fun Str.startsWith(prefix: Str): Bool {
     val count = prefix.size()
     if (count > this.size()) {
@@ -631,12 +580,9 @@ fun Str.endsWith(suffix: Str): Bool {
     return true
 }
 
-// `Str.replace(from, to)`: every occurrence of `from` becomes `to`; an empty `from` leaves
-// the string alone (there is no position to insert at, which is the C++ answer too). Written
-// in the language now that a body that builds its result can prove borrow-clean: the
-// `append`/`reserve` calls land on strings the body constructed, which the `mutates` mark
-// says write only their receiver (src/parser/BorrowParams.kt) - so the proof holds and the
-// receiver stays borrowed instead of copying per call.
+// `Str.replace(from, to)`: every occurrence of `from` becomes `to`; an empty `from` leaves the string
+// alone (no position to insert at, the C++ answer too). Written in the language: a body that builds its
+// result proves borrow-clean, the `mutates` mark saying its calls write only their receiver.
 fun Str.replace(from: Str, to: Str): Str {
     if (from.size() == 0) {
         return this
@@ -704,8 +650,7 @@ fun Str.split(separator: Str): List<Str> {
     return parts
 }
 
-// The byte-separator form. The part count is known before the walk, so the list reserves
-// once and appends into place - the shape the C++ version had.
+// The byte-separator form: the part count is known before the walk, so the list reserves once.
 fun Str.split(separator: Char): List<Str> {
     var parts: List<Str> = List<Str>(0)
     val bytes: *Char = strBytes(this)
@@ -761,23 +706,16 @@ fun Str.toLower(): Str {
     return out
 }
 
-// Written in the language, not C++: `size()` is the built-in it needs. Note the receiver
-// spelling (impl_specs/rtl-abi.md): a body writes the receiver type before the name
-// (`Str.isEmpty`), which is what marks it an extension resolved at a member call, where a
-// body-less declaration writes it as the explicit first parameter (`this: Str`).
-//
-// `data`: a pure function (see `size` above).
+// Written in the language, not C++. Note the receiver spelling (impl_specs/rtl-abi.md): a body writes
+// the receiver type before the name (`Str.isEmpty`), marking it an extension resolved at a member
+// call, where a body-less declaration writes it as the explicit first parameter (`this: Str`).
 data fun Str.isEmpty(): Bool {
     return this.size() == 0
 }
 
-// Whole-string parse of a signed 32-bit integer; a malformed string (or one with a trailing
-// remainder, or a value outside the range) yields `Opt.none()`, not an exception. The
-// semantics are `std::from_chars`'s, which this replaces: an optional `-` and nothing else
-// in the way of a sign (a leading `+` fails), no whitespace skipped, at least one digit,
-// the *whole* string consumed, and overflow is a refusal. The digits accumulate *negated*
-// in an `Int64`, so `-2147483648` forms without passing through `+2147483648`, and the
-// running value is clamped the moment it can no longer come back inside the range.
+// Whole-string parse of a signed 32-bit integer; malformed, trailing remainder or out-of-range yields
+// `Opt.none()`. The semantics are `std::from_chars`'s (optional `-` only, no whitespace, whole string
+// consumed, overflow refused); the digits accumulate *negated* in an `Int64` to form `INT32_MIN` safely.
 fun Str.toInt(): Opt<Int> {
     val len: Int = this.size()
     if (len == 0) {
@@ -824,19 +762,15 @@ fun Str.toInt(): Opt<Int> {
     return simse_optSome<Int>(big)
 }
 
-// `Str.tryToFloat(text, *out)` parses the whole text into `*out` and answers whether it
-// parsed; failure (or a non-empty trailing remainder) answers false and writes nothing.
-// `std::strtod`, because libstdc++ did not ship floating-point `from_chars` until GCC 14
-// and the language must build on GCC 12 (docs/building-on-linux.md). A native in `strops`
-// with no `Opt` in its signature: a section's text is spelled whole, and this section is
-// every string-building program's.
+// Parses the whole text into `*out`, answering whether it parsed; failure or a trailing remainder
+// answers false and writes nothing. `std::strtod` - libstdc++ shipped floating-point `from_chars` only
+// at GCC 14 and the language builds on GCC 12 (docs/building-on-linux.md). No `Opt` in the signature.
 @SmGen("res", "strops", "simse_str_tryToFloat")
 borrow fun tryToFloat(this: Str, out: *Float64): Bool
 
-// `Str.toFloat()`: the `Opt`-returning parse, a body over `tryToFloat` - reached (and
-// spelling its `Opt` return) only where a program actually parses a float. The receiver
-// is the dot form, the extension bodies' (`fun Str.toInt()`); the `this:` form is the
-// natives' declaration, and a body in it does not resolve at the lowering.
+// `Str.toFloat()`: the `Opt`-returning parse, a body over `tryToFloat` - reached (and spelling its `Opt`
+// return) only where a program actually parses a float. The receiver is the dot form, the extension
+// bodies'; the `this:` form is the natives' declaration.
 fun Str.toFloat(): Opt<Float64> {
     var value: Float64 = 0
     if (this.tryToFloat(value)) {
@@ -845,11 +779,9 @@ fun Str.toFloat(): Opt<Float64> {
     return simse_optNone<Float64>()
 }
 
-// The `Char` predicates, written in the language: each is a byte-range test (or one of the
-// two checks), so the borrow-cleanliness is *proved* from the body
-// (impl_specs/escape-analysis.md) and no `borrow` mark is needed. A byte test, not the C
-// locale's `isspace`: space, tab, newline and carriage return count, form feed and vertical
-// tab do not.
+// The `Char` predicates, written in the language: each is a byte-range test, so the borrow-cleanliness
+// is *proved* from the body (impl_specs/escape-analysis.md) and no `borrow` mark is needed. A byte
+// test, not the C locale's `isspace`: form feed and vertical tab do not count.
 fun Char.isDigit(): Bool {
     return this >= '0' && this <= '9'
 }
@@ -866,17 +798,9 @@ fun Char.isSpace(): Bool {
     return this == ' ' || this == '\t' || this == '\n' || this == '\r'
 }
 
-// The decimal spelling of a signed 64-bit value, `INT64_MIN` included, written in the
-// language: the digits are peeled *negatively* (`rest % 10` of a negative is negative, and
-// division truncates toward zero), so the negation never has to cross `+9223372036854775807`
-// and the most negative value needs no special case. The digits come out least-significant
-// first, so they append into a scratch string and the result reads back off its end.
-//
-// A plain function rather than an extension on purpose: a body is emitted when its *name* is
-// reached, and an extension must additionally have its receiver's type named somewhere -
-// which a program printing a scalar it never spelled does not do (src/codegen/CgProtocol.kt
-// carries the protocol-shaped half of that rule). The `toString` bodies below are the one
-// caller group, and every width widens at the call.
+// The decimal spelling of a signed 64-bit value, `INT64_MIN` included: digits peeled *negatively*, so
+// the negation never crosses `+9223372036854775807`. A plain function, not an extension, on purpose -
+// an extension additionally requires its receiver's type named somewhere (src/codegen/CgProtocol.kt).
 fun intToStr(value: Int64): Str {
     var rest: Int64 = value
     if (rest > 0) {
@@ -943,7 +867,6 @@ borrow fun toString(this: Float64): Str
 @SmGen("res", "strops", "simse_bool_toString")
 borrow fun toString(this: Bool): Str
 
-// The smaller/larger of two values: `<` on the type is all the body needs.
 fun min<T>(a: T, b: T): T {
     if (a < b) {
         return a
@@ -966,9 +889,8 @@ fun nowMillis(): Int64
 @SmGen("res", "timeops", "simse_nowMicros")
 fun nowMicros(): Int64
 
-// The pointer-sized-integer escape hatch a P/Invoke layer needs: the constants a C API
-// spells as addresses (`SQLITE_TRANSIENT` is `((void*)-1)`) and the untyped slots a
-// declaration wants to pass NULL through. The bits travel as they are; what the pointee
-// means is the library declaration's business, not the prelude's.
+// The pointer-sized-integer escape hatch a P/Invoke layer needs: the constants a C API spells as
+// addresses (`SQLITE_TRANSIENT` is `((void*)-1)`) and the untyped slots a declaration passes NULL
+// through. The bits travel as they are; what the pointee means is the library declaration's business.
 @SmGen("res", "rawptr", "simse_rawPtr")
 fun rawPtr(address: Int64): RawPtr

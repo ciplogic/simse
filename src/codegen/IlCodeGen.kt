@@ -1,9 +1,6 @@
-// IlCodeGen.kt
-//
-// The instruction-list backend: the IL's own types and the walks that turn a body's
-// instruction list into C++ text (`emitUnit`). The IL is the only codegen, and an
-// instruction it cannot spell is a hard error, never a fallback (impl_specs/linear-il.md).
-// The walks are `Emitter` extension functions: a split file cannot reopen the class.
+// IlCodeGen.kt — The instruction-list backend: the IL's own types and the walks that turn a
+// body's instruction list into C++ text (`emitUnit`). An instruction it cannot spell is a hard
+// error, never a fallback (impl_specs/linear-il.md). The walks are `Emitter` extensions.
 
 package codegen
 import compiler
@@ -153,11 +150,8 @@ fun Emitter.ilFunctionFor(
 
 // The extractor's view of a destructor body: like a machine method's, there is no `self`
 // parameter - `this` is C++'s - so the class travels as `closureSymbol`/`selfDecl` and the
-// frame's receiver slot is what `this` names. The receiver the *type rules* read it as is
-// the class under the name the program declares it (`receiver`): `closureSymbol` is the
-// emitted name (`ns1_Box`), which names no type the rules know, and a body lowered from
-// the syntax asks them what `this.field` is - the rule every lowered body takes
-// (`stress/uninit`: the destructor's concatenation fused).
+// frame's receiver slot is what `this` names. The receiver the *type rules* read is the class
+// under its declared name (`receiver`); `closureSymbol` (`ns1_Box`) names no type they know.
 fun Emitter.ilDestructorFor(
     fn: *CgFn, decl: *AstXmlNode, classDecl: AstXmlNode, symbol: Str, className: Str,
     facts: *SemFacts, inferred: *Dictionary<Str, AstXmlNode>

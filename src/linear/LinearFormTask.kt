@@ -1,21 +1,10 @@
-// LinearFormTask.kt
-//
-// A task's body, lowered: a suspending function becomes a task the loop drives
-// (impl_specs/async.md). The lowerer every body has writes the body's ops in the frame a
-// method has - `self` the instance, the source's parameters and locals the frame's own - with
-// the suspension written as the calls the runtime spells:
-//
-//   dst = f(args)    _sm_base = fTask(args);  tasksSuspendAt(handle, k);  return;
-//                    LTk:;  dst = f_smResult(handle);  tasksReleaseHandle(handle);
-//                    handle = null
-//   return v         result = v;  tasksFinish();  return
-//   the end          LTend:;  tasksFinish();  return
-//   the top          if (this->branch == -1) goto LTend; if (this->branch == k) goto LTk; ...
-//
-// The instance is made from the ops as a yield machine's is (`MachineIl.kt`): every parameter
-// and local and the temporaries that cross a resume are fields, and their uses go through
-// `self`. This file is the suspension, the completion, the calls the protocol names, and the
-// returned view's refusal.
+// LinearFormTask.kt: a task's body, lowered - a suspending function becomes a task the loop drives
+// (impl_specs/async.md), in the frame a method has, with the suspension written as the calls the
+// runtime spells (`dst = f(args)` becomes `fTask(args)`, `tasksSuspendAt(handle, k)`, `return`,
+// `LTk: dst = f_smResult(handle)`, `tasksReleaseHandle`; `return v` becomes `result = v`,
+// `tasksFinish()`; the top dispatches on `this->branch`). The instance is made from the ops as a
+// yield machine's is (`MachineIl.kt`). This file is the suspension, the completion, the calls the
+// protocol names, and the returned view's refusal.
 
 package linear
 
@@ -66,8 +55,7 @@ data class IlTaskMade(
     var sourceNames: List<Str>
 )
 
-// A task's completion: `tasksFinish()` marks the task done and resumes its caller, then
-// `run()` answers.
+// A task's completion: `tasksFinish()` marks the task done and resumes its caller, then `run()` answers.
 fun IlExtractor.taskCompletion(): Unit {
     this.emitProtocolCall(-1, "tasksFinish", List<Int>(), List<Int>())
     this.emit(IlOpKind.ReturnVoid, List<Int>())
@@ -222,8 +210,7 @@ fun IlExtractor.freshTaskFieldSlot(typeText: Str, typeNode: AstXmlNode): Int {
     return slot
 }
 
-// Whether a type is a view - `Span<T>`, or a `typealias` reaching one (`StrView`) - through
-// the program's types.
+// Whether a type is a view - `Span<T>`, or a `typealias` reaching one (`StrView`) - through the program's types.
 fun ilTaskIsViewType(typeNode: *AstXmlNode, facts: *SemFacts): Bool {
     if (xmlIsEmpty(typeNode)) {
         return false

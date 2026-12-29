@@ -1,8 +1,5 @@
-// strutil.kt
-//
-// The compiler's own string-list join. The parser (argument/name joins) and the
-// emitter's `cgJoin` were the same loop written out; this is the one copy they share.
-// A `Str` separator, so `", "`, `","` and a one-byte separator all go through it.
+// strutil.kt — the one shared string-list join; the parser's argument/name joins and the
+// emitter's `cgJoin` go through it, with a `Str` separator (`", "`, `","`, or one byte).
 
 package common
 

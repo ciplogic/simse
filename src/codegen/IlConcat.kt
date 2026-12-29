@@ -1,7 +1,5 @@
-// IlConcat.kt
-//
-// The concatenation expansion: the one buffer a `+`/`fmtStr` chain becomes, and what it
-// needs declared at the top of a body. `Emitter` extension functions.
+// IlConcat.kt — The concatenation expansion: the one buffer a `+`/`fmtStr` chain becomes, and
+// what it needs declared at the top of a body. `Emitter` extension functions.
 
 package codegen
 
@@ -60,16 +58,11 @@ fun ilConcatPoolOf(il: *IlBody): IlConcatPool {
     return pool
 }
 
-// Whether a body's ops hold anything the concat fusion could fire on: a `+` writing a
-// `Str` slot (the chains MergeConcat builds over `Str`/`Char`/`Bool`/numbers, and any
-// declared `plus` the fusion accepts) or an `fmtStr`/`fmtStrWith` call writing one (the
-// interpolation lowering's shape). The destination's type is the same rule `plusParts` and
-// `fmtParts` apply (`MergeConcat.kt`), so only what fusion actually rewrites counts: a
-// machine's expanded `i += 1` - a `+` on an `Int` slot - is not a candidate, and the scan
-// no longer drags the trio into a program whose only `+` is arithmetic. Conservative on
-// purpose where fusion can still decline: the cost of a yes is three small bodies, while
-// the cost of a no the fusion disagrees with is a program that references functions
-// nothing emitted.
+// Whether a body's ops hold anything the concat fusion could fire on: a `+` writing a `Str`
+// slot or an `fmtStr`/`fmtStrWith` call writing one - the same destination rule `plusParts`
+// and `fmtParts` apply (`MergeConcat.kt`), so only what fusion rewrites counts, and arithmetic
+// `+` drags in nothing. Conservative where fusion can still decline: a yes costs three small
+// bodies; a wrong no leaves a program referencing functions nothing emitted.
 fun ilConcatCapableBody(body: *IlBody): Bool {
     for (*op in body.ops) {
         if (op.kind == IlOpKind.BinaryOp && op.operands.size() > 1) {
@@ -112,19 +105,11 @@ fun ilConcatCapableUnit(unit: *IlUnit): Bool {
     return false
 }
 
-// The concat trio's reach, decided before `emitFunctions` runs: fusion itself happens while
-// bodies are extracted - after the reached-name rule - so the names it records
-// (`ilFuseConcatUnit`) arrive too late for the prototype pass. This scan walks the emitted
-// functions' held units (`ilHeldUnits`/`ilHeldMachines`) for what fusion could fire on and
-// marks the trio reached up front; the late insertion stays as the belt-and-suspenders half.
-// A program whose bodies hold no `+` and no `fmtStr` carries none of the three.
-// The literal half of the reach (`collectReach`), for the trio: it became reached after the
-// reach ran, and its string literals still have to be pooled, or the emission spells a raw
-// C++ literal where the table entry belongs (a `return "true"` into a `Span<Char>` - which is
-// exactly how small programs first caught this). A helper the reach lowered already pooled
-// its literals with everything else it reached; one it did not is lowered here for the
-// literals alone, as the walk over the syntax read them - not held, so the passes that read
-// the held units (the escape table among them, name-keyed) see the same bodies they did.
+// The concat trio's reach, decided before `emitFunctions` runs: fusion happens while bodies are
+// extracted - after the reached-name rule - so its names arrive too late for the prototype pass;
+// this scan marks the trio reached up front (the late insertion stays as the second half). The
+// literal half too: a helper the reach did not lower is lowered here for its literals alone -
+// not held, so the passes reading the held units see the same bodies they did.
 fun Emitter.ilConcatReachScan(facts: *SemFacts): Unit {
     var i: Int = 0
     while (i < this.functions.size()) {
@@ -202,31 +187,14 @@ fun Emitter.ilConcatPreamble(il: *IlBody, out: *Str, level: Int): Unit {
 
 // A concatenation as the statements the emitter expands it into (src/linear/MergeConcat.kt,
 // impl_specs/linear-il.md, "Concat"): every part's *exact* length is summed, one `resize` makes
-// the whole buffer, and then each part is written straight into the slot it owns while one
-// `char*` advances by that part's length - the shape Java 9's `StringConcatFactory` has, with
-// the C++ compiler seeing the straight-line form. So a chain of n parts touches the allocator
-// once, computes each part once and copies each part once.
-//
-//   * a literal part contributes its own byte count as a compile-time integer and is copied
-//     with a constant-size `std::memcpy` (one register or vector store) - a one-byte literal
-//     as a `Char` write, and an empty one with nothing at all;
-//   * a `Str` part contributes `.size()` and is copied with a runtime `memcpy`;
-//   * an integer part contributes `simse_strCountDigits` (a bit scan) and is written by
-//     `simse_strAddInt`; the count is kept in a temporary, because the sum and the pointer's
-//     advance both read it. A `Char` is one byte; a `Bool` is a `StrView` over a two-entry
-//     table (MergeConcat's `ilConcatNumberOk`); a float is never a part - its `toString` is not
-//     folded, so it is a `Str` part.
-//
-// The expansion is its own C++ block: the temporaries it names cannot be jumped into, and they
-// need no place in the function's declaration group.
-//
-// The destination is written *in place* exactly when the fusion left it as the first part
-// (`s = s + x`, MergeConcat's `ilConcatDstOk`): then the bytes already there are the chain's
-// prefix and every other part is written after them. No part may read the destination - the
-// fusion refuses that - so the fresh chain needs no `clear`: one `resize` and the writes cover
-// every byte the new value has.
-//
-// `out` receives the statements, at `level`; `false` leaves it untouched and `ilWhy` says why.
+// the whole buffer, then each part is written straight into its slot while one `char*` advances
+// - Java 9's `StringConcatFactory` shape, so n parts touch the allocator once. A literal gives
+// its byte count and a constant-size `memcpy` (one byte as a `Char` write, empty as nothing); a
+// `Str` part `.size()` + runtime `memcpy`; an integer part `strCountDigits` + `strAddInt`, its
+// count in a temporary (a `Bool` is a two-entry-table view; a float is never a part). The
+// expansion is its own C++ block - the temporaries cannot be jumped into. The destination is
+// written *in place* exactly when the fusion left it first (`s = s + x`); no part may read the
+// destination, so no `clear` is needed. `false` leaves `out` untouched and `ilWhy` says why.
 fun Emitter.ilConcatStatements(il: *IlBody, frame: *IlFrame, op: *IlOp, level: Int, out: *Str): Bool {
     val dst: Int = ilConcatDst(op)
     if (dst < 0 || dst >= il.vars.size()) {
@@ -241,10 +209,9 @@ fun Emitter.ilConcatStatements(il: *IlBody, frame: *IlFrame, op: *IlOp, level: I
     // The first part is the destination exactly when the instruction is `s = s + ...`: the one
     // shape whose chain keeps the bytes that are already there.
     val inPlace: Bool = op.operands.size() > 1 && op.operands[1] == dst
-    // The cursor and the counts are the *body's* names (`ilConcatPreamble` declares them at the
-    // top): a `Char*` is a cursor every `resize` recycles, and a chain's counts are dead before
-    // the next chain starts, so one set per body serves them all. A chain can sit in a block the
-    // crossing logic opened, which is why they cannot be declared per chain.
+    // The cursor and counts are the *body's* names (`ilConcatPreamble` declares them at the
+    // top): a `Char*` cursor every `resize` recycles, counts dead before the next chain - one
+    // set per body serves all, and a chain can sit in a block the crossing logic opened.
     val atName: Str = "__sm_catAt"
     val pName: Str = "__sm_catP"
     // Three things the expansion is made of, in the order it writes them: the compile-time byte
@@ -381,10 +348,9 @@ fun Emitter.ilConcatStatements(il: *IlBody, frame: *IlFrame, op: *IlOp, level: I
 }
 
 // One part's value, spelled the way its operand is (`ilOperandVal`/`ilValText`): a pooled literal
-// becomes its table entry, a lowering-invented piece the literal itself, and a slot its name.
-// A *handle* slot is dereferenced: a `toString` the fusion folded away reads its receiver
-// through `*T`/`&T` (a field's address, MergeConcat's `ilConcatValueText`), and what the part
-// writes is that value, never the pointer.
+// becomes its table entry, a lowering-invented piece the literal itself, a slot its name. A
+// *handle* slot is dereferenced - a folded `toString` reads its receiver through `*T`/`&T`, and
+// the part writes that value, never the pointer.
 fun Emitter.ilConcatPartText(il: *IlBody, frame: *IlFrame, part: Int): Str {
     val v: IlVal = this.ilOperandVal(il, frame, part, 0)
     if (v.kind == IlValKind.Empty) {
@@ -397,10 +363,9 @@ fun Emitter.ilConcatPartText(il: *IlBody, frame: *IlFrame, part: Int): Str {
             text = `(*@text)`
         }
     }
-    // The expansion appends `.data()` and `.size()` to this text, so it has to be one
-    // operand. A slot's name is; an expression inlined at its use (step 5) is not - `*x`
-    // followed by `.data()` reads as `*(x.data())` - and anything but a bare name is
-    // wrapped.
+    // The expansion appends `.data()` and `.size()` to this text, so it has to be one operand:
+    // a bare name is; an inlined expression is not (`*x` + `.data()` reads `*(x.data())`), so
+    // anything else is wrapped.
     if (!cgIsBareName(text)) {
         return `(@text)`
     }

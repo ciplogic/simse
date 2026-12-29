@@ -1,11 +1,6 @@
-// Driver.kt
-//
-// The compiler's driver and CLI (the published bootstrap is one amalgamation of these
-// sources): loads the RTL prelude, scans the module roots, analyzes the whole compilation
-// and amalgamates it into one C++ translation unit. Modules and packages: specs/modules.md.
-//
-// Usage: <program> <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]...
-//     [--module <dir>]...
+// Driver.kt — the compiler's driver and CLI (the published bootstrap is one amalgamation of these
+// sources): loads the RTL prelude, scans the module roots, analyzes the whole compilation and
+// amalgamates it into one C++ translation unit. Modules and packages: specs/modules.md.
 
 package compiler
 
@@ -63,12 +58,9 @@ fun driverAppendDecls(target: *AstXmlNode, source: *AstXmlNode): Unit {
     xmlAddChildren(target, decls)
 }
 
-// The scanner error is prefixed with the file name; the raw token list goes to `parseModule`,
-// which drops the trivia the grammar never sees.
-// The compile's stages for the `time` topic (Diagnostics.kt), banked as each next one
-// starts. The wall time of a whole build cannot settle a small change - it moves by a few
-// per cent between two layouts of the same source - but which stage grew can be read from
-// two compilers on one input.
+// The scanner error is prefixed with the file name; `parseModule` drops the trivia.
+// The compile's stages for the `time` topic (Diagnostics.kt), banked as each next one starts: a
+// whole build's wall time cannot settle a small change, but which stage grew shows across compilers.
 enum class DriverStage {
     Read,
     Generate,
@@ -166,11 +158,9 @@ fun driverIsGeneratorSource(path: *Str): Bool {
             || path.startsWith("generators/") || path.startsWith("generators\\")
 }
 
-// The compilation set: every `*.kt` under each module root, then the explicit inputs; prelude
-// files are excluded and each canonical path kept once. Sorted by canonical path, so the order
-// depends only on the file set, not on how the files were specified (a scanned root vs an
-// explicit input). `moduleIsTree` is parallel to `moduleRoots`: a *tree* (`--root`) is scanned
-// whole, a *module* (`--module`) without its `generators/`.
+// The compilation set: every `*.kt` under each module root then the explicit inputs, prelude files
+// excluded, each canonical path once, sorted by canonical path so order depends only on the file
+// set. `moduleIsTree` parallels `moduleRoots`: a *tree* (`--root`) is scanned whole, a *module* not.
 fun driverGatherFiles(
     moduleRoots: *List<Str>, moduleIsTree: *List<Bool>, inputs: *List<Str>, preludeCanon: *List<Str>
 ): List<Str> {
@@ -223,10 +213,8 @@ fun manifestFile(dir: *Str): Str {
     return dir + "/simse.md"
 }
 
-// Duplicate roots are one module: the same directory named twice merges to its first occurrence,
-// compared by canonical path, so a user who is over-zealous (a `--module` repeated, or the same
-// directory under `--root` and `--module`) pays for it once. The two flags travel together: a
-// merged-away duplicate takes its `isTree` flag with it.
+// Duplicate roots are one module: the same directory merges to its first occurrence (by canonical
+// path), and a merged-away duplicate takes its `isTree` flag with it - the two lists travel together.
 fun driverDedupRoots(
     roots: List<Str>, isTree: List<Bool>, outRoots: *List<Str>, outTree: *List<Bool>
 ): Unit {
@@ -243,12 +231,9 @@ fun driverDedupRoots(
     }
 }
 
-// Expands one root into the module roots to scan: the manifest's modules, or the root itself
-// when it names none. `isTree` says a `--root` is scanned whole; a manifest's `module:` entries
-// are *modules* (scanned without their `generators/`). `sourcegen: true` no longer blocks a
-// compilation - the compiler carries the built-in generators - and a generator the compiler lacks
-// is named at emission (`unknown source generator`); staging a compiler with a module's generators
-// is still the deferred step (`specs/simse-md.md`).
+// Expands one root into the module roots to scan: the manifest's modules, or the root itself when it
+// names none. `isTree`: a `--root` is scanned whole, a manifest's `module:` entry is a *module*
+// (without `generators/`). `sourcegen: true` no longer blocks a compilation (`specs/simse-md.md`).
 fun driverExpandRoot(root: *Str, isTree: Bool, out: *List<Str>, outTree: *List<Bool>): Res<Str> {
     val file: Str = manifestFile(root)
     if (!pathExists(file)) {
@@ -276,9 +261,7 @@ fun main(args: List<Str>): Int {
     var output: Str = ""
     var preludePath: Str = ""
     // The command line's roots, in order; `extraTrees` is parallel to them: a `--root` is a
-    // *tree* (scanned whole, repeatable - this compiler's own build names `src` and
-    // `modules`), a `--module` is a *module* (scanned without its `generators/`, the
-    // compiler-side sources it ships).
+    // *tree* (scanned whole, repeatable), a `--module` a *module* (without its `generators/`).
     var extraRoots: List<Str> = List<Str>()
     var extraTrees: List<Bool> = List<Bool>()
     var preludeExplicit: Bool = false
@@ -326,8 +309,7 @@ fun main(args: List<Str>): Int {
                 extraTrees.append(false)
             }
 
-            // `--tests`: build a test suite from the `@Test` functions (specs/testing.md)
-            // - the generated suite's `main` replaces the program's own entry point.
+            // `--tests`: build a test suite from the `@Test` functions (specs/testing.md).
             "--tests" -> {
                 tgSetTests(true)
             }
@@ -343,21 +325,16 @@ fun main(args: List<Str>): Int {
                 bpSetNoBorrow(true)
             }
 
-            // The for-walk off (src/linear/ForWalkIl.kt, ForWalkRewrite.kt,
-            // impl_specs/for-walk.md): a `for` whose machine is the span's own becomes the
-            // flat counter walk the auto-vectorizers flatten - each loop found and proved off
-            // its ops after the extraction, then rewritten - by default. This is the escape
-            // hatch if a walk is ever wrong, as `--no-borrow` is for a borrow.
+            // The for-walk off (src/linear/ForWalkIl.kt, ForWalkRewrite.kt, impl_specs/for-walk.md):
+            // a `for` over a span's own machine becomes the flat counter walk auto-vectorizers
+            // flatten, by default. The escape hatch if a walk is ever wrong, as `--no-borrow` is.
             "--no-for-walk" -> {
                 ilSetForWalk(false)
             }
 
             // The assignability check off (src/sema/TypeCheck.kt, impl_specs/linear-form-plan.md
-            // step 1b): the compiler compares an argument against its parameter, an initializer,
-            // an assignment and a return against their declared types, and a member against its
-            // class - a comparison that fails is an error at the expression's own line. The
-            // escape hatch when a report is wrong (each one is a typing bug to chase, or an
-            // exemption to widen, not a flag to live behind).
+            // step 1b): arguments, initializers, assignments and returns compared against their
+            // declared types, a failure an error at the expression's line; the escape hatch.
             "--no-check-types" -> {
                 semSetCheckTypes(false)
             }
@@ -368,13 +345,9 @@ fun main(args: List<Str>): Int {
                 epSetNoEscape(true)
             }
 
-            // The IL's pass verifier (src/linear/VerifyIl.kt, impl_specs/linear-form-plan.md
-            // step 4): after every op-level pass, a must-defined analysis over the control
-            // flow compares the body's unwritten reads with the form's own as extracted -
-            // and one a pass added fails the transpile, naming the pass. A broken body is
-            // the compiler's bug, never the program's. The structural checks (the operands
-            // against their roles, a call's arity against its record, jump labels) run
-            // without the flag, at emission.
+            // The IL's pass verifier (src/linear/VerifyIl.kt, impl_specs/linear-form-plan.md step 4):
+            // after every op-level pass, a must-defined analysis fails the transpile naming the pass
+            // that broke a body; the structural checks run without the flag, at emission.
             "--verify-il" -> {
                 ilSetVerify(true)
             }
@@ -441,10 +414,8 @@ fun main(args: List<Str>): Int {
             }
 
             else -> {
-                // Anything else is a source. An option the driver does not know is refused by
-                // its name: taken for a source, it was a file to transpile, and the compile
-                // failed inside it - `--no-such-option:1:1: error: expected 'package'
-                // declaration` - a report about a file nobody wrote.
+                // Anything else is a source; an unknown option is refused by name, since taken for a
+                // source it failed the compile inside a file nobody wrote.
                 if (arg.startsWith("-")) {
                     eprintln("simse: unknown option '" + arg + "' (try --help)")
                     return 2
@@ -486,11 +457,9 @@ fun main(args: List<Str>): Int {
     moduleRoots = dedupedRoots
     moduleTrees = dedupedTrees
 
-    // Prelude set: a directory contributes every `*.kt` in it, a file itself. A prelude that
-    // is not there is refused before any source is read: without one every prelude type is
-    // unknown and every `for` loop fails as an internal error of a body that never had its
-    // machine - a report about the compile, where the fault is the directory the compiler ran
-    // from (the default `src/rtl` is relative to it).
+    // Prelude set: a directory contributes every `*.kt` in it, a file itself. A prelude that is not
+    // there is refused before any source is read: without one, every failure reads as an internal
+    // error of the compile, where the fault is the directory the compiler ran from.
     var resolvedPrelude: Str = "src/rtl"
     if (preludeExplicit) {
         resolvedPrelude = preludePath
@@ -541,10 +510,9 @@ fun main(args: List<Str>): Int {
 
     val files: List<Str> = driverGatherFiles(moduleRoots, moduleTrees, inputs, preludeCanon)
 
-    // The resources (`_res.md`, specs/resources.md): every file the module roots hold, parsed
-    // once so the generated sources, the sections and the program's pool read the same list.
-    // `resourceStored` holds only the keys the program *carries* - the entries not marked
-    // compile-only (`!`) - each as the C++ literal holding its bytes.
+    // The resources (`_res.md`, specs/resources.md): every file the module roots hold, parsed once so
+    // the generated sources, the sections and the program's pool read the same list. `resourceStored`
+    // holds only the keys the program *carries* (not marked `!`), each as the C++ literal.
     val resources: List<ResourceItem> = resLoad(moduleRoots)
     val resourceStored: List<Str> = resStoredLiterals(resources)
     if (diagOn("gen")) {
@@ -607,10 +575,9 @@ fun main(args: List<Str>): Int {
         sourceGenAddModule("<generated>/kt.kt", parsedGenerated.Value)
     }
 
-    // `--tests` (src/compiler/TestGen.kt, specs/testing.md): the `@Test` functions become a
-    // generated suite whose `main` replaces the program's own - the program's `main` is
-    // dropped from the tree and the suite is parsed here as one more module, so the
-    // rewrites, the checker and the emitter all see it like any the program wrote.
+    // `--tests` (src/compiler/TestGen.kt, specs/testing.md): the `@Test` functions become a generated
+    // suite whose `main` replaces the program's own - the program's `main` is dropped and the suite
+    // parsed here as one more module, so the rewrites, the checker and the emitter all see it.
     if (tgTests()) {
         val suite: Res<Str> = tgSuite(*modules, *fileNames)
         if (!suite.isOk()) {
@@ -630,9 +597,8 @@ fun main(args: List<Str>): Int {
     driverStageNext(DriverStage.Rewrite)
 
     // `x!!` is expanded before sema sees the tree (src/parser/Propagate.kt), so nothing past the
-    // parser has an operator to know about. It runs once, here, because a lambda's failures
-    // propagate into the result type its *parameter* names - which needs the callee's declaration,
-    // and that declaration may be in the prelude.
+    // parser has an operator to know about. It runs once, here: a lambda's failures propagate into
+    // the result type its *parameter* names, which needs the callee's declaration - possibly prelude.
     var propagateDecls: List<AstXmlNode> = List<AstXmlNode>()
     for (*preMod in preludeModules) {
         propCollectDecls(preMod, propagateDecls)
@@ -657,23 +623,17 @@ fun main(args: List<Str>): Int {
         }
     }
 
-    // Constant parameters (impl_specs/const-params.md): a whole-program specialization, run with
-    // the `!!` expansion and before sema, so the checker, the lowering and the emitter all see
-    // the rewritten program and nothing downstream knows the optimization exists. It is an
-    // AST-to-AST rewrite, and the driver holds the modules as a `List`, so the pass returns the
-    // rewritten ones (a module no fold reaches is the same node).
+    // Constant parameters (impl_specs/const-params.md): a whole-program specialization, run with the
+    // `!!` expansion and before sema, so nothing downstream knows the optimization exists. An
+    // AST-to-AST rewrite; the driver holds the modules as a `List`, so the pass returns the rewritten ones.
     modules = cpFoldConstParams(preludeModules, modules)
 
-    // The math folds (impl_specs/fold-math.md) are on the form now (`ConstIl.kt`): the
-    // identities of the math module's calls and the float division-by-a-power-of-two
-    // peephole are fold rules in the body pass's constant round.
+    // The math folds (impl_specs/fold-math.md): the math module's call identities and the float
+    // division-by-a-power-of-two peephole are fold rules in the body pass's constant round (`ConstIl.kt`).
 
     // Auto-borrow (impl_specs/escape-analysis.md): the same whole-program, before-sema shape. A
-    // parameter a body only reads becomes a `*T`, so every call site stops deep-copying the
-    // argument - the checker, the lowering, the emitter and the call sites all see the borrowed
-    // declaration, and nothing downstream knows the optimization exists. The prelude is rewritten
-    // too; a name hand-written C++ may call is kept by value, which is what the collected texts
-    // are scanned for (the resource bodies the emitted C++ carries, and the runtime headers).
+    // parameter a body only reads becomes a `*T`, so call sites stop deep-copying; the prelude is
+    // rewritten too - a name hand-written C++ may call is kept by value, what the resource texts scan for.
     var cppTexts: List<Str> = List<Str>()
     for (*resource in resources) {
         cppTexts.append(resource.value)
@@ -681,19 +641,15 @@ fun main(args: List<Str>): Int {
     for (*resource in compilerResources) {
         cppTexts.append(resource.value)
     }
-    // The headers are deliberately *not* scanned: in the amalgamation a header is included
-    // before every emitted declaration, so a name it mentions can only be a C++ member of a
-    // C++ type (`SmString::find`, `SmallVector::size`) and never a prelude function - while
-    // counting those members refused borrows for names that merely shared a spelling
-    // (`find`, blocked for years by SmString's own member). The resource bodies above are
-    // the real contract: those are compiled against the declarations this program emits.
+    // The headers are deliberately *not* scanned: in the amalgamation a header precedes every emitted
+    // declaration, so a name it mentions can only be a C++ member, never a prelude function (counting
+    // members refused borrows on shared spellings); the resource bodies are the real contract.
     val borrowed: BpRewrite = bpBorrowParams(preludeModules, modules, *cppTexts)
     preludeModules = borrowed.prelude
     modules = borrowed.modules
-    // The escape (retention) table is built on the linear form during codegen
-    // (`linear/EscapeIl.kt`, `codegen/IlEscapeScan.kt`), after every body is lowered once and
-    // before the stack promotion's emission reads it (`linear/PromoteRefs.kt`).
-    // The prelude is emitted from the merged node, so it is rebuilt from the rewritten modules.
+    // The escape (retention) table is built on the linear form during codegen (`linear/EscapeIl.kt`,
+    // `codegen/IlEscapeScan.kt`), after every body is lowered and before the promotion's emission
+    // reads it (`linear/PromoteRefs.kt`); the merged prelude node is rebuilt from the rewritten modules.
     mergedPrelude = driverNewModule()
     for (*pre in preludeModules) {
         driverAppendNamed(mergedPrelude, pre, AstNodeKind.Import)
@@ -708,7 +664,6 @@ fun main(args: List<Str>): Int {
     }
 
 
-    // Compilation-wide name/type resolution over the prelude and every module.
     var semaInputs: List<SemaInput> = List<SemaInput>()
     for (s in 0 until preludeModules.size()) {
         semaInputs.append(SemaInput(preludeNames[s], preludeModules[s], true))

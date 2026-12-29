@@ -1,9 +1,6 @@
-// CallSurface.kt
-//
-// What a call is when no declaration answers it (impl_specs/linear-form-plan.md, step 8):
-// the one rule, asked once at extraction and carried on the record (`IlMethod.surface`).
-// The emitter reads the record and asks nothing of its own: a static initializer used to be
-// spelled from syntax, and asked the rule a second time with the emitter's tables.
+// CallSurface.kt: what a call is when no declaration answers it (impl_specs/linear-form-plan.md,
+// step 8) - the one rule, asked once at extraction and carried on the record (`IlMethod.surface`);
+// the emitter reads the record and asks nothing of its own.
 
 package linear
 
@@ -21,8 +18,7 @@ fun ilCallSurface(
     baseIsEnum: Bool, baseIsUnion: Bool
 ): IlCallSurface {
     // `x.iterValues()` on a machine *is* `x` - the wrap a `for` puts around what it
-    // iterates; `..T` is not spellable, so the identity is the backend's
-    // (impl_specs/for.md).
+    // iterates; `..T` is not spellable, so the identity is the backend's (impl_specs/for.md).
     if (receiverIsMachine && calleeName == "iterValues") {
         return IlCallSurface.MachineIdentity
     }
@@ -74,8 +70,7 @@ fun IlExtractor.receiverIsValue(calleeName: Str, lhs: *AstXmlNode): Bool {
 // The surface of the call being extracted, from the facts the emitter would have spelled it
 // by: the receiver slot's type (what the printer reads first - `IlVal.typed`), else the
 // rules' answer for the expression. A machine behind a lowered body's
-// `this` is *not* the identity's receiver: the emitter reads that receiver as the machine's
-// class, and so does this.
+// `this` is *not* the identity's receiver: the emitter reads that receiver as the machine's class, and so does this.
 fun IlExtractor.callSurface(
     lhs: *AstXmlNode, recvSlot: Int, calleeName: Str, staticCall: Bool
 ): IlCallSurface {

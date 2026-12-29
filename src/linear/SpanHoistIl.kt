@@ -1,73 +1,6 @@
-// SpanHoistIl.kt
-//
-// The span binding, made on the linear form. A `while` loop whose condition or body reads
-// `c[i]` with a plain-name `c` - a parameter, a local, a file-level variable, a flattened
-// body's field - may read one span bound before the loop instead of the container at each
-// access (impl_specs/for-walk.md, "The span binding"). The loop is found by its back edge
-// and the root by its index ops; the proof was the tree-level pass's own
-// (`Analyzer.hoistSpanAt`, src/sema/SemaCall.kt, with its stability `bpSpanWalk`,
-// src/parser/BorrowParams.kt), read off the ops, refusal for refusal and in its order, and
-// the two traces were compared as sets before that pass was deleted - the same on 217 of the
-// 218 corpus cases, `span-shapes` in the family on record. The names the comments below give
-// for the tree's rules are that pass's, kept as the rules' origins.
-//
-// What the form sees that the tree does not: a flattened body (a task's `run`, a machine's
-// method - impl_specs/async.md, yield.md) keeps its frame in fields of `self`, its yielding
-// loops re-enter at a label inside the loop, and a block may stand past the back jump. So a
-// loop's ops are its natural loop, a variable is a field, and a name is read through
-// `IlFunction.stateNames`.
-//
-// The pass reads the body as extracted, before the concat fusion, the reference promotion and
-// the pure-call reuse (`emitUnit`), as the for-walk does: an element read twice is two
-// reads here, each with a temporary of its own.
-//
-// The rewrite (`ilSpanApply`) takes what the tree's does, an element read whole in an
-// expression (`ilSpanReadTaken`, which says of the one read the tree takes and the form
-// keeps), and one thing more: a place, an element's address (`IndexAddr`). The tree keeps
-// every place on the container, because by the spec a span's index is the getter's value; the
-// emitter spells a span's index through its pointer, an lvalue whose address is the element's
-// own, so the place goes through the span (impl_specs/for-walk.md, "A place goes through the
-// span"). An argument's read and a write stay on the container. A loop with nothing to take
-// binds nothing, and its number is spent as the tree's is. What it makes:
-//
-// - a fresh local typed as the conversion's answer - `Span<T>` for a `List<T>` or an
-//   `Array<T>`, `Span<Char>` for a `Str` (the tree types that one through its alias,
-//   `StrView`, which the emitter reads as no span: its read is the operator's call, and the
-//   form's goes through the pointer) - declared at the loop's line among the hoisted
-//   declarations, and the conversion before the header label, over what the root is: the
-//   slot for a pointer root, its address for a value, read through for a counted reference,
-//   the field of `self` in a flattened body;
-// - each taken op's operator record: the `get` the span's type declares, where the
-//   extraction's named the container's;
-// - a header that is the join label of an `if` before the loop - entered by a jump, which
-//   would skip the conversion - split: the conversion after the label, a label of its own
-//   for the back edges (`ilSpanEnter`);
-// - the fallback: the conversion before each read and each place, into a temporary;
-// - a loop of a task that suspends inside: the span in a field of the task's state
-//   (`ilSpanStateFields`), written before the header and read through the field at each
-//   access, as the tree's binding keeps it. (The tree declares a `val` before the loop and
-//   the lowering lifts it into the state, for every loop of a flattened body. The form's
-//   class is the prototype pass's and its type is registered on the body pass, each before
-//   that pass walks the body - so the task's emitter reads the body before either, once
-//   (`ilSpanReadTask`), and adds the fields it needs to the lowering's. A loop that does not
-//   suspend keeps a local, a machine's included: a yield inside a loop makes it no candidate,
-//   and without one the loop is run out within one call of the method. A lambda's state has
-//   no field to add, and a body the emitter has not read takes the conversion before each
-//   read.)
-// - the taken op's own base, a temporary the extraction made from a field of `self` for that
-//   read or place alone, dropped with its declaration once nothing reads it.
-//
-// The conversion's reach - its name and, for a native, the symbol its declaration spells -
-// is recorded where it is spelled (`ilCallVal`), as an index operator's is: a call the
-// syntax never wrote has no node for the first collection. The `Span` type is not marked
-// for it - the tree's binding named it in the syntax, and by that name every operator of the
-// span was reached - but the rules of a prelude body's reach read it as named for a machine
-// on the span (`spanMachineReached`), for a program the reach walk found indexing a plain
-// name (`cgSpanIndexed`): the span's iterator is told from the one it shares a name with.
-//
-// Where the two traces differ, and why each difference stands: impl_specs/for-walk.md, "The
-// span binding on the form". `--diagnostics spanhoist` is the trace, `spandump` the units as
-// the pass reads them and, changed, as they leave it.
+// SpanHoistIl.kt: the span binding on the linear form - a `while` loop whose condition or body reads
+// `c[i]` by a plain name `c` may read one span bound before the loop, refusal for refusal as the
+// deleted tree pass proved it (`Analyzer.hoistSpanAt`; impl_specs/for-walk.md, "The span binding").
 
 package linear
 
@@ -92,39 +25,32 @@ data class IlSpanLoop(
     var inside: List<Bool>
 )
 
-// One root of one loop: the name the index ops read, as the program wrote it, and where it
-// stands. A parameter's or a local's own is the slot. A file-level variable's is `slot` -1
-// and `field` "@": refused, never weighed. A flattened body's variable is a field of `self`
-// (`slot` -1, `field` the member). `typeSlot` is the slot whose type is the root's - the
-// root's own, or the temporary the first index op read it through.
+// One root of one loop: the name the index ops read, as the program wrote it. A parameter's or a
+// local's own is the slot; a file-level variable (`slot` -1, `field` "@") is refused, never weighed;
+// a flattened body's variable is a field of `self` (`slot` -1, `field` the member). `typeSlot` is the
+// slot whose type is the root's - the root's own, or the temporary the first index op read it through.
 data class IlSpanRoot(
     var name: Str,
     var slot: Int,
     var field: Str,
     var typeSlot: Int,
 
-// The same name on a second slot inside the loop: a declaration the loop made, shadowing
-// the root - a rebind, as the tree reads a second declaration of the name.
+// The same name on a second slot inside the loop: a rebind, as the tree reads a second declaration.
     var shadowed: Bool,
 
-// The temporary's type is a pointer to the variable: the body read the field through its
-// address (`FieldAddr`, the calls on a flattened body's value taking a pointer to it). The
-// address is the form's and not the program's, so the root's type is one pointer in.
+// The temporary's type is a pointer to the variable: the body read the field through its address
+// (`FieldAddr`). The address is the form's and not the program's, so the root's type is one pointer in.
     var address: Bool,
 
-// The name is read under a closure the loop builds, and nowhere the loop's own body
-// indexes it: the tree's collector walks a lambda's body, and the lambda is an escape for
-// every name under it.
+// The name is read under a closure the loop builds and nowhere the loop's own body indexes it: the
+// lambda is an escape for every name under it.
     var closure: Bool
 )
 
-// What one body's pass reads: the body; - when it is a flattened one (a task's `run`, a
-// machine's method, a lambda) - the slot `self` names and the names a task's fields were
-// written as; and the unit's lambdas beside their closure records, for the closures a loop
-// builds (`ilSpanClosureBody`). `className` is the class the emitter gives the state, where
-// the body's record carries it - a task's and a machine's do; by it a span a suspending loop
-// needs is kept in a field of the state, for a class the emitter has read
-// (`ilSpanStateFields`).
+// What one body's pass reads: the body; for a flattened one (a task's `run`, a machine's method, a
+// lambda) the slot `self` names and the task's field names; and the unit's lambdas beside their
+// closure records (`ilSpanClosureBody`). `className` is the class the emitter gives the state - a
+// task's and a machine's carry it - by which a suspending loop's span is kept in a state field (`ilSpanStateFields`).
 data class IlSpanBody(
     var il: *IlBody,
     var self: Int,
@@ -135,8 +61,7 @@ data class IlSpanBody(
 )
 
 // What the pass says of one root: the refusal's reason ("" - none), whether the
-// declaration-free rewrite follows it (the tree's: after a pointer root's refused binding),
-// and the conversion.
+// declaration-free rewrite follows it (the tree's: after a pointer root's refused binding), and the conversion.
 data class IlSpanDecision(var refuse: Str, var fallback: Bool, var conversion: Str)
 
 // Every loop of the body, by its back edge, in the order its headers stand - an enclosing
@@ -196,12 +121,10 @@ fun ilSpanLoops(il: *IlBody): List<IlSpanLoop> {
     return loops
 }
 
-// The loop's line. A header nothing jumps into from before it is the loop's own label, and
-// carries the loop's line - a `while (true)`'s body begins with the next op, on another
-// line. A header something jumps into from before is the join label of an `if` the loop
-// follows, standing where the condition begins (`intToStr`: the `while` jumps back to the
-// `if`'s label), and it carries the `if`'s line: then the condition's first op does, the
-// first after the header that is not a label.
+// The loop's line. A header nothing jumps into from before it is the loop's own label and carries the
+// loop's line (a `while (true)`'s body begins with the next op, on another line). A header something
+// jumps into from before is the join label of an `if` the loop follows, and carries the `if`'s line:
+// the first op after the header that is not a label.
 fun ilSpanLoopLine(il: *IlBody, headAt: Int, jumpers: *List<List<Int>>): Int {
     if (headAt >= il.lines.size()) {
         return 0
@@ -231,14 +154,11 @@ fun ilSpanLoopLine(il: *IlBody, headAt: Int, jumpers: *List<List<Int>>): Int {
     return line
 }
 
-// One past the last op a loop may own. Where the condition's ops - the ones the header falls
-// through - hold a jump to a label after the last back jump, that label is the exit, and it
-// ends the loop. A jump to a label before the header is an exit threaded into an enclosing
-// loop's header - a generator's nested loop (`impl_specs/yield.md`), a copy loop that is the
-// body's last statement: the loop's ops may then run to that loop's own exit. A loop with no
-// exit test of its own (`while (true)`) runs to the first label a `break` inside it jumps to
-// past its back jumps, or, where there is none, to the body's end: more is read than the
-// loop's, never less (`ilForLoopEnd`).
+// One past the last op a loop may own. A condition jump past the last back jump is the exit; a jump
+// to a label before the header is an exit threaded into an enclosing loop's header - a generator's
+// nested loop (`impl_specs/yield.md`), a copy loop that is the body's last statement - and the loop's
+// ops may run to that loop's own exit. `while (true)` runs to the first label a `break` jumps to past
+// its back jumps, else the body's end: more is read than the loop's, never less (`ilForLoopEnd`).
 fun ilSpanLoopEnd(
     il: *IlBody, loop: *IlSpanLoop, loops: *List<IlSpanLoop>, labelAt: *List<Int>
 ): Int {
@@ -285,25 +205,13 @@ fun ilSpanLoopEnd(
     return end
 }
 
-// The ops of the loop, each read inside its extent - the header to `endAt` - by the
-// for-walk's rule (`ilForLoopInside`), to a fixed point:
-//
-// - those reached forward from an op already the loop's: fall-through, and the jumps that
-//   stay inside the extent. A return stops that walk.
-// - those that reach a jump back to the header without passing it - through a fall-through,
-//   and through every jump to a label.
-//
-// A body the flattening made needs both, and the fixed point. A suspension is a return: the
-// body's part before one is reached from the header and never reaches the back edge, and the
-// part after it - the label the next call resumes at - reaches the back edge and is never
-// reached from the header. The entry's jump to that label stands before the header, and is a
-// back jump only when the suspension was the body's last statement: so a jump back is one
-// that stands inside the extent, wherever it came from. And a block the part after the
-// suspension jumps to, which ends in a return of its own (`if (c) { return xs[i] }`), is in
-// neither walk once. The for-walk may leave such a part out - nothing of the loop runs after
-// it, and it reads the span at the header and at the element - and the binding may not: the
-// index read stands in it. So each walk starts again from what the other found, until
-// neither adds an op.
+// The ops of the loop, each read inside its extent (header to `endAt`) by the for-walk's rule
+// (`ilForLoopInside`), to a fixed point: forward from an op already the loop's (fall-through and
+// inside jumps, a return stopping the walk), backward from ops that reach a jump back to the header
+// without passing it. A flattened body needs both and the fixed point: a suspension is a return - the
+// part before it never reaches the back edge, the part after (the resume label) is never reached from
+// the header - and a block the after-part jumps to that ends in a return (`if (c) { return xs[i] }`)
+// is in neither walk once, though the index read may stand in it. Each walk restarts from what the other found.
 fun ilSpanInside(
     il: *IlBody, loop: *IlSpanLoop, jumpers: *List<List<Int>>, labelAt: *List<Int>
 ): List<Bool> {
@@ -318,9 +226,8 @@ fun ilSpanInside(
     while (round < 16) {
         round++
         var grew: Bool = false
-        // Forward: from the header the first time, from every op of the loop after. Each
-        // op is asked once a round (`seen`): a loop of nested `if`s would else be walked
-        // once per path through them.
+        // Forward: from the header the first round, from every op of the loop after. Each op is asked
+        // once a round (`seen`), else nested `if`s are walked once per path through them.
         var seen: List<Bool> = List<Bool>(il.ops.size(), false)
         var work: List<Int> = List<Int>()
         if (round == 1) {
@@ -423,12 +330,9 @@ fun ilSpanNamed(il: *IlBody, slot: Int): Bool {
     return kind == IlVarKind.Argument || kind == IlVarKind.Local
 }
 
-// The name the program wrote a slot as. The lowering gives a declaration that shares its
-// name with one the body already met another - `_sm_<name>_<n>`, the counter after an
-// underscore, a shape none of the names the compiler makes for itself has
-// (`frameNameFor`, LinearFormLower.kt) - and the tree read the body before that, by
-// the program's names: a decision names the root as the program wrote it, and the `_sm_`
-// refusal stays the template's and the receiver's.
+// The name the program wrote a slot as. The lowering renames a colliding declaration to `_sm_<name>_<n>`
+// (`frameNameFor`, LinearFormLower.kt), but the tree read the body before that, by the program's names:
+// a decision names the root as written, and the `_sm_` refusal stays the template's and the receiver's.
 fun ilSpanSourceName(name: Str): Str {
     // The receiver: `this` in the program, `self` in the frame (the reserved slot).
     if (name == "self") {
@@ -456,14 +360,13 @@ fun ilSpanSourceName(name: Str): Str {
     return name.substr(4, last - 4)
 }
 
-// A named slot's name as the program wrote it.
 fun ilSpanVarName(il: *IlBody, slot: Int): Str {
     return ilSpanSourceName(il.vars[slot].name)
 }
 
-// The name the program wrote a field of `self` as: a task's by its record, a machine's or a
-// lambda's as the field is spelled - a name that collided with a machine's own members is
-// emitted `_sm_f_`-prefixed (`ilMachineFieldName`).
+// The name the program wrote a field of `self` as: a task's by its record, a machine's or a lambda's
+// as the field is spelled - a name that collided with a machine's own members is emitted
+// `_sm_f_`-prefixed (`ilMachineFieldName`).
 fun ilSpanStateName(body: *IlSpanBody, field: Str): Str {
     val named: *Str = body.stateNames.getPtr(field)
     if (named != null) {
@@ -475,26 +378,23 @@ fun ilSpanStateName(body: *IlSpanBody, field: Str): Str {
     return field
 }
 
-// Whether an op reads a field of `self`: its value (`GetField`), or its address (`FieldAddr`
-// - the calls on a flattened body's value take a pointer to it). Either is the body's own
-// variable, read as the program wrote it.
+// Whether an op reads a field of `self`: its value (`GetField`) or its address (`FieldAddr`). Either
+// is the body's own variable, read as the program wrote it.
 fun ilSpanIsStateRead(op: *IlOp): Bool {
     return op.kind == IlOpKind.GetField || op.kind == IlOpKind.FieldAddr
 }
 
-// The root an index op's base stands on at `at`: a named slot is itself, a temporary is what
-// made it - the file-level variable it read, or the field of `self` it read in a flattened
-// body. Anything else a temporary was made from - a member chain, a call's result - is not a
-// plain name, and there is no root to weigh (`slot` -1, `field` "").
+// The root an index op's base stands on at `at`: a named slot is itself, a temporary is what made it -
+// the file-level variable it read, or the field of `self` it read in a flattened body. A member chain
+// or a call's result is no plain name: `slot` -1, `field` "".
 fun ilSpanRootOf(body: *IlSpanBody, at: Int, base: Int): IlSpanRoot {
     val il: *IlBody = body.il
     val none: IlSpanRoot = IlSpanRoot("", -1, "", -1, false, false, false)
     if (ilSpanNamed(il, base)) {
         val source: Str = ilSpanVarName(il, base)
-        // A name the compiler made - a walk's span slot, a for-lowering's span - is the
-        // compiler's own storage and no candidate: the program wrote no loop over it. (The
-        // tree refuses such a root as "template, receiver or static"; where it meets one is a
-        // nested loop's binding, which `ilSpanRoots` reads for the loop around it.)
+        // A name the compiler made (a walk's span slot, a for-lowering's span) is the compiler's own
+        // storage and no candidate. The tree refuses it as "template, receiver or static"; where it
+        // meets one is a nested loop's binding, which `ilSpanRoots` reads for the loop around it.
         if (source.startsWith("_sm_")) {
             return none
         }
@@ -519,11 +419,9 @@ fun ilSpanRootOf(body: *IlSpanBody, at: Int, base: Int): IlSpanRoot {
     return none
 }
 
-// The roots of one loop, in the order its index ops first read them. An index op a loop
-// nested in this one has rewritten (`rewritten`, the binding's number) reads that binding's
-// span now, a name the compiler made: a root of its own, one per binding. The tree reads it
-// the same way - it weighs the nested loop first, and the binding is then a local declared
-// inside this one, refused as a template's.
+// The roots of one loop, in the order its index ops first read them. An index op a nested loop's
+// binding has rewritten (`rewritten`, the binding's number) reads that span now - a root of its own,
+// one per binding; the tree weighs the nested loop first and refuses the binding as a template's local.
 fun ilSpanRoots(body: *IlSpanBody, loop: *IlSpanLoop, rewritten: *List<Int>): List<IlSpanRoot> {
     val il: *IlBody = body.il
     var roots: List<IlSpanRoot> = List<IlSpanRoot>()
@@ -567,8 +465,7 @@ fun ilSpanRoots(body: *IlSpanBody, loop: *IlSpanLoop, rewritten: *List<Int>): Li
                     }
                 }
             }
-            // A closure the loop builds: the names its body indexes are the loop's roots
-            // too (`ilSpanClosureRoots`).
+            // A closure the loop builds: the names its body indexes are the loop's roots too (`ilSpanClosureRoots`).
             if (op.kind == IlOpKind.CallCtor) {
                 val inner: *IlBody = ilSpanClosureBody(body, op)
                 if (inner != null) {
@@ -581,8 +478,7 @@ fun ilSpanRoots(body: *IlSpanBody, loop: *IlSpanLoop, rewritten: *List<Int>): Li
     return roots
 }
 
-// The body of the closure a construction builds, or null: the lambda the extraction laid
-// beside its record.
+// The body of the closure a construction builds, or null: the lambda the extraction laid beside its record.
 fun ilSpanClosureBody(body: *IlSpanBody, op: *IlOp): *IlBody {
     val closure: *IlClosure = ilSpanClosureOf(body.il, op, body.closures)
     if (closure == null) {
@@ -656,8 +552,7 @@ fun ilSpanClosureRoots(inner: *IlBody, roots: *List<IlSpanRoot>): Unit {
 
 // Whether the name `name` stands anywhere under what `slot` holds at `before` - the tree's
 // `bpNameUnder` on the form. A named slot is its own name; a field of `self` is the name it
-// was written as; a temporary is the op that defined it last before `before`, read through
-// its sources.
+// was written as; a temporary is the op that defined it last before `before`, read through its sources.
 fun ilSpanNamesUnder(body: *IlSpanBody, before: Int, slot: Int, name: Str, depth: Int): Bool {
     val il: *IlBody = body.il
     if (slot < 0 || slot >= il.vars.size() || depth > 8) {
@@ -694,8 +589,7 @@ fun ilSpanNamesUnder(body: *IlSpanBody, before: Int, slot: Int, name: Str, depth
     return false
 }
 
-// Whether the operand is the root itself: the root's slot, or the field of `self` a
-// temporary read it through.
+// Whether the operand is the root itself: the root's slot, or the field of `self` a temporary read it through.
 fun ilSpanIsRoot(body: *IlSpanBody, at: Int, operand: Int, root: *IlSpanRoot): Bool {
     val il: *IlBody = body.il
     if (root.slot >= 0) {
@@ -860,11 +754,10 @@ fun ilSpanKeepsNothing(body: *IlSpanBody, op: *IlOp): Bool {
     return bpCallTrusted(method.name, *bpTrustedNames)
 }
 
-// Whether a call in the loop may move the root's buffer - the tree's rule (`bpSpanWalk`),
-// its tables and their order. Safe when the callee is a construction, a machine's step,
-// trusted, a `mutates` callee on another named receiver, or - a callee with a write
-// signature, or one the task lowering placed as its own callee is (`tskCalleeWrites`) - when
-// no slot it writes holds the root.
+// Whether a call in the loop may move the root's buffer - the tree's rule (`bpSpanWalk`), its tables
+// and their order. Safe: a construction, a machine's step, trusted, a `mutates` callee on another
+// named receiver, or - by a write signature, the task lowering's placed ones included
+// (`tskCalleeWrites`) - when no slot it writes holds the root.
 fun ilSpanCallSafe(body: *IlSpanBody, at: Int, op: *IlOp, root: *IlSpanRoot): Bool {
     val il: *IlBody = body.il
     val kind: IlOpKind = op.kind
@@ -1035,13 +928,12 @@ fun ilSpanBoundToName(il: *IlBody, at: Int, slot: Int): Bool {
             && ilSpanNamed(il, ilOperandAt(reader.operands, 0))
 }
 
-// Whether an op takes an address the root stands under and keeps it - into a named slot, or
-// into a temporary nothing hands to a call. An address handed to a call is that call's
-// question (`ilSpanCallSafe`): a value argument converted to a pointer parameter is this
-// address (`f(c)` for `f(xs: *List<Int>)`), and the tree's rule asks the callee's written
-// positions of it, not the `&` it never wrote. An element's address (`IndexAddr`) is always
-// a call's - the receiver of the element's own methods (`c[i].toString()`), or an argument
-// - or, kept in a slot, the place rule's question (`ilSpanPlaceRead`).
+// Whether an op takes an address the root stands under and keeps it - into a named slot, or a
+// temporary nothing hands to a call. An address handed to a call is that call's question
+// (`ilSpanCallSafe`): a value argument converted to a pointer parameter is this address (`f(c)` for
+// `f(xs: *List<Int>)`), and the tree's rule asks the callee's written positions, not the `&` it never
+// wrote. An element's address (`IndexAddr`) is always a call's - or, kept in a slot, the place rule's
+// question (`ilSpanPlaceRead`).
 fun ilSpanEscapes(body: *IlSpanBody, at: Int, op: *IlOp, root: *IlSpanRoot): Bool {
     val il: *IlBody = body.il
     val kind: IlOpKind = op.kind
@@ -1061,11 +953,9 @@ fun ilSpanEscapes(body: *IlSpanBody, at: Int, op: *IlOp, root: *IlSpanRoot): Boo
     if (kind == IlOpKind.IndexAddr) {
         return false
     }
-    // A field's address (`FieldAddr`) is never the program's `&`: `&c[i].field` boxes the
-    // field's value. It is the lowering's own - the place of a chain read on (`c[i].field[0]
-    // = v`, `c[i].field.append(x)`), the receiver a method takes by reference, or the place
-    // promotion's binding (`val name: Str = c[i].field`, `*(place)` in the tree, the place
-    // rule's question in `ilSpanPlaceRead`).
+    // A field's address (`FieldAddr`) is never the program's `&`: `&c[i].field` boxes the field's
+    // value. It is the lowering's own - a chain read on (`c[i].field[0] = v`), a by-reference
+    // receiver, or the place promotion's binding (`val name: Str = c[i].field`), which is `ilSpanPlaceRead`'s question.
     if (kind != IlOpKind.Addr && kind != IlOpKind.Box) {
         return false
     }
@@ -1164,8 +1054,7 @@ fun ilSpanPlaceRead(body: *IlSpanBody, loop: *IlSpanLoop, root: *IlSpanRoot): Bo
             if (kind == IlOpKind.GetIndex || kind == IlOpKind.IndexAddr) {
                 if (ilSpanIsRoot(body, at, ilOperandAt(op.operands, 1), root)) {
                     val value: Int = ilOperandAt(op.operands, 0)
-                    // The op that uses the value decides what it is, and reads it in the
-                    // slot it was last copied into.
+                    // The op that uses the value decides what it is, and reads it in the slot it was last copied into.
                     val use: IlSpanUse = ilSpanTempUse(il, at, value, 0)
                     val readAt: Int = use.at
                     if (readAt >= 0) {
@@ -1174,18 +1063,14 @@ fun ilSpanPlaceRead(body: *IlSpanBody, loop: *IlSpanLoop, root: *IlSpanRoot): Bo
                         val used: Int = use.slot
                         if (kind == IlOpKind.GetIndex) {
                             // The element read into a name the program wrote (`var loop =
-                            // loops[i]`) is a copy, and the expression is over: what the
-                            // name is put to later - a deref of the variable, a store into
-                            // it - is not a place the read stands in. The tree reads the
-                            // declaration as a statement of its own.
+                            // loops[i]`) is a copy and the expression is over: what the name is put to later is not a place the read stands in.
                             if (ilSpanNamed(il, value)) {
                                 at++
                                 continue
                             }
                             // `*c[i]`: the value is a pointer and is loaded through, or
                             // stored through. The address of the value is not that: an
-                            // element read by value is a copy (`jumpers[label]` handed to a
-                            // call as `*List`), and the tree derefs no copy.
+                            // element read by value is a copy (`jumpers[label]` handed to a call as `*List`), and the tree derefs no copy.
                             val sourceAt: Int = ilOperandAt(next.operands, 1)
                             if (nextKind == IlOpKind.Deref && sourceAt == used) {
                                 return true
@@ -1198,20 +1083,17 @@ fun ilSpanPlaceRead(body: *IlSpanBody, loop: *IlSpanLoop, root: *IlSpanRoot): Bo
                                 return true
                             }
                             // A field's place (`c[i].f = v`, `c[i].f` read), or the receiver or
-                            // an argument of a call - `c[i].toString()`, `f(c[i])` for a `*T`
-                            // parameter: the call's own rule weighs the latter.
+                            // an argument of a call - `c[i].toString()`, `f(c[i])` for a `*T` parameter: the call's own rule weighs the latter.
                             val placeAt: Int = ilOperandAt(next.operands, 1)
                             val place: Bool = nextKind == IlOpKind.GetField || nextKind == IlOpKind.FieldAddr
                             val handed: Bool = ilSpanIsCall(next) && ilSpanHolds(next, used)
                             // The element's own element (`c[i][j]`): the outer read's address
                             // is the inner read's base. The body is read as extracted, where
-                            // the reuse has not yet made one address of two reads, so the
-                            // base is a temporary of its own.
+                            // the reuse has not yet made one address of two reads, so the base is a temporary of its own.
                             val nested: Bool = (nextKind == IlOpKind.GetIndex || nextKind == IlOpKind.IndexAddr)
                                     && placeAt == used
                             // A field's address bound to a name: the place promotion's
-                            // declaration (`val name: Str = c[i].field`), a deref of the index
-                            // in the tree.
+                            // declaration (`val name: Str = c[i].field`), a deref of the index in the tree.
                             var promoted: Bool = false
                             if (place && placeAt == used && nextKind == IlOpKind.FieldAddr) {
                                 promoted = ilSpanBoundToName(il, use.at, ilOperandAt(next.operands, 0))
@@ -1333,8 +1215,7 @@ fun ilSpanConversion(typeNode: AstXmlNode): Str {
     return ""
 }
 
-// The root's type: its slot's, or the type of the temporary the first index op read a
-// field or a static through.
+// The root's type: its slot's, or the type of the temporary the first index op read a field or a static through.
 fun ilSpanRootType(body: *IlSpanBody, root: *IlSpanRoot): AstXmlNode {
     if (root.typeSlot < 0) {
         return xmlEmptyNode()
@@ -1344,8 +1225,7 @@ fun ilSpanRootType(body: *IlSpanBody, root: *IlSpanRoot): AstXmlNode {
 
 // ---- the decision -----------------------------------------------------------------
 
-// One root of one loop weighed, as the tree weighs it (`Analyzer.hoistSpanAt`), refusal for
-// refusal and in its order.
+// One root of one loop weighed, as the tree weighs it (`Analyzer.hoistSpanAt`), refusal for refusal and in its order.
 fun ilSpanDecide(
     body: *IlSpanBody, loop: *IlSpanLoop, root: *IlSpanRoot
 ): IlSpanDecision {
@@ -1356,8 +1236,7 @@ fun ilSpanDecide(
     ) {
         return IlSpanDecision("template, receiver or static", false, "")
     }
-    // A name only a closure the loop builds indexes: the lambda is an escape for every name
-    // under it (`bpSpanWalk`).
+    // A name only a closure the loop builds indexes: the lambda is an escape for every name under it (`bpSpanWalk`).
     if (root.closure) {
         return IlSpanDecision("storage not stable in the loop", false, "")
     }
@@ -1395,13 +1274,10 @@ fun ilSpanSlotText(bound: Int): Str {
     return "_sm_span" + bound.toString()
 }
 
-// One decision, traced (`--diagnostics spanhoist`) with the line, in four shapes:
-// `hoistSpan refuse <root>: <reason> file=<f> line=<n>`;
-// `hoistSpan <root> -> <conversion> bound <slot> file=<f> line=<n>`, a span bound once before
-// the loop; `hoistSpan <root> -> <conversion> file=<f> line=<n>`, the fallback's, a
-// conversion before each read; and `hoistSpan <root> -> <conversion> nothing taken
-// file=<f> line=<n>`, a root the proof accepts of which the loop holds no read the rewrite
-// takes - nothing is made for it. The first three were the tree's shapes.
+// One decision, traced (`--diagnostics spanhoist`) with the line, in four shapes: `refuse <root>:
+// <reason>`; `bound <slot>`, a span bound once before the loop; a bare `<conversion>`, the fallback's
+// per-read conversion; and `nothing taken`, an accepted root with no read the rewrite takes. The first
+// three were the tree's shapes.
 fun ilSpanTrace(il: *IlBody, line: Int, text: Str): Unit {
     // The reading before the class is written leaves the trace to the body pass.
     if (ilSpanReading) {
@@ -1415,11 +1291,9 @@ fun ilSpanTrace(il: *IlBody, line: Int, text: Str): Unit {
 
 // ---- the rewrite -----------------------------------------------------------------
 
-// The binding's number: one counter for the whole compilation, and a decided binding that
-// takes a read spends one. One that takes none binds nothing and spends none - the tree's
-// `semaSpanHoistId` numbered and traced those too, `bound`, and its emission made nothing
-// for them. It counts the bodies as they are emitted; the tree's counted in its own walk's
-// order, over prelude bodies too that no emission reaches, so the numbers are not the tree's.
+// The binding's number: one counter for the whole compilation; a decided binding that takes a read
+// spends one, one that takes none binds nothing and spends none. Counted over emitted bodies, so the
+// numbers are not the tree's (`semaSpanHoistId` walked prelude bodies no emission reaches).
 var ilSpanBoundId: Int = 0
 
 // What the pass makes of one decided root: the loop, the ops whose base becomes a span, the
@@ -1461,25 +1335,16 @@ fun ilSpanPostOrderRange(loops: *List<IlSpanLoop>, from: Int, to: Int, out: *Lis
     }
 }
 
-// Whether the index op at `at` is one the binding takes - an element's place, or an element
-// read whole in an expression.
-//
-// A place (`IndexAddr`) is taken whole: the element's address for a member's base, an
-// element's own field, the receiver of its method, an inner index's base, or an argument a
-// `*T` parameter takes. The tree keeps every place on the container, because by the spec an
-// index on a span is the getter's value (specs/functions.md). The emitter spells a span's
-// index through its pointer, an lvalue, and its address is the element's own
-// (`simse_addressOf((_sm_span.ptr[i]))`) - the container's, reached without its deref. The
-// classifier has weighed the place already (`ilSpanPlaceRead`): the shapes it refuses are no
-// binding's, and the ones it lets through are these.
-//
-// A read is taken when it is an element read whole in an expression. Not an element write
-// (`SetIndex`), not an argument a call takes by value (a copy from the container is the copy
-// from the span), and not a read whose value feeds an element write of the same root. The
-// tree keeps the first two on the container, and the rewrite keeps step with it. The third is
-// the form's own: a compound assignment's old value has that shape, and so has
-// `c[i] = c[i] * 2`, which the tree reads as a place's target on one side and an expression
-// on the other and rewrites; on the form the two are the same ops, and both stay.
+// Whether the index op at `at` is one the binding takes - an element's place, or an element read
+// whole in an expression. A place (`IndexAddr`) is taken whole: the emitter spells a span's index
+// through its pointer, an lvalue whose address is the element's own
+// (`simse_addressOf((_sm_span.ptr[i]))`), so the place goes through the span
+// (impl_specs/for-walk.md, "A place goes through the span") where the tree keeps every place on the
+// container (specs/functions.md: an index on a span is the getter's value); `ilSpanPlaceRead` has
+// weighed the shapes already. A read (`GetIndex`) is taken whole in an expression: not an element
+// write (`SetIndex`), not a by-value argument, and - the form's own rule - not a value feeding an
+// element write of the same root: `c[i] = c[i] * 2` is place plus expression to the tree and the same
+// ops twice here, so both stay.
 fun ilSpanReadTaken(body: *IlSpanBody, at: Int, root: *IlSpanRoot): Bool {
     val il: *IlBody = body.il
     val op: *IlOp = *il.ops[at]
@@ -1566,12 +1431,10 @@ fun ilSpanOuterType(rootType: AstXmlNode): AstXmlNode {
     return node
 }
 
-// The type a binding's slot is declared with: the conversion's own type - `Span<T>` for a
-// `List<T>` or an `Array<T>` - or empty when the element's type cannot be named (the tree
-// then keeps the per-access rewrite). A `Str`'s span the tree types through its alias
-// (`StrView`), and the emitter, reading the slot's type node and not through the alias,
-// spells each read as the operator's call; typed as the `Span<Char>` it is, the read goes
-// through the pointer, and no operator's body is reached for it.
+// The type a binding's slot is declared with: `Span<T>` for a `List<T>` or an `Array<T>`, empty when
+// the element's type cannot be named (the tree then keeps the per-access rewrite). A `Str`'s span is
+// typed `Span<Char>` here where the tree uses its alias `StrView`, so the read goes through the
+// pointer and no operator's body is reached for it.
 fun ilSpanTypeNode(rootType: *AstXmlNode): AstXmlNode {
     val empty: AstXmlNode = xmlEmptyNode()
     if (xmlIsEmpty(*rootType)) {
@@ -1694,10 +1557,9 @@ fun ilSpanMethod(il: *IlBody, facts: *SemFacts, conversion: Str, returnType: Int
 }
 
 // The record of the `get` operator a read through the span spells, built as the extraction
-// builds an index syntax's (`indexOperatorRecord`) and as the walk builds its own
-// (`ForWalkRewrite.kt`): the operator the slot's type declares, with the span and the index
-// for its argument types. -1 where none is - the built-in indexing, which the emitter takes
-// for a span only where the slot's type node is the `Span` itself.
+// (`indexOperatorRecord`) and the walk (`ForWalkRewrite.kt`) build theirs: the operator the slot's
+// type declares, the span and the index for argument types. -1 for the built-in indexing, taken for a
+// span only where the slot's type node is the `Span` itself.
 fun ilSpanGetRecord(il: *IlBody, facts: *SemFacts, span: Int, at: Int, indexType: Int): Int {
     val op: IlOp = il.ops[at]
     val atDecl: Int = ilForGetDecl(il, facts, span)
@@ -1726,12 +1588,10 @@ fun ilSpanGetRecord(il: *IlBody, facts: *SemFacts, span: Int, at: Int, indexType
     return il.methods.size() - 1
 }
 
-// What the conversion takes for the root, and the ops that make it: the slot itself for a
-// pointer root; the address of a value (`Addr`); a counted reference read through (`Deref`,
-// the box's raw pointer - `semaDerefOf`); and in a flattened body the field of `self`, read
-// as the body reads it at the index ops (`GetField`, or `FieldAddr` when the field's address
-// is what the body takes) - into a temporary with no type, which the emitter spells as the
-// field's own place where the conversion reads it (`ilFolded`).
+// What the conversion takes for the root, and the ops that make it: the slot for a pointer root, the
+// address of a value (`Addr`), a counted reference read through (`Deref`, `semaDerefOf`), in a
+// flattened body the field of `self` (`GetField`, or `FieldAddr` when the body takes the address) -
+// into a temporary with no type, which the emitter spells as the field's own place (`ilFolded`).
 data class IlSpanSource(var slot: Int, var ops: List<IlOp>)
 
 fun ilSpanSource(body: *IlSpanBody, root: *IlSpanRoot, declares: *List<IlOp>, ptrType: Int): IlSpanSource {
@@ -1762,8 +1622,7 @@ fun ilSpanSource(body: *IlSpanBody, root: *IlSpanRoot, declares: *List<IlOp>, pt
     return IlSpanSource(temp, ops)
 }
 
-// The edits applied together, and the ops dropped (`dropped`): every position was taken
-// before any moved.
+// The edits applied together, and the ops dropped (`dropped`): every position was taken before any moved.
 fun ilSpanInsert(il: *IlBody, edits: *List<IlSpanEdit>, dropped: *List<Int>): Unit {
     // In order of position - a small list, so the simple sort, steady where positions meet.
     var ordered: List<IlSpanEdit> = List<IlSpanEdit>()
@@ -1860,12 +1719,10 @@ fun ilSpanDeclareAt(il: *IlBody, loop: *IlSpanLoop): Int {
     return end
 }
 
-// Where a loop's conversions go, and the label its back edges jump to afterwards (`label`,
-// -1 where the header is not split). A header nothing jumps to from before it is the loop's
-// own label, and the conversions go ahead of it. A header something jumps to from before is
-// the join label of an `if` the loop follows (`ilSpanLoopLine`), and that jump enters the
-// loop - a conversion before the label would be skipped: the conversions go after it, a
-// label of their own follows them, and every back edge jumps to that one instead.
+// Where a loop's conversions go, and the label its back edges jump to afterwards (`label`, -1 where
+// the header is not split). A header entered from before it is the join label of an `if` the loop
+// follows (`ilSpanLoopLine`): a conversion before it would be skipped, so the conversions go after it
+// and a fresh label takes the back edges.
 data class IlSpanEntry(var at: Int, var label: Int)
 
 fun ilSpanLabelTaken(il: *IlBody, name: Str): Bool {
@@ -1976,18 +1833,12 @@ fun ilSpanDeadBases(body: *IlSpanBody, bases: *List<Int>): List<Int> {
 
 // ---- the state's field -------------------------------------------------------------
 
-// A span the binding keeps in a field of a task's state, because the loop suspends inside and
-// a local does not live across a suspension. The tree's binding has the field for free - a
-// `val` before the loop, which the lowering lifts into the state. The form's class is the
-// prototype pass's and its type is registered on the body pass, each before the body pass
-// the body, so the task's emitter reads the body before either (`Emitter.ilSpanReadTask`) -
-// once, wherever that comes first: the prototype pass with the walk
-// off, the for-walk's planning stage with it on - and adds what the reading needs to the
-// lowering's fields (`Emitter.taskSpanFields`). The reading opens the class's record here,
-// with a field or without one: a body pass keeps a span in a field only of a class that was
-// read, and every other body - a machine's method, a lambda's - takes the conversion before
-// each read. The key is the method, the loop's line and the root: the same body, extracted
-// twice, decides the same, and nothing else is carried from the reading.
+// A span kept in a field of a task's state, because the loop suspends inside and a local does not live
+// across a suspension (the tree gets the field free: a `val` the lowering lifts into the state). The
+// task's emitter reads the body before the class is written (`Emitter.ilSpanReadTask`) and adds what
+// the reading needs to the lowering's fields (`Emitter.taskSpanFields`); the reading opens the class's
+// record here, so a span is kept in a field only of a class that was read - every other body takes the
+// conversion before each read. Key: method, loop's line, root.
 data class IlSpanStateField(var key: Str, var name: Str, var typeNode: AstXmlNode)
 
 var ilSpanStateFields: Dictionary<Str, List<IlSpanStateField>> = Dictionary<Str, List<IlSpanStateField>>()
@@ -2065,15 +1916,13 @@ fun ilSpanReadUnit(unit: *IlUnit, info: *IlFunction): Unit {
 }
 
 
-// The rewrites made, each where it was decided. A binding: a fresh local, the conversion
-// and what it reads before the loop's header label, the taken ops' base replaced by the slot
-// - their operator record by the span's own. Where the loop suspends inside and the state has
-// a field for it (`IlSpanBind.field`): the conversion into a temporary and the field written
-// from it before the header, and before each taken op the field read into a temporary with no
-// type, which the emitter folds into it - through the field's own pointer. A loop with
-// nothing to take binds nothing - the number is spent, as the tree's is. The fallback, and a
-// loop that suspends where the state has no field: a conversion before each read and each
-// place, into a temporary of its own.
+// The rewrites made, each where it was decided. A binding: a fresh local, the conversion and what it
+// reads before the loop's header label, the taken ops' base replaced by the slot - their operator
+// record by the span's own. Where the loop suspends inside and the state has a field
+// (`IlSpanBind.field`): the conversion into the field before the header, and before each taken op the
+// field read into a typeless temporary the emitter folds into the read (`ilFolded`). A loop with
+// nothing to take binds nothing; the fallback, and a suspending loop with no field, take a conversion
+// before each read and each place.
 fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): Bool {
     val il: *IlBody = body.il
     if (binds.size() == 0) {
@@ -2156,8 +2005,7 @@ fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): 
                                 converting.append(IlOp(IlOpKind.SetField, ilOps3(body.self, fieldAt, span)))
                             }
                             // Of a split header the first-decided root's conversion is the last
-                            // to stand once the order is reversed below, and the label the back
-                            // edges jump to follows it.
+                            // to stand once the order is reversed below, and the label the back edges jump to follows it.
                             if (first && entry.label >= 0) {
                                 converting.append(IlOp(IlOpKind.Label, ilOps1(entry.label)))
                             }
@@ -2218,15 +2066,11 @@ fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): 
     return true
 }
 
-// One body: each loop found, each root weighed and - where the proof accepts it - bound.
-// Whether the body changed.
-//
-// The loops are taken in the tree's order (`ilSpanPostOrder`): the ones nested in a loop
-// before it. What a loop decides of a root is marked on the reads it takes (`rewritten`,
-// the binding's number): the loop around then reads them as the binding's own span, a name
-// the compiler made - so a loop nested in another is weighed on what the inner ones left,
-// which is the tree's order too. The ops a binding does not take - an argument's read, a
-// write - stay the root's for the loop around, as they are the tree's.
+// One body: each loop found, each root weighed and - where the proof accepts it - bound; whether the
+// body changed. Loops run in the tree's order (`ilSpanPostOrder`), nested ones first: what a loop
+// decides of a root is marked on the reads it takes (`rewritten`, the binding's number), so an
+// enclosing loop is weighed on what the inner ones left; the ops no binding takes stay the root's for
+// the loop around, as they are the tree's.
 fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
     val il: *IlBody = body.il
     val loops: List<IlSpanLoop> = ilSpanLoops(il)
@@ -2249,12 +2093,9 @@ fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
                     ilSpanTrace(il, line, "refuse " + root.name + ": " + decision.refuse)
                 }
                 if (decision.refuse == "" || decision.fallback) {
-                    // The reads the binding takes are found first. A decided root may have
-                    // none to take: every read of it in the loop an argument a call takes by
-                    // value, an element write, or a value that feeds one - which the rewrite
-                    // keeps on the container (`ilSpanReadTaken`). That root binds nothing, and
-                    // spends no number: its slot is never made. The tree traced such a root
-                    // `bound` and numbered it, and its emission made nothing there either.
+                    // The reads the binding takes are found first. A decided root may have none to
+                    // take (all its reads stay on the container, `ilSpanReadTaken`): it binds nothing,
+                    // spends no number, its slot never made.
                     var reads: List<Int> = List<Int>()
                     var at: Int = loop.headAt
                     while (at < il.ops.size() && at < rewritten.size()) {
@@ -2267,8 +2108,7 @@ fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
                     }
                     var taken: Int = -1
                     if (reads.size() > 0) {
-                        // The reading (`ilSpanReadUnit`) leaves no trace and spends no number:
-                        // the body pass, over the same ops, does both.
+                        // The reading (`ilSpanReadUnit`) leaves no trace and spends no number: the body pass, over the same ops, does both.
                         if (!ilSpanReading) {
                             if (decision.fallback) {
                                 ilSpanTrace(il, line, root.name + " -> " + decision.conversion)
@@ -2330,11 +2170,10 @@ fun ilSpanHoistUnit(unit: *IlUnit, info: *IlFunction): Unit {
     if (bpNoBorrow()) {
         return
     }
-    // `--diagnostics spandump`: each unit as this pass reads it - as extracted, before the
-    // concat fusion, the reference promotion and the pure-call reuse - where
-    // `--showLinearRepresentation` shows it after them (impl_specs/linear-il.md). A unit the
-    // pass changes follows again, as it leaves the pass (`ilSpanDumpAfter`). The reading
-    // before the class is written dumps nothing: the body pass reads the same ops.
+    // `--diagnostics spandump`: each unit as this pass reads it - as extracted, before the concat
+    // fusion, the reference promotion and the pure-call reuse (`--showLinearRepresentation` shows it
+    // after them, impl_specs/linear-il.md); a changed unit follows again (`ilSpanDumpAfter`), the
+    // reading dumps nothing (the body pass reads the same ops).
     if (diagOn("spandump") && !ilSpanReading) {
         val text: Str = printIlUnit(*unit)
         // `eprintln` adds a newline the dump already ends with: drop that byte.
@@ -2342,11 +2181,9 @@ fun ilSpanHoistUnit(unit: *IlUnit, info: *IlFunction): Unit {
             eprintln(text.substr(0, text.size() - 1))
         }
     }
-    // A lambda's, a machine's method's and a task's record has no declaration; a class
-    // method's has, and its `this.<field>` is a member chain, not a variable. A task's and a
-    // machine's carry their class as `selfDecl` (`ilTaskMethod`, `ilMachineFor`). The
-    // reading opens its class's record (`ilSpanStateFields`): a body pass keeps a span in a
-    // field only of a class that was read.
+    // A lambda's, a machine's and a task's record has no declaration; a class method's has, and its
+    // `this.<field>` is a member chain, not a variable. A task's and a machine's carry their class as
+    // `selfDecl` (`ilTaskMethod`, `ilMachineFor`); the reading opens its class's record (`ilSpanStateFields`).
     val flattened: Bool = xmlIsEmpty(info.decl)
     var className: Str = ""
     if (flattened && !xmlIsEmpty(info.selfDecl)) {

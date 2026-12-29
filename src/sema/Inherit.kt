@@ -1,12 +1,7 @@
-// Inherit.kt
-//
-// Inheritance, as the language defines it (specs/declarations.md, "Inheritance"): a class's
-// `: Base` clause is *field appending* - the derived object is the base's fields first,
-// then the class's own - so the base's layout is the start of the derived's, and a derived
-// value may stand where the base is expected: by value as a copy of the prefix, by raw
-// pointer as the same address. The relation is one attribute on the class (the parser wrote
-// it); this file is the one place every stage reads it - the checker, the type rules, the
-// linear extractor and the emitter - so the flattening rule has a single spelling.
+// Inherit.kt - inheritance (specs/declarations.md): `: Base` is *field appending* - the base's
+// layout is the start of the derived's, and a derived value may stand where the base is expected
+// (by value as a prefix copy, by raw pointer as the same address); the one place every stage
+// reads the relation, so the flattening rule has a single spelling.
 
 package sema
 import compiler
@@ -45,8 +40,7 @@ fun semDerivesFrom(types: *Dictionary<Str, AstXmlNode>, derived: *AstXmlNode, ba
     return false
 }
 
-// The same question asked by name, where the caller only has the type's name. An *exact*
-// match is not a derivation: it needs no conversion.
+// The same question asked by name, where the caller only has the type's name. An *exact* match is not a derivation: it needs no conversion.
 fun semDerivesFromName(types: *Dictionary<Str, AstXmlNode>, derived: *Str, base: *Str): Bool {
     if (*derived == "" || *base == "" || *derived == *base) {
         return false
@@ -58,10 +52,9 @@ fun semDerivesFromName(types: *Dictionary<Str, AstXmlNode>, derived: *Str, base:
     return semDerivesFrom(types, decl, base)
 }
 
-// The class's fields in layout order: the base chain's fields first (the root's ahead of the
-// nearer base's), then the class's own. A class with no base answers its own fields, so this
-// is the declaration's flattened field list - what the struct emits, what a constructor's
-// arguments match, and what a value conversion copies.
+// The class's fields in layout order: the base chain's fields first, then its own - the
+// declaration's flattened field list, what the struct emits, what a constructor's arguments
+// match, and what a value conversion copies.
 fun semAllFields(types: *Dictionary<Str, AstXmlNode>, decl: *AstXmlNode): List<AstXmlNode> {
     var out: List<AstXmlNode> = List<AstXmlNode>()
     val base: *AstXmlNode = semaBaseDecl(types, decl)
@@ -94,10 +87,9 @@ fun semFindField(types: *Dictionary<Str, AstXmlNode>, decl: *AstXmlNode, member:
     return xmlEmptyNode()
 }
 
-// The data class a type names, looking through a pointer or a handle: `Derived`, `*Derived`
-// and `&Derived` all answer "Derived". Anything else - a built-in, a container, a type
-// parameter, an unknown name - answers "". A conversion decision is the only reader, so an
-// unresolvable name must answer nothing rather than guess.
+// The data class a type names, looking through a pointer or a handle: `*Derived` answers
+// "Derived". Anything else - a built-in, a container, an unknown name - answers "". A conversion
+// decision is the only reader, so an unresolvable name must answer nothing rather than guess.
 fun semClassTypeName(types: *Dictionary<Str, AstXmlNode>, typeNode: *AstXmlNode): Str {
     var current: AstXmlNode = typeNode
     var guard: Int = 0
@@ -121,12 +113,10 @@ fun semClassTypeName(types: *Dictionary<Str, AstXmlNode>, typeNode: *AstXmlNode)
     return ""
 }
 
-// The declaration-time rules of inheritance (specs/declarations.md, "Inheritance"): only a
-// plain `data class` may derive, its base must be one too - visible, non-generic, without an
-// `unInit` (which would make it handle-only) - the chain must be acyclic and wholly visible
-// where the class is declared, no field name may repeat across the chain (the layout is one
-// flat list, so a repeat would be a collision and not a shadow), and neither may a method
-// name at the same arity (overriding is not part of the form).
+// The declaration-time rules of inheritance (specs/declarations.md): only a plain `data class`
+// may derive, its base must be one too - visible, non-generic, without an `unInit` - the chain
+// must be acyclic and wholly visible, no field name may repeat across the chain (a repeat is a
+// collision, not a shadow), nor a method name at the same arity (no overriding).
 fun Analyzer.checkInheritance(decl: *AstXmlNode): Unit {
     val name: Str = xmlAttr(decl, AstNodeAttributeKind.Name)
     val baseName: Str = semaBaseName(decl)

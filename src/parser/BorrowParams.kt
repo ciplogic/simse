@@ -1,50 +1,7 @@
-// BorrowParams.kt
-//
-// Auto-borrow (impl_specs/escape-analysis.md, the "auto-borrow" slice): a function parameter of a
-// heavy value type becomes a `*T` when the function never writes it and never lets it escape, so
-// every call site stops deep-copying the argument. The pass rewrites the *declaration* before sema
-// runs, so the checker, the lowering and the emitter all see the borrowed program and nothing
-// downstream knows the optimization exists - the same shape `cpFoldConstParams` has. The prelude's
-// Simse bodies are rewritten too; a prelude name hand-written C++ may call keeps its authored
-// signature (`bpCppCalled`), and a body-less (`@SmGen`) declaration is never a candidate.
-//
-// The rule is the simplest one that is sound, and it refuses by default ("unsure means it
-// escapes"):
-//
-//   - a call is trusted only when the callee is *borrow-clean* - it writes nothing
-//     observable, so it cannot write through a parameter it is handed - or when it carries
-//     a *write signature*: the parameter positions (a method's receiver at 0) its writes
-//     reach, and every one of those positions takes an argument the caller built. `data`
-//     is the clean promise made by an author (the one source of truth for a body-less
-//     declaration); `mutates` (and its positional `mutates:0,2` spelling) is the
-//     signature made by an author; a declaration with a body *proves* either fact by the
-//     fixpoint below. A construction (`Point(1, 2)`) is not a call on the parameter;
-//   - an assignment whose target is not a plain name (`x.f = ...`, `x[i] = ...`,
-//     `*x = ...`) attributes the write to the place the target chain roots at - a
-//     parameter (or the receiver) gives the declaration a signature position, a local the
-//     body built costs nothing, and anything else (a file-level `var`, an alias the
-//     classifier cannot attribute) refuses the proof. A file-level write is what could
-//     invalidate a pointer a *caller* holds into that global;
-//   - a parameter under `&`/`*`, assigned, or captured by a lambda is not borrowed: a
-//     capture would copy the *pointer* into the closure, which is exactly an escape.
-//
-// Everything else a parameter can do is a *read* (`p.f`, `p[i]`, `p.size()`, `return p`, which
-// copies). That is the shape the author named - "string->size() and return" - and few bodies
-// qualify, which is the point: the proof is "this body only reads". The signature is the same
-// proof one step wider - "this body only reads its *other* parameters" - so a builder that
-// writes its receiver or one handed-in destination still borrows the rest (`xmlAddChild`
-// writes parameter 0, and every caller that builds its node fresh borrows the rest of what it
-// holds).
-//
-// *borrowness* (this pass) says a callee cannot write through a parameter, so a caller may hand it
-// a pointer; it says nothing about the result, so `Str.size` and a helper returning a fresh `Str`
-// or machine are both borrow-clean. *Purity* (`data`, `Codegen.kt`'s `pureCallees`,
-// `linear/ReusePure.kt`) says the result is a function of the argument, so two calls fold - a
-// stronger fact this pass does not need.
-//
-// The fixpoint is computed *below* and grows from below (see `bpInferWrites`): it does not look
-// through a call, does not measure type sizes, and handles only a type it can name as heavy
-// (`Str`, a `data class`, a container) - never a scalar, a handle or `Span`/`Array`.
+// BorrowParams.kt - auto-borrow (impl_specs/escape-analysis.md, the shape `cpFoldConstParams`
+// has): a heavy-type parameter becomes `*T` when its body only reads it; declarations are
+// rewritten before sema and the rule refuses by default - "unsure means it escapes". Borrowness
+// says a callee cannot write *through* a parameter; it says nothing about its result.
 
 package parser
 import compiler
@@ -53,10 +10,9 @@ import common
 
 // ---- the sets the rule reads ------------------------------------------------
 
-// A declaration that carries a borrowness mark: `data` (pure, which implies it) or `borrow`
-// (read-only receiver and parameters, weaker than `data`). A mark is an author's word, needed
-// for a body-less declaration whose C++ is elsewhere; a declaration with a body is *proved*
-// instead (`bpInferWrites`).
+// A declaration that carries a borrowness mark: `data` (pure, implies it) or `borrow` (weaker,
+// read-only receiver and parameters). An author's word, needed for a body-less declaration whose
+// C++ is elsewhere; a body is *proved* instead (`bpInferWrites`).
 fun bpMarked(decl: *AstXmlNode): Bool {
     if (xmlAttr(decl, AstNodeAttributeKind.IsPure) == "true") {
         return true
@@ -64,14 +20,9 @@ fun bpMarked(decl: *AstXmlNode): Bool {
     return xmlAttr(decl, AstNodeAttributeKind.IsBorrow) == "true"
 }
 
-// The third author's mark, beside `data` (pure) and `borrow` (read-only): a trailing
-// `"mutates"` argument on the declaration's `@SmGen` - `@SmGen("res", "listops",
-// "simse_str_append", "mutates")` - is the author's word that this callee's writes reach
-// **only its receiver**. Such a callee cannot break a caller's borrow contract when the
-// receiver at the call site is a local the body itself built (`parts.append(x)` writes
-// `parts`, which no caller lent), so it does not block a body's proof the way an ordinary
-// opaque call does. `data`/`borrow` cannot say this: both promise the receiver is not
-// written at all, which is false for every mutator the RTL owns.
+// The third author's mark: a trailing `"mutates"` argument on `@SmGen` says this callee's writes
+// reach **only its receiver**. It cannot break a caller's borrow contract when the receiver is a
+// local the body built, so it does not block a body's proof; `data`/`borrow` cannot say this.
 fun bpMutatesMark(decl: *AstXmlNode): Bool {
     val generator: Str = xmlAttr(decl, AstNodeAttributeKind.Generator)
     if (generator != "res" && generator != "cpp") {
@@ -90,13 +41,9 @@ fun bpMutatesMark(decl: *AstXmlNode): Bool {
     return false
 }
 
-// The written *parameter positions* of a positional mark: `mutates:0` (or `mutates:0,2`)
-// in the `@SmGen` arguments names the 0-based parameters the callee writes - the receiver
-// is not among them (the receiver-only mark is plain `mutates`, above). "" when the
-// declaration carries no positional mark. The reason it exists: `memCopy` writes through
-// its first parameter, a shape the receiver-only relaxation cannot see, and bodies that
-// build into a fresh local through such primitives (`StrView.plus`'s `resize` + `memCopy`
-// tail) were borrow-dirty through them.
+// The written *parameter positions* of a positional mark: `mutates:0,2` in the `@SmGen`
+// arguments names the 0-based written parameters - the receiver is not among them; "" when
+// absent. Exists because `memCopy` writes through its first parameter.
 fun bpMutatesPositions(decl: *AstXmlNode): Str {
     val generator: Str = xmlAttr(decl, AstNodeAttributeKind.Generator)
     if (generator != "res" && generator != "cpp") {
@@ -117,15 +64,9 @@ fun bpMutatesPositions(decl: *AstXmlNode): Str {
 }
 
 // The fourth author's mark: a trailing `"grows"` argument says this callee may *move the
-// buffer* of what it writes - change a container's capacity, or replace its storage
-// outright (the append family, `reserve`, `resize`, `setBytes`, `initByValue`).
-// `mutates` and the write signatures say what is written; they cannot say whether the
-// write leaves the buffer where it was (`set` does, `append` may not), and that
-// difference is the span binding's whole soundness question (`impl_specs/for-walk.md`,
-// "The span binding"): a span bound before a loop stays valid only while nothing in the
-// loop moves the buffer it views. The buffer-preserving mutators (`removeAt`,
-// `removeRange`, `sort`) carry no `grows`, and neither does the `Dictionary` surface (no
-// span views it).
+// buffer* of what it writes (`append`, `reserve`, `resize`, ...). `mutates` cannot say whether
+// a write leaves the buffer in place, and that is the span binding's whole soundness question
+// (`impl_specs/for-walk.md`, "The span binding").
 fun bpGrowsMark(decl: *AstXmlNode): Bool {
     val generator: Str = xmlAttr(decl, AstNodeAttributeKind.Generator)
     if (generator != "res" && generator != "cpp") {
@@ -144,8 +85,7 @@ fun bpGrowsMark(decl: *AstXmlNode): Bool {
     return false
 }
 
-// The `at`-th `Arg` child of a call, as a pointer (no node copies on the walk's hot
-// path); null when the call has no argument there.
+// The `at`-th `Arg` child of a call, as a pointer (no node copies on the walk's hot path); null when the call has no argument there.
 fun bpArgAt(call: *AstXmlNode, at: Int): *AstXmlNode {
     if (at < 0) {
         return null
@@ -192,12 +132,10 @@ fun bpSigAdd(sigs: *Dictionary<Str, Str>, name: Str, positions: Str): Unit {
     sigs.insert(name, text)
 }
 
-// The same declaration walk the fixpoint needs, plus the sets the rule reads: the names a
-// value may be borrowed *of* (a `data class`), the callees a body may trust to begin with
-// (the `data`/`borrow` marks - the borrow-clean fixpoint grows this set), the callees whose
-// writes reach only their receiver (the `mutates` generator flag), and the file-level
-// `var`s (a write to one is not borrow-clean). `size`/`count` are `data` declarations like
-// any other (src/rtl/rtl.kt), so no name is seeded by hand.
+// The declaration walk the fixpoint needs, plus the sets the rule reads: the borrowable types
+// (a `data class`), the seed-trusted marks, the receiver-only `mutates` callees, and the
+// file-level `var`s (a write to one is not borrow-clean). `size`/`count` are `data`
+// declarations like any other (src/rtl/rtl.kt), so no name is seeded by hand.
 fun bpCollectDecls(
     module: *AstXmlNode, types: *Dictionary<Str, Bool>, reads: *Dictionary<Str, Bool>,
     statics: *Dictionary<Str, Bool>, mutates: *Dictionary<Str, Bool>,
@@ -236,9 +174,8 @@ fun bpCollectDecls(
         }
         if (decl.name == AstNodeKind.Function) {
             // The author's marks, normalized into the table's indexing: a receiver-only
-            // `mutates` writes position 0, a positional `mutates:0,2` the positions it
-            // names - shifted past the receiver on a member declaration, whose arguments
-            // start at slot 1 (`bpParamIndexes`).
+            // `mutates` writes position 0, a positional `mutates:0,2` its positions -
+            // shifted past the receiver on a member (`bpParamIndexes`).
             if (bpMutatesMark(decl)) {
                 bpSigAdd(authorSigs, name, "0")
             }
@@ -269,11 +206,8 @@ fun bpCollectDecls(
 }
 
 // The language's built-in type names (specs/built-in-types.md, specs/core-types.md): a call to
-// one is a construction or a conversion, which copies what it is given. The scalars are the
-// conversions (`Int64(x)`, `Char(c)`) - a value computed from the argument, no body for the
-// fixpoint to prove and no write through anything it is handed - and a body full of them is one
-// every numeric loop writes (the strlist scan's `Int64(w.size())` is what used to keep the `for`
-// promotion from firing).
+// one is a construction or a conversion, which copies what it is given - no body for the
+// fixpoint to prove and no write through anything it is handed.
 fun bpBuiltinType(name: *Str): Bool {
     if ( * name == "Str" || * name == "List" || *name == "Dictionary" || *name == "Opt"
     || *name == "Res" || *name == "Array" || *name == "Span"
@@ -288,18 +222,10 @@ fun bpBuiltinType(name: *Str): Bool {
 
 // ---- the Opt/Res member surface ----------------------------------------------
 
-// The `Opt`/`Res` member calls (`o.hasValue()`, `r.value()`, ...) are declared under their
-// collision-safe names (`simse_optHasValue`, ... - src/rtl/optres.kt), and the checker
-// renames a call onto the twin only at checking time - after this pass. The fixpoint is
-// name-keyed, so without help every function that reads an `Opt`/`Res` through the surface
-// is borrow-dirty by association, which is most of them: `Res` is the language's error
-// path. The answer is an alias, sound by construction: the surface name is trusted when
-// *every* twin it could resolve to is borrow-clean (both `Opt`'s and `Res`'s - the pass
-// does not know the receiver's type) and no declaration in the program shadows the name
-// (a shadowing declaration's own proof governs, whichever way it went).
-// The emitter-spelled builtins the borrow fixpoint trusts by seed (`print`/`println`;
-// `IlPrintCall.kt` spells them as borrows, `linear/EscapeIl.kt`'s `epBuiltinBorrow` is the retention
-// twin of this list).
+// The `Opt`/`Res` member calls are declared under collision-safe names (src/rtl/optres.kt) and
+// the checker renames a call onto the twin only at checking time - after this pass. The surface
+// name is trusted when *every* twin is borrow-clean and no declaration shadows it. The seeded
+// builtins (`print`/`println`; `linear/EscapeIl.kt`'s `epBuiltinBorrow` is the retention twin).
 fun bpBorrowBuiltins(): List<Str> {
     var out: List<Str> = List<Str>()
     out.append("print")
@@ -316,8 +242,7 @@ fun bpIsSurfaceName(name: *Str): Bool {
     return false
 }
 
-// The twins a surface name can resolve to, every one of which must be borrow-clean for
-// the surface call to be trusted.
+// The twins a surface name can resolve to, every one of which must be borrow-clean for the surface call to be trusted.
 fun bpSurfaceTwins(name: *Str, out: *List<Str>): Unit {
     when (name) {
         "hasValue", "isOk" -> {
@@ -336,12 +261,10 @@ fun bpSurfaceTwins(name: *Str, out: *List<Str>): Unit {
     }
 }
 
-// Filled by `bpCollectDecls`: the surface names this program declares for itself, which the
-// alias above must not override.
+// Filled by `bpCollectDecls`: the surface names this program declares for itself, which the alias above must not override.
 var bpSurfaceShadowed: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 
-// Whether a call named `callee` is borrow-trusted: proved under its own name, or a surface
-// call whose twins all proved and that no declaration shadows.
+// Whether a call named `callee` is borrow-trusted: proved under its own name, or a surface call whose twins all proved and that no declaration shadows.
 fun bpCallTrusted(callee: *Str, reads: *Dictionary<Str, Bool>): Bool {
     if (reads.has(callee)) {
         return true
@@ -389,13 +312,9 @@ fun bpIsConstruct(callee: *AstXmlNode, types: *Dictionary<Str, Bool>): Bool {
     return bpBuiltinType(*xmlAttr(recv, AstNodeAttributeKind.Name))
 }
 
-// One declaration's body, reduced to what the write-signature fixpoint reads: whether it
-// writes through anything it cannot attribute (a file-level `var`, an alias of many
-// places, an opaque callee), whether a call has no name at all to check (a lambda value
-// called through), the parameter positions its writes *do* reach, and one precomputed
-// event per call - the callee's name with every slot the callee could write, classified
-// to the storage that slot derives from (`bpClassifyPlace`). A round re-evaluates the
-// events against the current signature table instead of walking the body again.
+// One body reduced to what the write-signature fixpoint reads: writes through anything
+// unattributable, calls with no name at all, the parameter positions its writes reach, and one
+// precomputed event per call - re-evaluated against the current table each round, no re-walk.
 data class BpPure(
     var name: Str,
     var hasWrite: Bool,
@@ -404,19 +323,14 @@ data class BpPure(
     var writes: Dictionary<Int, Bool>,
     var fresh: Dictionary<Str, Bool>,
     var alias: Dictionary<Str, Int>,
-    // The declaration the facts came from (by value: the walk that collected it
-    // iterated `xmlDecls`' fresh list, so a pointer into it would dangle), and its
-    // parameter indexes: the result-provenance fixpoint below re-walks the body
-    // each round (its classification depends on the current provenance table), so
-    // it keeps what `bpPurConsider` already computed rather than resolving the
-    // decl again.
+    // By value: the collecting walk iterated `xmlDecls`' fresh list, so a pointer would dangle.
+    // `params` is kept because the provenance fixpoint re-walks the body each round.
     var decl: AstXmlNode,
     var params: Dictionary<Str, Int>
 )
 
-// One call the fixpoint weighs: the callee's name, and every slot the callee could write
-// - the receiver first for a member call, the arguments after it - each already
-// classified (`bpClassifyPlace`): `bpSlotFresh` (storage the body built), `bpSlotOther`
+// One call the fixpoint weighs: the callee's name, and every slot it could write (the receiver
+// first on a member call), each already classified - `bpSlotFresh` (body-built), `bpSlotOther`
 // (unattributable), or the 0-based position of the parameter the place reaches.
 data class BpCallEvent(
     var callee: Str,
@@ -426,19 +340,15 @@ data class BpCallEvent(
 val bpSlotFresh: Int = -2
 val bpSlotOther: Int = -1
 
-// The facts the write fixpoint last weighed, by name: what each callee's body calls, and how
-// every call's slots classify. `bpBorrowParams` fills both when its fixpoints settle, and
-// `bpBodyWritesOf` reads them to derive what a callee writes from what its body calls - the
-// placement of the task lowering's synthesized factory asks for that (`tskPlaceFactory`,
-// linear/TaskCallees.kt) after the tables themselves have said nothing about the callee.
+// The facts the write fixpoint last weighed, by name. `bpBodyWritesOf` reads them to derive what
+// a callee writes from what its body calls - the task lowering's factory placement asks for that
+// (`tskPlaceFactory`, linear/TaskCallees.kt) after the tables themselves say nothing.
 var bpFacts: List<BpPure> = List<BpPure>()
 var bpFactsByName: Dictionary<Str, List<Int>> = Dictionary<Str, List<Int>>()
 
-// The declaration's parameters by position: the receiver (an extension's `Receiver` child,
-// or a class method's implicit `this`) is index 0 and the declared parameters follow it;
-// a free function's parameters start at 0. The signature table and every event share this
-// indexing, so a method's receiver writes and a free function's first-parameter writes are
-// the same slot a call site checks.
+// The declaration's parameters by position: the receiver (an extension's `Receiver` child, or a
+// class method's implicit `this`) is index 0; a free function starts at 0. The signature table
+// and every event share this indexing.
 fun bpParamIndexes(fn: *AstXmlNode, method: Bool): Dictionary<Str, Int> {
     var out: Dictionary<Str, Int> = Dictionary<Str, Int>()
     var next: Int = 0
@@ -454,18 +364,11 @@ fun bpParamIndexes(fn: *AstXmlNode, method: Bool): Dictionary<Str, Int> {
     return out
 }
 
-// Whether the declaration has a receiver at position 0 (`bpParamIndexes` gave `this` the
-// slot): a place aliased to *it* is storage the caller passes as `T* self` whatever this
-// pass decides, so a write reaching it never threatens a borrowed parameter.
-// The storage a declared local reaches: its initializer's class (`bpClassifyPlace`), or -
-// for a `for` template's out slot (`ForTemplate = "slot"`, ParserStmt.parseFor) - its
-// machine's, which the template declares right above it. The slot holds what the machine's
-// step wrote into it, so it reaches whatever the machine reaches: for the pointer wrap an
-// element's place *in the iterated storage* - a write through the loop variable is a write
-// into a by-value parameter, and the parameter must stay by value
-// (`stress/borrow-for-pointer`). The slot is declared with no initializer, so on its own
-// it is storage the body owns; what fills it is not. This is the provenance a read of the
-// machine's `current` carried by construction.
+// Whether the declaration has a receiver at position 0 (`bpParamIndexes` gave `this` the slot):
+// a place aliased to *it* is caller-passed `T* self`, so a write there never threatens a borrowed
+// parameter. A declared local's storage: its initializer's class, or - for a `for` template's out
+// slot - its machine's (a loop-variable write is one into a by-value parameter,
+// `stress/borrow-for-pointer`).
 fun bpClassifyDecl(
     decl: *AstXmlNode, init: *AstXmlNode, fresh: *Dictionary<Str, Bool>,
     alias: *Dictionary<Str, Int>, params: *Dictionary<Str, Int>, types: *Dictionary<Str, Bool>
@@ -491,25 +394,16 @@ fun bpHasReceiver(fn: *AstXmlNode, method: Bool): Bool {
     return method
 }
 
-// The storage a place expression derives from: `bpSlotFresh` when the body built it (a
-// copy, a temporary, a place chain rooted at a clean local), `bpSlotOther` when the
-// derivation cannot be attributed (a static, an untrusted call's result, an alias of more
-// than one parameter), or the parameter position (the receiver at 0) the place reaches.
-// `fresh` holds the body's clean locals, `alias` the locals whose binding reaches exactly
-// one interesting place, `params` the parameter positions, and a trusted call's result is
-// classified from its arguments - `leak(p)` hands back `p`'s storage, and `strBytes(x)` a
-// view into `x`, so the arguments' positions are the result's position. A construction
-// copies what it is given, so it is fresh regardless.
-//
-// A *declaration* is classified by `bpClassifyDecl`, its initializer's class or - for a
-// `for` template's out slot - its machine's.
+// The storage a place expression derives from: `bpSlotFresh` when the body built it, `bpSlotOther`
+// when unattributable (a static, an untrusted call's result, an alias of several parameters), or
+// the parameter position the place reaches. A trusted call's result classifies from its arguments
+// (`leak(p)` hands back `p`'s storage); a construction is fresh; a declaration, `bpClassifyDecl`.
 fun bpClassifyPlace(
     node: *AstXmlNode, fresh: *Dictionary<Str, Bool>, alias: *Dictionary<Str, Int>,
     params: *Dictionary<Str, Int>, types: *Dictionary<Str, Bool>
 ): Int {
     if (xmlIsEmpty(node)) {
-        // No expression at all - a local declared without an initializer, which cannot
-        // alias anything: storage the body owns.
+        // No initializer: the local cannot alias anything - storage the body owns.
         return bpSlotFresh
     }
     val kind: AstNodeCategory = xmlKind(node)
@@ -548,13 +442,9 @@ fun bpClassifyPlace(
             return bpSlotOther
         }
         val calleeName: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-        // Only a declaration the *author* marked (`data`/`borrow`) - or the
-        // result-provenance fixpoint proved (a borrow-clean body whose every return
-        // classifies, `bpInferResults`) - promises its result derives from what it was
-        // handed: the write proof alone says nothing about the result, and a
-        // proved-clean callee can still hand back a view of a static (`getSourceGens`),
-        // which a write through the local would reach. The sound answer for a callee
-        // neither covers is refusal.
+        // Only an author mark (`data`/`borrow`) or the provenance fixpoint (`bpInferResults`)
+        // promises the result derives from what it was handed: a proved-clean callee can still
+        // hand back a view of a static (`getSourceGens`), so a callee neither covers refuses.
         val provenance: *Str = bpResultNames.getPtr(calleeName)
         if (!bpResultTrusted.has(calleeName) && provenance == null) {
             return bpSlotOther
@@ -563,10 +453,9 @@ fun bpClassifyPlace(
             if (*provenance == "fresh") {
                 return bpSlotFresh
             }
-            // The entry names the positions the result can reach; classify the call's
-            // slot at each (the receiver at 0 on a member call, the arguments after
-            // it - the same indexing `slotsSafe` checks) and join. A slot the call
-            // does not have, or one the classifier cannot attribute, refuses.
+            // The entry names the positions the result can reach; classify the call's slot
+            // at each (receiver at 0 on a member call - the indexing `slotsSafe` checks) and
+            // join; a missing or unattributable slot refuses.
             var reach: Int = bpSlotFresh
             var positions: List<Str> = (*provenance).split(",")
             for (posText in positions) {
@@ -601,11 +490,9 @@ fun bpClassifyPlace(
             }
             return reach
         }
-        // A trusted callee's result derives from what it was handed - `leak(p)` hands
-        // back `p`'s storage, `strBytes(x)` a view into `x` - so the places it was
-        // handed are the places the result can reach. The receiver is one of them on a
-        // member call (`this.posAttrs(...)`), and a write through the result reaches
-        // the receiver (position 0), which a method's caller passes as `T* self`.
+        // A trusted callee's result derives from what it was handed, so its places are the
+        // places the result can reach; the receiver is one of them on a member call
+        // (`this.posAttrs(...)`).
         var reach: Int = bpSlotFresh
         var combine: Int = bpSlotFresh
         if (calleeKind == AstNodeCategory.ExprMember) {
@@ -634,8 +521,7 @@ fun bpClassifyPlace(
         }
         return reach
     }
-    // Everything else - a literal, an operator, a lambda - is a value the body built; a
-    // write through it lands in the body's own temporary.
+    // A literal, an operator, a lambda - a value the body built.
     return bpSlotFresh
 }
 
@@ -659,8 +545,7 @@ fun bpCallSlots(
     return out
 }
 
-// The write/callee facts of one body, written in place through the pointer (a *field* of a pointer
-// passed as an argument would be copied - `agents.md`, the `*this.sections` trap).
+// The write/callee facts of one body, written in place through the pointer (a *field* of a pointer passed as an argument would be copied - `agents.md`, the `*this.sections` trap).
 fun bpPureWalk(
     node: *AstXmlNode, out: *BpPure, statics: *Dictionary<Str, Bool>,
     types: *Dictionary<Str, Bool>, reads: *Dictionary<Str, Bool>,
@@ -668,9 +553,8 @@ fun bpPureWalk(
 ): Unit {
     val kind: AstNodeCategory = xmlKind(node)
     if (kind == AstNodeCategory.StmtVarDecl) {
-        // A declared local is classified by its initializer: fresh when the derivation
-        // reaches no lent place, or an alias of the one parameter (the receiver at 0) it
-        // does reach. A static shadowed by the name stays out of both.
+        // A declared local is classified by its initializer: fresh, or an alias of the one
+        // parameter it reaches. A static shadowed by the name stays out of both.
         val declared: Str = xmlAttr(node, AstNodeAttributeKind.Name)
         if (!statics.has(declared)) {
             val cls: Int = bpClassifyDecl(
@@ -719,14 +603,12 @@ fun bpPureWalk(
         } else if (bpMachineStep(callee)) {
             // The `for` machine's own step; see `bpMachineStep`.
         } else if (ck == AstNodeCategory.ExprName && callables.has(xmlAttr(callee, AstNodeAttributeKind.Name))) {
-            // A call to a callable-by-value parameter of the enclosing declaration: the
-            // callee cannot name a place through which to write (`bpCallableParams`), so
-            // it imposes no obligation either - `repeat`'s `body(i)` and `forEach`'s
-            // `f(x)` are the shapes their own proofs were refused on.
+            // A call to a callable-by-value parameter: the callee cannot name a place to
+            // write through (`bpCallableParams`), so it imposes no obligation - `repeat`'s
+            // `body(i)` and `forEach`'s `f(x)` are the shapes their own proofs were refused on.
         } else if (ck == AstNodeCategory.ExprName || ck == AstNodeCategory.ExprMember) {
-            // Every other named call is one event: the callee, and the classification of
-            // every slot it could write. The author's marks and the fixpoint's own table
-            // decide, per round, which slots those are (`bpInferWrites`).
+            // Every other named call is one event: the callee plus every slot it could write;
+            // the marks and the fixpoint's table decide per round (`bpInferWrites`).
             out.events.append(
                 BpCallEvent(
                     xmlAttr(callee, AstNodeAttributeKind.Name),
@@ -742,11 +624,9 @@ fun bpPureWalk(
     }
 }
 
-// One declaration whose body the fixpoint may prove: it has a body, it is not native, and it is
-// not already trusted by an author's mark (`data`/`borrow`). Every declaration of a name has to
-// attribute before the *name* carries a signature (`bpInferWrites`), which is what lets an
-// overloaded name be proved - the name is not attributed to one signature, it is a conjunction
-// over all of them.
+// One declaration whose body the fixpoint may prove: has a body, not native, not already trusted
+// by an author's mark. Every declaration of a name must attribute before the *name* carries a
+// signature (`bpInferWrites`) - a conjunction over all overloads.
 fun bpPurConsider(
     fn: *AstXmlNode, method: Bool, statics: *Dictionary<Str, Bool>,
     types: *Dictionary<Str, Bool>, reads: *Dictionary<Str, Bool>, out: *List<BpPure>
@@ -794,17 +674,11 @@ fun bpPurCollect(
     }
 }
 
-// The *write-signature* fixpoint (impl_specs/escape-analysis.md): a name is borrow-clean
-// when every declaration of it that this pass can read attributes every write to no
-// parameter at all and calls only names it can weigh, and every declaration it cannot
-// read (a native, or C++ named by an attribute) is marked by the author (`blocked`). A
-// name whose writes attribute to parameter *positions* carries a signature instead - the
-// union of its declarations' positions and its author's marks - and a call site may still
-// trust it when every written position takes an argument the caller built. Both tables
-// grow from *below* - a name joins only once every call its bodies make is to a name
-// already weighed - so a recursive cycle is never assumed clean and no name is ever added
-// on a guess. The result is the least fixpoint, the sound direction: a name left out is
-// simply not trusted, and the emitted code is unchanged for it.
+// The *write-signature* fixpoint (impl_specs/escape-analysis.md): a name is borrow-clean when
+// every readable declaration of it attributes every write to no parameter and calls only weighable
+// names, and every unreadable declaration (a native) is author-marked (`blocked`); a name whose
+// writes reach parameter positions carries their union signature instead. Tables grow from
+// *below* - a recursive cycle is never assumed clean - so this is the least fixpoint.
 fun bpInferWrites(
     facts: *List<BpPure>, blocked: *Dictionary<Str, Bool>, reads: *Dictionary<Str, Bool>,
     writesOf: *Dictionary<Str, Str>, authorSigs: *Dictionary<Str, Str>
@@ -812,11 +686,9 @@ fun bpInferWrites(
     var changed: Bool = true
     while (changed) {
         changed = false
-        // One round's raw state, per name: attributable so far, and the positions its
-        // attributable declarations reached. A declaration that writes through something
-        // it cannot attribute, or calls a name neither table weighs, is not attributable
-        // this round - the retry the loop exists for. The state is recomputed whole, so
-        // two overloads cannot let each other in on half a proof.
+        // One round's raw state, per name: attributable so far, and the positions reached. A
+        // declaration that writes through the unattributable is not attributable this round - the
+        // retry the loop exists for. Recomputed whole, so two overloads cannot share half a proof.
         var ok: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
         var seen: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
         var roundWrites: Dictionary<Str, Dictionary<Int, Bool>> = Dictionary<Str, Dictionary<Int, Bool>>()
@@ -875,10 +747,9 @@ fun bpInferWrites(
                 ok.insert(name, true)
             }
         }
-        // The commit, revisionary on purpose: a name's positions can grow as the callees
-        // it weighs grow, so a name already committed as clean moves to the signature
-        // table when a later round attributes positions to it (the ladder - the tables
-        // only ever gain write-knowledge, so the loop ends).
+        // The commit, revisionary on purpose: a clean-committed name moves to the signature
+        // table when a later round attributes positions to it; the tables only ever gain
+        // write-knowledge, so the loop ends.
         for (*name in seen.keys()) {
             val okAt: *Bool = ok.getPtr(name)
             if (okAt == null || !*okAt || blocked.has(name)) {
@@ -978,60 +849,20 @@ fun bpInferWrites(
 
 // ---- the result-provenance fixpoint -------------------------------------------
 //
-// `bpResultTrusted` above is the author's word - the only names whose *result* the
-// classifier may derive from their arguments. The fixpoint here proves the same fact for
-// the names the write-signature fixpoint already proved borrow-clean: a clean body whose
-// every return classifies (by `bpClassifyPlace`, against the current tables) to storage
-// the body built (`fresh`) or to exactly one parameter position carries a provenance
-// entry, and the classifier consults the table wherever the mark set misses. That is the
-// named follow-up from the write-signature change: `var attrs = this.posAttrs(...)`
-// initializes from a proved, unmarked callee, and without an entry the local is
-// unattributable - a write through it refused the whole body.
-//
-// The rounds re-walk the bodies: a return's classification depends on the callees in it,
-// whose entries grow as the table grows, so the facts cannot be precomputed the way
-// `bpInferWrites` precomputes its events. Entries only widen (`fresh` -> positions ->
-// more positions) or drop (a widened callee turns a join into two different positions,
-// which is `bpSlotOther`), and a drop cannot un-drop (the widening that caused it is
-// permanent), so the iteration from the empty table reaches a stable, self-justified
-// table - every entry in it is justified by the final table it is read against.
-//
-// Soundness stays the author's one rule: *only a proved-clean name earns an entry* (a
-// body the write fixpoint refused could write through anything, result included), and a
-// body whose result escapes the classifier - a file-level `var` (`getSourceGens` hands
-// back a static's storage), an unmarked callee's result, a lambda value - contributes
-// `bpSlotOther` and leaves the name out. The laundering shape this guards is pinned by
-// `stress/borrow-provenance`.
+// `bpResultTrusted` is the author's word; the fixpoint here proves the same fact for names the
+// write fixpoint proved borrow-clean: a clean body whose every return classifies to body-built
+// storage or one parameter position earns a provenance entry. Entries only widen or drop (a drop
+// cannot un-drop), so the empty-table iteration is stable. *Only proved-clean names earn entries*
+// - pinned by `stress/borrow-provenance`.
 
-// The proved table itself: name -> `fresh` or the comma positions (the receiver at 0)
-// the result's storage can reach. Absent means refused - the classifier treats the
-// result as unattributable, exactly the behavior before the fixpoint existed.
+// The proved table: name -> `fresh` or the comma positions (receiver at 0) the result's storage can reach. Absent means refused - unattributable, the pre-fixpoint behavior.
 var bpResultNames: Dictionary<Str, Str> = Dictionary<Str, Str>()
 
-// What a callee's *body* says it writes, derived one level deep from what the body calls -
-// the question the task lowering's factory placement asks (`tskPlaceFactory`,
-// linear/TaskCallees.kt) after the three tables a call's record reads have said nothing
-// about the callee. The read is the proof's own (`ilWritesOf`, linear/LinearFormSig.kt), in
-// its order: a proved signature (`bpWritesNames`) mapped through the slots the fixpoint's
-// classification recorded for the call (`BpCallEvent.slots` - the receiver first on a member
-// call, the arguments after it; `bpSlotFresh` for storage the body built, `bpSlotOther` for
-// a place the classification cannot name, or the parameter position it reaches); nothing for
-// a callee the fixpoint proved to write nothing; the receiver for one marked `mutates`. The
-// answer is `none` when the derivation refuses, and refuses it does unless every declaration
-// of the name has a fact the fixpoint weighed (a native has none) and, in each fact, nothing
-// writes through what the body cannot attribute (`BpPure.hasWrite` - a file-level `var` is
-// one), no call has no name at all (`opaqueCall`), and every call is placed by the tables
-// above with every written position's slot named. A `suspend` body calling a suspending
-// callee has an event to a name no table places, and refuses as the proof does.
-//
-// The fixpoint itself cannot answer here: its signatures grow only from `bpWritesNames`,
-// where a `mutates` mark lands through the author's seeds - so a name one of whose
-// declarations the fixpoint refused (a recursive twin, say) drops out of the table whole,
-// mark and all, and a body calling it was refused with it. What the factory runs is the
-// callee's body with the arguments as the borrow rewrite left them, so what the body's
-// calls write is what the factory writes; the refusal, where the derivation cannot say, is
-// the proof's own and is the sound side. Nothing of the analysis changes: the tables, the
-// rewrite and every other reader are as they were.
+// What a callee's *body* writes, derived one level deep from what the body calls - the question
+// the task lowering's factory placement asks (`tskPlaceFactory`, linear/TaskCallees.kt). The read
+// is the proof's own (`ilWritesOf`, linear/LinearFormSig.kt): a proved signature mapped through
+// the call's recorded slots; the receiver for a `mutates`. Refuses (`none`) unless every
+// declaration has a weighed fact, nothing unattributable, every call placed.
 fun bpBodyWritesOf(name: *Str): Opt<Str> {
     val at: *List<Int> = bpFactsByName.getPtr(name)
     if (at == null) {
@@ -1076,8 +907,7 @@ fun bpBodyWritesOf(name: *Str): Opt<Str> {
             }
             if (bpMutatesNames.has(event.callee)) {
                 // The receiver, `ilWritesOf`'s answer for a marked mutator - slot 0 of the
-                // event, the receiver's on a member call and the first argument's on a plain
-                // one; a marked callee with no slots writes nothing.
+                // event; a marked callee with no slots writes nothing.
                 if (event.slots.size() > 0) {
                     val slot: Int = event.slots[0]
                     if (slot == bpSlotOther) {
@@ -1122,11 +952,9 @@ fun bpProvJoin(left: Int, right: Int): Int {
     return bpSlotOther
 }
 
-// One declaration's returns classified: `bpPureWalk`'s local bookkeeping (a declared
-// local classified by its initializer, a rebinding keeping the alias it derives from)
-// plus one classification per `StmtReturn`. A lambda's own returns are the lambda's -
-// the walk does not enter it - and its effects on the enclosing body's locals are by
-// value (captures copy), so the enclosing classification cannot see them.
+// One declaration's returns classified: `bpPureWalk`'s local bookkeeping plus one classification
+// per `StmtReturn`. A lambda's returns are the lambda's - the walk does not enter it - and its
+// effects on the enclosing body's locals are by value (captures copy).
 fun bpProvWalk(
     node: *AstXmlNode, fresh: *Dictionary<Str, Bool>, alias: *Dictionary<Str, Int>,
     params: *Dictionary<Str, Int>, statics: *Dictionary<Str, Bool>,
@@ -1174,8 +1002,7 @@ fun bpProvWalk(
     }
 }
 
-// One round's entry text for a classification: "fresh", the sole position, or "" for a
-// refusal (no entry).
+// One round's entry text for a classification: "fresh", the sole position, or "" for a refusal (no entry).
 fun bpProvText(cls: Int): Str {
     if (cls == bpSlotFresh) {
         return "fresh"
@@ -1186,10 +1013,9 @@ fun bpProvText(cls: Int): Str {
     return ""
 }
 
-// The provenance table over the proved-clean names: rounds of `bpProvWalk` per
-// declaration, the join per name over its declarations, until a round changes nothing.
-// Only names in `reads` (the write fixpoint's proof) are walked; a name with no
-// value-returning declaration among them stays absent (its result is never a place).
+// The provenance table over proved-clean names: rounds of `bpProvWalk` per declaration, the join
+// per name, until a round changes nothing. Only names in `reads` are walked; a name with no
+// value-returning declaration stays absent.
 fun bpInferResults(facts: *List<BpPure>, reads: *Dictionary<Str, Bool>): Unit {
     var rounds: Int = 0
     var changed: Bool = true
@@ -1201,9 +1027,8 @@ fun bpInferResults(facts: *List<BpPure>, reads: *Dictionary<Str, Bool>): Unit {
             if (!reads.has(fact.name)) {
                 continue
             }
-            // The declaration is a value copy the fact owns, so the borrows below
-            // (the body pointer, its children) stay alive for the whole walk - a
-            // pointer into the collecting walk's list would dangle (`BpPure.decl`).
+            // A value copy the fact owns, so the borrows below stay alive for the whole
+            // walk - a pointer into the collecting walk's list would dangle (`BpPure.decl`).
             var declNode: AstXmlNode = fact.decl
             var params: Dictionary<Str, Int> = fact.params
             var fresh: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
@@ -1294,10 +1119,9 @@ fun bpInferResults(facts: *List<BpPure>, reads: *Dictionary<Str, Bool>): Unit {
     }
 }
 
-// The growing names, closed over the bodies: a body whose events call a growing name can
-// itself move a buffer (whatever slot it passes), so its own name grows too. Names the
-// fixpoint never weighed do not join - a loop calling them is already refused by the
-// stability walk's unknown-call rule, which is the only consumer of this table.
+// The growing names, closed over the bodies: a body whose events call a growing name moves a
+// buffer itself, so its name grows too. Names the fixpoint never weighed do not join - the
+// stability walk's unknown-call rule already refuses them (its only consumer).
 fun bpInferGrows(facts: *List<BpPure>, grows: *Dictionary<Str, Bool>): Unit {
     var changed: Bool = true
     while (changed) {
@@ -1321,11 +1145,9 @@ fun bpInferGrows(facts: *List<BpPure>, grows: *Dictionary<Str, Bool>): Unit {
     }
 }
 
-// A declaration the fixpoint cannot read: no body, or a native. A call by its name may reach
-// it, so unless the author's mark already answers for the name, it blocks the proof - `data`
-// and `borrow` answer "writes nothing" (the name is in `reads` before this runs), `mutates`
-// and its positional spelling answer "writes these positions" (`bpInferWrites` seeds the
-// signature table from them), and no mark at all leaves the name's writes unknown.
+// A declaration the fixpoint cannot read (no body, or native): unless an author's mark answers
+// for the name, it blocks the proof - `data`/`borrow` say "writes nothing", `mutates` (and its
+// positional spelling) seeds the signature table, no mark leaves the writes unknown.
 fun bpBlockedOne(
     fn: *AstXmlNode, reads: *Dictionary<Str, Bool>, blocked: *Dictionary<Str, Bool>
 ): Unit {
@@ -1358,10 +1180,9 @@ fun bpBlockedNames(
     }
 }
 
-// One declaration considered: a function with a body, not native, not `main` (the runtime calls
-// it). Every declaration of a name is a candidate - an overloaded name is trusted only when
-// all of its bodies attribute (`bpInferWrites`), so no declaration needs an author's mark for
-// the *name* to be usable.
+// One candidate: a function with a body, not native, not `main` (the runtime calls it). Every
+// declaration of a name is a candidate - an overloaded name is trusted only when all of its
+// bodies attribute (`bpInferWrites`).
 fun bpConsider(
     fn: *AstXmlNode, out: *List<AstXmlNode>, names: *Dictionary<Str, Bool>
 ): Unit {
@@ -1378,8 +1199,7 @@ fun bpConsider(
     names.insert(name, true)
 }
 
-// The program's candidates, in module then declaration order: every top-level function, and every
-// method of a data class.
+// The program's candidates, in module then declaration order: every top-level function, and every method of a data class.
 fun bpCandidates(
     module: *AstXmlNode, out: *List<AstXmlNode>, names: *Dictionary<Str, Bool>
 ): Unit {
@@ -1394,8 +1214,7 @@ fun bpCandidates(
     }
 }
 
-// A candidate name used as a *value* - `apply(doubleIt)` puts its signature into a function type,
-// so changing it breaks the use. The same walk `cpGather` does, without the call sites.
+// A candidate name used as a *value* - `apply(doubleIt)` puts its signature into a function type, so changing it breaks the use. The same walk `cpGather` does, without the call sites.
 fun bpGatherValueUses(
     node: *AstXmlNode, names: *Dictionary<Str, Bool>, valueUsed: *Dictionary<Str, Bool>
 ): Unit {
@@ -1412,12 +1231,10 @@ fun bpGatherValueUses(
 
 // ---- the body's facts -------------------------------------------------------
 
-// Every fact the rewrite decision reads, written in place through the pointer. The
-// marking helpers are methods rather than free functions taking the set: passing a
-// *field* of a pointer as an argument materializes a copy (`agents.md`, the
-// `*this.sections` trap), so the set must be reached through `this`. `reads` is the
-// borrow-clean set (the fixpoint above); `writesOf` the signature table; `statics` the
-// file-level `var` names, a write to one of which is a write the rule must see.
+// Every fact the rewrite decision reads, written in place through the pointer. The marking
+// helpers are methods because passing a *field* of a pointer as an argument materializes a copy
+// (`agents.md`, the `*this.sections` trap). `reads` is the borrow-clean set; `writesOf` the
+// signature table; `statics` the file-level `var` names.
 data class BpFacts(
     var fieldWrite: Bool,
     var staticWrite: Bool,
@@ -1428,8 +1245,7 @@ data class BpFacts(
     var writesOf: *Dictionary<Str, Str>,
 
     // The names a `&`/`*` anywhere in the body marks: a parameter under one is never
-    // borrowed (its address flowed somewhere), and a loop element or place root under one
-    // is not place-stable.
+    // borrowed, and a loop element or place root under one is not place-stable.
     var taken: Dictionary<Str, Bool>,
     var written: Dictionary<Str, Bool>,
     var inLambda: Dictionary<Str, Bool>,
@@ -1438,18 +1254,15 @@ data class BpFacts(
     // reads only `impureCall`.
     var blocked: List<Str>,
 
-    // The name of the place a *binding promotion* borrows into ("" for the parameter rule):
-    // a signature-carrying callee on a place that is a plain name other than this root
-    // writes storage the borrowed element cannot live in, so the call is safe for the
+    // The place a *binding promotion* borrows into ("" for the parameter rule): a
+    // signature-carrying callee on a plain name other than this root is safe for the
     // promotion however the parameter rule treats it.
     var placeRoot: Str,
 
-    // The declaration's parameters by position (`bpParamIndexes`, the receiver at 0), its
-    // callable-by-value parameters (`bpCallableParams`), the classifier-maintained local
-    // sets (`bpClassifyPlace`: clean locals, and locals aliased to one parameter or the
-    // receiver), and whether position 0 is a receiver - a place aliased to *it* is storage
-    // the caller passes as `T* self` whatever this pass decides, so writing it never
-    // threatens a borrowed parameter.
+    // The parameter positions (`bpParamIndexes`), callable-by-value parameters
+    // (`bpCallableParams`), the classifier's local sets (`bpClassifyPlace`), and whether
+    // position 0 is a receiver - a place aliased to it is caller-passed `T* self`, so writing
+    // it never threatens a borrowed parameter.
     var params: Dictionary<Str, Int>,
     var callables: Dictionary<Str, Bool>,
     var fresh: Dictionary<Str, Bool>,
@@ -1487,10 +1300,9 @@ data class BpFacts(
         return cls == 0 && this.hasReceiver
     }
 
-    // Whether every written position of a signature-carrying callee takes a safe place:
-    // the receiver first for a member call, the arguments after it - the same slot order
-    // the fixpoint's events classify (`bpCallSlots`). A position the call does not have is
-    // a refusal; so is any written place this body does not own.
+    // Whether every written position of a signature-carrying callee takes a safe place, in
+    // the event slot order (`bpCallSlots`). A position the call does not have refuses; so
+    // does any written place this body does not own.
     fun slotsSafe(call: *AstXmlNode, callee: *AstXmlNode, sig: *Str): Bool {
         val memberCall: Bool = xmlKind(callee) == AstNodeCategory.ExprMember
         var first: Int = 0
@@ -1519,9 +1331,8 @@ data class BpFacts(
             if (this.placeSafe(slot)) {
                 continue
             }
-            // Under a place promotion, a plain named place other than the root is out of
-            // reach: the callee writes that storage alone, and the borrowed element lives
-            // in the root's (`placeRoot` above).
+            // Under a place promotion a plain named place other than the root is out of
+            // reach: the callee writes that storage alone, not where the element lives.
             if (this.placeRoot != "" && xmlKind(slot) == AstNodeCategory.ExprName
                 && xmlAttr(slot, AstNodeAttributeKind.Name) != this.placeRoot
             ) {
@@ -1537,9 +1348,8 @@ data class BpFacts(
         val kind: AstNodeCategory = xmlKind(node)
         if (kind == AstNodeCategory.StmtVarDecl) {
             // A declared local is one the body built - even with no initializer, which
-            // cannot alias anything at all. The mutator relaxation below reads the
-            // classifier's sets, and so does the parameter rule (`written` parameters are
-            // never borrowed, since the body rebinds them).
+            // cannot alias anything. `written` parameters are never borrowed, since the
+            // body rebinds them.
             val declared: Str = xmlAttr(node, AstNodeAttributeKind.Name)
             if (!this.statics.has(declared)) {
                 this.written.insert(declared, true)
@@ -1571,9 +1381,8 @@ data class BpFacts(
                         this.params, this.types
                     )
                     if (cls >= 0 || cls == bpSlotOther) {
-                        // The rebinding keeps whatever the value derives from - an alias
-                        // of a parameter, or a mark that writes through it can never trust
-                        // (`bpSlotOther`). A fresh value leaves a fresh local fresh.
+                        // The rebinding keeps the value's derivation, `bpSlotOther` included -
+                        // a local writes-through can never trust.
                         this.alias.insert(targetName, cls)
                     }
                 }
@@ -1590,17 +1399,15 @@ data class BpFacts(
                 val calleeName: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
                 safe = this.reads.has(calleeName) || bpCallTrusted(calleeName, this.reads)
                 if (!safe && ck == AstNodeCategory.ExprName && this.callables.has(calleeName)) {
-                    // A call to a callable-by-value *parameter* of the enclosing
-                    // declaration: the callee is the caller's own function value, and its
-                    // signature cannot name a place (`bpCallableParams`), so the most it
-                    // can touch is the copies its arguments are.
+                    // A call to a callable-by-value *parameter*: its signature cannot name
+                    // a place (`bpCallableParams`), so the most it can touch is the copies
+                    // its arguments are.
                     safe = true
                 }
                 if (!safe) {
-                    // A signature-carrying callee - the author's `mutates` marks and the
-                    // fixpoint's own proofs are one table (`bpInferWrites`): the call is
-                    // safe when every position the callee writes takes a place this body
-                    // owns (`slotsSafe`).
+                    // A signature-carrying callee (marks and proofs are one table,
+                    // `bpInferWrites`): safe when every written position takes a place this
+                    // body owns (`slotsSafe`).
                     val sig: *Str = this.writesOf.getPtr(calleeName)
                     if (sig != null && this.slotsSafe(node, callee, sig)) {
                         safe = true
@@ -1632,10 +1439,9 @@ data class BpFacts(
     }
 }
 
-// The declaration's parameters that may be *called* without dirtying the body: a
-// declared callable type (`(Int) -> Unit`) whose every parameter is a value - no `*T`, no
-// `&T`, either of which would hand the callee a place it could write through. A bare type
-// parameter is not a callable the rules can read, so it stays out (sound refusal).
+// The parameters that may be *called* without dirtying the body: a declared callable type whose
+// every parameter is a value - no `*T`, no `&T`, either of which hands the callee a place it
+// could write through. A bare type parameter stays out (sound refusal).
 fun bpCallableParams(fn: *AstXmlNode): Dictionary<Str, Bool> {
     var out: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (*param in xmlChildren(fn, AstNodeKind.Param)) {
@@ -1657,14 +1463,10 @@ fun bpCallableParams(fn: *AstXmlNode): Dictionary<Str, Bool> {
     return out
 }
 
-// The `for` lowering's machine step (impl_specs/for.md): the desugar declares a local named
-// `_sm_for<n>` and steps it with `_sm_for<n>.tryAdvance(&_sm_item<n>)`, and stamps the
-// step's callee (`ForTemplate = "step"`, ParserStmt.parseFor). The stamp is the compiler's
-// own (a program never writes it), and a machine can only come from `iterValues`/`iter` in
-// the same body - so the call that built it has already been weighed, and the step reads
-// the container it was built over. The slot it fills is the template's own, never a
-// parameter of the enclosing declaration, so the write through the pointer argument
-// imposes nothing either. Trusting the step is what lets a body with a `for` borrow.
+// The `for` lowering's machine step (impl_specs/for.md): the desugar steps `_sm_for<n>` with
+// `tryAdvance`, stamping the callee (`ForTemplate = "step"`, ParserStmt.parseFor) - the compiler's
+// own stamp, never a program's. The machine only comes from `iterValues`/`iter` in the same body,
+// and the slot it fills is the template's own; trusting the step is what lets a `for` borrow.
 fun bpMachineStep(callee: *AstXmlNode): Bool {
     if (xmlKind(callee) != AstNodeCategory.ExprMember) {
         return false
@@ -1695,8 +1497,7 @@ fun bpHeavy(typeNode: *AstXmlNode, types: *Dictionary<Str, Bool>): Bool {
     return name == "Str" || types.has(name)
 }
 
-// Why a candidate was refused, for `--showBorrow`: the first write the rule saw, or the callee
-// names that made a call untrusted.
+// Why a candidate was refused, for `--showBorrow`: the first write the rule saw, or the callee names that made a call untrusted.
 fun bpWhy(facts: *BpFacts): Str {
     if (facts.fieldWrite) {
         return "writes a field, an index or a pointer"
@@ -1714,30 +1515,24 @@ fun bpNames(names: *Dictionary<Str, Bool>): Str {
     return joinStrs(keys, ", ")
 }
 
-// The data classes whose *copy* is deep: one with a `Str` field, or a field of another such
-// class. A `List`/`Array`/`&T` field is a refcount, not a copy, so it does not count. This gates
-// the `for` promotion (`bpDeepElement`): a deep element pays for a copy - and, for a `Str`, an
-// allocation - on every iteration of the value form.
-//
-// The set below is the analysis's result, kept for the parts of the compiler that run after the
-// pass: sema's `for` promotion reads it (`bpDeepElement`, `bpLoopReadOnly`).
+// The data classes whose *copy* is deep: a `Str` field, or a field of another such class; a
+// `List`/`Array`/`&T` field is a refcount, not a copy. Gates the `for` promotion: a deep element
+// pays a copy (and for `Str`, an allocation) per iteration. Kept for sema's promotions
+// (`bpDeepElement`, `bpLoopReadOnly`).
 var bpDeepTypes: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 var bpTrustedNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 var bpStaticNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 var bpKnownTypes: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 var bpMutatesNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
-// The names that can move a container's buffer (the author's `grows` marks, closed over
-// the bodies by `bpInferGrows`): the span binding's extra gate for pointer roots reads
-// it - a span bound before a loop dangles the moment anything in the loop reallocates
-// the buffer it views, and through a raw pointer the alias is invisible, so the gate
-// refuses a growing call on *any* receiver (`impl_specs/for-walk.md`, "The span
-// binding").
+// Names that can move a container's buffer (author `grows` marks, closed over by `bpInferGrows`):
+// the span binding's gate for pointer roots - a span bound before a loop dangles the moment the
+// loop reallocates its buffer, and through a raw pointer the alias is invisible, so the gate
+// refuses a growing call on *any* receiver (`impl_specs/for-walk.md`, "The span binding").
 var bpGrowsNames: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
-// The names whose declarations carry an author's `data`/`borrow` mark: the only callees
-// whose *result* the classifier may derive from their arguments. The fixpoint proves a
-// name writes nothing, which says nothing about what its result aliases - a proved-clean
-// `getSourceGens` hands back a static's storage - so an unmarked callee's result is
-// unattributable however clean it proved (`bpClassifyPlace`).
+// Names carrying an author's `data`/`borrow` mark: the only callees whose *result* the classifier
+// may derive from their arguments. A proved-clean name says nothing about what its result aliases
+// (a clean `getSourceGens` hands back a static's storage), so an unmarked result is
+// unattributable (`bpClassifyPlace`).
 var bpResultTrusted: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 
 // The write-signature table the fixpoint proved (name -> the comma positions it writes,
@@ -1745,9 +1540,8 @@ var bpResultTrusted: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 // walk, sema's promotions and the span walk, beside the trusted names.
 var bpWritesNames: Dictionary<Str, Str> = Dictionary<Str, Str>()
 fun bpDeepClasses(modules: *List<AstXmlNode>): Dictionary<Str, Bool> {
-    // The declarations by name, so a class's chain of bases can be walked: inheritance is
-    // field appending, and a field a base carries makes the derived class deep too
-    // (specs/declarations.md, "Inheritance").
+    // Declarations by name, so a base chain can be walked: inheritance is field appending, and
+    // a field a base carries makes the derived class deep too (specs/declarations.md).
     var declsByName: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
     for (*module in modules) {
         for (*decl in xmlDecls(module)) {
@@ -1779,8 +1573,7 @@ fun bpDeepClasses(modules: *List<AstXmlNode>): Dictionary<Str, Bool> {
     return deep
 }
 
-// Whether any field on the class's chain - its own or a base's - is `Str` or a deep class.
-// A base is looked up by name; a link the tables do not hold ends the walk.
+// Whether any field on the class's chain - its own or a base's - is `Str` or a deep class. A base is looked up by name; a link the tables do not hold ends the walk.
 fun bpClassDeep(
     decl: *AstXmlNode, declsByName: *Dictionary<Str, AstXmlNode>, deep: *Dictionary<Str, Bool>
 ): Bool {
@@ -1812,11 +1605,9 @@ fun bpClassDeep(
 }
 
 // Whether a `for` variable of this element type is worth the pointer form: the copy is deep
-// (`Str`, or a data class holding one), or a container of a deep element (`List<List<Str>>`,
-// `Dictionary<Str, T>` - the ownership is recursive through the containers that own heap
-// storage; types are acyclic, so the recursion ends). A scalar, a handle, a view (`Span`,
-// `Array`) and a class of those are left as written - `impl_specs/for.md` measured the value
-// form as fast or faster for them.
+// (`Str`, or a data class holding one), or a container of a deep element - ownership recurses
+// through the containers, and types are acyclic so it ends. Scalars, handles and views are left
+// as written - `impl_specs/for.md` measured the value form as fast or faster for them.
 fun bpDeepElement(typeNode: *AstXmlNode): Bool {
     if (xmlIsEmpty(typeNode)) {
         return false
@@ -1855,10 +1646,8 @@ fun bpLoopReadOnly(body: *List<AstXmlNode>, name: *Str): Bool {
         Dictionary<Str, Bool>(), Dictionary<Str, Int>(), false
     )
     for (*stmt in body) {
-        // The template's own binding (`val <name> = <machine>.current`, the `for`'s first
-        // statement) is the declaration the promotion exists to retype - a `*T` place
-        // instead of a copy - so it is not a write that disqualifies the walk. Every other
-        // write to the name (a reassignment in the body) still is.
+        // The template's own binding (`val <name> = <machine>.current`) is the declaration the
+        // promotion exists to retype, not a disqualifying write; any other write to the name is.
         val declName: Str = xmlAttr(stmt, AstNodeAttributeKind.Name)
         if (declName == name && xmlKind(stmt) == AstNodeCategory.StmtVarDecl) {
             continue
@@ -1874,10 +1663,9 @@ fun bpLoopReadOnly(body: *List<AstXmlNode>, name: *Str): Bool {
     return true
 }
 
-// Whether `body` only reads the place named `name`, borrowed out of the storage rooted at
-// `root` (a `val x = c[i]` promotion's two names): the rule `bpLoopReadOnly` applies to the
-// element, plus the root itself - a rebind of the root (`c = ...`) frees the storage the
-// borrowed place lives in, and a capture of either name could carry the pointer out.
+// Whether `body` only reads the place named `name`, borrowed out of `root` (a `val x = c[i]`
+// promotion's two names): the `bpLoopReadOnly` rule plus the root - a root rebind frees the
+// storage the borrowed place lives in, and a capture of either name could carry the pointer out.
 fun bpPlaceReadOnly(body: *List<AstXmlNode>, name: *Str, root: *Str): Bool {
     var facts: BpFacts = BpFacts(
         false, false, false, *bpStaticNames, *bpTrustedNames, *bpKnownTypes, *bpWritesNames,
@@ -1906,11 +1694,9 @@ fun bpPlaceReadOnly(body: *List<AstXmlNode>, name: *Str, root: *Str): Bool {
 }
 
 
-// The names hand-written C++ may call: `<name>` followed by `(` anywhere in a resource body or
-// a prelude header. The scan is coarse on purpose - a member call on another type or a
-// declaration counts too - because a name it misses would be rewritten under C++ that is
-// compiled against the exact signature. A false positive only costs a parameter that stays by
-// value.
+// The names hand-written C++ may call: `<name>(` anywhere in a resource body or a prelude header.
+// Coarse on purpose - a missed name would be rewritten under C++ compiled against the exact
+// signature; a false positive only costs a parameter that stays by value.
 fun bpCppCalled(texts: *List<Str>): Dictionary<Str, Bool> {
     var out: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (*text in texts) {
@@ -1976,10 +1762,9 @@ fun bpBorrowParam(param: *AstXmlNode): AstXmlNode {
     return out
 }
 
-// One function declaration, with the parameters the body only reads borrowed. `this` is a receiver,
-// which the emitter already passes as `T* self`, so it is never borrowed here. A prelude name
-// hand-written C++ may call keeps its exact signature (`bpCppCalled`): the resource bodies and
-// the headers are compiled against it, so the proof is a refusal there, not a rewrite.
+// One declaration, with the parameters the body only reads borrowed. `this` is a receiver the
+// emitter already passes as `T* self`, never borrowed here; a prelude name hand-written C++ may
+// call keeps its exact signature (`bpCppCalled`) - a refusal there, not a rewrite.
 fun bpBorrowDecl(
     decl: *AstXmlNode, method: Bool, types: *Dictionary<Str, Bool>, reads: *Dictionary<Str, Bool>,
     statics: *Dictionary<Str, Bool>, cppCalled: *Dictionary<Str, Bool>, prelude: Bool
@@ -2027,9 +1812,7 @@ fun bpBorrowDecl(
     }
     if (borrowed.size() == 0) {
         // The body was clean but nothing survived the per-param checks: say which heavy
-        // parameter was refused and why (written / taken / captured), the one answer the
-        // report otherwise leaves silent. No heavy parameter, no line - scalars were never
-        // candidates.
+        // parameter was refused and why - the one answer the report otherwise leaves silent.
         if (bpShow() || diagOn("borrow")) {
             var refused: Str = ""
             for (*param in params) {
@@ -2105,11 +1888,9 @@ fun bpBorrowDecl(
 // The declarations the pass rebuilt, for the `borrow` topic's summary (reset per program).
 var bpRewrittenDecls: Int = 0
 
-// One module rewritten: a data class rebuilt when a method borrows, a function rebuilt when it
-// borrows, everything else kept as it is. Only a name the fixpoint weighed is touched - clean or
-// signature-carrying: a signature name's unwritten parameters borrow while its written ones keep
-// their authored spelling, and a declaration whose name has a twin the pass could not read (a
-// bodyless prototype beside the body a generator supplied) must keep the signature the twin's
+// One module rewritten: a data class rebuilt when a method borrows, a function when it borrows.
+// Only a name the fixpoint weighed is touched; a declaration whose name has a twin the pass could
+// not read (a bodyless prototype beside a generated body) must keep the signature the twin's
 // callers resolve against.
 fun bpRewriteModule(
     module: *AstXmlNode, types: *Dictionary<Str, Bool>, reads: *Dictionary<Str, Bool>,
@@ -2186,9 +1967,7 @@ fun bpCopyReads(src: *Dictionary<Str, Bool>): Dictionary<Str, Bool> {
     return out
 }
 
-// What the pass produced: the prelude and the modules, both rewritten. The prelude comes back
-// because its Simse bodies borrow like a module's; only a name hand-written C++ may call keeps
-// its authored signature (`bpCppCalled`).
+// What the pass produced: the prelude and the modules, both rewritten - the prelude's Simse bodies borrow like a module's (`bpCppCalled` guards the rest).
 data class BpRewrite(
     var prelude: List<AstXmlNode>,
     var modules: List<AstXmlNode>
@@ -2207,10 +1986,9 @@ fun bpBorrowParams(
     var grows: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     var authorSigs: Dictionary<Str, Str> = Dictionary<Str, Str>()
     bpResultTrusted = Dictionary<Str, Bool>()
-    // The emitter-spelled builtins (`print`/`println`) take their argument by `const T&`
-    // and write it where it stands (`IlPrintCall.kt`) - a borrow, the same shape
-    // `EscapeIl.epBuiltinBorrow` maps for the retention pass. Trusted by seed, so a
-    // body that only prints is not borrow-dirty through them.
+    // The emitter-spelled builtins (`print`/`println`) take their argument by `const T&` and
+    // write it where it stands (`IlPrintCall.kt`, `EscapeIl.epBuiltinBorrow` for retention) -
+    // trusted by seed, so a body that only prints is not borrow-dirty.
     for (builtin in bpBorrowBuiltins()) {
         reads.insert(builtin, true)
     }
@@ -2238,9 +2016,7 @@ fun bpBorrowParams(
     }
 
     // Grows `reads` and the signature table from the marks and the bodies (see
-    // `bpInferWrites`): all the bodies a name has must attribute, and any declaration
-    // without a body must be marked. The blocked set is shape-only (no body, no mark,
-    // not already read) and never changes across the rounds below.
+    // `bpInferWrites`). The blocked set is shape-only and never changes across the rounds.
     var blocked: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (*pre in preludeModules) {
         bpBlockedNames(pre, *reads, *blocked)
@@ -2248,22 +2024,13 @@ fun bpBorrowParams(
     for (*mod in modules) {
         bpBlockedNames(mod, *reads, *blocked)
     }
-    // The two fixpoints alternate: the write fixpoint proves which names borrow-clean
-    // (`reads`), the provenance fixpoint proves which of *those* names' results derive
-    // from their arguments - and each entry makes more bodies attribute, which grows
-    // `reads` again (the `var attrs = this.posAttrs(...)` family: the write through the
-    // local attributes once the callee's result classifies). Each outer round re-collects
-    // the facts against the table the previous round seeded, then re-runs the write
-    // fixpoint from the marks; both tables only grow, so the alternation settles, and a
-    // round that moves nothing is the exit. The cap never binds on real programs; if it
-    // ever does, the reset below falls back to the table-less behavior (every unmarked
-    // result unattributable), which is the sound floor the pass had before the
-    // provenance fixpoint existed.
+    // The two fixpoints alternate: the write fixpoint proves which names borrow-clean, the
+    // provenance fixpoint proves which of *those* results derive from their arguments, and each
+    // entry makes more bodies attribute. Both tables only grow, so the alternation settles; past
+    // the cap, the reset falls back to the table-less sound floor.
     bpResultNames = Dictionary<Str, Str>()
-    // `bpProvWalk` classifies against these two (they are shape-only: the file-level
-    // vars and the data classes, neither of which the rounds below change); the rest of
-    // the pass's globals keep their assignment below, from the tables the rounds settle
-    // on.
+    // `bpProvWalk` classifies against these two (shape-only: the file-level vars and the data
+    // classes, unchanged by the rounds below).
     bpStaticNames = statics
     bpKnownTypes = types
     var seedReads: Dictionary<Str, Bool> = bpCopyReads(*reads)
@@ -2379,9 +2146,7 @@ fun bpBorrowParams(
 
 // ---- the switches -----------------------------------------------------------
 
-// `--no-borrow`: auto-borrow off. The analysis still runs (so `--showBorrow` can read it); the
-// declaration rewrite is skipped, and the emitted C++ is what the author wrote. The escape
-// hatch for the day a borrow is wrong.
+// `--no-borrow`: auto-borrow off. The analysis still runs (`--showBorrow` reads it); the rewrite is skipped - the escape hatch for the day a borrow is wrong.
 var bpNoBorrowFlag: Bool = false
 
 fun bpNoBorrow(): Bool {
@@ -2392,9 +2157,7 @@ fun bpSetNoBorrow(value: Bool): Unit {
     bpNoBorrowFlag = value
 }
 
-// `--showBorrow`: the decision for every candidate. The lines are collected here and printed by
-// the driver (the pass keeps no stderr of its own): `borrow+ <name> <params>` when a declaration
-// borrows, `borrow- <name> <why>` when it refuses. An empty report unless the flag is set.
+// `--showBorrow`: the decision for every candidate, collected here and printed by the driver (the pass keeps no stderr of its own): `borrow+ <name> <params>` / `borrow- <name> <why>`.
 var bpShowFlag: Bool = false
 var bpReport: List<Str> = List<Str>()
 

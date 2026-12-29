@@ -1,7 +1,4 @@
-// ParserStmt.kt
-//
-// Statements and control flow: blocks, `var`/`if`/`while`, `return`, `yield`, and the
-// `return (...)` construction convention. Extension methods on `Parser` (Parser.kt).
+// ParserStmt.kt - statements and control flow: blocks, `var`/`if`/`while`, `return`, `yield`, and the `return (...)` construction convention. Extension methods on `Parser` (Parser.kt).
 
 package parser
 import compiler
@@ -29,10 +26,10 @@ fun Parser.parseBlock(): List<AstXmlNode> {
     return body
 }
 
-// One source statement appended to `out`, but a statement may expand to several: `for`
-// is a declaration plus its loop, and the declaration must sit outside the loop. A
-// destructuring `val (a, b) = e` is intercepted the same way - the plain `parseStmt`
-// would read `(` as a parenthesized expression.
+// One source statement appended to `out`, but a statement may expand to several: `for` is a
+// declaration plus its loop (the declaration must sit outside the loop), and a destructuring
+// `val (a, b) = e` is intercepted the same way - the plain `parseStmt` would read `(` as a
+// parenthesized expression.
 fun Parser.parseStmtInto(out: *List<AstXmlNode>): Bool {
     val text: Str = this.peek(0).text
     when (text) {
@@ -186,13 +183,10 @@ fun Parser.parseVarDecl(): AstXmlNode {
     return node
 }
 
-// `val (a, b, _) = vals()` (specs/declarations.md, "Destructuring bind"): Go's `a, b :=`
-// bind, as one declaration the later passes fan out. The node is a plain `StmtVarDecl`
-// whose name is the compiler's temp (`_sm_destr<N>`, the `for` template's counter) and
-// whose `Destructures` attribute carries the binders in order, `_` for a position that
-// binds nothing - SemInfer reads the attribute, checks the shape against the value's data
-// class, and splices one ordinary declaration per binder. No `Type` child: the type is
-// the initializer's, and the temp is never a user-visible name.
+// `val (a, b, _) = vals()` (specs/declarations.md, "Destructuring bind"): a plain `StmtVarDecl`
+// named with the compiler's temp (`_sm_destr<N>`) whose `Destructures` attribute carries the
+// binders in order, `_` binding nothing - SemInfer reads it, checks the shape, and splices one
+// ordinary declaration per binder. No `Type` child: the type is the initializer's.
 fun Parser.parseDestructuringDecl(out: *List<AstXmlNode>): Bool {
     val pos: SourcePos = this.peek(0).pos
     val isVar: Bool = this.matchText("var")
@@ -333,8 +327,7 @@ fun Parser.parseReturn(): AstXmlNode {
     return node
 }
 
-// Whether the enclosing return type can be constructed by `initByValue`: a plain named
-// or generic type (`Opt<Int>`, `Point`), never a pointer or reference.
+// Whether the enclosing return type can be constructed by `initByValue`: a plain named or generic type (`Opt<Int>`, `Point`), never a pointer or reference.
 fun Parser.ctorReturnable(): Bool {
     if (xmlIsEmpty(this.returnTypeCtx)) {
         return false
@@ -343,10 +336,9 @@ fun Parser.ctorReturnable(): Bool {
     return kind == AstNodeCategory.TypeNamed || kind == AstNodeCategory.TypeGeneric
 }
 
-// `return (a, b)`: `initByValue` constructs the return type. It is an *extension* on the
-// instance (it sets the receiver and returns nothing), so this lowers to a default-built
-// `T`, the extension called on it, and the `T` returned. Tries the group and restores the
-// cursor when it is not the whole statement, so a plain `return (a) || (b)` still parses.
+// `return (a, b)`: `initByValue` constructs the return type; it is an *extension* on the
+// instance, so this lowers to a default-built `T`, the extension called on it, and the `T`
+// returned. Restores the cursor when it is not the whole statement (`return (a) || (b)`).
 fun Parser.tryParseCtorReturn(pos: SourcePos): AstXmlNode {
     val savedCursor: Span<Token> = this.cursor
     val savedFailed: Bool = this.failed
@@ -418,8 +410,7 @@ fun Parser.tryParseCtorReturn(pos: SourcePos): AstXmlNode {
     return block
 }
 
-// The value the state machine hands out (impl_specs/yield.md); a `return`-like statement
-// the state-machine pass replaces.
+// The value the state machine hands out (impl_specs/yield.md); a `return`-like statement the state-machine pass replaces.
 fun Parser.parseYield(): AstXmlNode {
     val pos: SourcePos = this.peek(0).pos
     this.advance()
@@ -433,36 +424,15 @@ fun Parser.parseYield(): AstXmlNode {
     return node
 }
 
-// `for` (specs/functions.md): two forms, each binding an element or a *pointer* to it,
-// all iterating a state machine (`..T`). Lowered here to the `while` it means, so no
-// stage downstream sees a `for` and `break`/`continue` inside are the `while`'s own.
-//
-//   for (v in m) { body }       var _sm_for1 = m.iterValues()
-//                               var _sm_item1
-//                               while (_sm_for1.tryAdvance(&_sm_item1)) {
-//                                   val v = _sm_item1
-//                                   body
-//                               }
-//
-//   for ((v, i) in m) { ... }   the same, plus `var _sm_index1: Int = -1` between the
-//                               slot and the loop, the pre-increment as the body's first
-//                               statement, and `val i = _sm_index1` after `v`.
-//
-// The step is the machine contract's one method (`tryAdvance`, the `Yieldable` protocol,
-// impl_specs/yield.md): it fills the caller's slot. The loop variable then binds that slot
-// - a `val`, scoped to the body, exactly what a read of the machine's `current` was.
-//
-// The slot is declared with neither a type nor an initializer: its type is the machine's
-// element, which no parse knows. The checker and the type pass give it one at the
-// declaration, from the machine declared just above it. The template's parts are facts
-// on its nodes (`ForTemplate`, `ForMachine`), stamped where they are made below: the
-// readers of the template ask the node, never the name's spelling (`semaIsForMachine`,
-// `semaForElementSlot`).
-//
-// The index pre-increments as the body's *first* statement, not in the condition:
-// `continue` jumps to the condition, so a bump at the end of the body would miss that
-// iteration, and `-1` makes the first one 0. The names come from the per-file
-// `nextTemplateId` counter, so nested loops never collide and two runs agree.
+// `for` (specs/functions.md): lowered here to the `while` it means (no stage downstream sees a
+// `for`): `for (v in m)` declares `_sm_for1 = m.iterValues()` and `_sm_item1`, then
+// `while (_sm_for1.tryAdvance(&_sm_item1))` with `val v = _sm_item1`; `for ((v, i) in m)` adds
+// `_sm_index1: Int = -1` and its pre-increment as the body's first statement (`tryAdvance` is
+// the `Yieldable` protocol's one method, impl_specs/yield.md). The slot has neither type nor
+// initializer - typed from the machine above it; the template's parts are facts on its nodes
+// (`ForTemplate`, `ForMachine`), never the name (`semaIsForMachine`, `semaForElementSlot`). The
+// index bumps first - `continue` jumps to the condition, so an end-of-body bump would miss that
+// iteration; names come from `nextTemplateId`, so nested loops never collide and runs agree.
 fun Parser.parseFor(out: *List<AstXmlNode>): Bool {
     val pos: SourcePos = this.peek(0).pos
     this.advance()

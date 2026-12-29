@@ -1,7 +1,4 @@
-// SemaCollect.kt
-//
-// `Analyzer`'s collection and scope setup: the global tables, imports, the visible set and
-// the scope stack. Extension methods on `Analyzer` (Sema.kt).
+// SemaCollect.kt - `Analyzer`'s collection and scope setup: the global tables, imports, the visible set and the scope stack. Extension methods on `Analyzer` (Sema.kt).
 
 package sema
 import compiler
@@ -28,15 +25,10 @@ fun Analyzer.run(): Unit {
     }
 }
 
-// A receiver spelled through a protocol (`fun Yieldable<*T>.toList<T>()`): the protocol
-// names the machine's contract, and the receiver's arguments bind the protocol's parameters
-// after its subject - the machine class is the pattern's wildcard, spelled by no one,
-// exactly the way `..*T` spells it. The node becomes that machine pattern in place, so
-// every reader of `..T` (the extension match, the body's `this`, the emitter's template
-// over the machine class) reads it unchanged, and the authored spelling is kept in the
-// `MachineProtocol` attribute - the name the IL carries (`ilReceiverTypeText`) where the
-// bare pattern reads `*?`. Runs after `collectGlobal` (the program's protocols are all
-// registered) and before anything reads a receiver.
+// A receiver spelled through a protocol (`fun Yieldable<*T>.toList<T>()`): the node becomes the
+// `..<element>` machine pattern in place, so every reader of `..T` reads it unchanged; the
+// authored spelling is kept in the `MachineProtocol` attribute - the name the IL carries
+// (`ilReceiverTypeText`). Runs after `collectGlobal`, before anything reads a receiver.
 fun Analyzer.normalizeProtocolReceivers(): Unit {
     for (input in this.inputs) {
         this.file = input.fileName
@@ -91,9 +83,9 @@ fun Analyzer.normalizeMachineProtocolReceiver(receiver: *AstXmlNode): Unit {
 }
 
 // The operator functions (`operator fun get`/`set`, specs/functions.md): the index syntax
-// resolves them, so their shape is fixed - `get` takes the index, `set` the index and the
-// value - and only the names with a lowering are let through. A top-level one must have a
-// receiver (a class-body method has its class), because the syntax needs a value to index.
+// resolves them, so their shape is fixed (`get` takes the index, `set` the index and the value)
+// and only names with a lowering are let through. A top-level one must have a receiver - the
+// syntax needs a value to index.
 fun Analyzer.checkOperators(): Unit {
     for (input in this.inputs) {
         this.file = input.fileName
@@ -110,11 +102,10 @@ fun Analyzer.checkOperators(): Unit {
     }
 }
 
-// The operator names the language gives a lowering, and the number of parameters each takes
-// (the receiver is not one: a class body supplies it, an extension names it). `get`/`set`
-// are the index syntax; `compareTo`/`equals`/`plus` are the Kotlin operators behind
-// `<`/`<=`/`>`/`>=`, `==`/`!=` and `+` (specs/functions.md, "Operator functions"). -1 for a
-// name with no lowering.
+// The operator names the language gives a lowering, and each one's parameter count (the receiver
+// is not one: a class body supplies it, an extension names it). `get`/`set` are the index syntax;
+// `compareTo`/`equals`/`plus` stand behind `<`/`<=`/`>`/`>=`, `==`/`!=` and `+`
+// (specs/functions.md). -1 for a name with no lowering.
 fun semOperatorArity(name: *Str): Int {
     if (name == "get") {
         return 1
@@ -144,8 +135,7 @@ fun semBinaryOperatorName(op: *Str): Str {
     return ""
 }
 
-// One declaration, when it carries `operator`. `inClass` says a class body supplies the
-// receiver; a top-level operator must name its own (`fun T.get(...)` or `this: T`).
+// One declaration, when it carries `operator`. `inClass` says a class body supplies the receiver; a top-level operator must name its own (`fun T.get(...)` or `this: T`).
 fun Analyzer.checkOperatorDecl(decl: *AstXmlNode, inClass: Bool): Unit {
     if (xmlAttr(decl, AstNodeAttributeKind.IsOperator) != "true") {
         return
@@ -183,10 +173,9 @@ fun Analyzer.checkOperatorDecl(decl: *AstXmlNode, inClass: Bool): Unit {
     this.checkOperatorReturn(decl, name, line, column)
 }
 
-// The contract the syntax leans on: the four comparisons derive from the Int `compareTo`
-// answers, and `==`/`!=` use `equals`'s Bool; `plus`'s result is the expression's type, so
-// anything fits it. An alias is followed the way receiver matching follows one, and a name
-// that resolves to nothing (an unresolved alias) stays silent rather than guessing.
+// The contract the syntax leans on: comparisons derive from `compareTo`'s Int, `==`/`!=` from
+// `equals`'s Bool; `plus`'s result is the expression's type, so anything fits. An alias is
+// followed the way receiver matching follows one; a name resolving to nothing stays silent.
 fun Analyzer.checkOperatorReturn(decl: *AstXmlNode, name: *Str, line: Int, column: Int): Unit {
     var want: Str = ""
     if (name == "compareTo") {
@@ -216,10 +205,9 @@ fun Analyzer.checkOperatorReturn(decl: *AstXmlNode, name: *Str, line: Int, colum
     }
 }
 
-// `x[i] = v` on a type that declares `operator get` but no `operator set`: a getter answers
-// a *value*, so there is no place to write (specs/functions.md). The write needs its own
-// operator; the diagnostic lives here because only the checker can see this much before
-// the body is lowered.
+// `x[i] = v` on a type that declares `operator get` but no `operator set`: a getter answers a
+// *value*, so there is no place to write (specs/functions.md). The diagnostic lives here because
+// only the checker can see this much before the body is lowered.
 fun Analyzer.checkOperatorIndexWrite(target: *AstXmlNode): Unit {
     val actual: AstXmlNode = this.exprType(xmlChildPtr(target, AstNodeKind.Receiver))
     if (xmlIsEmpty(actual)) {
@@ -235,9 +223,8 @@ fun Analyzer.checkOperatorIndexWrite(target: *AstXmlNode): Unit {
 }
 
 // Whether the type `actual` declares the operator `name`, in either spelling: a class-body
-// method (found through the type's declaration) or a visible extension (found through the
-// functions table). `semaReceiverOuter` follows aliases, so `StrView` matches a `Span`
-// operator too.
+// method (through the type's declaration) or a visible extension (through the functions table).
+// `semaReceiverOuter` follows aliases, so `StrView` matches a `Span` operator too.
 fun Analyzer.hasOperatorFn(name: *Str, actual: AstXmlNode): Bool {
     val outer: AstXmlNode = this.semaReceiverOuter(actual)
     val decl: *AstXmlNode = this.types.getPtr(xmlAttr(outer, AstNodeAttributeKind.Name))
@@ -283,12 +270,10 @@ fun Analyzer.hasOperatorFn(name: *Str, actual: AstXmlNode): Bool {
     return false
 }
 
-// Every class that declares `unInit`, before anything is analyzed: the declarations are
-// still checked first, whichever order they come in, and a declaration may name a type from
-// any module. A destructor makes a class handle-only, and that is `ref class`'s word - a
-// `data class` with an `unInit` is a diagnostic, so one declaration carries both the
-// destructor and the no-value rule. The holder rule itself (`checkUninitHolder`) reads the
-// declaration a name resolves to, not a global set of names.
+// Every class that declares `unInit`, before anything is analyzed (a declaration may name a type
+// from any module). A destructor makes a class handle-only - that is `ref class`'s word - so a
+// `data class` with an `unInit` is a diagnostic; the holder rule (`checkUninitHolder`) reads the
+// declaration a name resolves to, not a global set.
 fun Analyzer.collectUninitTypes(): Unit {
     var n: Int = 0
     while (n < this.inputs.size()) {
@@ -332,8 +317,7 @@ fun Analyzer.collectUninitTypes(): Unit {
     }
 }
 
-// Whether the class declares `unInit` (its destructor): read from the declaration itself,
-// so the holder rule follows what the type name resolves to in the file being analyzed.
+// Whether the class declares `unInit` (its destructor): read from the declaration itself, so the holder rule follows what the type name resolves to in the file being analyzed.
 fun semaDeclaresUninit(decl: AstXmlNode): Bool {
     if (decl.name != AstNodeKind.DataClass) {
         return false
@@ -346,8 +330,7 @@ fun semaDeclaresUninit(decl: AstXmlNode): Bool {
     return false
 }
 
-// `unInit` is a destructor, not a callable (`specs/declarations.md`): `x.unInit()` is the
-// mistake the name invites, and the emitted C++ would name a function never emitted.
+// `unInit` is a destructor, not a callable (specs/declarations.md): `x.unInit()` is the mistake the name invites, and the emitted C++ would name a function never emitted.
 fun Analyzer.checkUninitCall(call: *AstXmlNode, callee: *AstXmlNode): Unit {
     if (xmlKind(callee) != AstNodeCategory.ExprMember) {
         return
@@ -361,11 +344,10 @@ fun Analyzer.checkUninitCall(call: *AstXmlNode, callee: *AstXmlNode): Unit {
     )
 }
 
-// A `ref class` has no value form (`specs/declarations.md`): the boxed `&C(...)`
-// (`analyzeCall`'s `boxed` flag marks it) is the one construction allowed, so any other
-// construction - a local, an argument, a field - is a value and a diagnostic. A class that
-// declares `unInit` must be a ref class (`collectUninitTypes`), so its constructions land
-// here too; the holder rule (`checkUninitHolder`) covers the *declared* value positions.
+// A `ref class` has no value form (specs/declarations.md): the boxed `&C(...)` is the one
+// construction allowed, so any other construction is a diagnostic. A class with `unInit` must be
+// a ref class, so its constructions land here too; `checkUninitHolder` covers the *declared*
+// value positions.
 fun Analyzer.checkValueConstruction(call: *AstXmlNode, callee: *AstXmlNode): Unit {
     val kind: AstNodeCategory = xmlKind(callee)
     if (kind != AstNodeCategory.ExprName && kind != AstNodeCategory.ExprGenericName) {
@@ -385,10 +367,9 @@ fun Analyzer.checkValueConstruction(call: *AstXmlNode, callee: *AstXmlNode): Uni
     )
 }
 
-// A `*T` or `&T` holds a type with a destructor; a value does not. A `T` value is a copy,
-// and every copy runs `~T()` - the resource closed once per copy - which is what the
-// handle is for (`&T` destroys the box when its last owner goes). A `*`/`&` anywhere in
-// the type is the escape: `List<&T>` is fine, `List<T>` is not.
+// A `*T` or `&T` holds a type with a destructor; a value does not - every copy runs `~T()`, the
+// resource closed once per copy, which is what the handle is for. A `*`/`&` anywhere in the type
+// is the escape: `List<&T>` is fine, `List<T>` is not.
 fun Analyzer.checkUninitHolder(typeNode: *AstXmlNode, line: Int, column: Int): Unit {
     if (xmlIsEmpty(typeNode)) {
         return
@@ -399,11 +380,10 @@ fun Analyzer.checkUninitHolder(typeNode: *AstXmlNode, line: Int, column: Int): U
     }
     if (kind == AstNodeCategory.TypeNamed || kind == AstNodeCategory.TypeGeneric) {
         val name: Str = xmlAttr(typeNode, AstNodeAttributeKind.Name)
-        // The declaration the name actually resolves to decides: a program type may shadow
-        // a prelude name (`ref class Res`), and only its own uses are value-unsafe. A
-        // global set of names would mark the prelude `Res` for the *program's* unInit too -
-        // the prelude union's generated C++ has a destructor (the managed storage) but no
-        // language-level `unInit`.
+        // The declaration the name actually resolves to decides: a program type may shadow a
+        // prelude name (`ref class Res`), and a global set of names would mark the prelude `Res`
+        // for the *program's* unInit too (the prelude union has a generated destructor but no
+        // language-level `unInit`).
         val decl: *AstXmlNode = this.types.getPtr(name)
         if (decl != null && semaDeclaresUninit(*decl)) {
             this.diag(
@@ -432,8 +412,7 @@ fun Analyzer.packageOf(module: *AstXmlNode): Str {
     return xmlAttr(module, AstNodeAttributeKind.Package)
 }
 
-// Appends `decl` under `key` in `map`, keyed by "pkg|name" (global) or bare name
-// (visible); `getPtr` gives the dictionary's own list, so the append needs no write-back.
+// Appends `decl` under `key` in `map`, keyed by "pkg|name" (global) or bare name (visible); `getPtr` gives the dictionary's own list, so the append needs no write-back.
 fun Analyzer.appendGlobalFunction(key: *Str, decl: *AstXmlNode): Unit {
     val existing: *List<AstXmlNode> = this.globalFunctions.getPtr(key)
     if (existing != null) {
@@ -467,12 +446,10 @@ fun Analyzer.appendVisibleFunction(name: *Str, decl: *AstXmlNode): Unit {
     }
 }
 
-// A program may not redeclare a *prelude type* (`data class Res`, `enum class Span`, ...):
-// the prelude's types are emitted under their bare names, and the prelude's own generated
-// code names them (`Opt<Int> simse_str_toInt(...)`), so a second declaration of the name
-// would make the emitter's name -> package table pick one of the two and misname the other.
-// A *function* may still shadow a prelude function; only declared types are checked, and a
-// builtin (`Str`, `Int`) is no declaration to collide with.
+// A program may not redeclare a *prelude type* (`data class Res`, `enum class Span`, ...): the
+// prelude's types are emitted under their bare names and its own generated code names them, so a
+// second declaration would make the emitter's name -> package table misname one of the two. A
+// *function* may still shadow a prelude function; only declared types are checked.
 fun Analyzer.checkPreludeTypeNames(): Unit {
     var preludeTypes: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (*input in this.inputs) {
@@ -512,10 +489,9 @@ fun Analyzer.checkPreludeTypeNames(): Unit {
     }
 }
 
-// Collects every declaration into its package scope, reporting a duplicate top-level
-// name within one package (across two files too). File-level statics (`Var`,
-// specs/statics.md) share that namespace but are collected separately: they are
-// values, not types.
+// Collects every declaration into its package scope, reporting a duplicate top-level name within
+// one package (across files too). File-level statics (`Var`, specs/statics.md) share that
+// namespace but are collected separately: they are values, not types.
 fun Analyzer.collectGlobal(): Unit {
     var n: Int = 0
     while (n < this.inputs.size()) {
@@ -599,11 +575,10 @@ fun Analyzer.validateImports(module: *AstXmlNode): Unit {
     }
 }
 
-// Builds the unqualified scope of one file, in decreasing precedence: its own package, then
-// its imports with the *last* written ahead of the earlier ones, then the implicit `rtl`
-// prelude. The first declaration of a name in this order wins, so a later import shadows an
-// earlier one and an explicit import shadows `rtl` (specs/modules.md, "Shadowing"). Pushes the
-// module scope (with file-level statics as values, specs/statics.md) that `run` pops.
+// Builds the unqualified scope of one file, in decreasing precedence: its own package, then its
+// imports with the *last* written ahead of the earlier ones, then the implicit `rtl` prelude
+// (specs/modules.md, "Shadowing"). Pushes the module scope (file-level statics as values,
+// specs/statics.md) that `run` pops.
 fun Analyzer.buildVisible(module: *AstXmlNode): Unit {
     this.types = Dictionary<Str, AstXmlNode>()
     this.functions = Dictionary<Str, List<AstXmlNode>>()
@@ -787,8 +762,7 @@ fun Analyzer.typeParamVisible(name: *Str): Bool {
     return false
 }
 
-// How many leading bytes `left` and `right` share: the similarity the "did you mean" hint
-// ranks by (a shared start is what a typo mostly keeps).
+// How many leading bytes `left` and `right` share: the similarity the "did you mean" hint ranks by (a shared start is what a typo mostly keeps).
 fun semaCommonPrefix(left: *Str, right: *Str): Int {
     var n: Int = 0
     while (n < left.size() && n < right.size() && left[n] == right[n]) {
@@ -829,11 +803,10 @@ fun semaClosestName(name: *Str, candidates: *List<Str>): Str {
     return best
 }
 
-// Whether ANY package declares a function of the bare name. A bare call resolves
-// program-wide at emission (`IlPrintCall.kt`'s `findFunction`), not against the file's visible
-// scope - `src/linear` calls `xmlKind` bare without importing `common` - so the visible
-// table alone cannot say a name is unknown. The global table keys by `pkg|name`
-// (`collectGlobal`); the bare name is after the last `|`.
+// Whether ANY package declares a function of the bare name. A bare call resolves program-wide at
+// emission (`IlPrintCall.kt`'s `findFunction`), not against the file's visible scope - `src/
+// linear` calls `xmlKind` bare without importing `common` - so the visible table alone cannot
+// say a name is unknown. The global table keys by `pkg|name`.
 fun Analyzer.declaresFunctionAnywhere(name: *Str): Bool {
     val keys: List<Str> = this.globalFunctions.keys()
     for (*key in keys) {
@@ -845,8 +818,7 @@ fun Analyzer.declaresFunctionAnywhere(name: *Str): Bool {
     return false
 }
 
-// Every declared function's bare name, across packages, once each: what an
-// unknown-function hint suggests from.
+// Every declared function's bare name, across packages, once each: what an unknown-function hint suggests from.
 fun Analyzer.declaredFunctionNames(): List<Str> {
     var names: List<Str> = List<Str>()
     val keys: List<Str> = this.globalFunctions.keys()
@@ -863,10 +835,10 @@ fun Analyzer.declaredFunctionNames(): List<Str> {
     return names
 }
 
-// A bare call of a name no function declares anywhere (and no local or type holds): the
-// diagnostic the emitter cannot give - it would spell the call into the C++ and leave the
-// "not declared" to the C++ compiler, rows away from the source. Suggestions come from the
-// declared functions, the same closest-name rule as the unknown type's.
+// A bare call of a name no function declares anywhere: the diagnostic the emitter cannot give -
+// it would spell the call into the C++ and leave the "not declared" to the C++ compiler, rows
+// away from the source. Suggestions come from the declared functions, the unknown type's
+// closest-name rule.
 fun Analyzer.diagUnknownFunction(name: *Str, line: Int, column: Int): Unit {
     if (this.declaresFunctionAnywhere(name)) {
         return
@@ -880,12 +852,10 @@ fun Analyzer.diagUnknownFunction(name: *Str, line: Int, column: Int): Unit {
     this.diag(line, column, message)
 }
 
-// A bare name read as a value that nothing answers - no local or field in scope, no
-// function any package declares, no type or type parameter, no file-level val or enum name
-// by the oracle (`checkLocalInScope` asks all of these first): before, the emitter spelled
-// the name into the C++ and the "undeclared identifier" surfaced there, rows away from the
-// source. Suggestions come from the declared functions and the visible types, the same
-// closest-name rule the unknown function and the unknown type hint by.
+// A bare name read as a value that nothing answers (`checkLocalInScope` asks all of those
+// questions first): before, the emitter spelled the name into the C++ and the "undeclared
+// identifier" surfaced rows away from the source. Suggestions come from the declared functions
+// and the visible types, the same closest-name rule.
 fun Analyzer.diagUnknownName(name: Str, line: Int, column: Int): Unit {
     var message: Str = `unknown name '@name'`
     var candidates: List<Str> = this.declaredFunctionNames()

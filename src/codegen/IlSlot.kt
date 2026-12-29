@@ -1,8 +1,5 @@
-// IlSlot.kt
-//
-// The frame and slot walk: seeding types, folding, declared/closure classification and the
-// declaration groups. The values themselves are spelled by the printer (IlPrint.kt). `Emitter` extension functions;
-// IlCodeGen.kt holds the IL model (IlFrame/IlText/...).
+// IlSlot.kt — The frame and slot walk: seeding types, folding, declared/closure classification
+// and the declaration groups. The values themselves are spelled by the printer (IlPrint.kt).
 
 package codegen
 
@@ -154,43 +151,27 @@ fun ilNoteFoldRefusal(why: Str): Unit {
 }
 
 // How deep a run of inlined temporaries may nest in one expression. The printer spells an
-// inlined slot's value by recursion (`ilSlotVal`, `ilOpVal`), one level per link, and
-// a link asked deeper than this is spelled as nothing - so a link that would stand there is
-// kept a named slot (`ilDecideTypedFolds`): the links that read it start again from its
-// name, and a member chain of any length is spelled.
+// inlined slot's value by recursion (`ilSlotVal`, `ilOpVal`), one level per link; a link asked
+// deeper is spelled as nothing - so it is kept a named slot (`ilDecideTypedFolds`) and the links
+// that read it start again from its name.
 val ilFoldDepth: Int = 24
 
-// Whether the typed temporary `slot`, defined once by the op `def`, is inlined at its
-// single read (impl_specs/linear-form-plan.md, step 5). An untyped temporary has no
-// storage and must fold; a typed one has a slot, so inlining it *moves an evaluation*
-// from the definition to the use, and that is sound only under all of these:
+// Whether the typed temporary `slot`, defined once by the op `def`, is inlined at its single
+// read (impl_specs/linear-form-plan.md, step 5). An untyped temporary must fold; inlining a
+// typed one *moves an evaluation* from definition to use, sound only when all of these hold:
+// the definition is a value with no effect of its own (`ilFoldPureKind`); the temporary is a
+// scalar or a handle (`ilIsScalarOrHandle`) - a record's copy stays a named object, after
+// inlined record copies made MSVC schedule bench `graph`'s BFS loop 15% slower on this
+// machine's fast cores; between definition and read stand only other such definitions and a
+// `Declare` (no label, call, store or jump), and none writes a slot the definition reads; and
+// the read is a read - not the slot's storage an out call fills (`IlMethod.places`), not its
+// address (`Addr`, `Deref` over a value), not the place a store writes through; a handle a
+// callee writes *through* is the value (`ilOpWritesThrough`).
 //
-// - the definition is a value with no effect of its own (`ilFoldPureKind`);
-// - the temporary is a scalar or a handle (`ilIsScalarOrHandle`). A record's copy stays a
-//   named object. Inlined, `_sm_base14 = (_sm_span5.ptr[c]); _sm_w_2 = _sm_base14.to` -
-//   two loads of the element - made MSVC schedule bench `graph`'s BFS loop 15% slower on
-//   this machine's fast cores, and no different on its slow ones; putting the three record
-//   copies of that loop back alone restored the row, and the scalar and handle temporaries
-//   of the same loop measured free. One benchmark, so the narrower rule is the one kept
-//   (impl_specs/linear-form-plan.md, step 5);
-// - between the definition and the read there is nothing but other such definitions, and
-//   a `Declare`: no label (the same run of straight-line code), no call, no store, no
-//   jump - so nothing runs that could change what the definition reads;
-// - none of those definitions writes a slot the definition reads (it read the earlier
-//   value, and would read the later one at the use);
-// - the read is a read. An argument the callee fills is the slot's storage, not its value,
-//   when the call spells it `&slot` (`IlMethod.places`), and so is the address of it: an
-//   `Addr`, or a `Deref` over a value - the two spell `&slot` - and a value used as the
-//   place a store writes through. A handle a callee takes to write *through* is the slot's
-//   value (`ilOpWritesThrough`): the callee is handed the pointer.
-//
-// Two answers are looser than that. An address - of a slot, of a static, of a field through
-// a pointer no call can write (`ilInvariantAddress`) - is the same value after anything that
-// runs, where a load is not: between its definition and its read anything may stand, but a
-// write of a pointer it reads (`ilAddressReads`).
-//
-// The two typed exceptions that always folded are the first case: a null the position
-// typed, and a static name.
+// Looser: an invariant address (`ilInvariantAddress`) is the same value after anything that
+// runs - between its definition and its read anything may stand, but a write of a pointer it
+// reads (`ilAddressReads`). The two typed exceptions that always folded are the first case:
+// a null the position typed, and a static name.
 fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int, addressed: *Dictionary<Int, Bool>, addresses: *Dictionary<Int, Bool>): Bool {
     val kind: IlVarKind = il.vars[slot].kind
     if (kind != IlVarKind.Temp && kind != IlVarKind.Expression) {
@@ -220,11 +201,10 @@ fun Emitter.ilTypedTempFolds(il: *IlBody, frame: *IlFrame, slot: Int, def: Int, 
     if (defOp.kind == IlOpKind.SetVar_Null || defOp.kind == IlOpKind.GetStatic) {
         return true
     }
-    // A call defines a value here in two cases. A conversion between the built-in scalar
-    // types (`Int64(x)`, `Char(n)`) is a value like any pure one. Any other call folds only
-    // into the very op that follows it, and only where C++ sequences the call first
-    // (`ilCallBearingFolds`): in a larger expression C++ leaves the order of two operands to
-    // the compiler, where the form's is explicit.
+    // A call defines a value here in two cases. A conversion between built-in scalar types
+    // (`Int64(x)`) is a value like any pure one. Any other call folds only into the very op
+    // that follows it, and only where C++ sequences the call first (`ilCallBearingFolds`): in
+    // a larger expression C++ leaves the order of two operands to the compiler.
     val conversion: Bool = ilScalarConversionOp(il, defOp)
     val call: Bool = defOp.kind == IlOpKind.Call && !conversion
     if (!ilFoldPureKind(defOp.kind) && !conversion && !call) {
@@ -393,12 +373,10 @@ fun ilOpWritesAny(il: *IlBody, op: *IlOp, slots: *List<Int>): Bool {
     return false
 }
 
-// Whether the address `defOp` defines cannot change between its definition and a later
-// read: a slot's address (`Addr`) and a static's (`GetStaticAddr`) never do; a field's
-// (`FieldAddr`) does not while its base is a named pointer no call can write
-// (`ilAddressedSlots`), or an address folded in turn (`addresses`, read in definition
-// order). Not one whose base is any other folded expression - an element's address moves
-// with its container, a loaded pointer changes with what it was loaded from.
+// Whether the address `defOp` defines cannot change between its definition and a later read:
+// a slot's address (`Addr`) and a static's never do; a field's does not while its base is a
+// named pointer no call can write (`ilAddressedSlots`), or an address folded in turn. Not one
+// whose base is any other folded expression - an element's address moves with its container.
 fun Emitter.ilInvariantAddress(il: *IlBody, frame: *IlFrame, addressed: *Dictionary<Int, Bool>, addresses: *Dictionary<Int, Bool>, defOp: *IlOp): Bool {
     if (defOp.kind == IlOpKind.Addr || defOp.kind == IlOpKind.GetStaticAddr) {
         return true
@@ -458,10 +436,9 @@ fun ilFirstRead(il: *IlBody, slot: Int, def: Int, through: Bool): Int {
 }
 
 // The slots whose storage something in the body takes rather than their value: the source of
-// an `Addr` or of a `Box`, the source of a `Deref` over a value (the two spell `&slot`), what
-// a `SpanOf` views, the place a `Store`, a `SetField` or a `SetIndex` writes through, or an
-// argument a callee fills (`Out`). A slot not among them is written by this body's own ops
-// alone - no call can change it - so where it is read against a call does not matter.
+// an `Addr`/`Box`, of a `Deref` over a value (the two spell `&slot`), what a `SpanOf` views,
+// the place a `Store`/`SetField`/`SetIndex` writes through, or an argument a callee fills
+// (`Out`). A slot not among them is written by this body's own ops alone.
 fun ilAddressedSlots(il: *IlBody): Dictionary<Int, Bool> {
     var addressed: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
     var i: Int = 0
@@ -516,13 +493,10 @@ fun Emitter.ilInertOperand(il: *IlBody, frame: *IlFrame, addressed: *Dictionary<
 }
 
 // Whether a slot whose expression carries a call (defined at `def`) keeps the form's order
-// where it is read. C++17 sequences a `return`'s and a branch's one operand, a unary
-// operator's operand, a store's right-hand side before its left (`x = f()`). Everywhere else
-// - an operand of a binary operator, a call's argument beside its receiver or another
-// argument - it leaves the order to the C++ compiler, and there the form's order stands only
-// when everything else the op reads observes nothing (`ilInertOperand`): `i < c.size()` is
-// the shape, and `i` a variable no call can write. The read is the first op after the
-// definition that reads the slot, a value read (`ilTypedTempFolds` refused the rest).
+// where it is read. C++17 sequences a `return`'s and a branch's one operand, a unary operand,
+// a store's right-hand side; elsewhere the order is the C++ compiler's, and the form's order
+// stands only when everything else the op reads observes nothing (`ilInertOperand`): the shape
+// `i < c.size()`. The read is the first op after the definition that reads the slot.
 fun Emitter.ilCallBearingFolds(il: *IlBody, frame: *IlFrame, addressed: *Dictionary<Int, Bool>, slot: Int, def: Int): Bool {
     val use: Int = ilFirstRead(il, slot, def, ilIsHandleType(ilVarType(il, slot)))
     if (use < 0) {
@@ -552,9 +526,8 @@ fun Emitter.ilCallBearingFolds(il: *IlBody, frame: *IlFrame, addressed: *Diction
 }
 
 // After the counts, three questions. First, with the ops alone: is the temporary a pure
-// definition nothing comes between (`ilTypedTempFolds`)? Every slot a writing op defines
-// is asked once. Asked in definition order, so that an address folded here (`addresses`) is
-// known to the field's address defined over it after.
+// definition nothing comes between (`ilTypedTempFolds`)? Every slot a writing op defines is
+// asked once, in definition order, so an address folded here is known to a field's address after.
 fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
     val addressed: Dictionary<Int, Bool> = ilAddressedSlots(il)
     var addresses: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
@@ -573,12 +546,10 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
         }
         i++
     }
-    // And a half, with the first answers in: a slot whose expression carries a call - its
-    // definition is one, or it reads a slot that carries one - folds only where C++ keeps the
-    // call's order against everything else the reading op takes (`ilCallBearingFolds`). Asked
-    // here and not in the first pass because what a slot reads was decided there; a slot kept
-    // named carries nothing, so what reads it carries a call only from elsewhere. Read in
-    // definition order: a link reads only links defined before it.
+    // And a half, with the first answers in: a slot whose expression carries a call folds only
+    // where C++ keeps the call's order against everything else the reading op takes
+    // (`ilCallBearingFolds`). Asked here because what a slot reads was decided in the first
+    // pass; read in definition order - a link reads only links defined before it.
     var callOf: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
     i = 0
     while (i < il.ops.size()) {
@@ -613,11 +584,9 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
     }
     // Second, how deep: a run of inlined temporaries is spelled as one nested expression,
     // rebuilt by recursion one level per link, to `ilFoldDepth`. A link's depth is one more
-    // than the deepest link it reads inlined, so read in definition order - a link reads
-    // only links defined before it - a link that would stand at the bound stays a named
-    // slot, typed or not (`deepNamed`), and the links that read it start again from depth
-    // one. It stands before the third question, which builds a link's expression over the
-    // links it reads: that is asked of what will be spelled.
+    // than the deepest link it reads inlined, so read in definition order; a link at the bound
+    // stays a named slot (`deepNamed`) and the links that read it start again from depth one.
+    // Asked before the third question, which builds over the links a slot reads.
     var depthOf: Dictionary<Int, Int> = Dictionary<Int, Int>()
     i = 0
     while (i < il.ops.size()) {
@@ -670,19 +639,12 @@ fun Emitter.ilDecideTypedFolds(il: *IlBody, frame: *IlFrame): Unit {
     }
 }
 
-// The second question: the expression a slot's definition spells must *be* the slot.
-// A slot is declared with a type, and everything downstream of it - the spellings that
-// decide `.` or `->` and `.get()` or `*`, the conversions the definition applied, the C++
-// overload set a call resolves against - read that type. Inlined, the expression is spelled
-// where nothing knows it, so it is inlined only where it already has it:
-//
-// - a `SetVar` from a **literal** never folds. A literal has a type of its own - a pool
-//   entry is a view, an integer literal is 32-bit - and a call would resolve against that
-//   one: `f(t)` with `t: Int64` and `f(5)` are different overloads.
-// - where the type the printer reads off the definition (`ilValType`) is one, it must be
-//   the slot's: the temp declared `*Base` over a derived value keeps the `reinterpret_cast`
-//   its definition applied. Where it is none, the slot's type travels with the value instead
-//   (`IlVal.typed`).
+// The second question: the expression a slot's definition spells must *be* the slot - a slot is
+// declared with a type and everything downstream reads it, so an expression is inlined only
+// where it already has it. A `SetVar` from a **literal** never folds (a pool entry is a view, an
+// integer literal is 32-bit: `f(t)` with `t: Int64` vs `f(5)` are different overloads). Where
+// the printer's type for the definition (`ilValType`) is one it must be the slot's; where none,
+// the slot's type travels with the value (`IlVal.typed`).
 fun Emitter.ilFoldTypeAgrees(il: *IlBody, frame: *IlFrame, slot: Int, def: Int): Bool {
     if (def < 0 || def >= il.ops.size()) {
         return false
@@ -710,15 +672,12 @@ fun Emitter.ilFoldTypeAgrees(il: *IlBody, frame: *IlFrame, slot: Int, def: Int):
     return ilTypeText(this.resolveAlias(naturalAt)) == ilTypeText(this.resolveAlias(wantAt))
 }
 
-// Whether a value is inlined at its use. An untyped temp with exactly one definition and
-// one use (`auto x;` is not a declaration, so it cannot be declared) always is. A typed
-// one is when `ilTypedTempFolds` said so: the two that always were - a null the position
-// typed (`RawPtr != RawPtr`, `Ui(null, ...)`) and a static name (`sort(names,
-// compareLessThan)`, a function reference the call spells; an enum constant the
-// construction spells; impl_specs/typed-il.md: the type is for the passes, the use
-// already knows the C++) - and, since impl_specs/linear-form-plan.md step 5, any
-// compiler-made temporary of a scalar or a handle type whose pure definition nothing comes
-// between (`_sm_base1 = &xs; f(_sm_base1)` is `f(&xs)`). A record's copy stays declared.
+// Whether a value is inlined at its use. An untyped temp with exactly one definition and one
+// use always is. A typed one is when `ilTypedTempFolds` said so: the two that always were - a
+// null the position typed, and a static name (a function reference, an enum constant;
+// impl_specs/typed-il.md) - and, since impl_specs/linear-form-plan.md step 5, any compiler-made
+// temporary of a scalar or a handle type whose pure definition nothing comes between. A
+// record's copy stays declared.
 fun Emitter.ilFolded(il: *IlBody, frame: *IlFrame, slot: Int): Bool {
     if (slot < 0 || slot >= il.vars.size()) {
         return false
@@ -875,10 +834,9 @@ fun ilDeclLines(typeText: Str, names: *List<Str>): List<Str> {
     return out
 }
 
-// The frame's storage grouped by type: the lines to print at each declaration's position,
-// the first of a type printing all its names. Safe because a declaration *is* storage and
-// a group per type keeps the across-type order; a declaration a jump can cross ends the
-// run and gets a block (`ilEmitOps`'s `blockEnd`).
+// The frame's storage grouped by type: the lines to print at each declaration's position, the
+// first of a type printing all its names. Safe because a declaration *is* storage and a group
+// per type keeps the across-type order; a declaration a jump can cross ends the run (`blockEnd`).
 fun Emitter.ilDeclGroups(
     il: *IlBody, frame: *IlFrame, blockEnd: *Dictionary<Int, IlCrossing>
 ): Dictionary<Int, List<Str>> {
@@ -891,10 +849,9 @@ fun Emitter.ilDeclGroups(
         }
         var types: List<Str> = List<Str>()
         var groups: List<List<Str>> = List<List<Str>>()
-        // The declare positions that print: a folded declaration (a typed null placeholder
-        // hoisted among the run, an inline untyped one) emits nothing where it stands, so
-        // it joins no group and breaks none - the group's lines land on the declarations
-        // that are storage.
+        // The declare positions that print: a folded declaration emits nothing where it
+        // stands, so it joins no group and breaks none - the group's lines land on the
+        // declarations that are storage.
         var printed: List<Int> = List<Int>()
         var at: Int = i
         while (at < il.ops.size() && il.ops[at].kind == IlOpKind.Declare && !blockEnd.has(at)) {

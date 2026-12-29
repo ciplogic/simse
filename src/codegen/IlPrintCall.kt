@@ -1,14 +1,7 @@
-// IlPrintCall.kt
-//
-// A call, spelled from its record: the callee (a method's receiver, a closure's `<symbol>`
-// `_invoke` with the instance by copy, a native's symbol, a static's type, a package's
-// prefix), the receiver as its declaration takes it, each argument against the parameter it
-// binds (the borrow by address, the `places` spelled `&`, a string literal made a `Str`), and
-// the surfaces `IlCallSurface` names - the machine identity, `toInt`/`fromInt`, a `Resources`
-// call, `print`/`println`, a data class's construction. The reach a synthesized call needs is
-// recorded where it is spelled, as the indexers' is.
-//
-// Extension methods on `Emitter` (Codegen.kt).
+// IlPrintCall.kt — A call, spelled from its record: the callee (a method's receiver, a closure's
+// `_invoke` with the instance by copy, a native's symbol, a static's type), the receiver as its
+// declaration takes it, each argument against its parameter, and the `IlCallSurface` surfaces.
+// The reach a synthesized call needs is recorded where it is spelled. Extensions on `Emitter`.
 
 package codegen
 
@@ -47,10 +40,9 @@ fun Emitter.ilCallVal(il: *IlBody, frame: *IlFrame, opIndex: Int): IlVal {
         return ilValNone()
     }
     val method: *IlMethod = *il.methods[methodIndex]
-    // A span conversion has no call in the syntax when the binding made it on the form
-    // (SpanHoistIl.kt), and the reach is recorded where it is spelled - the rule the indexers
-    // follow (`ilOperatorIndexGetText`): by its name and, for a native, by the symbol its
-    // declaration spells.
+    // A span conversion made on the form (SpanHoistIl.kt): the reach is recorded where it is
+    // spelled - the rule the indexers follow (`ilOperatorIndexGetText`) - by name and, for a
+    // native, by the symbol its declaration spells.
     if (op.kind == IlOpKind.SpanOf && method.declAt >= 0) {
         this.referencedNames.insert(method.name, true)
         if (method.symbol != "") {
@@ -138,10 +130,9 @@ fun Emitter.ilCallVal(il: *IlBody, frame: *IlFrame, opIndex: Int): IlVal {
             return ilValNone()
         }
         // An argument the extractor handed over as the *place* (`IlMethod.places` - an argument
-        // the callee fills) is spelled `&`: the reference value the call spelling takes the
-        // address through (`impl_specs/linear-form-plan.md`, step 3b). Keyed on the call's
-        // record and position, so a slot written by an out call (`tryAdvance(&m, &x)`) and
-        // later passed as a pointer (`f(x)`) wraps only at the out call.
+        // the callee fills) is spelled `&` (impl_specs/linear-form-plan.md, step 3b). Keyed on
+        // the call's record and position, so a slot written by an out call and later passed as
+        // a pointer wraps only at the out call.
         var placeOffset: Int = 0
         if (method.kind == IlMethodKind.Method) {
             placeOffset = 1
@@ -159,9 +150,8 @@ fun Emitter.ilCallVal(il: *IlBody, frame: *IlFrame, opIndex: Int): IlVal {
 
 // The explicit C++ template arguments a member call to a machine-receiver function carries
 // (`fun ..*T.select<T, U>(...)`): C++ deduces neither the function's own parameters (they live
-// in the machine's class, or in a callable argument) nor the machine's class itself. The
-// bindings are the result type's arguments - what the type pass substituted (`semMachineType`)
-// - and last the receiver's machine type, the parameter the class template adds (`_SmIter`).
+// in the machine's class, or in a callable argument) nor the machine's class. The bindings are
+// the result type's arguments, and last the receiver's machine type (`_SmIter`).
 fun Emitter.ilMachineCallArgs(
     il: *IlBody, op: *IlOp, recvSlot: Int, name: *Str, argCount: Int
 ): List<AstXmlNode> {
@@ -169,10 +159,9 @@ fun Emitter.ilMachineCallArgs(
     if (xmlIsEmpty(recvType) || !this.machineReceiverFnNames.has(name)) {
         return List<AstXmlNode>()
     }
-    // A machine behind a pointer - a field reached through `this` (a task's), or `this` in a
-    // machine-receiver function: the slot is typed the machine's address, and the call reads
-    // it through to address the machine for the call. The class is what the template takes,
-    // not the pointer to it.
+    // A machine behind a pointer - a field reached through `this`, or `this` in a
+    // machine-receiver function: the call reads it through to address the machine. The class
+    // is what the template takes, not the pointer to it.
     if (xmlKind(recvType) == AstNodeCategory.TypePointer
         && xmlKind(xmlChildPtr(recvType, AstNodeKind.Inner)) == AstNodeCategory.TypeYield
     ) {
@@ -275,10 +264,9 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 }
                 return `simse_print((@arg), stdout)`
             }
-            // A call through a callable *value* (a parameter, a local of function type): the
-            // value's own signature is the conversion truth, never a same-named declaration's.
-            // The name is a local here, so no package can own it either. A local typed through
-            // a `typealias` answers the alias's target - the kind test sees through it.
+            // A call through a callable *value*: the value's own signature is the conversion
+            // truth, never a same-named declaration's. The name is a local here, so no package
+            // can own it; a local typed through a `typealias` answers the alias's target.
             val valueSig: AstXmlNode = semResolveTypeAlias(this.ilValType(il, frame, callee), *this.types)
             if (xmlKind(valueSig) == AstNodeCategory.TypeFunction) {
                 var valueArgs: List<Str> = List<Str>()
@@ -338,8 +326,7 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                     // A string literal where the parameter was *borrowed* (`Str*`, the
                     // auto-borrow rewrite): the pool entry is a `Span<Char>`, and the owned
                     // `Str` the pointer needs is materialized here, its address taken - the
-                    // temporary lives to the end of the call, which is the whole of the
-                    // borrow's promise.
+                    // temporary lives to the end of the call, the whole of the borrow's promise.
                     if (ilValIsStrLit(*argVal) && !xmlIsEmpty(expectedArg)
                         && xmlKind(expectedArg) == AstNodeCategory.TypePointer
                     ) {
@@ -372,9 +359,8 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                 return `@typeText{@cgJoinText}`
             }
             // The callee the record names: its symbol for a resolved native, else its
-            // declaration's package (`IlMethod.packageName`) and the name. A record with
-            // neither is a name no declaration owns (a builtin conversion, a callable value,
-            // a generated helper), spelled bare.
+            // declaration's package and the name. A record with neither (a builtin conversion,
+            // a callable value, a generated helper) is spelled bare.
             var calleeName: Str = name
             if (method != null && method.symbol != "") {
                 calleeName = method.symbol
@@ -396,10 +382,8 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
             }
             var calleeText: Str = method.name
             // A member of the ported `Opt`/`Res` is declared under a collision-safe name
-            // (src/rtl/optres.kt); the checker renames the calls its statement walk checks,
-            // and this maps the rest - a call inside the desugared `return (...)` block, which
-            // the walk does not visit - so every emitted call reaches the declared function and
-            // no bare `value` ever lands in C++.
+            // (src/rtl/optres.kt); this maps the calls the checker's statement walk does not
+            // visit (inside the desugared `return (...)` block), so no bare `value` lands in C++.
             calleeText = this.ilResOptMemberName(il, frame, recv, calleeText)
 
             // What the call is when no declaration answers it: the record's answer
@@ -473,22 +457,15 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
             val receiver: AstXmlNode = this.pointee(receiverType)
             if (!xmlIsEmpty(receiver)) {
                 // A machine's step is an *extension* function on its class, not a member
-                // (`impl_specs/yield.md`): spell the call the way any receiver function's is
-                // spelled, `advance(&m)`. The machine's C++ type is the lowering's, so no
-                // declaration is collected to resolve against here.
-                // The one-method surface (`Yieldable`'s `tryAdvance(slot)`, generated per
-                // machine beside `advance`): the same receiver-address rule as the step's,
-                // with the caller's out slot riding after it. The slot argument is an
-                // *address*, not a reference value - `&slot` spells the raw address the
-                // wrapper writes through, the same spelling the step's own receiver takes
-                // (a `Ref<T>` box would allocate on every call). An `Out` argument arrives as
-                // the place itself (`IlMethod.places`, the `Ref` value), so the `&` spells the
-                // raw address the wrapper writes through.
+                // (`impl_specs/yield.md`): spell it as any receiver function's, `advance(&m)`.
+                // The one-method surface (`tryAdvance(slot)`, generated beside `advance`): the
+                // same receiver-address rule, with the caller's out slot after it - an *address*,
+                // not a reference value (a `Ref<T>` box would allocate on every call); an `Out`
+                // argument arrives as the place itself (`IlMethod.places`), so `&` spells it.
                 if (xmlKind(receiver) == AstNodeCategory.TypeYield && declared < 0) {
                     // The generated surface, by the record (`IlMethod.surface`: `advance` is the
-                    // step, `tryAdvance` the one-method contract) - and nothing else is. A
-                    // member call on a machine that resolves to nothing and is none of those is
-                    // refused for C++.
+                    // step, `tryAdvance` the one-method contract) - nothing else is. A member
+                    // call on a machine that is neither is refused for C++.
                     if (surface != IlCallSurface.MachineStep) {
                         var machineText: Str = ""
                         val elementDiag: *AstXmlNode = xmlChildPtr(*receiver, AstNodeKind.Inner)
@@ -562,11 +539,9 @@ fun Emitter.ilCallText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXml
                     )
                     return `@extSymbol(@all)`
                 }
-                // A member call on a constrained type parameter is a protocol call: the
-                // receiver's type is only known at instantiation, so the call names the
-                // protocol's dispatch overload set (`CgProtocol.kt`) and C++ picks the
-                // implementation. A parameter no protocol covers is the diagnostic below
-                // instead of a C++ error about a missing member.
+                // A member call on a constrained type parameter is a protocol call: the call
+                // names the protocol's dispatch set (`CgProtocol.kt`); a parameter no protocol
+                // covers is the diagnostic below instead of a C++ missing-member error.
                 val protocolText: Str = this.ilProtocolCall(il, frame, recv, calleeText, *args)
                 if (protocolText != "") {
                     return protocolText

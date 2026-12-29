@@ -1,9 +1,6 @@
-// CgResolve.kt
-//
-// Symbol and type resolution the emitter still shares with the node-driven passes: role
-// renaming, machine receivers, an extension function by receiver type, self and receiver
-// lookups by name, char spans, alias and callable resolution. The lookups the IL's spelling
-// makes are in `IlPrint.kt`. Extension methods on `Emitter` (Codegen.kt).
+// CgResolve.kt — Symbol/type resolution shared with the node-driven passes: role renaming,
+// machine receivers, extension lookup by receiver type, alias/callable resolution. The IL
+// spelling's lookups are in `IlPrint.kt`. Extension methods on `Emitter` (Codegen.kt).
 
 package codegen
 import compiler
@@ -89,10 +86,9 @@ fun Emitter.findMachineCreator(recvType: AstXmlNode): *CgFn {
 }
 
 // The callee's type arguments for a call whose *result* does not name them: a `Unit`-terminal
-// like `forEach` (`fun ..*T.forEach<T>(action: (*T) -> Unit)`) has no machine type to copy
-// them from, so the element parameter is read from the receiver machine's own creating
-// function (`where_yieldable<Int, ...>` yields `Int`) and bound by name. Answers `out` in
-// `fn.templateParams` order; false - do not attach - when a parameter is not the element.
+// like `forEach` has no machine type to copy them from, so the element parameter is read from
+// the receiver machine's creating function (`where_yieldable<Int, ...>` yields `Int`). Answers
+// `out` in `fn.templateParams` order; false - do not attach - when a parameter is not the element.
 fun Emitter.machineCallArgsFromReceiver(fn: *CgFn, recvType: AstXmlNode, out: *List<AstXmlNode>): Bool {
     val calleeElement: Str = machinePatternElement(fn.receiver)
     if (calleeElement == "") {
@@ -172,10 +168,8 @@ fun Emitter.nullTo(expected: *AstXmlNode): Str {
 }
 
 // A receiver's type is resolved through a `typealias` before matching (`StrView` is
-// `Span<Char>`, src/rtl/StrView.kt), and so is the declared receiver, so the match works
-// from either side. A generic alias carries its arguments into the target (`Row<Int>` is
-// `List<Int>`) - the shared walk `semResolveTypeAlias` makes. A non-alias type is returned
-// as it came in.
+// `Span<Char>`, src/rtl/StrView.kt), as is the declared receiver, so the match works from
+// either side; a generic alias carries its arguments along (`Row<Int>` is `List<Int>`).
 fun Emitter.resolveAlias(typeNode: *AstXmlNode): AstXmlNode {
     return semResolveTypeAlias(typeNode, this.types)
 }

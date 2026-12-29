@@ -1,21 +1,12 @@
-// gen.kt
-//
-// The compiler module's generator interface (impl_specs/generators.md): what a source
-// generator is told, and what it answers. A generator reads and writes *data* - the AST
-// nodes (`xml*`), the resources, the `Sections` sink - and must not call the compiler's own
-// code; that boundary is why it is handed only the sink and the state.
-//
-// The declarations live here, next to the AST (`modules/compiler/astxml.kt`), so a
-// module's generator source names the compiler surface with one import (`import compiler`).
-// The registry, the compilation a generator looks at and the built-in generators are the
-// same package (`src/compiler/`), so one import covers everything a generator names.
+// The compiler module's generator interface (impl_specs/generators.md): what a source generator
+// is told and answers. A generator reads and writes *data* (AST nodes, resources, the `Sections`
+// sink) and must not call the compiler's own code; it sits beside the AST (modules/compiler/astxml.kt).
 
 package compiler
 
 
-// A generator's answer: what it did, and the key it is filed under - the generator's own
-// spelling of what it produced (a resource section's name). `FullCompiledState.definitions`
-// remembers it, which is what a generator producing the same thing twice reads back.
+// A generator's answer: what it did, and the key it is filed under (a resource section's name);
+// `FullCompiledState.definitions` remembers it, so producing the same thing twice reads it back.
 data class SourceGenTransform(
     var change: SourceTransformation,
     var key: Str
@@ -38,8 +29,7 @@ data class SourceGenContext(
     var sections: *Sections,
     var reachedNames: *Dictionary<Str, Bool>
 ) {
-    // By the name a call spells, or the symbol a call reaches; a *prelude* declaration nothing
-    // reaches is skipped.
+    // By the name a call spells, or the symbol a call reaches; a *prelude* declaration nothing reaches is skipped.
     fun isReached(): Bool {
         if (this.reachedNames == null) {
             return true

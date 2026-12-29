@@ -1,8 +1,7 @@
 package xml
 
-// query.kt - the readers: attribute and child lookups, an element's text, and the two
-// walks. These are the functions a parsed tree is actually consumed with; the parser
-// (parse.kt) and the writer (write.kt) are the plumbing around them.
+// query.kt - the readers: attribute and child lookups, an element's text, the two walks.
+// The functions a parsed tree is consumed with; parse.kt and write.kt are the plumbing around them.
 
 // The attribute's value, or none. The `#text` node's `text` attribute is found the same
 // way, which is why it is spelled like any other attribute.
@@ -59,9 +58,8 @@ fun XmlNode.textOf(): Str {
     return out
 }
 
-// The child elements, skipping `#text`: the walk a `for` over `Children` would need a
-// name test for. A pointer machine like the `linq` module's sources, so a pipeline can
-// start here (`node.elements().where { ... }`).
+// The child elements, skipping `#text`. A pointer machine like the `linq` module's sources, so a
+// pipeline can start here (`node.elements().where { ... }`).
 fun XmlNode.elements(): ..*XmlNode {
     var i: Int = 0
     while (i < this.Children.count()) {
@@ -79,9 +77,8 @@ fun XmlNode.textValue(): Str {
     return this.attributeOr("text", "")
 }
 
-// The child elements as a `List`: the copy a plain `for` walks. `elements()` is the
-// zero-copy walk, but a source machine reads its best in a pipeline; a loop that just
-// wants the children wants this.
+// The child elements as a `List`: the copy a plain `for` walks. `elements()` is the zero-copy
+// walk and the better pipeline source; a loop that just wants the children wants this.
 fun XmlNode.elementList(): List<XmlNode> {
     var out: List<XmlNode> = List<XmlNode>()
     var i: Int = 0
@@ -94,11 +91,9 @@ fun XmlNode.elementList(): List<XmlNode> {
     return out
 }
 
-// Every descendant element with this name, in document order - the recursive find. The
-// matches are *copies* (a `List` value), since a machine cannot recurse; a subtree that
-// must be kept is already a value. Named `descendants`, not `collect`: the compiler's
-// own build scans this module, and a name this generic meets the emitter's `collect`
-// halfway to a collision (limitations.md).
+// Every descendant element with this name, in document order - the recursive find. The matches are
+// *copies* (a `List` value), since a machine cannot recurse. Named `descendants`, not `collect`:
+// a name this generic meets the emitter's `collect` halfway to a collision (limitations.md).
 fun XmlNode.descendants(name: Str): List<XmlNode> {
     var out: List<XmlNode> = List<XmlNode>()
     xmlDescendantsInto(this, name, *out)

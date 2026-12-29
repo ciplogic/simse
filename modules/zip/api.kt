@@ -4,37 +4,22 @@ import gzip
 import io
 import unsafe
 
-// The `zip` module: Zip (APPNOTE 4.3) *extraction* - `unzip` reads an archive and writes
-// its entries under an output folder, the library half of a command-line unzip. Packing a
-// Zip is not here yet.
-//
-// A Zip entry's data is either stored or a *raw* deflate stream (the same bytes a gzip
-// member carries, without the wrapper), so the deflate decoder and the CRC32 are the
-// `gzip` module's, reached through `import gzip`: the codec stays in one place and this
-// module is the container format around it. The end-of-central-directory record, the
-// central directory and the local headers are walked here; every entry's CRC32 and size
-// are checked against the record, entry names are normalized (a `\` separator becomes
-// `/`, which some Windows writers use) and refused when they would escape the output
-// folder, and Zip64 and encrypted entries are reported as unsupported rather than
-// misread.
-//
-// A program that names this module passes the roots it is built over: `--module
-// modules/zip --module modules/gzip --module modules/unsafe --module modules/io`.
+// The `zip` module: Zip (APPNOTE 4.3) *extraction* - `unzip` reads an archive and writes its
+// entries under an output folder; packing is not here yet. Entry data is raw deflate, so the
+// decoder and CRC32 are the `gzip` module's (`import gzip`); this module walks the EOCD, central
+// directory and local headers, checks every entry's CRC32 and size, normalizes `\` to `/` in
+// names, refuses names that would escape the output folder, reports Zip64/encrypted as unsupported.
 
-// The archive's whole content as bytes. Declared here rather than reached through the
-// `io` module's `writeFile`-style surface: the `fileio` section also holds the reader
-// (`simse_native_readFile`), but the compiler's own `common` module already declares a
-// `readFile` for that symbol, and a second same-named declaration is shadowing trouble
-// for the compiler's call sites (they import both packages). A `zip` name cannot collide.
+// The archive's whole content as bytes. Declared here, not reached through the `io` module: the
+// compiler's own `common` module already declares a `readFile` for this symbol, and a second
+// same-named declaration is shadowing trouble for the compiler's call sites; a `zip` name cannot collide.
 @SmGen("res", "fileio", "simse_native_readFile")
 fun zipReadFile(path: Str): Str
 
-// Extracts every entry of the archive at `archivePath` under `outputDir` (created with its
-// parents when missing) and answers the number of files written; directory entries only
-// create their directory. `err` names what was wrong: a file that cannot be read, a
-// missing end-of-central-directory record, a truncated or malformed directory, an
-// encrypted entry, a Zip64 one, an entry name that would leave `outputDir`, an unsupported
-// compression method, a data error in an entry, or a file that cannot be written.
+// Extracts every entry of the archive at `archivePath` under `outputDir` (created with its parents
+// when missing) and answers the number of files written; directory entries only create their
+// directory. `err` names what was wrong: unreadable archive, missing/truncated directory, encrypted
+// or Zip64 entry, escaping name, unsupported method, data error, unwritable file.
 fun unzip(archivePath: Str, outputDir: Str): Res<Int> {
     val content: Str = zipReadFile(archivePath)
     if (content.size() == 0) {
@@ -215,9 +200,8 @@ fun zipDataStr(plain: List<Int>): Str {
     return text
 }
 
-// A name's separators as `/`: some Windows writers (PowerShell's `Compress-Archive`)
-// spell the path with backslashes, and `a\b` must become the folder `b` under `a`, not a
-// file with a stray character in its name.
+// A name's separators as `/`: some Windows writers (PowerShell's `Compress-Archive`) spell the path
+// with backslashes, and `a\b` must become the folder `b` under `a`.
 fun zipNormalizedName(name: Str): Str {
     var out: Str = Str()
     var i: Int = 0
@@ -232,9 +216,8 @@ fun zipNormalizedName(name: Str): Str {
     return out
 }
 
-// Whether `name` may be written under the output folder: not empty, no `..` segment, no
-// absolute or drive-relative start, and no `:` (a name that could mean another location on
-// some platform).
+// Whether `name` may be written under the output folder: not empty, no `..` segment, no absolute or
+// drive-relative start, no `:` (another location on some platform).
 fun zipNameIsSafe(name: Str): Bool {
     if (name.size() == 0) {
         return false
@@ -265,8 +248,7 @@ fun zipNameIsDirectory(name: Str): Bool {
     return name[name.size() - 1] == '/'
 }
 
-// The folder an entry's parents live in: `dir` itself for a top-level name, or `dir` plus
-// the name's own leading path.
+// The folder an entry's parents live in: `dir` for a top-level name, `dir` + the name's leading path otherwise.
 fun zipParent(dir: Str, name: Str): Str {
     var slash: Int = -1
     var i: Int = 0

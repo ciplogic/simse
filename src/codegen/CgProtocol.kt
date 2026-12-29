@@ -1,15 +1,7 @@
-// CgProtocol.kt
-//
-// Protocol dispatch (specs/declarations.md, "Protocols"): a call on a constrained type
-// parameter cannot name a declaration, because the type is only known when C++ instantiates
-// the function's template. The emitter writes such a call against the protocol's *dispatch
-// overload set*: one overload per implementation, forwarding to the concrete function (or a
-// native's symbol). C++ overload resolution then picks the overload whose receiver matches
-// the instantiated `T`, so the call is direct and no vtable exists.
-//
-// The sets are emitted only for protocols some function constrains a parameter with, and
-// each overload has the shape the implementation itself would have: a generic
-// implementation's overload is a template over its own type parameters.
+// CgProtocol.kt — Protocol dispatch (specs/declarations.md): a call on a constrained type
+// parameter is written against the protocol's dispatch overload set (one forwarding overload
+// per implementation, shaped like it); C++ picks by the instantiated `T` - no vtable. Unused
+// protocols get no set.
 
 package codegen
 import compiler
@@ -76,8 +68,7 @@ fun cgValueParams(fn: *CgFn): List<AstXmlNode> {
 // Every implementation of one protocol, in function-collection order: a receiver function
 // whose name and parameter count match and whose receiver, parameters and return type
 // satisfy the protocol's signature (`semProtocolMatches`). A blanket implementation
-// (`fun <E> E.toString()`) matches every type and has no overload of its own to write, so
-// it is left to ordinary overload resolution for now.
+// (`fun <E> E.toString()`) gets no overload - left to ordinary overload resolution for now.
 fun Emitter.protocolImpls(protocolDecl: *AstXmlNode): List<CgProtocolImpl> {
     var out: List<CgProtocolImpl> = List<CgProtocolImpl>()
     val method: Str = semProtocolMethodName(protocolDecl)
@@ -119,12 +110,10 @@ fun Emitter.usedProtocols(): Dictionary<Str, Bool> {
     return used
 }
 
-// Prelude implementations the dispatch sets reach must have their bodies emitted: a
-// protocol call can instantiate a prelude type no call in the program names by itself, and
-// the reached-name rule (`reachesPreludeBody`) only sees names the program writes. The
-// rule wants the receiver's *type* named too, so the type goes in beside the name - the
-// prelude's `toString` on `Int16` satisfies a protocol structurally, the generated dispatch
-// forwards to it, and no program line spells `Int16`.
+// Prelude implementations the dispatch sets reach must have their bodies emitted: a protocol
+// call can instantiate a prelude type no program line names, and `reachesPreludeBody` only
+// sees names (and receiver types) the program writes - the prelude's `toString` on `Int16`
+// satisfies a protocol structurally, and no program line spells `Int16`.
 fun Emitter.collectProtocolReach(): Unit {
     val used: Dictionary<Str, Bool> = this.usedProtocols()
     for (*name in used.keys()) {

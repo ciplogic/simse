@@ -1,37 +1,18 @@
-// PromoteRefs.kt
-//
-// A counted reference (`&T`) is a heap box plus a refcount (`specs/ref-counted-layout.md`). When a
-// local handle never escapes and is bound once, the box can be built on the *stack* and the handle
-// made a raw pointer to it: the refcount traffic disappears and the value is destroyed with the
-// scope - what `impl_specs/escape-analysis.md` calls refcount promotion.
-//
-// The rewrite is a handful of edits on the IL and no new opcode, because the emitter spells every use
-// of the handle the same either way: `c->value` auto-derefs both a counted reference and a raw
-// pointer, `c.add(4)` is the `T* self` a value receiver takes, `*c` is the pointer itself, and the
-// construction is a *value* one because `ilBoxedCtorText` boxes only a `&T` destination.
-//
-// Two definitions of the handle are promoted, differing in where the value lives:
-//
-//   - `CallCtor c, T, args` - the box built in place: a value slot is appended for the payload, the
-//     construction is retargeted to it, and `Deref c, slot` writes the handle;
-//   - `Box c, src` - `&src` boxing a copy. When `src` is a value slot used *nowhere else* - built by
-//     its own `CallCtor`, or by the single `initByValue` call a `union class` construction lowers
-//     to - the copy is unnecessary: `c = &src` points at the very storage `src` already has.
-//
-// In both cases `c`'s type becomes `*T` (a `*T` entry appended with `ilPointerNode`), in
-// `vars[c].typeIndex` *and* in `inferredTypes[c.name]` - the emitter seeds `localTypes`, and
-// `receiverArg`/`ExprIndex` read a receiver's kind, from the latter.
-//
-// What it refuses, it refuses by *not promoting*, never by guessing: an argument, a store, a capture,
-// a `return`, a second definition, a receiver declared as a counted reference, a `Box` whose source
-// is read elsewhere, and - for the in-place `CallCtor` only - a payload whose type declares `unInit`
-// (a fresh stack value would run its destructor twice) all stay a box. The call positions the *escape
-// analysis* (`linear/EscapeIl.kt`, `--showEscape`) proves retain the value are refusals too: a
-// receiver whose method hands `this` out, and the `*T` address a retaining parameter receives
-// (`argEscape`). `print`/`println` are mapped as borrows there, so `print(x)` on a `&Str` both
-// promotes and reads through. An unmodeled use therefore costs an allocation, never correctness. The
-// exact set, and the decisions still open (auto-borrow semantics, the "complex" threshold), are in
-// `impl_specs/escape-analysis.md`.
+// PromoteRefs.kt: refcount promotion (impl_specs/escape-analysis.md) - a local `&T` handle that never
+// escapes and is bound once gets its heap box built on the *stack*, the handle a raw pointer to it
+// (`specs/ref-counted-layout.md`). A handful of edits, no new opcode: the emitter spells every use the
+// same either way (`c->value` auto-derefs both, `c.add(4)` is the `T* self`, `*c` is the pointer,
+// and the construction is a *value* one because `ilBoxedCtorText` boxes only a `&T` destination).
+// Promoted: `CallCtor c, T, args` in place (a payload slot appended, `Deref c, slot` writes the
+// handle) and `Box c, src` where `src` is used *nowhere else* (built by its own `CallCtor`, or the
+// single `initByValue` a union construction lowers to) - `c = &src` points at the storage `src`
+// already has. In both cases `c`'s type becomes `*T` in `vars[c].typeIndex` *and*
+// `inferredTypes[c.name]` (the emitter seeds `localTypes` from the latter). Refusals are by *not
+// promoting*, never guessing: an argument, a store, a capture, a `return`, a second definition, a
+// counted-reference receiver, a `Box` source read elsewhere, an `unInit` payload (its destructor
+// would run twice), and the positions the escape analysis (`EscapeIl.kt`, `--showEscape`) proves
+// retain - a receiver whose method hands `this` out, a `*T` address a retaining parameter receives.
+// An unmodeled use costs an allocation, never correctness.
 
 package linear
 import compiler
@@ -57,8 +38,7 @@ fun ilPromoteIsBase(op: *IlOp, j: Int): Bool {
 // Whether operand `j` of `op` is a position a counted reference and a promoted raw pointer spell
 // the same way: a base, a `*c` an address was taken of, a copy of the pointee, or a call position
 // that only reads - the `print`/`println` builtins' argument (mapped as borrows by
-// `linear/EscapeIl.kt`), or a method's receiver when the analysis has not proved the callee
-// retains it.
+// `linear/EscapeIl.kt`), or a method's receiver when the analysis has not proved the callee retains it.
 fun ilPromoteUseSafe(il: *IlBody, op: *IlOp, j: Int, argEscape: *List<Bool>): Bool {
     if (ilPromoteIsBase(op, j)) {
         return true
@@ -341,8 +321,7 @@ fun ilPromoteApply(il: *IlBody, c: Int, at: Int): Unit {
                 // The fresh-handle call retargeted to its value twin: the method clone
                 // carries the twin's name (and its package, so the emitter qualifies the
                 // head), the destination is the stack slot, and the sret spelling at the
-                // emitter prepends `&stack` - `name_v(&_sm_stkN, args)`. The handle then
-                // points at the storage the twin built.
+                // emitter prepends `&stack` - `name_v(&_sm_stkN, args)`. The handle then points at the storage the twin built.
                 val methodAt: Int = ilReuseMethodIndex(def)
                 val method: IlMethod = il.methods[methodAt]
                 val twinAt: Int = il.methods.size()
@@ -480,16 +459,13 @@ fun ilPromoteRefs(il: *IlBody, facts: *SemFacts, fresh: *Dictionary<Str, Bool>):
                 i++
                 continue
             }
-            // A call argument in the method's write mask (`IlMethod.writes`, the `Out`
-            // role) is storage the *callee* sets - an initialization of the slot, not a
-            // read of it (`impl_specs/linear-form-plan.md`, step 3). The old test keyed
-            // this on the name `initByValue` and its value receiver; the mask carries the
-            // fact for every callee the borrow pass proved or marked, and the record's
-            // `grows` keeps the movers out - the Box rule below assumes the initialized
-            // slot's storage is stable, which an `append`'s receiver does not promise.
-            // The operand still counts as a use and is still escape-checked below: a
-            // callee that retains what it writes (`leak`) makes the handle unsafe to
-            // promote whatever it wrote.
+            // A call argument in the method's write mask (`IlMethod.writes`, the `Out` role) is
+            // storage the *callee* sets - an initialization of the slot, not a read of it
+            // (impl_specs/linear-form-plan.md, step 3). The old test keyed this on the name
+            // `initByValue`; the mask carries the fact for every callee the borrow pass proved or
+            // marked, and the record's `grows` keeps the movers out (the Box rule below assumes the
+            // initialized slot's storage is stable). The operand still counts as a use and is
+            // escape-checked below: a callee that retains what it writes (`leak`) makes the handle unsafe whatever it wrote.
             if (ilCallLike(op.kind) || op.kind == IlOpKind.CallVoid) {
                 val at: Int = ilReuseMethodIndex(op)
                 if (at >= 0 && at < il.methods.size() && !il.methods[at].grows) {
@@ -498,8 +474,7 @@ fun ilPromoteRefs(il: *IlBody, facts: *SemFacts, fresh: *Dictionary<Str, Bool>):
                     while (w < op.operands.size()) {
                         if (ilWritesHas(il.methods[at].writes, w - base)) {
                             // The receiver position keeps the old rule's ABI condition: a
-                            // receiver written through the value spelling is the caller's
-                            // own storage; a counted one is the box's.
+                            // receiver written through the value spelling is the caller's own storage; a counted one is the box's.
                             val isReceiver: Bool = w == base
                             if (!isReceiver || (il.methods[at].kind == IlMethodKind.Method
                                     && il.methods[at].recvIsValue)
@@ -524,8 +499,7 @@ fun ilPromoteRefs(il: *IlBody, facts: *SemFacts, fresh: *Dictionary<Str, Bool>):
                     if (j == 0 && writes) {
                         defCount[operand]++
                         defOp[operand] = i
-                        // The `?`-typed placeholder a null test reads: set by `SetVar_Null`, and
-                        // unset by any other writer.
+                        // The `?`-typed placeholder a null test reads: set by `SetVar_Null`, and unset by any other writer.
                         nullSlots[operand] = op.kind == IlOpKind.SetVar_Null
                     } else {
                         useCount[operand]++

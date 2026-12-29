@@ -1,31 +1,13 @@
 package minui
 
-// The raw bindings behind minui: SDL2 (window, renderer, texture, input) and Skia's C API
-// (`sk_*`), plus the handful of C++ helpers in `_res.md` (`win*`) for the two things Simse cannot
-// spell - SDL's `SDL_Event` union and a byte buffer's address.
-//
-// Nothing is linked: each `@SmGen("native", ...)` declaration becomes a thunk that resolves its
-// symbol with `LoadLibraryA`/`GetProcAddress` on first call, so the two DLLs only have to sit
-// beside the executable:
-//
-//   libSkiaSharp.dll   Skia + its C API, 7.9 MB, from the SkiaSharp NuGet package
-//                      (`skiasharp.nativeassets.win32/2.88.9/runtimes/win-arm64/native/`)
-//   SDL2.dll           SDL 2.33.0, from the ARM64 dev kit unpacked under `Lib/3rdparty/`
-//
-// The signatures are the libraries' ABI written in Simse types: `Int` is the native `int`,
-// `RawPtr` an opaque handle, `*Int8` a byte buffer, and `Str` a `const char*` (the thunk passes
-// `text.c_str()`). Two shapes are worth naming because they are easy to get wrong:
-//
-//  - **`Float32` parameters take Simse ints** (`sk_canvas_draw_rect` is all floats). The language
-//    converts numbers in arguments, bindings and field writes, so no call site writes a float.
-//  - **`size_t` parameters are declared `Int64`** (`rowBytes`, a text byte length): a 64-bit
-//    parameter must not be handed a 32-bit argument, and `Int` -> `Int64` is one of those
-//    conversions.
-//
-// Every constant below is named after the library's own macro (`SDL_PIXELFORMAT_ARGB8888`,
-// `SK_COLORTYPE_BGRA_8888`) and its decimal value was printed from the real headers by
-// `build/sdlconst.cpp` and the probes - Simse has no hex and no preprocessor, so they are data
-// here rather than comments to trust.
+// The raw bindings behind minui: SDL2 and Skia's C API (`sk_*`), plus `_res.md` C++ helpers
+// (`win*`) for what Simse cannot spell (SDL's `SDL_Event` union, a byte buffer's address). Nothing
+// is linked - each thunk resolves its symbol on first call, so `SDL2.dll`/`libSkiaSharp.dll` only
+// have to sit beside the executable. Signatures are the libraries' ABI in Simse types (`Int` =
+// native int, `RawPtr` opaque, `*Int8` a byte buffer, `Str` a `const char*`); the two easy traps:
+// `Float32` parameters take Simse ints (conversion is automatic), and `size_t` parameters are
+// `Int64` (never a 32-bit argument). Constants carry the libraries' macro names, values printed
+// from the real headers by `build/sdlconst.cpp` (Simse has no hex and no preprocessor).
 
 // ---- SDL2: lifecycle, window, renderer, texture ---------------------------
 
@@ -69,8 +51,7 @@ fun SDL_RenderCopy(renderer: RawPtr, texture: RawPtr, src: RawPtr, dst: RawPtr):
 @SmGen("native", "SDL2.dll", "SDL_RenderPresent")
 fun SDL_RenderPresent(renderer: RawPtr): Unit
 
-// What the renderer holds *now*, into our bytes: the screenshot path (it proves the whole
-// pipeline - Skia, the upload, the blit - not just Skia's own buffer).
+// What the renderer holds *now*, into our bytes: the screenshot path (proves the whole pipeline).
 @SmGen("native", "SDL2.dll", "SDL_RenderReadPixels")
 fun SDL_RenderReadPixels(renderer: RawPtr, rect: RawPtr, format: Int, pixels: *Int8, pitch: Int): Int
 
@@ -79,8 +60,8 @@ fun SDL_RenderReadPixels(renderer: RawPtr, rect: RawPtr, format: Int, pixels: *I
 @SmGen("native", "SDL2.dll", "SDL_PollEvent")
 fun SDL_PollEvent(event: RawPtr): Int
 
-// The buttons held *right now*, as a mask, with the cursor's position written through the two
-// pointers - that mask is what tells a chord from a plain click.
+// The buttons held *right now*, as a mask, cursor position through the two pointers - that mask
+// tells a chord from a plain click.
 @SmGen("native", "SDL2.dll", "SDL_GetMouseState")
 fun SDL_GetMouseState(x: *Int, y: *Int): Int
 
@@ -90,8 +71,7 @@ fun SDL_GetTicks(): Int
 @SmGen("native", "SDL2.dll", "SDL_SetWindowSize")
 fun SDL_SetWindowSize(window: RawPtr, width: Int, height: Int): Unit
 
-// Puts an event back on SDL's queue: how the scripted-input modes feed a click through the *real*
-// path instead of calling the app's handler directly.
+// Puts an event back on SDL's queue: scripted-input modes feed a click through the *real* path.
 @SmGen("native", "SDL2.dll", "SDL_PushEvent")
 fun SDL_PushEvent(event: RawPtr): Int
 
@@ -100,8 +80,8 @@ fun SDL_Delay(milliseconds: Int): Unit
 
 // ---- Skia: the surface over our byte buffer, and the drawing calls --------
 
-// The surface is a *view* over memory we own (`winPixels`): Skia writes pixels into it and we
-// hand the same bytes to SDL. The release proc is null - the buffer outlives the surface here.
+// The surface is a *view* over memory we own (`winPixels`): Skia writes pixels into it and we hand
+// the same bytes to SDL. The release proc is null - the buffer outlives the surface.
 @SmGen("native", "libSkiaSharp.dll", "sk_surface_new_raster_direct")
 fun sk_surface_new_raster_direct(
     info: *SkImageInfo, pixels: *Int8, rowBytes: Int64,
@@ -160,8 +140,7 @@ fun sk_canvas_draw_arc(
     useCenter: Bool, paint: RawPtr
 ): Unit
 
-// Six arguments: the sampling options sit between the rects and the paint (a five-argument call
-// is a latent bug - it worked once by luck).
+// Six arguments: the sampling options sit between the rects and the paint (a five-argument call is a latent bug).
 @SmGen("native", "libSkiaSharp.dll", "sk_canvas_draw_image_rect")
 fun sk_canvas_draw_image_rect(
     canvas: RawPtr, image: RawPtr, src: *Int8, dst: *Int8,
@@ -188,9 +167,9 @@ fun sk_image_get_width(image: RawPtr): Int
 @SmGen("native", "libSkiaSharp.dll", "sk_image_get_height")
 fun sk_image_get_height(image: RawPtr): Int
 
-// Text comes from the *system's* fonts: the font manager is DirectWrite inside libSkiaSharp, so
-// no .ttf ships with the example. `sk_typeface_create_default` is still exported but crashed every
-// run - the manager trio below is the supported path (and the one `minui.md` pins).
+// Text comes from the *system's* fonts (DirectWrite inside libSkiaSharp), so no .ttf ships.
+// `sk_typeface_create_default` is still exported but crashed every run - the manager trio below is
+// the supported path.
 @SmGen("native", "libSkiaSharp.dll", "sk_fontmgr_create_default")
 fun sk_fontmgr_create_default(): RawPtr
 
@@ -224,8 +203,8 @@ fun sk_font_set_edging(font: RawPtr, value: Int): Unit
 @SmGen("native", "libSkiaSharp.dll", "sk_font_set_embolden")
 fun sk_font_set_embolden(font: RawPtr, value: Bool): Unit
 
-// `sk_font_measure_text` answers the advance width - what centred text and layout are built on -
-// and writes the ink bounds through `bounds`, which is null here: nothing needs them yet.
+// `sk_font_measure_text` answers the advance width - what centred text and layout are built on;
+// `bounds` is null here (nothing needs them).
 @SmGen("native", "libSkiaSharp.dll", "sk_font_measure_text")
 fun sk_font_measure_text(
     font: RawPtr, text: Str, byteLength: Int64, encoding: Int,
@@ -240,10 +219,9 @@ fun sk_canvas_draw_simple_text(
 
 // ---- the one struct a call has to hand over physically --------------------
 
-// Skia's `sk_imageinfo_t` as the ABI defines it. `native class` is exactly this job: the host's own
-// alignment instead of the language's 4-byte packing. Its field order is the trap the probe caught -
-// colorspace *first*, then width/height/colorType/alphaType. (A rect needs no type up here at all:
-// `winRect` builds Skia's four floats in the glue, so nothing above the glue spells one.)
+// Skia's `sk_imageinfo_t` as the ABI defines it - `native class` gives the host's own alignment
+// instead of the language's 4-byte packing. The field order is the trap the probe caught:
+// colorspace *first*, then width/height/colorType/alphaType. (A rect needs no type: `winRect`.)
 native class SkImageInfo(
     var colorspace: RawPtr, var width: Int, var height: Int,
     var colorType: Int, var alphaType: Int
@@ -251,8 +229,8 @@ native class SkImageInfo(
 
 // ---- the C++ helpers (`_res.md`, section `uiwin`) -------------------------
 
-// SDL's `SDL_Event` is a union of every event shape, which Simse cannot name: the glue owns the
-// one event the loop polls into and reads the member the event's type says it is.
+// SDL's `SDL_Event` is a union Simse cannot name: the glue owns the polled event and reads the
+// member its type says.
 @SmGen("res", "uiwin", "simse_ui_eventBuffer")
 fun winEventBuffer(): RawPtr
 
@@ -285,16 +263,15 @@ fun winMouseEvent(kind: Int, x: Int, y: Int, button: Int): RawPtr
 @SmGen("res", "uiwin", "simse_ui_keyEvent")
 fun winKeyEvent(kind: Int, key: Int): RawPtr
 
-// Four integers in, the address of Skia's own four-float rect out: the widening (and the memory the
-// library reads) stays on the C++ side, so no Simse code above this line carries a float
-// coordinate.
+// Four integers in, the address of Skia's four-float rect out: the widening (and the memory the
+// library reads) stays on the C++ side, so no Simse code carries a float coordinate.
 @SmGen("res", "uiwin", "simse_ui_rect")
 fun winRect(left: Int, top: Int, right: Int, bottom: Int): *Int8
 
-// The pixel buffer and the readback buffer: one allocation each, owned here rather than by a
-// Simse value, because a `Ui` struct is *copied* when it is returned or assigned - a `List<Int8>`
-// field's storage would move while Skia still pointed at the old bytes. Handing the address out
-// from C++ makes the canvas stable by construction.
+// The pixel buffer and the readback buffer: one allocation each, owned in C++ rather than by a
+// Simse value - a `Ui` struct is *copied* when returned or assigned, which would move a
+// `List<Int8>` field's storage while Skia still pointed at the old bytes; handing the address out
+// makes the canvas stable by construction.
 @SmGen("res", "uiwin", "simse_ui_pixels")
 fun winPixels(width: Int, height: Int): *Int8
 
@@ -304,8 +281,8 @@ fun winReadPixels(width: Int, height: Int): *Int8
 @SmGen("res", "uiwin", "simse_ui_writeBmp")
 fun winWriteBmp(path: Str, pixels: *Int8, width: Int, height: Int): Int
 
-// `alpha`, `red`, `green`, `blue` in 0..255 -> one ARGB `Int`. In C++ because `255 << 24` in
-// Simse arithmetic is a needless signed-overflow question (`Int` is 32-bit signed).
+// `alpha`, `red`, `green`, `blue` in 0..255 -> one ARGB `Int`; in C++ because `255 << 24` in Simse
+// arithmetic is a needless signed-overflow question.
 @SmGen("res", "uiwin", "simse_ui_argb")
 fun winArgb(alpha: Int, red: Int, green: Int, blue: Int): Int
 
@@ -318,9 +295,9 @@ val SDL_RENDERER_SOFTWARE: Int = 1
 val SDL_RENDERER_PRESENTVSYNC: Int = 4
 val SDL_TEXTUREACCESS_STREAMING: Int = 1
 
-// SDL names a pixel format by its *packed value*, so on a little-endian machine the bytes of
-// SDL_PIXELFORMAT_ARGB8888 are B,G,R,A - the same order Skia's BGRA_8888 writes and the same a
-// 32-bit BMP holds. The name that reads "BGRA" would be A,R,G,B in memory and swaps every channel.
+// SDL names a pixel format by its *packed value*: little-endian, the bytes of ARGB8888 are B,G,R,A
+// - the order Skia's BGRA_8888 writes and a 32-bit BMP holds. The name reading "BGRA" would swap
+// every channel.
 val SDL_PIXELFORMAT_ARGB8888: Int = 372645892
 
 val SDL_QUIT: Int = 256
@@ -336,8 +313,8 @@ val SDL_WINDOWEVENT_RESIZED: Int = 5
 val SDL_WINDOWEVENT_SIZE_CHANGED: Int = 6
 val SDL_WINDOWEVENT_CLOSE: Int = 14
 
-// The keys this UI names. SDL reports its own `SDLK_*` code; these are the ones the example and
-// the tree's Edit key path use (a letter or digit's code is its ASCII value).
+// The keys this UI names (SDL reports its own `SDLK_*` codes; a letter or digit's code is its ASCII
+// value).
 val SDLK_ESCAPE: Int = 27
 val SDLK_RETURN: Int = 13
 val SDLK_BACKSPACE: Int = 8

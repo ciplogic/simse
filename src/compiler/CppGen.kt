@@ -1,9 +1,6 @@
-// CppGen.kt
-//
-// The `cpp` generator: `@SmGen("cpp"[, symbol])`. The C++ is hand-written in a header and
-// already linked, so the generator produces nothing (`None`); the *manager* does what such a
-// declaration needs - the symbol a call reaches, the prototype, the receiver pattern
-// (`sourceGenDeclare`, `sourceGenDeclaresPrototype`).
+// CppGen.kt — the `cpp` generator: `@SmGen("cpp"[, symbol])`. The C++ is hand-written in a header and
+// already linked, so the generator produces nothing (`None`); the *manager* does what the declaration
+// needs - the symbol, the prototype, the receiver pattern (`sourceGenDeclare`, `sourceGenDeclaresPrototype`).
 
 package compiler
 

@@ -1,12 +1,6 @@
-// resources.kt
-//
-// The `Resources` API (specs/resources.md): the text a program carries that is not code,
-// read from `_res.md` and embedded in the program's string table.
-//
-// The type and its methods are in every program's scope with no import. The storage and the
-// install are the language's too: the emitter writes only the table (string-table indices)
-// and the generated initialization pass calls `resourcesInstall` with it before `main`'s
-// body, so `Resources` is Simse over Simse in a program that uses it.
+// resources.kt — the `Resources` API (specs/resources.md): the text a program carries that is not
+// code, read from `_res.md` and embedded in the program's string table. The type and methods are in
+// every program's scope with no import; the generated init pass calls `resourcesInstall` before `main`.
 
 package rtl
 
@@ -23,12 +17,9 @@ data class ResourceEntry(var key: StrView, var value: StrView)
 // The storage is emitted only when the API (or the install) is reached (`staticReached`).
 var resourceStore: List<ResourceEntry>
 
-// The install: the emitter writes the program's string table and one string-table index per
-// key and value (specs/resources.md, "What the program carries"), and the generated
-// initialization pass calls this with them before `main`'s body. The loop is the language's
-// where it used to be C++ in resources.hpp; the table is bound as a *span* first, because a
-// `*StrView` index resolves through the pointer to the span's own element, and the entry is
-// a typed local so the type is reached with the body that builds one.
+// The install: the emitter writes the string table and one index per key and value (specs/resources.md),
+// and the generated init pass calls this before `main`'s body. The table is bound as a *span* first (a
+// `*StrView` index would resolve through the pointer to the span's element); the entry is a typed local.
 fun resourcesInstall(table: *StrView, tableCount: Int, index: *Int, count: Int): Unit {
     val views: Span<StrView> = Span<StrView>(table, tableCount)
     var i: Int = 0

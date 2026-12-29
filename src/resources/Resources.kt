@@ -1,25 +1,15 @@
-// Resources.kt
-//
-// The `_res.md` reader (specs/resources.md): text a program carries that is not code,
-// embedded in its string table. A file is a flat list of (key, value) pairs - a title line
-// underlined by `=` sets a key *prefix*, a `key: value` line is an entry - and a title
-// opening with `!` marks its section compile-only, so code in a `.md` section is not also
-// stored as text.
+// Resources.kt — the `_res.md` reader (specs/resources.md): text a program carries that is not code,
+// embedded in its string table. A file is a flat list of (key, value) pairs - a title underlined by
+// `=` sets a key prefix, `key: value` is an entry, and a `!` title is compile-only (not stored as text).
 
 package resources
 
 import common
 import io
 
-// One resource as the *compiler* read it: the key, the text, and the two markers.
-//
-// `compileOnly` (`!`): the compiler reads the entry, the program does not carry it.
-// `binary` (`*`): the value was written as hex for the bytes and is already decoded here.
-// Either marker may sit on a section title or an entry key, in either order, and is not part
-// of the name.
-//
-// Named `ResourceItem`, not `ResourceEntry`: the latter is the RTL's `StrView` pair, and the
-// emitter's type table is flat by name.
+// One resource as the *compiler* read it: `compileOnly` (`!`) the program does not carry; `binary`
+// (`*`) the value was hex, already decoded here; either marker may sit on a title or a key, in either
+// order, and is not part of the name. Named `ResourceItem`, not `ResourceEntry` (the RTL's pair).
 data class ResourceItem(
     var key: Str,
 
@@ -60,20 +50,12 @@ fun resMarkedName(raw: *Str): ResMarked {
     return ResMarked(raw.substr(i, raw.size() - i).trim(), compileOnly, binary)
 }
 
-// The format's two byte-level helpers, written in the language (they were the `resfmt`
-// section of the RTL's C++, `src/rtl/_res.md`, and are the compiler's alone): a hex dump to
-// bytes, and bytes back out as a C++ literal.
+// The format's two byte-level helpers, written in the language (once the RTL's `resfmt` section,
+// now the compiler's alone).
 
-// The bytes a `*`-marked value's hex stands for: every pair of hex digits is one byte, in
-// order, so the value is a byte string like any other - a `Str` with a length, which may hold
-// a `\0` in the middle.
-//
-// The hex is **lower case** and whitespace (spaces, tabs, newlines) is not part of it, so a
-// dump may be wrapped however the file likes; decoding stops at the first character that is
-// neither, and a last digit left unpaired is dropped. Stopping rather than skipping is
-// deliberate: a value that is not lower-case hex decodes to nothing rather than to half its
-// bytes, which is the loudest failure this format can give - it validates nothing anywhere, so
-// the program's own output is where a bad dump shows up.
+// The bytes a `*`-marked value's hex stands for: every pair of lower-case hex digits is one byte, in
+// order (a byte string that may hold a `\0`); whitespace is skipped. Decoding stops at the first other
+// character - a bad dump decodes to nothing rather than half, deliberately: nothing else validates it.
 fun resHexToBytes(hex: Str): Str {
     var out: Str = ""
     out.reserve(hex.size() / 2)
@@ -106,12 +88,9 @@ fun resHexToBytes(hex: Str): Str {
     return out
 }
 
-// Bytes as the C++ literal the pool holds them as: printable bytes stand for themselves, and
-// every other byte is an octal escape with all three digits written, so that a following
-// character which happens to be an octal digit cannot run the escape on (`\x` would: it takes
-// every hex digit that follows it). `cgLiteralByteLength` counts an octal escape as the one
-// byte it is, which is what keeps the pool and its length index in step - and it is what makes
-// a `\0` in the middle of a value an ordinary byte of the pool.
+// Bytes as the C++ literal the pool holds: printable bytes as themselves, every other byte an octal
+// escape with all three digits written, so a following octal digit cannot run the escape on (`\x`
+// would take every hex digit that follows). `cgLiteralByteLength` counts an octal escape as one byte.
 fun resQuoteBinary(bytes: Str): Str {
     var out: Str = "\""
     out.reserve(bytes.size() + 2)
@@ -144,7 +123,6 @@ fun resQuoteBinary(bytes: Str): Str {
     return out
 }
 
-// True when `line` is a section underline: non-blank once trimmed, and all `=`.
 fun resIsUnderline(line: *Str): Bool {
     val text: Str = line.trim()
     if (text.size() == 0) {
@@ -164,7 +142,6 @@ fun resIsFenceStart(line: *Str): Bool {
     return line.trim().startsWith("```")
 }
 
-// True when `line` closes a fenced block: the bare fence.
 fun resIsFenceEnd(line: *Str): Bool {
     return line.trim() == "```"
 }
@@ -187,10 +164,9 @@ fun resUnquote(text: Str): Str {
     return text
 }
 
-// One resource file's entries, in written order; blank lines, prose, and anything before the
-// first title are ignored. An entry is a line whose first `:` has a non-empty key before it;
-// when nothing follows the colon the value is the fenced block that follows (lines as
-// written, each with a newline), and when no fence follows the value is empty.
+// One resource file's entries, in written order; blank lines, prose, and anything before the first
+// title are ignored. An entry is a line whose first `:` has a non-empty key; when nothing follows the
+// colon the value is the fenced block that follows (lines as written, each with a newline), else "".
 fun resParseText(text: *Str): List<ResourceItem> {
     val lines: List<Str> = text.split("\n")
     var entries: List<ResourceItem> = List<ResourceItem>()
@@ -324,7 +300,6 @@ fun resResourceFiles(moduleRoots: *List<Str>): List<Str> {
     return chosen
 }
 
-// Reads and parses every resource file in order and joins them into the one flat list.
 fun resLoadFiles(files: *List<Str>): List<ResourceItem> {
     var all: List<ResourceItem> = List<ResourceItem>()
     for (file in files) {
@@ -336,7 +311,6 @@ fun resLoadFiles(files: *List<Str>): List<ResourceItem> {
     return resDedup(all)
 }
 
-// The whole discovery in one call: every `_res.md` under `moduleRoots`, parsed and joined.
 fun resLoad(moduleRoots: *List<Str>): List<ResourceItem> {
     return resLoadFiles(resResourceFiles(moduleRoots))
 }

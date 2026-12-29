@@ -1,10 +1,6 @@
-// ResGen.kt
-//
-// The `res` generator: `@SmGen("res", section[, symbol])`, whose C++ is a resource section.
-// `Declare` resolves the symbol a call reaches; `Emit` places `<section>:<name>` text under
-// the key the section decides (the symbol, or its own name for a *shared* section), and with
-// an empty declaration places `<section>:emit`=`always` text (specs/resources.md). The lookup
-// is the tree's resources first, the compiler's own second (`sourceGenResText`, GenTypes.kt).
+// ResGen.kt — the `res` generator: `@SmGen("res", section[, symbol])`, whose C++ is a resource section.
+// `Emit` places `<section>:<name>` text under the key the section decides, plus `<section>:emit`=
+// `always` text with an empty declaration (specs/resources.md; lookup order in GenTypes.kt).
 
 package compiler
 
@@ -79,11 +75,9 @@ fun resGenAlways(ctx: *SourceGenContext): SourceGenTransform {
             added = true
         }
     }
-    // `print` has no declaration to reach it - the emitter writes `simse_println` itself
-    // (IlPrintCall.kt's println special case), and the checker is permissive about plain calls,
-    // so an anchor declaration would be a spelling the language does not have. The section
-    // rides the program's own calls instead: placed when the reached names say the program
-    // prints, skipped for one that does not (src/rtl/_res.md, `print`).
+    // `print` has no declaration to reach it - the emitter writes `simse_println` itself and the
+    // checker is permissive about plain calls, so an anchor declaration would be a spelling the
+    // language does not have. The section rides the program's own calls instead (src/rtl/_res.md).
     if (ctx.reachedNames != null
         && !ctx.state.definitions.has("print")
         && (ctx.reachedNames.has("println") || ctx.reachedNames.has("print"))
@@ -98,10 +92,9 @@ fun resGenAlways(ctx: *SourceGenContext): SourceGenTransform {
     return SourceGenTransform(SourceTransformation.ChangedOutput, "")
 }
 
-// Whether a section asks to be reach-gated for a *module's* declarations too: `<section>:emit`
-// is `reached` (`emit: always` is the other marker, for text with no declaration at all). A
-// module's C++ then costs a program only what it uses, the rule a prelude declaration already
-// follows.
+// Whether a section asks to be reach-gated for a *module's* declarations too: `<section>:emit` is
+// `reached` (`emit: always` is the other marker). A module's C++ then costs a program only what it
+// uses, the rule a prelude declaration already follows.
 fun resGenReachable(ctx: *SourceGenContext, section: *Str): Bool {
     val key: Str = section + ":emit"
     return sourceGenResText(ctx.state, key) == "reached"

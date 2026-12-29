@@ -1,20 +1,9 @@
 package sqlite
 
-// builder.kt - the query builder: a SELECT spelled as a chain, bound values as
-// `SqlValue`s beside its conditions.
-//
-// ```kt
-// val rows: Res<List<RowValue>> = select("users", "id", "name")
-//     .whereBind("age > ?", SqlValue(30))
-//     .whereBind("name LIKE ?", SqlValue("A%"))
-//     .orderBy("name")
-//     .limit(10)
-//     .rows(db)
-// ```
-//
-// A `Query` is a mutable scratch value: the methods edit it and answer it, so a chain
-// mutates the value the chain starts from. Build one per query and let it die - the
-// shape is for reading, not for keeping.
+// builder.kt - the query builder: a SELECT spelled as a chain, bound values as `SqlValue`s beside
+// its conditions; a `Query` is a mutable scratch value (the methods edit and answer it), so build
+// one per query and let it die. Usage:
+// `select("users", "id", "name").whereBind("age > ?", SqlValue(30)).orderBy("name").limit(10).rows(db)`.
 
 data class Query(
     var table: Str,
@@ -26,9 +15,8 @@ data class Query(
     var offsetCount: Int
 )
 
-// `select("users")` - every column; `select2("users", "id", "name")` - the columns named.
-// The arities are separate names, not overloads: an overloaded `select` made the emitter
-// call its own chained methods wrongly (see limitations.md).
+// `select("users")` - every column; `select2("users", "id", "name")` - the columns named. Separate
+// arities, not overloads: an overloaded `select` made the emitter mis-call its chains (limitations.md).
 fun select(table: Str): Query {
     return Query(table, List<Str>(), List<Str>(), List<SqlValue>(), "", 0, 0)
 }

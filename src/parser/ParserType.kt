@@ -1,8 +1,6 @@
-// ParserType.kt
-//
-// Type expressions and signatures: `parseType` and its generic/pointer/function forms, the
-// type parameters a declaration introduces, and `parseFunction`. Extension methods on
-// `Parser` (Parser.kt).
+// ParserType.kt - type expressions and signatures: `parseType` and its generic/pointer/function
+// forms, the type parameters a declaration introduces, and `parseFunction`. Extension methods
+// on `Parser` (Parser.kt).
 
 package parser
 import compiler
@@ -27,11 +25,9 @@ fun Parser.parseParamName(): Str {
     return ""
 }
 
-// `attrName`/`attrArgs` are the parsed attribute (specs/attributes.md). An attributed
-// method may be body-less; a body-less method with no attribute has no implementation.
-// `pure`/`suspendModifier`/`borrowModifier`/`operatorModifier` are the
-// `data`/`suspend`/`borrow`/`operator` modifiers, carried as
-// `IsPure`/`IsSuspend`/`IsBorrow`/`IsOperator`; `parseDecl` says what each promises.
+// `attrName`/`attrArgs` are the parsed attribute (specs/attributes.md); the four modifiers are
+// carried as `IsPure`/`IsSuspend`/`IsBorrow`/`IsOperator` (`parseDecl` says what each promises).
+// An attributed method may be body-less; a body-less method with no attribute has no implementation.
 fun Parser.parseFunction(
     attrName: *Str, attrArgs: *List<Str>, pure: Bool, suspendModifier: Bool,
     borrowModifier: Bool, operatorModifier: Bool
@@ -173,11 +169,10 @@ fun Parser.parseFunction(
         hasBody = true
     }
 
-    // The attribute's C++ is the generator's, so there is no body to emit and the
-    // generator names the symbol; `@SmGen("cpp", sym)` and `native(sym)` fill the same
-    // attributes. The arguments are kept as written (a string keeps its quotes). A
-    // *marker* attribute is the other shape: no generator, no symbol - the body is the
-    // point of the mark (specs/attributes.md, "Marker attributes").
+    // The attribute's C++ is the generator's: no body to emit, the generator names the symbol;
+    // `@SmGen("cpp", sym)` and `native(sym)` fill the same attributes, arguments kept as written.
+    // A *marker* attribute is the other shape: no generator, no symbol - the body is the point
+    // (specs/attributes.md, "Marker attributes").
     val marker: Bool = attrIsMarker(attrName)
     var attributeName: Str = attrName
     var generatorName: Str = ""
@@ -199,10 +194,9 @@ fun Parser.parseFunction(
             this.setError(pos, "a method whose C++ is generated must not have a body")
             return this.emptyNode()
         }
-        // The symbol a call reaches: `cpp`'s is the argument after the generator name,
-        // `res`'s is the third (it names a section first), `kt`'s is none. Carried as
-        // `NativeSymbol` because a pass without the emitter's tables reads it there
-        // (`ilIsListOf`).
+        // The symbol a call reaches: `cpp`'s is the argument after the generator name, `res`'s
+        // is the third (it names a section first), `kt`'s is none. Carried as `NativeSymbol`
+        // because a pass without the emitter's tables reads it there (`ilIsListOf`).
         var symbolArg: Int = -1
         if (generatorName == "cpp") {
             symbolArg = 1
@@ -255,11 +249,10 @@ fun Parser.parseFunction(
     return node
 }
 
-// The optional `when <typeParam>: <Protocol>[, <Protocol>][, <typeParam>: ...]` clause a
-// signature may carry (specs/declarations.md, "Protocols"). A bare protocol name continues
-// the subject last written, so `when T: Printable, Countable` is two requirements of `T`.
-// Answers the attribute text (`"T:Printable,T:Countable"`, one `param:protocol` item per
-// entry), or "" when there is no clause.
+// The optional `when <typeParam>: <Protocol>[, ...]` clause a signature may carry
+// (specs/declarations.md, "Protocols"). A bare protocol name continues the subject last written
+// (`when T: Printable, Countable` is two requirements of `T`). Answers the attribute text
+// (`"T:Printable,T:Countable"`), or "" when there is no clause.
 fun Parser.parseProtocolConstraints(): Str {
     if (!this.checkText("when")) {
         return ""
@@ -299,8 +292,7 @@ fun Parser.namedTypeNode(role: AstNodeKind, name: Str, pos: SourcePos): AstXmlNo
     return AstXmlNode(role, AstNodeCategory.TypeNamed, attrs, Array<AstXmlNode>())
 }
 
-// A synthesized `*T`: the inner takes the `Inner` role a parsed one gets, so the emitter
-// reads it the same way.
+// A synthesized `*T`: the inner takes the `Inner` role a parsed one gets, so the emitter reads it the same way.
 fun Parser.pointerTypeNode(role: AstNodeKind, inner: AstXmlNode, pos: SourcePos): AstXmlNode {
     var renamed: AstXmlNode = inner
     renamed.name = AstNodeKind.Inner
@@ -394,10 +386,9 @@ fun Parser.parseType(role: AstNodeKind): AstXmlNode {
     }
     if (this.checkKind(TokenKind.Identifier)) {
         val name: Str = this.advance().text
-        // `RawPtr` is `void*` and `PtrOf<T>` is `*T` (specs/memory-model.md, "Memory
-        // operators on types"). Both desugar to the pointer node *here*, so every stage
-        // downstream - the handle kinds, the native generator's `void*`, the emitter -
-        // already reads them as pointers; the language keeps no second notion of one.
+        // `RawPtr` is `void*` and `PtrOf<T>` is `*T` (specs/memory-model.md): both desugar to
+        // the pointer node *here*, so every stage downstream already reads them as pointers -
+        // the language keeps no second notion of one.
         if (name == "RawPtr") {
             return this.pointerTypeNode(role, this.namedTypeNode(AstNodeKind.Inner, "Unit", pos), pos)
         }

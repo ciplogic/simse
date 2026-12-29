@@ -1,7 +1,5 @@
-// common.kt
-//
-// The compiler's own file utility, its C++ generated from the `fileio` section of
-// `src/rtl/_res.md` (impl_specs/native-interop.md).
+// common.kt — the compiler's own file utility; its C++ is generated from the `fileio` section
+// of `src/rtl/_res.md` (impl_specs/native-interop.md).
 
 package common
 

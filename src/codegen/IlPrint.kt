@@ -1,19 +1,7 @@
-// IlPrint.kt
-//
-// The value printer: what a body's instructions spell, read off the form alone. A value
-// being spelled is an `IlVal` - a slot by name, a constant, or a member, an index, a
-// dereference, a borrow, an operation or a call over operands - and its text and its type
-// are both read from the form: a slot's type is the frame's, a literal's is its text's, an
-// operation's is its rule's (`ilValType`), a call's is its record's. No syntax node is built
-// on the way and the type oracle is not asked at emission. The fold decisions are the form's
-// own (`ilDecideTypedFolds`) and are asked while a value is printed (`ilSlotVal`).
-//
-// The printer decides as the node printers it replaced decided: a lookup they made by name
-// it makes by name (`IlPrintCall.kt`), which is what kept the emission still when it landed.
-// What the records carry beyond a name - the declaration a call resolved to, the native it
-// spells - is a later decision, made on its own measure.
-//
-// Extension methods on `Emitter` (Codegen.kt).
+// IlPrint.kt — The value printer: what a body's instructions spell, read off the form alone.
+// A value's text and type are both read from the form (`ilValType`, `ilSlotVal`); no syntax
+// node is built and the type oracle is not asked at emission. The printer decides by name
+// where the node printers it replaced did (`IlPrintCall.kt`). Extensions on `Emitter`.
 
 package codegen
 
@@ -219,10 +207,9 @@ fun Emitter.ilNameType(name: Str): AstXmlNode {
     return xmlEmptyNode()
 }
 
-// The type of a value. The declared type travels with the value where it has one (`typed`);
+// The type of a value: the declared type travels with the value where it has one (`typed`);
 // a literal's is its text's; a name's is `ilNameType`'s; an operation's is its rule's - the
-// pointee of a dereference, the element of an index, a member's type, the wider operand of an
-// arithmetic, a call's record.
+// pointee of a dereference, the element of an index, a call's record.
 fun Emitter.ilValType(il: *IlBody, frame: *IlFrame, v: IlVal): AstXmlNode {
     if (v.kind == IlValKind.Empty) {
         return xmlEmptyNode()
@@ -688,18 +675,11 @@ fun Emitter.ilReadsThrough(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *As
     return ilTypeText(pointee) == ilTypeText(expected)
 }
 
-// The conversion a subtype needs, as C++ text: "" when the value is not a
-// derived value standing where its base is expected. Three forms, and all of them come from
-// the one layout rule (specs/declarations.md, "Inheritance"):
-//
-//   - a *value* `Base` is a copy of the prefix - `Base{ x.f1, x.f2 }`, the base's fields in
-//     layout order, read off the derived value (through a `*`/`&` first when the source is
-//     one). This is the "temporary" a call or binding materializes.
-//   - a `*Base` is the *same address*, reinterpreted: the derived layout starts with the
-//     base's, so the view needs no copy. A `*Derived` is that address; a value is its
-//     address (`simse_addressOf`).
-//   - a `&Base` is a box of a *copy* of the prefix: a box's type is its own, so a derived
-//     object cannot be shared under it - the handle is a snapshot (`makeRef<Base>(...)`).
+// The conversion a subtype needs, as C++ text: "" when the value is not a derived value
+// standing where its base is expected. All from the one layout rule (specs/declarations.md,
+// "Inheritance"): a *value* `Base` is a copy of the prefix (`Base{ x.f1, x.f2 }`, the
+// "temporary" a call materializes); a `*Base` is the same address, reinterpreted; a `&Base`
+// is a box of a *copy* of the prefix - a box's type is its own, the handle is a snapshot.
 fun Emitter.ilSubtypeText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *AstXmlNode): Str {
     if (this.typeBases.size() == 0 || xmlIsEmpty(expected)) {
         return ""
@@ -726,9 +706,8 @@ fun Emitter.ilSubtypeText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *Ast
         return ""
     }
     // `&x` in a value position: the box holds a copy of `x`, so the prefix is read off the
-    // operand itself (no box is built). A `&Base` or `*Base` expectation is not this form:
-    // the former is the `Ref` branch's (it owns the `makeRef` spelling), the latter has
-    // no derived-object address to take.
+    // operand itself (no box is built). A `&Base`/`*Base` expectation is not this form - the
+    // former is the `Ref` branch's, the latter has no derived-object address to take.
     var valueSource: IlVal = v
     var valueType: AstXmlNode = have
     if (v.kind == IlValKind.Ref) {
@@ -743,11 +722,10 @@ fun Emitter.ilSubtypeText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *Ast
         return ""
     }
     if (wantPointer) {
-        // The address, reinterpreted. A `*e` value prints one (`&x` for a value, `(h).get()`
-        // for a handle) - except when its operand is already a raw pointer, where it prints
-        // a load and the address is the pointer itself. A pointer source *is* the address,
-        // a handle's is the pointer inside it (the table's `&T` -> `*T` row), and a plain
-        // value has its taken.
+        // The address, reinterpreted: a `*e` value prints one (`&x` for a value, `(h).get()`
+        // for a handle), except when its operand is already a raw pointer (a load; the address
+        // is the pointer itself). A pointer source *is* the address, a handle's is the pointer
+        // inside it, and a plain value has its taken.
         val inner: Str = this.ilValText(il, frame, v, 0, xmlEmptyNode())
         val wantType: Str = this.type(expected)
         if (v.kind == IlValKind.Deref || v.kind == IlValKind.Borrow) {
@@ -780,11 +758,10 @@ fun Emitter.ilSubtypeText(il: *IlBody, frame: *IlFrame, v: IlVal, expected: *Ast
     return slice
 }
 
-// The copy of a base's prefix, as the C++ aggregate `Base{ f1, f2, ... }`: one
-// member read off `source` per field the base declares, in layout order. The member goes
-// through the source's own type: `->` for a pointer or a handle, `.` for a value. A `copy`
-// value is the exception: its text is a value while its type is still the handle's, so its
-// members are spelled off the text. "" when the base is not a declaration here.
+// The copy of a base's prefix, as the C++ aggregate `Base{ f1, f2, ... }`: one member read off
+// `source` per field the base declares, in layout order, through the source's own type (`->`
+// for a pointer/handle, `.` for a value). A `copy` value is the exception: its text is a value
+// while its type is still the handle's. "" when the base is not a declaration here.
 fun Emitter.ilSliceText(
     il: *IlBody, frame: *IlFrame, source: IlVal, expectedPointee: *AstXmlNode, expectedName: *Str
 ): Str {
@@ -1056,11 +1033,9 @@ fun Emitter.ilIndexText(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     val lhs: IlVal = v.kids[0]
     val index: IlVal = v.kids[1]
     // A span index reads through its pointer directly (`span.ptr[i]`): the operator get is a
-    // generic template whose declaration can trail the use in the amalgamation, and a `get`
-    // result types as the template T - which the member resolution downstream of the read
-    // cannot see through (the span hoist). The receiver's type is read through a `typealias`
-    // first (`StrView` is `Span<Char>`, src/rtl/StrView.kt), so a view named by its alias is
-    // a span here too - as it is at the store (IlEmit.kt).
+    // generic template whose declaration can trail the use, and a `get` result types as the
+    // template T, which the member resolution cannot see through. The receiver's type is read
+    // through a `typealias` first (`StrView` is `Span<Char>`), as it is at the store (IlEmit.kt).
     val lhsType: AstXmlNode = this.ilValType(il, frame, lhs)
     val spanType: AstXmlNode = this.resolveAlias(*lhsType)
     if (xmlKind(spanType) == AstNodeCategory.TypeGeneric
@@ -1169,10 +1144,9 @@ fun Emitter.ilBinaryText(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     return `@lhsText @op @rhsText`
 }
 
-// The declared operator a binary value spells, as its declaration (`functions` index): the
-// value's record carries the answer the extraction resolved (the operator's, -1 for the
-// built-in spelling) - the view fallback included (a `Str` or literal operand of an operator
-// on a `Span<Char>` reads as a view of itself, src/rtl/StrView.kt).
+// The declared operator a binary value spells, as its declaration: the value's record carries
+// the answer the extraction resolved (-1 for the built-in) - the view fallback included (a
+// `Str` or literal operand on a `Span<Char>` reads as a view of itself, src/rtl/StrView.kt).
 fun Emitter.ilBinaryOperator(v: IlVal, il: *IlBody): Int {
     if (v.record < 0) {
         return -1
@@ -1194,10 +1168,9 @@ fun Emitter.ilIsViewableStringOperand(il: *IlBody, frame: *IlFrame, v: IlVal): B
     return xmlAttr(type, AstNodeAttributeKind.Name) == "Str"
 }
 
-// One string operand read as a view: a literal as it stands (the string
-// table's entry *is* a `StrView`), a `Str` borrowed by its address, a `*Str` as it is, a `&Str`
-// unwrapped. The `spanOfStr` reach is recorded here: the conversion is synthesized, so no
-// op spells the call for the reach to see (the rule the indexers follow).
+// One string operand read as a view: a literal as it stands (the table entry *is* a `StrView`),
+// a `Str` borrowed by its address, a `*Str` as it is, a `&Str` unwrapped. The `spanOfStr` reach
+// is recorded here: the conversion is synthesized, no op spells the call (the indexers' rule).
 fun Emitter.ilStringOperandView(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     val text: Str = this.ilValText(il, frame, v, 12, xmlEmptyNode())
     if (ilValIsStrLit(v)) {
@@ -1214,12 +1187,10 @@ fun Emitter.ilStringOperandView(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     return `simse_spanOfStr(simse_addressOf(@text))`
 }
 
-// The synthesized call for one index operator, as the receiver
-// argument the method convention takes (`T* self`) plus the index. The reach is recorded here
-// because the form has no op spelling the call for the reach to see: a prelude `get`/`set` is emitted only
-// when reached, and this is its only caller. The index goes through `ilMethodStrArgs`: a
-// string literal into a bare type parameter must materialize the way a method call's does, or
-// C++ cannot deduce the operator's `T`.
+// The synthesized call for one index operator, as the receiver argument the method convention
+// takes (`T* self`) plus the index. The reach is recorded here because the form has no op
+// spelling the call - a prelude `get`/`set` is emitted only when reached, and this is its only
+// caller. The index goes through `ilMethodStrArgs` so C++ can deduce the operator's `T`.
 fun Emitter.ilOperatorIndexGetText(
     at: Int, il: *IlBody, frame: *IlFrame, recv: IlVal, index: IlVal
 ): Str {
@@ -1255,14 +1226,11 @@ fun Emitter.ilOperatorIndexSetText(
     return `@qualifyText(@recvText, @cgJoinText)`
 }
 
-// One synthesized binary-operator call (specs/functions.md): the
-// receiver argument the method convention takes (`T* self`), the right operand, and the
-// syntax's derivation from the operator's answer - `<` is `compareTo(...) < 0` (`<=`, `>`, `>=`
-// with their own test), `==` is `equals(...)`, `!=` its negation, `+` is `plus(...)`. The reach
-// is recorded here for the same reason the indexers' is. The right operand converts against
-// the *emitted* parameter the way `convertArgument` converts a written one: the auto-borrow
-// pass may have turned it into a `*T`, and the argument is then its address. An operand of a
-// view operator that is a `Str` (or the literal) reads as a view of itself (`spanOfStr`).
+// One synthesized binary-operator call (specs/functions.md): the receiver argument the method
+// convention takes, the right operand, and the syntax's derivation from the operator's answer -
+// `<` is `compareTo(...) < 0`, `==` is `equals(...)`, `!=` its negation, `+` is `plus(...)`.
+// The reach is recorded here, as the indexers' is; the right operand converts against the
+// *emitted* parameter (auto-borrow may have made it a `*T`, then the argument is its address).
 fun Emitter.ilOperatorBinaryText(
     at: Int, op: *Str, il: *IlBody, frame: *IlFrame, lhs: IlVal, rhs: IlVal
 ): Str {
@@ -1344,11 +1312,10 @@ fun Emitter.ilOperatorParamIsPointer(fn: *CgFn, il: *IlBody, frame: *IlFrame, ar
     return semUnifyType(semPointee(paramType), semPointee(argType), xmlTypeParamNames(fn.decl))
 }
 
-// The receiver argument for a lowered Simse call: a value receiver is a raw
-// pointer, so the argument is the receiver's address (`simse_addressOf`, src/rtl/types.hpp); a
-// counted reference is unwrapped with `.get()`, and a bare `this` is already that pointer. A
-// receiver of a *derived* type handed to a base's method is passed as its base pointer: the
-// layout starts with the base's, so it is the same address, reinterpreted.
+// The receiver argument for a lowered Simse call: a value receiver is a raw pointer, so the
+// argument is its address (`simse_addressOf`); a counted reference is unwrapped with `.get()`;
+// a bare `this` is already that pointer. A *derived* receiver handed to a base's method is
+// passed as its base pointer - same address, reinterpreted.
 fun Emitter.ilReceiverArg(pattern: *AstXmlNode, il: *IlBody, frame: *IlFrame, recv: IlVal): Str {
     if (this.isHandleType(pattern)) {
         // The expected type spells the conversion: a `&Base` pattern takes a snapshot box
@@ -1425,11 +1392,10 @@ fun Emitter.ilLiteralBorrowFix(fn: *CgFn, argVals: *List<IlVal>, args: *List<Str
     return fixed
 }
 
-// A method call's arguments with the literal fix a plain call already gets:
-// where a generic method's parameter is one of the method's own type parameters (the class's
-// included) and the argument is a string literal, the value is materialized (`Str("...")`).
-// Without it, C++ deduces the type parameter as `StrView` from the literal and conflicts with
-// the receiver's deduction - `Opt2<Str>("text")` cannot pick `initByValue(Opt2<T>*, T)`.
+// A method call's arguments with the literal fix a plain call already gets: where a generic
+// method's parameter is one of its own type parameters (the class's included) and the argument
+// is a string literal, the value is materialized (`Str("...")`) - without it, C++ deduces the
+// parameter as `StrView` and conflicts with the receiver's deduction.
 fun Emitter.ilMethodStrArgs(fn: *CgFn, argVals: *List<IlVal>, args: *List<Str>): List<Str> {
     if (fn.templateParams.size() == 0) {
         var same: List<Str> = List<Str>()
@@ -1459,8 +1425,7 @@ fun Emitter.ilMethodStrArgs(fn: *CgFn, argVals: *List<IlVal>, args: *List<Str>):
 // A `union class` construction in an expression position (`return U(2)`, `x = U(2)`): the
 // supported forms are the `var`/`val` declaration and the parenthesized `return (...)` of the
 // construction convention, both routed through the generated `initByValue` arm. The aggregate
-// spelling would put the argument in the tag, so this is a hard error rather than a wrong
-// shape.
+// spelling would put the argument in the tag, so this is a hard error rather than a wrong shape.
 fun Emitter.unionConstructionUnsupported(name: *Str, v: IlVal): Bool {
     val decl: *AstXmlNode = this.types.getPtr(name)
     if (decl == null || xmlAttr(decl, AstNodeAttributeKind.IsUnionClass) != "true") {
@@ -1473,12 +1438,10 @@ fun Emitter.unionConstructionUnsupported(name: *Str, v: IlVal): Bool {
     return true
 }
 
-// The declared name of a member call on a ported `Opt`/`Res`: `value()`,
-// `hasValue()`, `isOk()` and `error()` are declared as `simse_*` functions (src/rtl/optres.kt)
-// so that a generated local named `value` cannot shadow them in the emitted C++. The checker
-// renames the calls it checks (`expandResOptMember`); this is the emission-side map for the
-// ones it does not - a call inside the desugared `return (...)` block. A name that is not one
-// of the four, on a receiver that is not the union, comes back as it was.
+// The declared name of a member call on a ported `Opt`/`Res`: `value()`, `hasValue()`, `isOk()`,
+// `error()` are declared as `simse_*` functions (src/rtl/optres.kt) so a generated local named
+// `value` cannot shadow them; the checker renames the calls it checks, this is the emission-side
+// map for the ones it does not (a call inside the desugared `return (...)` block).
 fun Emitter.ilResOptMemberName(il: *IlBody, frame: *IlFrame, recv: IlVal, name: *Str): Str {
     if (name != "value" && name != "error" && name != "hasValue" && name != "isOk") {
         return name

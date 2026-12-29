@@ -1,22 +1,6 @@
-// tasks.kt
-//
-// The work pool (impl_specs/async.md, "The runtime"): *named queues*, each a small pool of worker
-// threads, where a suspension's blocking work happens. The thread that drives the loop is a
-// program's main logic, not a worker (workers are the io side); they meet only at the queues, and
-// only *values* cross one - a task frame's reference count is not atomic, so a counted handle must
-// never be reachable from two threads, while a `Str`/`List` is uniquely owned and safe to hand
-// over. A socket handle is an `Int64`, so it crosses like any other value.
-//
-// A queue is identified by an `Int` (`tasksQueue`) and a program chooses the ids it wants: the
-// counts are the whole knob. A queue's thread count is its concurrency (a blocking leaf holds its
-// worker for the whole wait), and two queues of the same kind buy isolation - a slow kind cannot
-// starve another - rather than more capacity. Conventional ids: 0 accept, 1 file read, 2 file
-// write, 3 socket read, 4 socket write; a program's own queues should use its own ids, 16 and up,
-// so a later default cannot collide.
-//
-// This is the synchronous surface: submit, join, read what settled. The `suspend` lowering drives
-// the same queues without a blocking join, which is why the pieces here are queues and slots
-// rather than a single "read these files" convenience.
+// tasks.kt — the work pool (impl_specs/async.md): *named queues*, each a small pool of worker threads
+// where a suspension's blocking work happens; the driving thread is program logic, not a worker. Only
+// *values* cross a queue (a task frame's reference count is not atomic); submit, join, read.
 
 package rtl
 
@@ -40,13 +24,9 @@ fun tasksDrain(): Unit
 @SmGen("res", "tasks", "simse_tasksEnqueue")
 fun tasksEnqueue(child: RawPtr): Unit
 
-// Hand `child` to the queues and step aside, so the caller does not wait for it. A `suspend`
-// function like any other - the suspension is what yields the caller's thread so the spawned task
-// gets a turn - and it answers `true`. `child` comes from a suspend function's factory
-// (`handleTask(conn)` for `handle`), which the compiler declares alongside the function.
-//
-// `Bool`, not `Res<Bool>`: the prelude must not name a bare type a program may redefine (a program
-// declaring its own `Res` with an `unInit` would otherwise bind this return type to it).
+// Hand `child` to the queues and step aside; a `suspend` function like any other, and it answers
+// `true`. `child` comes from a suspend function's factory (`handleTask(conn)` for `handle`), which the
+// compiler declares alongside. `Bool`, not `Res<Bool>`: the prelude must not name a type a program may redefine.
 suspend fun tasksSpawn(child: RawPtr): Bool {
     tasksEnqueue(child)
     return true
@@ -72,11 +52,9 @@ fun tasksJoin(count: Int): Unit
 @SmGen("res", "tasks", "simse_tasksText")
 fun tasksText(slot: Int): Str
 
-// Step-one scaffolding: drive a hand-written two-task chain (root suspends on a child, the child
-// completes, the root resumes and reads the child's result) and answer the steps it went through,
-// with the value that crossed the suspension among them. It proves the task header, the status
-// discipline and the release order before the `suspend` lowering exists; `emitTask` replaces it,
-// and a program never names a task (impl_specs/async.md, "The emitted shapes").
+// Step-one scaffolding: drive a hand-written two-task chain and answer the steps it went through,
+// proving the task header, the status discipline and the release order before the `suspend` lowering
+// exists; `emitTask` replaces it, and a program never names a task (impl_specs/async.md).
 @SmGen("res", "tasks", "simse_tasksChainTrace")
 fun tasksChainTrace(): List<Int>
 

@@ -2,28 +2,18 @@ package gzip
 
 import unsafe
 
-// The `gzip` module: Gzip (RFC 1952) encoding and decoding of a byte string - the
-// `List<Int8> -> Res<List<Int8>>` counterpart of C#'s `GZipStream`, minus the stream: one
-// call packs or unpacks the whole input.
-//
-// `compress` and `compressLevel` write one fixed-Huffman deflate block (RFC 1951 3.2.6)
-// into a complete member: header, block, CRC32 and ISIZE. The level is zlib's (1 =
-// fastest, 9 = best; 6 is the default) and picks how hard the matcher looks for a
-// back-reference, so every level emits a stream any gzip reader decompresses - a deeper
-// search only buys a smaller one. `decompress` reads the whole deflate format back -
-// stored, fixed and dynamic blocks - so it unpacks what other encoders write too, and
-// answers `err` when the stream is malformed or its CRC32/ISIZE do not check out.
-//
-// The types are the `unsafe` module's unsigned reads, and this module names it, so a
-// program building either side passes both roots: `--module modules/gzip --module
-// modules/unsafe`, and `import gzip`.
+// The `gzip` module: Gzip (RFC 1952) encoding and decoding of a byte string, one call per whole
+// input. `compress` writes one fixed-Huffman deflate block (RFC 1951 3.2.6) into a complete member
+// (header, block, CRC32, ISIZE); the zlib level (1 fastest..9 best, 6 default) only picks how hard
+// the matcher searches - every level emits a stream any gzip reader decompresses. `decompress`
+// reads the whole deflate format (stored, fixed, dynamic) and answers `err` on a malformed stream
+// or a CRC32/ISIZE mismatch. Needs `--module modules/gzip --module modules/unsafe`.
 
 // ---- the bit sink ----
 
-// Deflate's bit order (RFC 1951 3.1.1): a byte is filled from its least-significant bit
-// up, data elements (block headers, extra bits) go in low bit first, and Huffman codes go
-// in *high* bit first - so `writeCode` reverses the code and every write below is plain
-// LSB-first. `acc` holds the `pending` bits not yet flushed.
+// Deflate's bit order (RFC 1951 3.1.1): a byte fills from its least-significant bit up, data
+// elements go in low bit first, Huffman codes in *high* bit first - so `writeCode` reverses the
+// code and every other write below is plain LSB-first.
 data class GzBitWriter(var acc: Int, var pending: Int, var out: List<Int8>) {
     fun writeBits(count: Int, value: Int): Unit {
         this.acc = this.acc | ((value & ((1 << count) - 1)) << this.pending)
@@ -92,9 +82,8 @@ fun gzLitBits(symbol: Int): Int {
     return 8
 }
 
-// The length symbol (257..285) whose range covers `length` (3..258), and that symbol's
-// base and extra-bit count (RFC 1951 3.2.5): 257..264 are 3..10 directly, then the widths
-// double every four symbols.
+// The length symbol (257..285) whose range covers `length` (3..258), and its base and extra-bit
+// count (RFC 1951 3.2.5): 257..264 are 3..10 directly, then widths double every four symbols.
 fun gzLengthSymbol(length: Int): Int {
     var symbol: Int = 285
     while (symbol > 257 && gzLengthBase(symbol) > length) {
@@ -156,10 +145,9 @@ fun gzLengthExtra(symbol: Int): Int {
     return 0
 }
 
-// The distance symbol (0..29) whose range covers `distance` (1..32768), and that symbol's
-// base and extra-bit count (RFC 1951 3.2.5). Symbols 0..3 are 1..4 directly; 4 and up
-// cover two ranges per width (`4a` and `4a+1`), which is where the parity in the base
-// below comes from.
+// The distance symbol (0..29) covering `distance` (1..32768), its base and extra-bit count
+// (RFC 1951 3.2.5). Symbols 0..3 are 1..4 directly; 4 and up cover two ranges per width - the
+// parity in the base below comes from that.
 fun gzDistanceSymbol(distance: Int): Int {
     var symbol: Int = 29
     while (symbol > 0 && gzDistanceBase(symbol) > distance) {
@@ -192,15 +180,14 @@ fun gzDistanceExtra(symbol: Int): Int {
 // A back-reference: `length` bytes at `distance` back. `length` 0 means "none found".
 data class GzMatch(var length: Int, var distance: Int)
 
-// Two chain heads per bucket: the newest position whose three bytes hash there, and each
-// inserted position's predecessor in the same bucket. Walking `prev` visits the older
-// candidates newest-first, so a distance past the 32 KiB window ends the walk.
+// Two chain heads per bucket: the newest position whose three bytes hash there, and each inserted
+// position's predecessor. Walking `prev` visits candidates newest-first, so a distance past the
+// 32 KiB window ends the walk.
 fun gzHash3(a: Int, b: Int, c: Int): Int {
     return ((a << 10) ^ (b << 5) ^ c) & 65535
 }
 
-// The level's chain depth: how many candidates a search may try. Deeper finds longer
-// matches on repetitive input at the cost of time.
+// The level's chain depth: how many candidates a search may try - deeper finds longer matches, costs time.
 fun gzChainLimit(level: Int): Int {
     return 32 * level
 }
@@ -314,15 +301,13 @@ fun gzDeflateFixed(bytes: List<Int>, level: Int, writer: *GzBitWriter): Unit {
         }
     }
 
-    // The fixed end-of-block code, symbol 256.
     writer.writeCode(gzLitCode(256), gzLitBits(256))
     writer.finish()
 }
 
 // ---- the gzip wrapper ----
 
-// The 10-byte header (RFC 1952 2.3): magic, deflate, no flags, mtime 0, XFL 0, OS 10
-// (Unix). The XFL byte is advisory and left 0 for every level.
+// The 10-byte header (RFC 1952 2.3): magic, deflate, no flags, mtime 0, XFL 0 (advisory, left 0), OS 10.
 fun gzHeader(writer: *GzBitWriter): Unit {
     writer.out.append(31)
     writer.out.append(-117) // 0x8b
@@ -336,8 +321,7 @@ fun gzHeader(writer: *GzBitWriter): Unit {
     writer.out.append(10)
 }
 
-// The 8-byte trailer: the CRC32 of the uncompressed bytes, then ISIZE (their count mod
-// 2^32), both little-endian (RFC 1952 2.3.1).
+// The 8-byte trailer: the CRC32 of the uncompressed bytes, then ISIZE (count mod 2^32), little-endian (RFC 1952 2.3.1).
 fun gzTrailer(bytes: List<Int>, writer: *GzBitWriter): Unit {
     val crc: Int = gzCrc32(bytes).toInt()
     writer.out.append(crc & 255)
@@ -351,9 +335,8 @@ fun gzTrailer(bytes: List<Int>, writer: *GzBitWriter): Unit {
     writer.out.append((size >> 24) & 255)
 }
 
-// The IEEE CRC32 (polynomial 0xEDB88320, the reflected form gzip names), built the way
-// every implementation builds it: a table of the 256 byte-wise steps, then the running
-// register, initialized and finalized with all ones.
+// The IEEE CRC32 (polynomial 0xEDB88320, the reflected form gzip names), built the standard way: a
+// table of the 256 byte-wise steps, then the running register, initialized and finalized with all ones.
 fun gzCrc32(bytes: List<Int>): UInt32 {
     val table: List<UInt32> = gzCrcTable()
     var crc: UInt32 = UInt32(-1)
@@ -386,9 +369,9 @@ fun gzCrcTable(): List<UInt32> {
 
 // ---- the inflater ----
 
-// The bit source: `bitPos` counts bits into `data`'s bytes, least-significant bit first -
-// the order `GzBitWriter` fills them in. A read past the end raises `error` and answers
-// zeros, so a truncated stream decodes to something and the caller reports it.
+// The bit source: `bitPos` counts bits into `bytes`, least-significant bit first - the order
+// `GzBitWriter` fills them in. A read past the end raises `error` and answers zeros, so a truncated
+// stream decodes to something and the caller reports it.
 data class GzBitReader(var bytes: List<Int>, var bitPos: Int, var error: Bool) {
     fun readBits(count: Int): Int {
         var value: Int = 0
@@ -435,9 +418,9 @@ data class GzBitReader(var bytes: List<Int>, var bitPos: Int, var error: Bool) {
     }
 }
 
-// A canonical Huffman decoding table (puff.c's shape): `counts[len]` is how many codes are
-// `len` bits long, and `symbols` lists the symbols in (length, symbol) order, so a walk
-// from length 1 up can decide a code by its rank within its length.
+// A canonical Huffman decoding table (puff.c's shape): `counts[len]` is how many codes are `len`
+// bits long, `symbols` lists them in (length, symbol) order, so a walk from length 1 up decides a
+// code by its rank within its length.
 data class GzHuffman(var counts: List<Int>, var symbols: List<Int>)
 
 // The `counts` of a code-length array, and how many codes the lengths leave unassigned:
@@ -611,9 +594,8 @@ fun gzCodeOrder(index: Int): Int {
     return 15
 }
 
-// One block's symbols up to its end-of-block marker. Literals append, and a length/distance
-// pair copies (`length` may pass the distance: the copy overlaps itself, which is exactly
-// a run).
+// One block's symbols up to its end-of-block marker. Literals append, and a length/distance pair
+// copies (`length` may pass the distance: the copy overlaps itself, which is exactly a run).
 fun gzInflateBlock(reader: *GzBitReader, out: *List<Int>, lit: GzHuffman, dist: GzHuffman): Str {
     while (true) {
         val symbol: Int = gzDecode(reader, lit)
@@ -810,15 +792,13 @@ fun gzInflate(reader: *GzBitReader): Res<List<Int>> {
 
 // ---- the API ----
 
-// Packs `input` into a gzip stream at the default level (6 - zlib's `Z_DEFAULT_COMPRESSION`,
-// the balance point of speed and size).
+// Packs `input` at the default level 6 (zlib's `Z_DEFAULT_COMPRESSION`, the speed/size balance).
 fun compress(input: List<Int8>): Res<List<Int8>> {
     return compressLevel(input, 6)
 }
 
-// Packs `input` into a gzip stream at the standard level, zlib's `1` (fastest) to `9`
-// (best); a level outside that range answers `err`. The output is a complete gzip member:
-// header, one fixed-Huffman deflate block, CRC32 and ISIZE.
+// Packs `input` at zlib's level `1` (fastest) to `9` (best); outside that range, `err`. The output
+// is a complete gzip member: header, one fixed-Huffman deflate block, CRC32 and ISIZE.
 fun compressLevel(input: List<Int8>, level: Int): Res<List<Int8>> {
     if (level < 1 || level > 9) {
         return Res<List<Int8>>.err("gzip: the compression level must be 1 (fastest) to 9 (best)")
@@ -831,10 +811,9 @@ fun compressLevel(input: List<Int8>, level: Int): Res<List<Int8>> {
     return Res<List<Int8>>.ok(writer.out)
 }
 
-// Unpacks one gzip member: the header (extra fields, name, comment and header CRC are
-// skipped), the deflate stream (stored, fixed or dynamic blocks), and the trailer, whose
-// CRC32 and ISIZE must match what came out. `err` names what was wrong: a stream that is
-// not gzip, a truncated or malformed deflate stream, or a mismatched trailer.
+// Unpacks one gzip member: the header (extra fields, name, comment and header CRC skipped), the
+// deflate stream (stored, fixed or dynamic blocks), and the trailer, whose CRC32 and ISIZE must
+// match what came out. `err` names what was wrong.
 fun decompress(input: List<Int8>): Res<List<Int8>> {
     val bytes: List<Int> = gzBytes(input)
     if (bytes.size() < 18) {
@@ -905,8 +884,7 @@ fun decompress(input: List<Int8>): Res<List<Int8>> {
     return Res<List<Int8>>.ok(out)
 }
 
-// The index of the first zero byte from `at` (a header string's terminator), or -1 when it
-// is missing.
+// The index of the first zero byte from `at` (a header string's terminator), or -1 when missing.
 fun gzSkipZero(bytes: List<Int>, at: Int): Int {
     var i: Int = at
     while (i < bytes.size() && bytes[i] != 0) {

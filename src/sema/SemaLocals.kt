@@ -1,13 +1,7 @@
-// SemaLocals.kt
-//
-// Where a local is visible: from its declaration onward, and inside its own block
-// (specs/declarations.md, "Hoisting"). The checker's walk is the pass that can tell: it keeps
-// scopes and walks a body in order. A name used before the declaration of a local of that
-// name, or after the block that declared it, is reported here - unless the module answers for
-// the name (a function, a file-level val, a type), since that is what the use says then, and
-// the lowerer keeps the local apart (`frameNameFor`, `src/linear/LinearFormLower.kt`).
-//
-// Extension methods on `Analyzer` (`Sema.kt`). The tables are the analyzer's fields.
+// SemaLocals.kt - where a local is visible: from its declaration onward, inside its own block
+// (specs/declarations.md, "Hoisting"). A use before the declaration or after the block is
+// reported here, unless the module answers for the name (the lowerer keeps the local apart,
+// `frameNameFor`, src/linear/LinearFormLower.kt). Extension methods on `Analyzer` (Sema.kt).
 
 package sema
 import compiler
@@ -36,8 +30,7 @@ fun Analyzer.endBody(): Unit {
 }
 
 
-// Every declaration under `node`: a lambda's own too, since it is the enclosing body's walk
-// that meets them.
+// Every declaration under `node`: a lambda's own too, since it is the enclosing body's walk that meets them.
 fun Analyzer.collectLocals(node: *AstXmlNode): Unit {
     if (xmlKind(node) == AstNodeCategory.StmtVarDecl) {
         this.addBodyLocal(xmlAttr(node, AstNodeAttributeKind.Name))
@@ -56,8 +49,7 @@ fun Analyzer.collectLocals(node: *AstXmlNode): Unit {
 }
 
 
-// One local the body declares somewhere, counted among those the walk has not reached. The
-// compiler's own names (a `for` template's machine and slot) are not the programmer's.
+// One local the body declares somewhere, counted among those the walk has not reached. The compiler's own names (a `for` template's machine and slot) are not the programmer's.
 fun Analyzer.addBodyLocal(name: Str): Unit {
     if (name == "" || name == "_" || name.startsWith("_sm_")) {
         return
@@ -98,13 +90,11 @@ fun Analyzer.localsLeaveScope(): Unit {
 }
 
 
-// A name used where no scope binds it. A local this body declares later, or declared in a
-// block that has ended, is not what it means; whether anything else does is the next
-// question (`checkBareField`, then `moduleAnswers`), and when nothing does the name is the
-// compiler's report now - before, the emitter and C++ had their say, as the linear-form
-// plan's step 12 left it. A callee stands in a position the call check owns
-// (`analyzeCall`'s unknown-function, and the builtins and generated helpers it excludes),
-// so in a callee the name keeps the scope diagnostics alone.
+// A name used where no scope binds it. A local this body declares later, or one whose block
+// has ended, is not what it means; whether anything else does is the next question
+// (`checkBareField`, then `moduleAnswers`), and when nothing does the name is the compiler's
+// report now - before, the emitter and C++ had their say. A callee keeps the scope diagnostics
+// alone (`analyzeCall`'s unknown-function is its position).
 fun Analyzer.checkLocalInScope(expr: *AstXmlNode, inCallee: Bool): Unit {
     if (this.bodyDepth == 0) {
         return
@@ -146,18 +136,10 @@ fun Analyzer.checkLocalInScope(expr: *AstXmlNode, inCallee: Bool): Unit {
     )
 }
 
-// A field of the enclosing class named bare in a method. The language spells a method's
-// fields through `this` (`this.id`, specs/functions.md, "Methods inside classes"), and no
-// scope binds the bare name: it reached C++ as it stood, for cl.exe to refuse in its own
-// words (`'x': undeclared identifier`, then `C3536` for the temporary). Reported as the
-// compiler's own, naming the way out - unless something else answers for the name (a
-// function, a file-level val, a type), which is then what the use says, as it is for a
-// local. `this` is the binding `analyzeFunction` declares with the class's type (a
-// method's) or the receiver's (an extension's); a builtin receiver declares no fields, and
-// the name stays C++'s as before. In a lambda nested in the body the receiver is out of
-// reach, and the report says that and the lambda's own way out, a pointer bound outside it.
-// Answers whether the name is settled - reported here, or answered by something else:
-// false leaves it to the caller's question (`checkLocalInScope`, the unknown-name report).
+// A field of the enclosing class named bare in a method: fields go through `this`
+// (specs/functions.md), no scope binds the bare name - it reached C++ as it stood, for cl.exe
+// to refuse in its own words. Reported as the compiler's own, naming the way out; a builtin
+// receiver declares no fields; in a nested lambda `this` is out of reach (pointer-bound outside).
 fun Analyzer.checkBareField(name: Str, expr: *AstXmlNode): Bool {
     val self: Opt<ValueBinding> = this.lookupValue("this")
     if (!self.hasValue()) {
@@ -198,10 +180,9 @@ fun Analyzer.checkBareField(name: Str, expr: *AstXmlNode): Bool {
 }
 
 
-// Whether ANY package declares a file-level static of the bare name (`globalStatics`,
-// keyed `pkg|name` like the functions): a static read resolves program-wide at emission
-// (`GetStatic`), so a cross-file `var` answers for its name the same a val's oracle type
-// does.
+// Whether ANY package declares a file-level static of the bare name (`globalStatics`, keyed
+// `pkg|name` like the functions): a static read resolves program-wide at emission (`GetStatic`),
+// so a cross-file `var` answers for its name the same a val's oracle type does.
 fun Analyzer.declaresStaticAnywhere(name: *Str): Bool {
     val keys: List<Str> = this.globalStatics.keys()
     for (*key in keys) {
@@ -214,9 +195,8 @@ fun Analyzer.declaresStaticAnywhere(name: *Str): Bool {
 }
 
 // Whether the module declares a name no scope binds: a function (a bare call resolves
-// program-wide, so any package's), a file-level static (a bare static read resolves
-// program-wide too), a type this file sees or a type parameter, or - asked of the type
-// oracle - a file-level val or an enum's own name.
+// program-wide), a file-level static (same), a type this file sees or a type parameter, or -
+// asked of the type oracle - a file-level val or an enum's own name.
 fun Analyzer.moduleAnswers(name: *Str, expr: *AstXmlNode): Bool {
     if (this.declaresFunctionAnywhere(name)) {
         return true

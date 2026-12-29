@@ -1,52 +1,7 @@
-// CgReach.kt
-//
-// The emitter's reach over the walked form (impl_specs/for-walk.md; the linear-form plan's
-// step 9). Extension methods on `Emitter` (Codegen.kt); the state is one compilation's, and
-// with the walk on only: under `--no-for-walk` nothing here runs.
-//
-// The reach is a fixpoint over the held units (`collectReach`, IlReach.kt), and it runs
-// before the body pass - where the for-walk is. A `for` the walk rewrites builds no machine,
-// but the body as lowered still spells the template the parser made: the machine's wrap
-// (`<source>.iterValues()`, `.iter()` for the pointer form) and the step (`tryAdvance`). So
-// the name stayed reached, a name reaches its whole family (`reachesPreludeBody`), and the
-// prelude bodies of that name stayed in the file, with the machine classes their signatures
-// name.
-//
-// The program's ordinary definitions are therefore written before anything depends on the
-// reach - before the types are decided - and what they write is kept, not performed
-// (`planProgramBodies`): `emitFunctions` performs it where the definition pass stands
-// (`replayPlanned`), so the file is the one it was. The forms are then known, and the reach
-// is collected again (`reachAfterWalk`):
-//
-// - a template's name that nothing makes any more is left out: every wrap and step of it
-//   stood in a planned declaration, no planned form's IL still calls it, and no other syntax
-//   does. A prelude body reached only through it goes with it, and its machine's class;
-// - a wrap that stays is known machine by machine when every call of it stood in a planned
-//   declaration and nothing else calls it: the planned forms still build its machines, each
-//   the type of the wrap call's destination, and a wrap's prelude body is reached by the
-//   machine it builds (`reachesPreludeBody`) - not by its name's family, which kept `Range`'s
-//   machine for a refused loop over a span;
-// - what the planned forms' IL calls is a seed of the collection, as the bodies' own reach
-//   is - each a name a declaration answers *and the first collection had*: the walk spells a
-//   callee of its own (`atPtr`) that no syntax names, and that was reached before only
-//   through a machine's body, which the second collection no longer reads. A name the forms
-//   call that the first collection never had is not the program's - the emitter spells it
-//   inline where it stands (`size`, `simse_lenOf`) - and seeded, it would emit a body nothing
-//   calls;
-// - what had joined the reach after the first collection is kept. The concat trio's scan
-//   and the coloring run once (the scan pools literals, the coloring appends the task
-//   runtime's functions to the emission list), and what the planned emission reached is the
-//   program's own.
-//
-// Planned too are the bodies the flattening made (`impl_specs/for-walk.md`, "A generator's and
-// a task's bodies in the plan"): a task's `run()`, factory and accessor, and a generator's
-// factory with its machine run dry for the walk and the calls. The state object's field a
-// walked loop's machine went into is left dead, and recorded (`ilForWalkDeadFields`), so the
-// prototype pass leaves it out of the class it writes.
-//
-// What stays is said in `impl_specs/for-walk.md`: a step is kept whole while one loop the
-// walk refused makes it, and the loops of what is not planned - file-level initializers,
-// destructors - keep theirs.
+// CgReach.kt — The emitter's reach over the walked form (impl_specs/for-walk.md), with the
+// walk on only: a fixpoint over the held units, collected before the body pass and again
+// after the for-walk's plan; the planned definitions are replayed (`replayPlanned`) so the
+// emitted file stands as without the walk. `reachAfterWalk` says what the second collection keeps.
 
 package codegen
 import compiler
@@ -82,12 +37,11 @@ var cgReachPrecise: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
 // the first collection), and the counters stand.
 var cgReachRecounting: Bool = false
 
-// Set by the reach at an index of a plain name (`IlBody.spanIndexed`, recorded as the body is
-// lowered) - a loop of the kind the binding on the form may take (src/linear/SpanHoistIl.kt):
-// the two rules of a prelude body's reach then read the `Span` type as named for a *machine*
-// on it (`spanMachineReached`, CgEmitType.kt) and for nothing else. The type is not put in
-// `referencedTypes`: the tree's binding had it in the syntax, and by that name every operator
-// of the `Span` came along, and the sections their names carry.
+// Set by the reach at an index of a plain name (`IlBody.spanIndexed`,
+// src/linear/SpanHoistIl.kt): a prelude body's reach then reads the `Span` type as named for
+// a *machine* on it (`spanMachineReached`, CgEmitType.kt) and nothing else. Not put in
+// `referencedTypes` - the binding had the type in the syntax, and by that name every `Span`
+// operator came along.
 var cgSpanIndexed: Bool = false
 
 
@@ -218,19 +172,13 @@ fun Emitter.planProgramBodies(facts: *SemFacts): Unit {
     this.reachAfterWalk(*plannedTemplates, facts)
 }
 
-// Whether `emitFunction` with `prototypeOnly == false` reaches the ordinary definition
-// path for `fn`: every early branch on the way there is a refusal here. Natives have their
-// C++ elsewhere; a `union class`'s generated member is written inline with the struct;
-// `unInit` is the type's destructor; and a bodyless declaration has nothing to define. The
-// flattened are planned: a suspending function as what its body pass writes - `run()`, the
-// factory, the accessor; its struct is the prototype pass's, from `lowerTask`'s fields,
-// computed again there - and a yielding one as its factory, its machine run dry
-// (`Emitter.emitYieldable`). A prelude body is planned as the bodies pass emits it: only
-// where the program reaches it (`reachesPreludeBody`), which is asked again there - a body
-// the second collection leaves unreached is not replayed. A prelude generator alone is not
-// planned: its body is a machine, and a machine no form builds - what the walk makes of a
-// wrap's own, every loop walked - would reach its callees from a body that is not in the
-// file.
+// Whether `emitFunction` reaches the ordinary definition path for `fn` (every early branch
+// there is a refusal here: natives, union-generated members, `unInit`, bodyless). The
+// flattened are planned - a suspending function as its body-pass forms (`run()`, factory,
+// accessor), a yielding one as its factory with the machine run dry (`Emitter.emitYieldable`);
+// a prelude body only where reached (`reachesPreludeBody`, asked again at replay); a prelude
+// generator not at all - no form builds its machine, and its callees would be reached from a
+// body not in the file.
 fun Emitter.planTakesDefinitionPath(fn: *CgFn): Bool {
     if (fn.isNative || !fn.hasBody) {
         return false
@@ -289,15 +237,10 @@ fun Emitter.replayPlanned(i: Int): Unit {
     this.sections.appendText(this.planBodies[i])
 }
 
-// The reach again, from the forms. A template's name is gone when nothing makes it any
-// more: the wraps and steps that stood outside the planned declarations, those the planned
-// forms' IL still call, and every other call all come to nothing. A wrap that is kept is
-// known machine by machine when every call of it stood in a planned declaration and
-// nothing else calls it. The reach is then collected again from the facts the bodies reached
-// as written - so a prelude body reached only through one of them goes with it, and a wrap
-// kept per machine goes for a machine the forms do not build - with the planned forms' own
-// calls for seeds, each a name a declaration answers and the first collection had, and what
-// had joined the first collection is put back.
+// The reach again, from the forms: a template's name is gone when nothing makes it any more
+// (outside-the-plan, in-the-planned-forms and other calls all zero); a kept wrap is known per
+// machine when every call stood in a planned declaration. Collected again with the forms'
+// calls as seeds (names the first collection had); what joined after it is put back.
 fun Emitter.reachAfterWalk(plannedTemplates: *Dictionary<Str, Int>, facts: *SemFacts): Unit {
     val keptNames: Dictionary<Str, Bool> = cgReachJoined(*this.referencedNames, *cgReachAfterNames)
     val keptTypes: Dictionary<Str, Bool> = cgReachJoined(*this.referencedTypes, *cgReachAfterTypes)

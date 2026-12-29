@@ -1,7 +1,5 @@
-// LinearFormExpr.kt
-//
-// `IlExtractor`'s expression, place and call lowering, and the lambda/pack helpers it uses.
-// Extension methods on `IlExtractor` (LinearForm.kt).
+// LinearFormExpr.kt: `IlExtractor`'s expression, place and call lowering, and the lambda/pack helpers
+// it uses - extension methods on `IlExtractor` (LinearForm.kt).
 
 package linear
 
@@ -167,14 +165,11 @@ fun IlExtractor.operandType(slot: Int, expr: *AstXmlNode): Int {
     return this.typeIndexText(this.literalTypeText(expr))
 }
 
-// A binary the rules could not type off its syntax, typed by its operands. They are slots by
-// now, each with the type the lowering gave it: a call through a local lambda is `Int` in the
-// frame (its call's record) where the rules read the closure's class and answer nothing - so
-// `inner(a) + 1` was `?`, and a lambda whose result it is answered nothing. The same binary
-// rule, asked with the operands' types as the frame has them and a literal's by its text
-// (`semTypeOfBinary`). Where the rules answered, nothing changes; where neither the rules nor
-// an operand names a type, nothing is guessed. A compound operation's destination is its
-// target's, already typed.
+// A binary the rules could not type off its syntax, typed by its operands. They are slots by now,
+// each with the type the lowering gave it: a call through a local lambda is `Int` in the frame (its
+// call's record) where the rules read the closure's class and answer nothing. The same binary rule,
+// asked with the operands' types as the frame has them (`semTypeOfBinary`); where the rules answered,
+// nothing changes, and where neither names a type, nothing is guessed.
 fun IlExtractor.typeBinaryFromOperands(
     slot: Int, op: Str, left: Int, lhs: *AstXmlNode, right: Int, rhs: *AstXmlNode
 ): Unit {
@@ -220,11 +215,9 @@ fun IlExtractor.ilIsListOf(target: *AstXmlNode): Bool {
             && ilIsListLiteralSymbol(this.ilNativeSymbolOf(target))
 }
 
-// Whether a call *node* resolves to the prelude's list literal: `ilIsListOf` answers for a
-// resolved declaration, and this one resolves the call the way `call` does before asking
-// the same of what it finds. A caller needs it when it holds the position the call's value
-// is bound to and the rules cannot type the call itself - the bare `listOf()`, whose
-// element no argument and no written type argument names.
+// Whether a call *node* resolves to the prelude's list literal: `ilIsListOf` answers for a resolved
+// declaration; this one resolves the call the way `call` does before asking the same. A caller needs
+// it where it holds the position and the rules cannot type the call - the bare `listOf()`.
 fun IlExtractor.ilCallIsListLiteral(e: *AstXmlNode): Bool {
     if (this.fn.facts == null) {
         return false
@@ -243,11 +236,9 @@ fun IlExtractor.ilCallIsListLiteral(e: *AstXmlNode): Bool {
     return this.ilIsListOf(fact.decl)
 }
 
-// The `List<T>` a `listOf<T>(...)` names: its written type argument, or - when it was
-// written without one, which the language infers - the type of its first element, as an
-// argument's is read (`argumentType`): `listOf(f(1))` with `f` a lambda local names its
-// element here as the statement path's type pass named it. A lone argument that is a list is
-// the list itself (`packStart`), and its element is the literal's.
+// The `List<T>` a `listOf<T>(...)` names: its written type argument, or - unwritten, as the language
+// infers - the first element's type, as an argument's is read (`argumentType`). A lone argument that
+// is a list is the list itself (`packStart`), and its element is the literal's.
 fun IlExtractor.ilListOfType(callee: AstXmlNode, args: List<AstXmlNode>, from: Int): AstXmlNode {
     if (xmlKind(callee) == AstNodeCategory.ExprGenericName
         && xmlCount(callee, AstNodeKind.TypeArg) == 1
@@ -275,12 +266,10 @@ fun IlExtractor.ilListOfType(callee: AstXmlNode, args: List<AstXmlNode>, from: I
     return xmlEmptyNode()
 }
 
-// The declaration a call resolves to, by the checker's rule: an exact parameter count
-// first, then a last parameter a call may pack into. A member call also resolves by its
-// receiver's type. An ambiguous name resolves to nothing (no packing, no conversion), and
-// so does a call whose facts are unavailable.
-// The resolved declaration of a call, as its index into the facts (-1 when nothing
-// matched): the caller reads the declaration and the package the C++ name spells from.
+// The declaration a call resolves to, as its index into the facts (-1 when nothing matched), by the
+// checker's rule: an exact parameter count first, then a last parameter a call may pack into; a
+// member call also resolves by its receiver's type. An ambiguous name or unavailable facts resolve to
+// nothing; the caller reads the declaration and the package the C++ name spells from.
 fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes: List<AstXmlNode>, member: Bool): Int {
     val argCount: Int = argNodes.size()
     if (this.fn.facts == null) {
@@ -289,8 +278,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
     val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
     // The candidates are *indices* into the facts, not the facts themselves: a `SemFnFact`
     // carries its declaration node and attribute list, so a copy per candidate would be work.
-    // The name index narrows the walk to this name's declarations; receiver form and arity
-    // stay per candidate below.
+    // The name index narrows the walk to this name's declarations; receiver form and arity stay per candidate below.
     val named: *List<Int> = this.fn.facts.functionsByName.getPtr(name)
     if (named == null) {
         return -1
@@ -308,11 +296,10 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
         }
         candidates.append(index)
     }
-    // The receiver narrows the candidates when the name leaves more than one - and, with
-    // one left, when the receiver is a bare type parameter: a protocol's dispatch
-    // (`value.countItems()` on a `T` with `T: Countable`) is no concrete declaration's
-    // call, however few share the name. A declaration made on a type parameter of its own
-    // is still reached; the unification below accepts it.
+    // The receiver narrows the candidates when the name leaves more than one - and, with one left,
+    // when the receiver is a bare type parameter: a protocol's dispatch (`value.countItems()` on a
+    // `T` with `T: Countable`) is no concrete declaration's call. A declaration made on a type
+    // parameter of its own is still reached; the unification below accepts it.
     var narrow: Bool = candidates.size() > 1
     if (candidates.size() == 1 && member && !xmlIsEmpty(receiver)) {
         val single: AstXmlNode =
@@ -323,11 +310,9 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
     }
     if (narrow && member && !xmlIsEmpty(receiver)) {
         val receiverType: AstXmlNode = this.exprType(receiver)
-        // Both sides through their `typealias` chains: the receiver's, so a generic alias
-        // carries its arguments into the target (`Row<Int>`, `Row<T> = List<T>`, is
-        // `List<Int>`), and the declaration's own, so an extension declared on the alias
-        // still matches once the receiver is resolved (`StrView.startsWith` against a
-        // `Span<Char>`).
+        // Both sides through their `typealias` chains: the receiver's, so a generic alias carries its
+        // arguments into the target (`Row<Int>`, `Row<T> = List<T>`, is `List<Int>`), and the
+        // declaration's own, so an extension on the alias still matches once the receiver is resolved.
         val recv: AstXmlNode = semResolveTypeAlias(semPointee(receiverType), *this.fn.facts.types)
         var matching: List<Int> = List<Int>()
         for (index in candidates) {
@@ -336,8 +321,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
             if (!xmlIsEmpty(recv) && !xmlIsEmpty(pattern)) {
                 var matches: Bool = semUnifyType(pattern, recv, fact.templateParams)
                 if (!matches) {
-                    // A method declared on a base resolves on a derived receiver
-                    // (specs/declarations.md, "Inheritance").
+                    // A method declared on a base resolves on a derived receiver (specs/declarations.md, "Inheritance").
                     val patternName: Str = semClassTypeName(*this.fn.facts.types, pattern)
                     val recvName: Str = semClassTypeName(*this.fn.facts.types, recv)
                     matches = patternName != "" && recvName != ""
@@ -360,11 +344,10 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
         val at: Int = candidates[k]
         k++
         val fact: *SemFnFact = *this.fn.facts.functions[at]
-        // A `this:`-parameter extension reached by a *plain* call takes its receiver as the
-        // call's first argument (`append(xs, 3)`, the spelling the emitted C++ names), so its
-        // effective arity is one more than its own parameter count - and that argument must
-        // unify with the receiver it names, or the candidate is not this call's at all
-        // (`count(xs)` is `Array`'s, and `xs` is a `List`).
+        // A `this:`-parameter extension reached by a *plain* call takes its receiver as the call's
+        // first argument (`append(xs, 3)`, the spelling the emitted C++ names), so its effective
+        // arity is one more than its own parameter count - and that argument must unify with the
+        // receiver it names (`count(xs)` is `Array`'s, and `xs` is a `List`).
         val offset: Int = this.plainExtOffset(fact, member)
         var accepts: Bool = true
         if (offset > 0) {
@@ -395,12 +378,10 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
         if (exactCount == 1) {
             return exact
         }
-        // Several same-arity declarations of the name: the arguments' own types pick the
-        // overload - the `xmlAtEnd` pair (minui's `*XmlCursor`, xml's `*XmlParser`) is the
-        // shape. An argument whose type the rules cannot name leaves the field unresolved
-        // (the ambiguity is not this call's to settle), and so does a field where no
-        // candidate's parameters all unify - the wrong-overload spelling C++ cannot
-        // compile is worse than the failure here.
+        // Several same-arity declarations of the name: the arguments' own types pick the overload -
+        // the `xmlAtEnd` pair (minui's `*XmlCursor`, xml's `*XmlParser`) is the shape. An argument
+        // the rules cannot name, or no candidate whose parameters all unify, leaves it unresolved:
+        // the wrong-overload spelling C++ cannot compile is worse than the failure here.
         var matched: Int = -1
         var matchedCount: Int = 0
         var plainMatched: Int = -1
@@ -416,8 +397,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
             var unify: Bool = true
             if (offset > 0) {
                 // The first argument is the receiver: it picks the type whose member this is
-                // (`append(xs, 3)` over a `List`, not `Str`), both sides through their
-                // `typealias` chains.
+                // (`append(xs, 3)` over a `List`, not `Str`), both sides through their `typealias` chains.
                 val argType: AstXmlNode = this.exprType(argNodes[0])
                 val pattern: AstXmlNode = semResolveTypeAlias(this.receiverPattern(fact), *this.fn.facts.types)
                 unify = !xmlIsEmpty(argType) && !xmlIsEmpty(pattern)
@@ -445,8 +425,7 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
                 }
                 // A pointer parameter takes a value argument of its pointee (the borrow
                 // conversion the call applies later): `xmlSkipMisc(*p)` with a `*XmlParser`
-                // parameter reads the argument as the value, so the comparison strips the
-                // parameter's handle before unifying.
+                // parameter reads the argument as the value, so the comparison strips the parameter's handle before unifying.
                 unify = semUnifyType(*paramType, argType, fact.templateParams)
                 if (!unify) {
                     val paramPointee: AstXmlNode = semPointee(paramType)
@@ -468,10 +447,9 @@ fun IlExtractor.callTarget(callee: *AstXmlNode, receiver: *AstXmlNode, argNodes:
         if (matchedCount == 1) {
             return matched
         }
-        // Two declarations of one signature: a `@SmGen("kt")` declaration whose
-        // implementation is generated Simse source stands beside the generated function,
-        // packages apart (`stress/smgen-kt`, as the type rules read the pair). The
-        // generated declaration is the one a call binds to (`KtGen.kt`), so the one
+        // Two declarations of one signature: a `@SmGen("kt")` declaration whose implementation is
+        // generated Simse source stands beside the generated function, packages apart
+        // (`stress/smgen-kt`). The call binds to the generated declaration (`KtGen.kt`), so the one
         // non-native candidate answers.
         if (plainMatchedCount == 1) {
             return plainMatched
@@ -503,11 +481,10 @@ fun IlExtractor.receiverTakes(
     return false
 }
 
-// A generic function callee written with type arguments (`width<Str>(...)`, and the
-// explicit instantiation the compiler adds): the body's name tables carry its
-// declaration's package, or a native's symbol, as a name used as a value does
-// (`IlBody.namePackages`/`nameSymbols`). A construction names no function and records
-// nothing.
+// A generic function callee written with type arguments (`width<Str>(...)`, and the explicit
+// instantiation the compiler adds): the body's name tables carry its declaration's package, or a
+// native's symbol, as a name used as a value does (`IlBody.namePackages`/`nameSymbols`). A
+// construction names no function and records nothing.
 fun IlExtractor.noteExplicitCallee(name: Str, target: AstXmlNode, packageName: Str): Unit {
     if (this.out.namePackages.has(name) || this.out.nameSymbols.has(name)) {
         return
@@ -608,13 +585,11 @@ fun IlExtractor.optResMemberName(name: Str, receiverType: AstXmlNode): Str {
 }
 
 // The declared receiver function a member call *spells*: the emitter's rule
-// (`CgResolve.findExtensionFn`), asked once, here - the first function of the name that is
-// not native, declares a receiver, takes the call's arity and whose receiver unifies with
-// the receiver slot's type, both sides through their `typealias` chains. -1 when none does:
-// a native's member, a machine's generated step, a protocol's dispatch.
-// A second question from `callTarget`, on purpose: that is the declaration the arguments
-// convert against, and it declines an ambiguity; this only names the C++ the spelling
-// reaches, and C++ finishes the choice among same-named overloads.
+// (`CgResolve.findExtensionFn`), asked once, here - the first function of the name that is not
+// native, declares a receiver, takes the call's arity and whose receiver unifies with the receiver
+// slot's type. -1 when none does: a native's member, a machine's generated step, a protocol's
+// dispatch. A second question from `callTarget`, on purpose: that declines an ambiguity; this only
+// names the C++ the spelling reaches, and C++ finishes the choice among same-named overloads.
 fun IlExtractor.spellingTarget(name: Str, slotType: AstXmlNode, argCount: Int): Int {
     if (this.fn.facts == null) {
         return -1
@@ -653,8 +628,7 @@ fun IlExtractor.spellingTarget(name: Str, slotType: AstXmlNode, argCount: Int): 
 }
 
 // The C++ symbol a native declaration reaches: the declaration's own attribute, else the
-// generator's answer from the facts (`SemFacts.nativeSymbols`), which is where a `@SmGen`
-// declaration's symbol lives.
+// generator's answer from the facts (`SemFacts.nativeSymbols`), which is where a `@SmGen` declaration's symbol lives.
 fun IlExtractor.nativeDeclSymbol(decl: *AstXmlNode, name: Str): Str {
     if (xmlIsEmpty(decl) || xmlAttr(decl, AstNodeAttributeKind.IsNative) != "true") {
         return ""
@@ -674,8 +648,7 @@ fun IlExtractor.nativeDeclSymbol(decl: *AstXmlNode, name: Str): Str {
 
 // The symbol a call on a *type name* reaches (`Resources.get(k)`), from the native
 // extensions the facts carry: the first overload of the name whose receiver's outer type is
-// `baseName`. It rides the call's record, which is where the reach reads it
-// (`ilReachOfBody`, ReachIl.kt).
+// `baseName`. It rides the call's record, which is where the reach reads it (`ilReachOfBody`, ReachIl.kt).
 fun IlExtractor.staticNativeSymbol(baseName: Str, calleeName: Str): Str {
     if (this.fn.facts == null) {
         return ""
@@ -695,11 +668,9 @@ fun IlExtractor.staticNativeSymbol(baseName: Str, calleeName: Str): Str {
     return ""
 }
 
-// The native extension a member call *spells*: the emitter's rule
-// (`CgResolve.findNativeExt`), asked once, here - the first of the name, in the native
-// table's order, that takes the call's arity and whose receiver unifies with the receiver
-// slot's type. An index into the facts' native extensions for the name, which the emitter
-// fills from its own table in order. -1 when none does.
+// The native extension a member call *spells*: the emitter's rule (`CgResolve.findNativeExt`), asked
+// once, here - the first of the name, in the native table's order, that takes the call's arity and
+// whose receiver unifies with the receiver slot's type. -1 when none does.
 fun IlExtractor.nativeSpellingTarget(name: Str, slotType: AstXmlNode, argCount: Int): Int {
     if (this.fn.facts == null) {
         return -1
@@ -746,12 +717,10 @@ fun IlExtractor.charSpanType(typeNode: AstXmlNode): Bool {
 }
 
 // The declared operator a binary syntax spells, as its record - the emitter's rule
-// (`CgResolve.operatorBinaryFn`), asked once, here: the operator declaration whose
-// receiver takes the left operand, and, for a string operand, the operator declared on
-// `Span<Char>` (a `Str` reads as a view of itself). -1 is the built-in spelling, and so is
-// a comparison against `null`, which keeps its own tests at the spelling too.
-// `left` and `right` are the operands as the instruction carries them (a slot, or a
-// literal's pool index) beside the syntax each came from.
+// (`CgResolve.operatorBinaryFn`), asked once, here: the operator declaration whose receiver takes the
+// left operand; for a string operand, the one declared on `Span<Char>` (a `Str` reads as a view of
+// itself). -1 is the built-in spelling, and so is a comparison against `null`. `left`/`right` are the
+// operands as the instruction carries them (a slot, or a literal's pool index) beside the syntax.
 fun IlExtractor.operatorRecord(
     op: Str, dst: Int, left: Int, lhs: *AstXmlNode, right: Int, rhs: *AstXmlNode
 ): Int {
@@ -817,14 +786,12 @@ fun IlExtractor.operatorRecord(
     return -1
 }
 
-// The operator's record: a `Method` record of the operator function, the shape a member
-// call's has, so the dump, the verifier and the emitter read one kind of record. It rides
-// a `BinaryOp` as its last operand and no pass reads it as a call.
-// The declared index operator an index syntax spells, as its record (`get` for a read,
-// `set` for a write) - the emitter's rule (`operatorFn`): the first function of the name
-// whose receiver takes the base at the call's arity, which must be the operator's own
-// declaration. -1 for the built-in indexing. `argTypes` are the operands' types, the base
-// first, as a `Method` record spells them.
+// The declared index operator an index syntax spells, as its record (`get` for a read, `set` for a
+// write) - the emitter's rule (`operatorFn`): the first function of the name whose receiver takes the
+// base at the call's arity, which must be the operator's own declaration; -1 for the built-in
+// indexing. The record is a `Method` of the operator function (the shape a member call's has, so dump,
+// verifier and emitter read one kind), riding a `BinaryOp` as its last operand; `argTypes` are the
+// operands' types, the base first.
 fun IlExtractor.indexOperatorRecord(
     name: Str, base: Int, baseExpr: *AstXmlNode, argCount: Int, argTypes: List<Int>
 ): Int {
@@ -904,12 +871,11 @@ fun IlExtractor.plusAssignRecord(
     )
 }
 
-// Whether `e` builds a value of a declared data class - `Box<Int>(3)` by its generic
-// name, `Res(7)` by a bare one - which is what makes `&e` a box to build in place. A
-// container's construction (`List<Int>(n)`) is not one: it is boxed like any value, and
-// neither is a `union class` construction, whose only spelling is the generated
-// `initByValue` arms - so `&U(v)` boxes a *value* like the container, the shape the
-// promotion can turn into a stack pointer (`PromoteRefs.kt`).
+// Whether `e` builds a value of a declared data class - `Box<Int>(3)` by its generic name, `Res(7)`
+// by a bare one - which is what makes `&e` a box to build in place. A container's construction
+// (`List<Int>(n)`) is not one, and neither is a `union class` construction (whose only spelling is the
+// generated `initByValue` arms): both box a *value* like any other, the shape the promotion can turn
+// into a stack pointer (`PromoteRefs.kt`).
 fun IlExtractor.isBoxedConstruction(e: *AstXmlNode): Bool {
     if (xmlKind(e) != AstNodeCategory.ExprCall) {
         return false
@@ -972,11 +938,10 @@ fun IlExtractor.receiverPattern(fact: *SemFnFact): AstXmlNode {
     return semExtensionReceiver(fact.decl)
 }
 
-// How many leading arguments of a plain call feed a `this:`-parameter extension's receiver:
-// one when the fact is such an extension and the call is plain (the receiver travels as the
-// first argument, `append(xs, 3)`), zero otherwise. The fact's own `receiver` is empty for
-// exactly these - the receiver is the `this` parameter - so the extension mark is the test.
-// A *member* call names its receiver separately, so its arguments need no offset.
+// How many leading arguments of a plain call feed a `this:`-parameter extension's receiver: one when
+// the fact is such an extension and the call is plain (the receiver travels as the first argument,
+// `append(xs, 3)`), zero otherwise. The fact's own `receiver` is empty for exactly these, so the
+// extension mark is the test; a member call needs no offset.
 fun IlExtractor.plainExtOffset(fact: *SemFnFact, member: Bool): Int {
     if (member || !fact.isExtension) {
         return 0
@@ -984,18 +949,13 @@ fun IlExtractor.plainExtOffset(fact: *SemFnFact, member: Bool): Int {
     return semReceiverParams(fact.decl)
 }
 
-// The type of an *argument*, which the pack and a generic callee's bindings ask for: a name
-// already carries one, so the common argument costs a lookup - by the scope it is read in
-// (`varIndex`), never by the frame's flat index, where a block's local of a name another
-// local holds would answer for it. A call the rules cannot type off the syntax answers what
-// its callee's own type says (`callResultTypeOf`): through a lambda local (`f(1)`), whose slot
-// the frame types with the closure's class - the type the statement path's type pass gave the
-// local, and why `listOf(f(1))` had its element there and was refused here. A binary, a member
-// read or an index over such operands is the rules' own arm over their answers
-// (`semTypeOfBinary`, `semMemberType`, `semIndexElementType`), as a lowered binary's
-// destination is typed (`typeBinaryFromOperands`). Asked before anything is lowered, so
-// nothing is read here but the frame and the rules; what this cannot name either is lowered
-// first where the pack asks (`packArguments`). Anything else asks the rules.
+// The type of an *argument*, which the pack and a generic callee's bindings ask for: the frame's for
+// a name (by the scope it is read in, `varIndex`, never the frame's flat index), the rules' for the
+// rest, a call through a local lambda's by its callee (`callResultTypeOf`) - the type the statement
+// path's type pass gave the local. A binary, a member read or an index over such operands is the
+// rules' own arm over their answers (`semTypeOfBinary`, `semMemberType`, `semIndexElementType`), as a
+// lowered binary's destination is typed (`typeBinaryFromOperands`). Asked before anything is lowered;
+// what this cannot name is lowered first where the pack asks (`packArguments`).
 fun IlExtractor.argumentType(e: AstXmlNode): AstXmlNode {
     if (xmlKind(e) == AstNodeCategory.ExprName) {
         val name: Str = xmlAttr(e, AstNodeAttributeKind.Name)
@@ -1066,15 +1026,11 @@ fun IlExtractor.argumentType(e: AstXmlNode): AstXmlNode {
     return byRules
 }
 
-// Where the *pack* starts in an argument list, or -1 when the arguments are passed as they
-// are. A single argument that *is* a list, whatever its handle form, is still the list
-// itself - for a stringification builtin (`fmtStr`, `fmtStrWith`), only while it is a list
-// of `Str`s: `"$xs"` with a `List<Int>` is one item with no text of its own, and it is the
-// member report at the item (`ilStringItem`), not a list the call reads with a type the
-// exemption let through to cl.exe. An argument the rules cannot name is read as every argument
-// is (`argumentType`) - a call through a local lambda by its callee; what that cannot name
-// either is lowered at its turn, and its slot answers (`packArguments`) - at a callee that is
-// not generic, whose bindings are read off the arguments before anything is lowered.
+// Where the *pack* starts in an argument list, or -1 when the arguments are passed as they are. A
+// single argument that *is* a list is still the list itself - for a stringification builtin
+// (`fmtStr`, `fmtStrWith`) only while it is a list of `Str`s: `"$xs"` with a `List<Int>` is one item
+// with no text of its own (`ilStringItem`). An argument the rules cannot name is read as every
+// argument is (`argumentType`), and its slot answers (`packArguments`).
 fun IlExtractor.packStart(target: *AstXmlNode, args: *List<AstXmlNode>): Int {
     if (xmlIsEmpty(target)) {
         return -1
@@ -1116,13 +1072,11 @@ fun IlExtractor.loneIsList(target: *AstXmlNode, last: AstXmlNode): Bool {
     return !item
 }
 
-// The trailing arguments as one list, built by one `Pack` instruction: the list's type is
-// the parameter's, the elements are the arguments as values. A `*List<T>` parameter gets the
-// address of the fresh list, which outlives the call because it is a slot of this body.
-// `bindings`/`typeParams` are the call's own: a generic callee's pack slot must be typed
-// `List<Int>`, not the declaration's `List<T>` - there is no `T` at the call, and the
-// emitter spells the slot's declaration from this node. The plain arguments' parameters
-// take the same substitution in `call`.
+// The trailing arguments as one list, built by one `Pack` instruction: the list's type is the
+// parameter's, the elements are the arguments as values; a `*List<T>` parameter gets the address of
+// the fresh list, which outlives the call because it is a slot of this body. `bindings`/`typeParams`
+// are the call's own: a generic callee's pack slot must be typed `List<Int>`, not the declaration's
+// `List<T>` - the plain arguments' parameters take the same substitution in `call`.
 fun IlExtractor.packArguments(
     target: AstXmlNode, args: List<AstXmlNode>, from: Int,
     bindings: *Dictionary<Str, AstXmlNode>, typeParams: *List<Str>
@@ -1168,8 +1122,7 @@ fun IlExtractor.packArguments(
     return this.packArgument(wanted, slot)
 }
 
-// What a call passes for its pack parameter: the list's own slot, or - for a `*List<T>`
-// parameter - the borrow of it.
+// What a call passes for its pack parameter: the list's own slot, or - for a `*List<T>` parameter - the borrow of it.
 fun IlExtractor.packArgument(wanted: AstXmlNode, slot: Int): Int {
     if (xmlIsEmpty(wanted) || xmlKind(wanted) == AstNodeCategory.TypeGeneric) {
         return slot // by value
@@ -1180,20 +1133,14 @@ fun IlExtractor.packArgument(wanted: AstXmlNode, slot: Int): Int {
     return bound
 }
 
-// An item of the stringification builtins (`fmtStr`, `fmtStrWith` - `tcIsStringifyBuiltin`)
-// whose type no concatenation appends is its `toString`: the member call is written for it
-// and goes through the call's own extraction, so a type that has none is the compiler's
-// member report at the item - where the item stood raw in a `List<Str>` for cl.exe to
-// refuse. What stands as it is: a `Str`, a borrowed one (`convertArgument` reads it
-// through), and the types the fusion appends (`ilConcatAppends`) - it folds them into its
-// one buffer, and where it declines the form makes each its text (`ilPackItemsText`,
-// MergeConcat.kt). An enum has no `toString` by design and is its value, as `println`
-// prints it: `e.toInt()` alone, an `Int` item like any other, whose digits the fusion
-// writes. (Not `e.toInt().toString()`: the prelude's `Int.toString()` is a body, reached by
-// the syntax that calls it, and a call written here is in no syntax - `C3861` on a program
-// that spells no `toString` of its own.) A literal is bound to a slot first, as a box's
-// source is (`boxSource`): the language writes no method call on a temporary. The call
-// carries the item's position, so the report lands there.
+// An item of the stringification builtins (`fmtStr`, `fmtStrWith`) whose type no concatenation
+// appends is its `toString`: the member call goes through the call's own extraction, so a type that
+// has none is the compiler's member report at the item - where the item stood raw in a `List<Str>`
+// for cl.exe to refuse. What stands as it is: a `Str`, a borrowed one, and the types the fusion
+// appends (`ilConcatAppends`). An enum is its value, `e.toInt()` alone, an `Int` item like any other
+// whose digits the fusion writes (not `e.toInt().toString()`: a call written here is in no syntax,
+// `C3861` on a program that spells no `toString` of its own). A literal is bound to a slot first
+// (`boxSource`); the call carries the item's position, so the report lands there.
 fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode {
     if (!tcIsStringifyBuiltin(xmlAttr(callee, AstNodeAttributeKind.Name))) {
         return item
@@ -1201,11 +1148,9 @@ fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode 
     var type: AstXmlNode = this.argumentType(item)
     var receiver: AstXmlNode = item
     if (xmlIsEmpty(type)) {
-        // An item the rules cannot name off the syntax - a call through a local lambda (`f(1)`),
-        // or a binary over one - is lowered into a slot first, once, as an argument the rules
-        // cannot name is (`convertArgument`): the slot carries the type the lowering gives it
-        // (`call`, from the closure's answer), and the item is that slot - a name, re-read and
-        // never lowered again. It stood raw in the `List<Str>`, for cl.exe to refuse.
+        // An item the rules cannot name off the syntax - a call through a local lambda (`f(1)`), or
+        // a binary over one - is lowered into a slot first, once (`convertArgument`): the slot
+        // carries the type the lowering gives it, and the item is that slot, never lowered again.
         val slot: Int = this.operandOf(*item)
         type = ilVarType(this.out, slot)
         val slotName: Str = this.out.vars[slot].name
@@ -1279,12 +1224,9 @@ fun IlExtractor.readThrough(pointeeType: *AstXmlNode, from: Int): Int {
     return slot
 }
 
-// The value a `Box` boxes, as a slot: `Box` reads a slot (`Box dst=Var, src=Var`), and a
-// literal is no storage - `"ab"` passed where a `&Str` is wanted boxes a *copy* of the
-// string, so the literal is written into a slot of its own type first. The slot is the
-// body's own storage, the shape a task's held rule keeps in a field because the box there
-// has to survive a resumption; here the frame's register is what keeps the copy alive for
-// the call.
+// The value a `Box` boxes, as a slot: `Box` reads a slot, and a literal is no storage - `"ab"` passed
+// where a `&Str` is wanted boxes a *copy*, so the literal is written into a slot of its own type
+// first; the frame's register is what keeps the copy alive for the call.
 fun ilLiteralTypeName(e: *AstXmlNode): Str {
     val kind: AstNodeCategory = xmlKind(e)
     when (kind) {
@@ -1322,33 +1264,22 @@ fun IlExtractor.boxSource(arg: *AstXmlNode): Int {
 }
 
 // The argument a call passes for one parameter, converted as the two types require
-// (`specs/functions.md`):
-//
-// | parameter | argument  |                                |
-// | --------- | --------- | ------------------------------ |
-// | `*T`      | `T`       | the place's address (`&x`)     |
-// | `*T`      | `&T`      | the handle's pointee (`x.get()`) |
-// | `T`       | `*T`/`&T` | a copy of the pointee          |
-// | `&T`      | `T`       | a boxed copy - `&x` means that |
-// | `&T`      | `*T`      | nothing; the checker reports it |
-//
-// Nothing is converted when the two are not the same type; a `*T` binding is a different
-// question, so the writer writes it.
+// (`specs/functions.md`): `*T` from `T` takes the place's address (`&x`); `*T` from `&T` the handle's
+// pointee (`x.get()`); `T` from `*T`/`&T` a copy of the pointee; `&T` from `T` a boxed copy (`&x`
+// means that); `&T` from `*T` nothing, the checker reports it. Nothing is converted when the two are
+// the same type; a `*T` binding is a different question, so the writer writes it.
 fun IlExtractor.convertArgument(
     callee: *AstXmlNode, param: *AstXmlNode, arg: *AstXmlNode, outPos: Bool
 ): Int {
     this.lastArgWasPlace = false
-    // The argument is the *place* the callee fills (`&x` bound to a `*P` parameter at an
-    // `Out` position - `IlMethod.writes`, impl_specs/linear-form-plan.md step 3b): the
-    // operand's own place rides to the call, and the spelling takes its address - a frame
-    // name's slot, or, where the frame holds no slot for the read, an *untyped* read that
-    // folds at the use into `self->x`, so the address the call takes is the field's own
-    // (`&(self->x)`). A typed read would declare a temp and the address would land on the
-    // copy; the reference value `&x` spells would box. The rule is the machine contract's
-    // (`tryAdvance(current: *TItem)`) opened to every callee the mask marks - what the old
-    // interceptor keyed on the name `tryAdvance` is keyed on now. A temporary's address is
-    // still the call's to take, so anything but a name or a member read falls through to
-    // the conversion below.
+    // The argument is the *place* the callee fills (`&x` bound to a `*P` parameter at an `Out`
+    // position - `IlMethod.writes`, impl_specs/linear-form-plan.md step 3b): the operand's place
+    // rides to the call, and the spelling takes its address - a frame name's slot, or, where the
+    // frame holds no slot for the read, an *untyped* read folding at the use into `self->x`, so the
+    // address the call takes is the field's own (a typed read would put the address on the copy, and
+    // box). The rule is the machine contract's (`tryAdvance(current: *TItem)`) opened to every callee
+    // the mask marks. A temporary's address is still the call's to take, so only a name or a member
+    // read qualifies; anything else falls through to the conversion below.
     if (outPos && xmlKind(arg) == AstNodeCategory.ExprRef) {
         val operand: *AstXmlNode = xmlChildPtr(arg, AstNodeKind.Operand)
         val kind: AstNodeCategory = xmlKind(operand)
@@ -1378,12 +1309,9 @@ fun IlExtractor.convertArgument(
         // take falls through to a conversion against no parameter.
         return this.operandOf(arg)
     }
-    // A function *name* passed where a callable type expects one (`markScan(*table, " ",
-    // matchSpaces)` with `scan: ScanFunc`): the name has no slot and the rules cannot type
-    // the reference itself - the parameter's callable type is the position's answer, the
-    // same source the lambda's contract takes. The slot is declared with it (a typed
-    // static is storage, the emitter's convention), so a call through the argument reads a
-    // typed operand.
+    // A function *name* passed where a callable type expects one (`markScan(*table, " ", matchSpaces)`
+    // with `scan: ScanFunc`): the name has no slot and the rules cannot type the reference itself -
+    // the parameter's callable type is the position's answer, and the slot is declared with it.
     if (xmlKind(arg) == AstNodeCategory.ExprName && !xmlIsEmpty(this.ilCallableOf(param))) {
         val fnName: Str = xmlAttr(arg, AstNodeAttributeKind.Name)
         if (this.varIndex(fnName) < 0 && !this.fn.captures.has(fnName)) {
@@ -1429,17 +1357,13 @@ fun IlExtractor.convertArgument(
     if (xmlIsEmpty(wanted)) {
         return this.operandOf(arg)
     }
-    // The check (impl_specs/linear-form-plan.md, step 1): the same question the conversion
-    // is about to answer, asked as a report - an argument whose type does not reach its
-    // parameter has reached C++ as the call's mistake, in C++'s names. The predicate is the
-    // conversion's own (`semArgumentReaches`), so a shape converted above is exactly a
-    // shape allowed here. The stringification builtins are exempt: their parts reach the
-    // runtime typed (`strAddInt` for an `Int` part, the C++ overload for a `println` of a
-    // float), and a part the rules type as a number is the interface, not a mistake. What is
-    // not an item at all never reaches a parameter of theirs unchecked: a lone list argument
-    // is the list itself only when it is a list of `Str`s (`packStart`). A closure's class is
-    // asked last, of the lowering's own table: it converts to the callable, and the rules
-    // cannot see that (`closureReachesCallable`).
+    // The check (impl_specs/linear-form-plan.md, step 1): the same question the conversion is about
+    // to answer, asked as a report - an argument whose type does not reach its parameter has reached
+    // C++ as the call's mistake. The predicate is the conversion's own (`semArgumentReaches`), so a
+    // shape converted above is exactly a shape allowed here. The stringification builtins are exempt
+    // (their parts reach the runtime typed, `strAddInt` for an `Int` part); a lone list argument is
+    // the list itself only when it is a list of `Str`s (`packStart`). A closure's class is asked last
+    // (`closureReachesCallable`): it converts to the callable, and the rules cannot see that.
     if (semCheckTypes() && !tcIsStringifyBuiltin(xmlAttr(callee, AstNodeAttributeKind.Name))
         && !semArgumentReaches(callee, param, actual, this.fn.facts.types, this.fn.typeParams)
         && !this.closureReachesCallable(*actual, param)
@@ -1493,14 +1417,12 @@ fun IlExtractor.convertArgument(
             return ptrSlot
         }
         // The address. A plain value name is one `Addr` operation - the address said
-        // (`impl_specs/linear-form-plan.md`, step 3b), where a `Deref` over the value
-        // spelled it and the spelling was the same value; a member/index chain *is* its own
-        // address (`&a.f`, never the address of a copy), and a static name its
-        // `GetStaticAddr`, both through `into`'s arms as before. An *index read* is no
-        // chain: the getter's value is what gets addressed - a temporary the callee's
-        // writes die in - so the check speaks, at the argument, naming the span's place
-        // form. An `Out` position keeps its mouth shut: the callee filling the temporary
-        // is the write landing where the call sends it.
+        // (`impl_specs/linear-form-plan.md`, step 3b); a member/index chain *is* its own address
+        // (`&a.f`, never the address of a copy), and a static name its `GetStaticAddr`, both through
+        // `into`'s arms. An *index read* is no chain - the getter's value is what gets addressed, a
+        // temporary the callee's writes die in - so the check speaks, naming the span's place form.
+        // An `Out` position keeps its mouth shut: the callee filling the temporary is the write
+        // landing where the call sends it.
         if (!outPos && xmlKind(arg) == AstNodeCategory.ExprIndex && this.isOperatorIndex(arg)) {
             this.tcReportIndexTemp(arg, arg, `the call takes a temporary's address`)
         }

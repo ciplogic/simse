@@ -1,7 +1,4 @@
-// ParserWhen.kt
-//
-// The `when` lowering: the label tests, the dispatch shape the parser picks, and
-// `parseWhen`. Extension methods on `Parser` (Parser.kt).
+// ParserWhen.kt - the `when` lowering: the label tests, the dispatch shape the parser picks, and `parseWhen`. Extension methods on `Parser` (Parser.kt).
 
 package parser
 import compiler
@@ -10,12 +7,10 @@ import lex
 import common
 
 
-// Whether a `when` subject may be read *again* per test instead of being copied into a
-// template: a place - a name, or a member/index/deref chain of places - has no call and no
-// side effect, and nothing in the test chain writes it (every test runs before any arm body),
-// so the chain can be evaluated against the subject itself. That is what saves the copy the
-// template would make of a `Str` subject - a heap copy, for a text longer than the inline
-// buffer - which is a cost on *every* `when` execution and dwarfs the tests themselves.
+// Whether a `when` subject may be read *again* per test instead of being copied into a template:
+// a place (a name, or a member/index/deref chain of places) has no call and no side effect, and
+// nothing in the test chain writes it (every test runs before any arm body). That saves the copy
+// the template would make of a `Str` subject - a heap copy, a cost on *every* `when` execution.
 fun Parser.whenSubjectIsPlace(node: *AstXmlNode): Bool {
     val kind: AstNodeCategory = xmlKind(node)
     if (kind == AstNodeCategory.ExprName) {
@@ -70,11 +65,10 @@ fun Parser.receiverIndexAt(receiver: *ExprNode, index: *ExprNode, pos: SourcePos
     return ExprNode(node, pos.line, pos.column)
 }
 
-// One condition for an arm's labels, so their body is emitted once. With `dispatch` (the
-// `when`-lowering optimization) each label's `==` is *guarded*: by the subject's length
-// first, and - for a one-byte literal - by its first byte. Both guards are necessary conditions, so the predicate is unchanged
-// and the whole string compare runs only for a label that can still match, which is what
-// turns a `when` over N string labels from N `memcmp` calls into a few integer compares.
+// One condition for an arm's labels, so their body is emitted once. With `dispatch` each label's
+// `==` is *guarded* by the subject's length first (and for a one-byte literal, its first byte) -
+// both necessary conditions, so the predicate is unchanged and the whole string compare runs only
+// for a label that can still match: N `memcmp` calls become a few integer compares.
 fun Parser.whenCondition(
     subject: *
     ExprNode,
@@ -148,8 +142,7 @@ fun Parser.whenLabelCondition(
     return this.binaryExprAt("&&", test, same, pos)
 }
 
-// Whether every one of an arm's labels is a string literal: what the guarded tests need,
-// since a length is a compile-time property only for a literal.
+// Whether every one of an arm's labels is a string literal: what the guarded tests need, since a length is a compile-time property only for a literal.
 fun Parser.whenLabelsAreLiterals(labels: *List<AstXmlNode>): Bool {
     for (label in labels) {
         if (xmlKind(*label) != AstNodeCategory.ExprStrLit) {
@@ -159,8 +152,7 @@ fun Parser.whenLabelsAreLiterals(labels: *List<AstXmlNode>): Bool {
     return true
 }
 
-// A character literal whose source spelling is `spelling` (like `'x'`), which
-// `litCharSpelling` built from a byte of a string literal.
+// A character literal whose source spelling is `spelling` (like `'x'`), which `litCharSpelling` built from a byte of a string literal.
 fun Parser.charLiteralAt(spelling: *Str, pos: SourcePos): ExprNode {
     var attrs: List<AstNodeAttribute> = this.posAttrs(pos.line, pos.column)
     attrs.append(AstNodeAttribute(AstNodeAttributeKind.Text, spelling))
@@ -171,11 +163,10 @@ fun Parser.charLiteralAt(spelling: *Str, pos: SourcePos): ExprNode {
     )
 }
 
-// `when { cond -> body ... else -> body }`: the subjectless form. Each arm's *condition* is
-// the `if` it stands for - arms run in source order, exactly one body runs, `else` must be
-// last - so the desugar is the `if`/`else` chain the parenthesized `when` builds for its
-// label tests, with no subject and no template to bind. A condition may be any expression,
-// the range and membership sugar included (`when { i in 1..5 -> ... }`).
+// `when { cond -> body ... else -> body }`: the subjectless form. Each arm's *condition* is the
+// `if` it stands for - arms run in source order, exactly one body runs, `else` must be last - so
+// the desugar is the `if`/`else` chain, no subject and no template. Conditions may use the range
+// and membership sugar (`when { i in 1..5 -> ... }`).
 fun Parser.parseWhenSubjectless(out: *List<AstXmlNode>, pos: SourcePos): Bool {
     this.advance()
     this.skipSeparators()
@@ -246,20 +237,12 @@ fun Parser.parseWhenSubjectless(out: *List<AstXmlNode>, pos: SourcePos): Bool {
     return true
 }
 
-// `when` (specs/functions.md): desugared here to the `if`/`else` chain it means, so
-// nothing downstream knows what a `when` is. The subject is bound once in a template, so it
-// is evaluated once; arms do not fall through, so a `break`/`continue` in one is the
-// enclosing loop's. A **place** subject skips the template entirely (`whenSubjectIsPlace`):
-// reading it again per test is free and cannot change.
-//
-// When *every* arm's labels are string literals -
-// the chain also binds a **view** of the subject (`_sm_when1_v`, `spanOfStr`,
-// src/rtl/StrView.kt) and its length (`_sm_when1_n`), and each label's test compares the
-// view, guarded by the length (`whenLabelCondition`). The view keeps the subject from being
-// copied per label, while a subject that already is a `StrView` views itself (the same
-// `spanOfStr`, whose `StrView` overload is the identity, src/rtl/_res.md), so the desugar
-// never has to know which of the two it got. The arms, their order and the `else` are
-// untouched, so the rewrite cannot change which arm matches.
+// `when` (specs/functions.md): desugared here to the `if`/`else` chain it means, so nothing
+// downstream knows what a `when` is. The subject is bound once in a template (a **place** subject
+// skips it, `whenSubjectIsPlace`); arms do not fall through. When *every* label is a string
+// literal the chain also binds a **view** of the subject (`spanOfStr`) and its length, each test
+// comparing the view guarded by the length (`whenLabelCondition`) - no per-label copy; a
+// `StrView` subject views itself. Arms, order and `else` are untouched.
 fun Parser.parseWhen(out: *List<AstXmlNode>): Bool {
     val pos: SourcePos = this.peek(0).pos
     this.advance()

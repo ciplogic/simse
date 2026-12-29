@@ -1,24 +1,12 @@
-// CgStringTable.kt
-//
-// The program's string literals: one pool, one index, one spelling. The emitter's walk adds
-// every literal it meets; `sort` puts the pool in canonical order (longest first, then
-// alphabetical) and rebuilds the index from it, so the table is the same whichever order
-// the walk met the literals in (impl_specs/rtl-abi.md).
-//
-// A literal *site* reads a `StrView` into the pool (`spelling`); the pool and the two index
-// series are the emitter's to write (`Emitter.emitStringTable`).
-//
-// The name matters: a module root is scanned in path order and the amalgamation defines its
-// types in that order, so a data class holding another *by value* needs its file to sort
-// first - `Emitter` embeds this table, and `CgStringTable.kt` < `Codegen.kt`.
+// CgStringTable.kt — The program's string literals: one pool, one index, one spelling; `sort`
+// puts the pool in canonical order, so the table is order-independent (impl_specs/rtl-abi.md).
+// Include order matters: this file must sort before `Codegen.kt` - `Emitter` embeds the table.
 
 package codegen
 
-// A hexadecimal digit. The two escapes whose length is a *run* rather than one character
-// (`\xHH...` and octal) are counted the way the C++ compiler counts them.
-// How many bytes a string literal's source text (quotes included) denotes. The decoder itself
-// is `common`'s (`litByteLength`, common/literals.kt), because the parser's `when` lowering
-// reads the same byte counts: one escape table, one answer.
+// A hexadecimal digit. How many bytes a string literal's source text (quotes included)
+// denotes; escapes whose length is a *run* (`\xHH...`, octal) are counted as C++ counts them.
+// The decoder is `common`'s (`litByteLength`): the parser's `when` lowering reads the same counts.
 fun cgLiteralByteLength(text: *Str): Int {
     return litByteLength(text)
 }
@@ -47,11 +35,9 @@ fun cgMagnitudeOf(value: Int): Int {
     return value
 }
 
-// Run-length encodes one index series: the series' length, then alternating blocks of
-// *non-repeating* values (a count, then the values) and of *runs* (a count, then that many
-// `times, value` pairs), until the length is filled. A single value is written once,
-// whichever block it lands in, and the differences it is handed are mostly 0, which is what
-// collapses.
+// Run-length encodes one index series: the length, then alternating blocks of *non-repeating*
+// values (a count, then the values) and of *runs* (a count, then `times, value` pairs). The
+// mostly-0 differences are what collapses.
 fun cgRunLengthEncode(values: *List<Int>): List<Int> {
     val count: Int = values.size()
     var stream: List<Int> = List<Int>()
@@ -126,12 +112,10 @@ data class StringTable(
         }
     }
 
-    // The emitted spelling of `text`: its pool entry when the walk pooled it, and - for a
-    // literal the *lowering* invented after the table was written (the optimizer's constants:
-    // `toString` on a number, a number's text in a `fmtStr` list, src/linear/ConstIl.kt) - a
-    // `Str` built from the literal. The literal alone is a `const char*`, which is no `Str`:
-    // `println` of one reads it as a `bool`. The concat fusion's split pieces never come
-    // here: the expansion writes their bytes itself.
+    // The emitted spelling of `text`: its pool entry when the walk pooled it; for a literal
+    // the *lowering* invented after the table was written (the optimizer's constants,
+    // src/linear/ConstIl.kt), a `Str` built from it - a bare literal is a `const char*`,
+    // which `println` reads as a `bool`. Concat fusion's pieces never come here.
     fun spelling(text: Str): Str {
         if (!this.indexAt.has(text)) {
             return `Str(@text)`

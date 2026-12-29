@@ -1,27 +1,11 @@
-// Diagnostics.kt
-//
-// The compiler's diagnostic renderer. The positioned errors the scanner, the parser, the `!!`
-// rewrite and the checker produce travel as one line, `<file>:<line>:<column>: <message>` (the
-// scanner and the rewrite leave one space after the file's colon; both spellings parse), and
-// the driver prints them through `diagRender`, which shows the source line under the message
-// with a caret at the reported column:
-//
-//   src/main.kt:8:5: error: expected ')'
-//   8 |     if (p.x > 0) {
-//     |     ^
-//
-// A message may carry hint lines after a `\n` (`diagHint`); they are printed verbatim after
-// the caret - a small sample, or what was found instead of what was expected. Sources are
-// registered as they are read (`diagRememberSource`); a diagnostic whose file was never
-// registered, or whose prefix does not parse (an `unsupported:` extractor error, say), is
-// returned unchanged.
+// Diagnostics.kt — the compiler's diagnostic renderer. Positioned errors travel as one line,
+// `<file>:<line>:<column>: <message>`; `diagRender` shows the source line under it with a caret at
+// the column and hint lines (`diagHint`) after; unparseable or unregistered diagnostics pass through.
 
 package errors
 
-// Static storage (specs/statics.md): the registered sources as two parallel lists, so a
-// lookup is a scan by name (one compilation reads a handful of files; a name is looked up
-// once per diagnostic). The last registration of a name wins, matching how the driver reads
-// a file it is about to parse.
+// Static storage (specs/statics.md): the registered sources as two parallel lists, so a lookup is
+// a scan by name; the last registration of a name wins, matching how the driver reads a file.
 var diagSourceFiles: List<Str> = List<Str>()
 var diagSourceLines: List<List<Str>> = List<List<Str>>()
 
@@ -63,12 +47,10 @@ data class DiagSite(
     var message: Str
 )
 
-// The prefix of `diagnostic` when it is a positioned one: `<file>:<line>:<column>: <message>`
-// (one optional space after the file's colon). The split colon is the first one whose
-// followers match two integers and `: ` - not simply the first colon, so a Windows drive
-// letter (`C:\src\main.kt:8:5: ...`) still splits at the real prefix. Anything else is not a
-// position - `unsupported:` extractor errors, `suspend:` machine errors, the driver's own
-// usage errors - and answers none.
+// The prefix of `diagnostic` when positioned: `<file>:<line>:<column>: <message>` (one optional
+// space after the file's colon). The split colon is the first whose followers match two integers
+// and `: `, not simply the first colon, so a Windows drive letter (`C:\src\main.kt:8:5: ...`) still
+// splits; anything else (`unsupported:` extractor errors, `suspend:` machine errors) answers none.
 fun diagParseSite(diagnostic: *Str): Opt<DiagSite> {
     val text: Str = diagnostic
     var colon: Int = text.indexOf(":")
@@ -96,7 +78,6 @@ fun diagParseSite(diagnostic: *Str): Opt<DiagSite> {
                 }
             }
         }
-        // The next colon after a candidate that did not match.
         var scan: Int = colon + 1
         colon = 0 - 1
         while (scan < text.size()) {
@@ -110,7 +91,6 @@ fun diagParseSite(diagnostic: *Str): Opt<DiagSite> {
     return Opt<DiagSite>.none()
 }
 
-// The run of digits at `start`, possibly empty.
 fun diagDigits(text: *Str, start: Int): Str {
     var digits: Str = ""
     var i: Int = start

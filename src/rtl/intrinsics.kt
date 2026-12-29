@@ -1,9 +1,6 @@
-// intrinsics.kt
-//
-// The machine primitives (src/rtl/intrinsics.hpp): the only operations the RTL keeps in
-// C++, because Simse has no raw memory and no pointer arithmetic. A caller passes a base
-// pointer and an index and the intrinsic does the one addition. Everything else in the RTL
-// is written in the language over these.
+// intrinsics.kt — the machine primitives (src/rtl/intrinsics.hpp): the only operations the RTL keeps
+// in C++, because Simse has no raw memory and no pointer arithmetic - a caller passes a base pointer
+// and an index and the intrinsic does the one addition. Everything else in the RTL is written over these.
 
 package rtl
 
@@ -27,19 +24,15 @@ borrow fun memCompare(a: *Char, aIndex: Int, b: *Char, bIndex: Int, count: Int):
 @SmGen("cpp", "simse_mem_findByte")
 borrow fun memFindByte(a: *Char, from: Int, count: Int, value: Char): Int
 
-// The position of the highest set bit of `|value|` (the magnitude as an unsigned 64-bit
-// pattern), plus one - one `clz`/`bsr`. `INT64_MIN` answers 64, because its magnitude is
-// 2^63, which is exactly what the digit-counting scan over it wants; the unsigned
-// negation lives here because the language has no unsigned arithmetic.
+// The position of the highest set bit of `|value|` (the magnitude as an unsigned 64-bit pattern), plus
+// one - one `clz`/`bsr`. `INT64_MIN` answers 64, its magnitude being 2^63, what the digit-counting scan
+// wants; the unsigned negation lives here because the language has no unsigned arithmetic.
 @SmGen("cpp", "simse_bit_width64")
 data fun bitWidth64(value: Int64): Int
 
-// A value converted to the named scalar type - the uniform spelling of the built-in
-// conversions (`Int64(x)`, `Char(c)`), generic so a scalar the language adds later needs no
-// new case anywhere: the type argument is the destination, and the C++ argument conversion
-// is the cast (the body is the identity over the destination's own type). `data` marks it
-// pure, which implies borrow-clean - the escape analysis needs no rule of its own for it,
-// and a generic-name callee is already a fresh-value construction in its eyes.
+// A value converted to the named scalar type - the uniform spelling of the built-in conversions
+// (`Int64(x)`, `Char(c)`), generic so a scalar added later needs no new case: the type argument is the
+// destination, the C++ conversion is the cast. `data` marks it pure, which implies borrow-clean.
 @SmGen("cpp", "simse_cast_as")
 data fun castAs<T>(value: T): T
 

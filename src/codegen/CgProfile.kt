@@ -1,7 +1,5 @@
-// CgProfile.kt
-//
-// The preamble every program carries and the `--profile` name tables. Extension methods
-// on `Emitter` (Codegen.kt).
+// CgProfile.kt — The preamble every program carries and the `--profile` name tables.
+// Extension methods on `Emitter` (Codegen.kt).
 
 package codegen
 
@@ -42,13 +40,11 @@ fun Emitter.profIndexOf(name: *Str): Int {
     return index
 }
 
-// A measured body's name as a reader can place it (`--profile`). The `nsN_` prefix the
-// compiler assigns *is* its package, so `ns1_emitFunction` reads `codegen.emitFunction` -
-// Simse's separator, not C++'s (`profDots` folds any `::` left). A lambda's measured body is
-// the synthesized `<owner>_closure<N>` class whose `operator()` is the call, so it is named
-// for what the reader wrote: `ns1_partTextProcessing_closure1::operator()` reads
-// `strings.partTextProcessing.lambda1`. `rtl` and `main` are unprefixed and pass through.
-// Only the profiler's table wants this spelling; the emitted symbols stay mangled.
+// A measured body's name as a reader can place it (`--profile`): the `nsN_` prefix *is* the
+// package, so `ns1_emitFunction` reads `codegen.emitFunction` (`profDots` folds any `::`). A
+// lambda's measured body is the synthesized `<owner>_closure<N>`, named for what the reader
+// wrote: `ns1_x_closure1::operator()` reads `x.lambda1`. `rtl` and `main` pass through;
+// only the profiler's table wants this spelling.
 fun Emitter.prettySymbol(name: *Str): Str {
     val closureAt: Int = name.indexOf("_closure")
     if (closureAt > 0) {

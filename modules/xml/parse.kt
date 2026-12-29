@@ -1,29 +1,11 @@
 package xml
 
-// parse.kt - the recursive-descent XML parser over `XmlNode` (api.kt).
-//
-// The scope is the core grammar a data interchange needs: elements, attributes, text,
-// comments (skipped), processing instructions and the XML declaration (skipped), DOCTYPE
-// (skipped, internal subset included), CDATA, self-closing tags, and the five predefined
-// entities plus decimal and hex character references. Namespaces are *not* resolved: a
-// prefix stays part of the name the way it is spelled (`xlink:href` is one name), the
-// DOM-lite choice for a tree this size.
-//
-// Text is a child node named `#text` whose `text` attribute carries the characters - the
-// same spelling `modules/minui/xmlread.kt` reads - so mixed content round-trips:
-// `<p>a<b/>c</p>` parses to three children. Whitespace-only text *between* elements is
-// dropped, because the indentation a hand-written or pretty-printed document carries is
-// layout, not content; whitespace inside a text run is kept verbatim. CDATA becomes a
-// `#text` child with its content already unescaped, which is what its contents mean.
-//
-// `XmlNode`'s `Children` is an `Array` and an array's count is immutable
-// (specs/built-in-types.md), so both trees - the attributes and the children - build in a
-// `List` and freeze with `toArray()` when the element closes.
-//
-// The parser is a data class over the input `Str` plus a cursor, so every helper takes it
-// by pointer and the position an error reports is one field away. Every failure is a
-// `Res` error with the line whose problem it is; a malformed document is a value, not a
-// crash.
+// parse.kt - the recursive-descent XML parser over `XmlNode` (api.kt): the core grammar - elements,
+// attributes, text, comments/PIs/declaration/DOCTYPE skipped, CDATA, self-closing tags, the five
+// entities plus `&#dd;`/`&#xhh;`. Namespaces are *not* resolved: a prefix stays part of the name.
+// Text is a `#text` child whose `text` attribute carries the characters, as `modules/minui/xmlread.kt`
+// reads, so mixed content round-trips; whitespace-only text between elements is dropped (layout,
+// not content). Every failure is a `Res` error with the line.
 
 // The parse cursor: the whole input, where we are, and the line that position is on.
 data class XmlParser(var text: Str, var at: Int, var line: Int)
@@ -50,9 +32,8 @@ fun xmlParse(text: Str): Res<XmlNode> {
 
 // ---- the element recursion -------------------------------------------------
 
-// At `<name ...>`: the attributes, then either a self-close or the children and the close
-// tag. The tag name is matched on the way out, so a mismatched close is a positioned error
-// and not silent recovery.
+// At `<name ...>`: the attributes, then a self-close or the children and the close tag. The tag
+// name is matched on the way out, so a mismatched close is a positioned error, not silent recovery.
 fun xmlParseElement(p: *XmlParser): Res<XmlNode> {
     val openLine: Int = p.line
     xmlStep(p) // the '<'
@@ -250,9 +231,8 @@ fun xmlParseText(p: *XmlParser): Res<Str> {
     return Res<Str>.ok(out)
 }
 
-// One entity at the cursor: the five predefined ones plus `&#dd;` and `&#xhh;`. An unknown
-// or malformed reference is an error - silently copying the raw bytes would turn a typo
-// into data.
+// One entity at the cursor: the five predefined ones plus `&#dd;` and `&#xhh;`. An unknown or
+// malformed reference is an error - silently copying the raw bytes would turn a typo into data.
 fun xmlDecodeEntity(p: *XmlParser): Res<Str> {
     val startLine: Int = p.line
     xmlStep(p) // the '&'

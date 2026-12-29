@@ -1,7 +1,5 @@
-// Scanner.kt
-//
-// The Simse-language scanner: token kinds, the matcher table a token's first byte looks up, the
-// matchers themselves, and the `Scanner` type. `StrView` is the RTL's borrowed view
+// Scanner.kt — the Simse-language scanner: token kinds, the matcher table a token's first byte
+// looks up, the matchers themselves, and the `Scanner` type. `StrView` is the RTL's borrowed view
 // (`src/rtl/StrView.kt`).
 
 package lex
@@ -43,9 +41,8 @@ data class Token(
 )
 
 // The token at the cursor of `view`, through the matcher its first byte selects
-// (`tokenStartTable`). One matcher runs where the rule walk tried every registered one in turn.
-// A byte above 127 is negative (a `Char` is a signed byte), so it indexes nothing and no token
-// starts with it.
+// (`tokenStartTable`); one matcher runs where the rule walk tried every registered one. A byte
+// above 127 is negative (a `Char` is a signed byte), so it indexes nothing and no token starts with it.
 fun scanAt(view: StrView): ScanMatch {
     if (view.size() == 0) {
         return ScanMatch(0, TokenKind.None)
@@ -69,7 +66,6 @@ fun lexIsDigit(ch: Char): Bool {
     return ch >= '0' && ch <= '9'
 }
 
-// The identifier rule: letters, digits and `_`.
 fun lexIsAlpha(ch: Char): Bool {
     return (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || ch == '_'
 }
@@ -122,10 +118,9 @@ var reservedWordTable: List<Str> = makeReservedWords()
 var multiCharOperatorTable: List<Str> = makeMultiCharOperators()
 var tokenStartTable: List<ScanFunc> = makeTokenStartTable()
 
-// One byte -> the matcher that scans the token starting with it. A byte left `matchNoToken`
-// starts no token, so `nextToken` reports it without trying anything; a byte whose scan can end
-// in two kinds maps to the one matcher that decides (`/` -> `matchCommentOrOperator`, a letter ->
-// `matchName`). The table is 256 long, so a non-negative byte indexes it directly.
+// One byte -> the matcher that scans the token starting with it. A byte left `matchNoToken` starts
+// no token, so `nextToken` reports it without trying anything; a byte whose scan can end in two
+// kinds maps to the one matcher that decides. The table is 256 long, so a byte indexes it directly.
 fun makeTokenStartTable(): List<ScanFunc> {
     var table: List<ScanFunc> = List<ScanFunc>(256, matchNoToken)
     markScan(*table, " \t", matchSpaces)
@@ -159,7 +154,6 @@ fun makeTokenStartTable(): List<ScanFunc> {
     return table
 }
 
-// Every byte of `chars` assigned `scan`.
 fun markScan(table: *List<ScanFunc>, chars: *Str, scan: ScanFunc): Unit {
     for (code in chars) {
         table[code] = scan
@@ -363,12 +357,10 @@ fun matchStringLiteral(view: StrView): ScanMatch {
     return ScanMatch(0, TokenKind.None)
 }
 
-// A backtick string: a raw, multi-line text with no escape - the next backtick ends it, so a
-// backtick cannot appear inside and there is nothing to escape. Its `@name` interpolation is
-// the parser's desugar (src/parser/ParserInterp.kt), not the scanner's: the token still
-// runs from backtick to backtick. A string with no `@name` is stored as the ordinary quoted
-// literal litRawString spells from its content (common/literals.kt), so everything downstream
-// sees a plain string literal.
+// A backtick string: a raw, multi-line text with no escape - the next backtick ends it. Its
+// `@name` interpolation is the parser's desugar (src/parser/ParserInterp.kt), not the scanner's,
+// and a string with no `@name` becomes the plain quoted literal `litRawString` spells
+// (common/literals.kt), so everything downstream sees a plain string literal.
 fun matchRawStringLiteral(view: StrView): ScanMatch {
     if (view.size() == 0 || view.at(0) != '`') {
         return ScanMatch(0, TokenKind.None)
@@ -501,10 +493,8 @@ data class Scanner(
         }
     }
 
-    // One token at the cursor, the scanning error, or `Eof` at the end. The first byte selects a
-    // matcher (`scanAt`), so exactly one runs - where the rule walk tried every registered
-    // matcher in turn, and a name was scanned twice (`matchReservedWord`, then `matchIdentifier`).
-    // A byte no token starts answers no bytes and is the error.
+    // One token at the cursor, the scanning error, or `Eof` at the end. The first byte selects
+    // exactly one matcher (`scanAt`), and a byte no token starts answers no bytes and is the error.
     fun nextToken(): Res<Token> {
         if (this.pos >= this.source.size()) {
             return Res<Token>.ok(Token("", TokenKind.Eof, SourcePos(this.pos, this.line, this.column)))

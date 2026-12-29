@@ -1,8 +1,6 @@
-// TypeInferCall.kt
-//
-// `SemInfer`'s call and return types: explicit instantiation, the callee's type parameters,
-// member/extension returns and alias resolution. Extension methods on `SemInfer`
-// (TypeInfer.kt).
+// TypeInferCall.kt - `SemInfer`'s call and return types: explicit instantiation, the callee's
+// type parameters, member/extension returns and alias resolution. Extension methods on
+// `SemInfer` (TypeInfer.kt).
 
 package sema
 
@@ -10,15 +8,10 @@ import compiler
 
 import common
 
-// The return type of a call: the callee's type parameters bound from the receiver, an
-// explicit instantiation (`identity<Int>(7)`) or the types of the arguments - the last is
-// what makes `twice(f, 5)` an `Int`. A result that still mentions an unbound parameter has
-// no type to spell; the checker reports that at the call (`checkCallDeduction`).
-// Whether every argument's type unifies with the fact's parameter at its position (a
-// pointer parameter accepts an argument of its pointee - the borrow conversion the call
-// applies): the test that picks one declaration among several of the same arity, the rule
-// the IL's call resolution applies. An argument whose type the rules cannot name
-// disqualifies the fact rather than proving it, so an unknown never picks a winner.
+// Whether every argument's type unifies with the fact's parameter at its position (a pointer
+// parameter accepts its pointee - the borrow conversion): the test that picks one declaration
+// among several of the same arity, the rule the IL's call resolution applies. An argument whose
+// type the rules cannot name disqualifies the fact rather than proving it.
 fun semFnArgUnifies(fn: *SemFnFact, argTypes: List<AstXmlNode>): Bool {
     val params: List<AstXmlNode> = xmlChildren(fn.decl, AstNodeKind.Param)
     val base: Int = semReceiverParams(fn.decl)
@@ -51,26 +44,17 @@ fun SemInfer.functionReturn(
     if (named == null) {
         return xmlEmptyNode()
     }
-    // Every exact-arity fact first, before one is chosen: a name several packages declare
-    // with the same parameter count (`xmlIntAttr` over `*AstXmlNode` and over `*XmlNode`)
-    // is typed by the arguments' own types - the same rule the IL's call resolution
-    // applies (`LinearFormExpr.callTarget`), so the type this pass reports is the type of
-    // the declaration the emitted call names. No unique unifier answers empty, exactly
-    // what an unresolved call answered before. A trailing-pack fact is a candidate only
-    // when no exact-arity fact exists (the resolution rule `callTarget` applies); its
-    // answer is the substitution's own - the packed element type is bound from the
-    // elements' types (`semBindCallArgs`), so `listOf(a, b)` is `List<T>` with `T` the
-    // elements' type; a return that still names an unbound parameter (an empty pack, or
-    // elements this pass cannot name) refuses itself, while a concrete one
-    // (`fmtStrWith('@', t, a, b)`'s `Str`) is typed, which every interpolation's
-    // destination slot depends on.
+    // Every exact-arity fact first, before one is chosen: a name several packages declare with
+    // the same parameter count is typed by the arguments' own types (`LinearFormExpr.callTarget`),
+    // so the reported type is the emitted call's. No unique unifier answers empty, exactly what
+    // an unresolved call answered before. A trailing-pack fact is a candidate only when no
+    // exact-arity fact exists; its answer is the substitution's own (`listOf(a, b)` is `List<T>`).
     var exact: List<Int> = List<Int>()
     var packed: List<Int> = List<Int>()
     // A `native fun` extension's `this` parameter is the first *argument* of a plain call
-    // (`count(xs)`, `contains(xs, 3)` - the spelling the emitted C++ names), so such a fact
-    // matches one argument more than its own parameter count. It is a member still, so it
-    // only answers when no plain function of the name does - the same preference the emitted
-    // call's resolution applies.
+    // (`count(xs)` - the spelling the emitted C++ names), so such a fact matches one argument
+    // more than its own parameter count; it is a member still, and only answers when no plain
+    // function of the name does.
     var extExact: List<Int> = List<Int>()
     val argCount: Int = argNodes.size()
     for (i in named) {
@@ -105,15 +89,10 @@ fun SemInfer.functionReturn(
                 unified.append(j)
             }
         }
-        // Only a *unique* proven unifier overrides the first match: *none* means the
-        // arguments' own types are unknown here - a generic's `auto` result, an inference
-        // this pass could not name - and the first match stays, whose type the C++
-        // compiler re-checks when it deduces the `auto` it feeds. *Several* unifiers are
-        // typeable exactly when every one answers the same type: two declarations of one
-        // signature (a `@SmGen("kt")` bodyless declaration beside the generated
-        // implementation, packages apart) name the same shape, while `xmlSkipMisc`'s
-        // cursor-`Res`/parser-`Unit` pair does not, and a pair whose answers this pass
-        // cannot spell proves nothing.
+        // Only a *unique* proven unifier overrides the first match: *none* means the arguments'
+        // types are unknown here and the first match stays. *Several* are typeable exactly when
+        // every one answers the same type (two declarations of one signature agree; `xmlSkipMisc`'s
+        // cursor-`Res`/parser-`Unit` pair does not).
         if (unified.size() == 1) {
             exact = unified
         } else if (unified.size() > 1) {
@@ -171,10 +150,9 @@ fun SemInfer.functionReturn(
     return xmlEmptyNode()
 }
 
-// One fact's answer for `functionReturn`: its declared return with the receiver, the
-// explicit type arguments and the arguments' own types bound, and the machine class a
-// `..T` return names. Empty when a binding fails or a type parameter stays unbound - the
-// caller's rule for what that emptiness means.
+// One fact's answer for `functionReturn`: its declared return with the receiver, explicit type
+// arguments and the arguments' own types bound, and the machine class a `..T` return names.
+// Empty when a binding fails or a type parameter stays unbound.
 fun SemInfer.functionReturnOf(
     i: Int, typeArgs: *List<AstXmlNode>, receiver: *AstXmlNode, argNodes: *List<AstXmlNode>
 ): AstXmlNode {
@@ -220,14 +198,10 @@ fun SemInfer.functionReturnOf(
     return xmlEmptyNode()
 }
 
-// Binds a declaration's type parameters from the types of a call's arguments: one more
-// source the emitter's C++ deduction cannot see (a lambda names its contract only against
-// the parameter type, and a `Str` literal is a `StrView` in C++). `argTypes` follows the
-// receiver when the call has one, like `params` does; `decl` is the *callee's*, so the
-// parameter pair is `params[paramOffset + i]`.
-// A parameter/argument pair as the *conversion* sees it: a pointer parameter receives the
-// address of a value argument (`convertArgument`), so binding goes through the pointee. A
-// pointer (or handle) argument binds as written.
+// Binds a declaration's type parameters from a call's argument types: one more source the
+// emitter's C++ deduction cannot see (a lambda names its contract only against the parameter
+// type). A pointer parameter receives the address of a value argument (`convertArgument`), so
+// binding goes through the pointee; a pointer (or handle) argument binds as written.
 fun semBindArgShape(pattern: AstXmlNode, actual: AstXmlNode): AstXmlNode {
     if (xmlKind(pattern) != AstNodeCategory.TypePointer || xmlIsEmpty(actual)) {
         return pattern
@@ -263,17 +237,10 @@ fun semBindCallArgs(
     }
     val params: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Param)
     val offset: Int = semReceiverParams(decl)
-    // A packed call (`listOf("a", "b")`, `fmtStrWith(sep, text, a, b)`): arguments that
-    // reach *past* the last parameter are the elements of the list that parameter takes,
-    // so the loop below pairs only the leading ones with their parameters. (One argument
-    // at the last parameter is that parameter's own - `spanOf(xs)` hands `spanOf` its
-    // list, and is not a pack of one.) The elements bind the list's element parameter -
-    // one list, one element type, so they have to agree. A call whose elements this pass
-    // cannot name, or that mixes types, binds nothing here and answers as it did. Before
-    // this the element type was never bound, so a list literal's own type was this pass's
-    // to refuse: everything that consumed one in the same statement - a `for` over
-    // `listOf(...)`, `listOf(...)[i]` - went untyped, and the `for` template's out slot
-    // (which has to be declared) had nothing to declare.
+    // A packed call (`listOf("a", "b")`): arguments reaching *past* the last parameter are the
+    // elements of the list that parameter takes, so only the leading ones pair with parameters
+    // (one argument at the last is that parameter's own - `spanOf(xs)`). The elements bind the
+    // list's element parameter; before this, a `for` over `listOf(...)` went untyped.
     val last: Int = params.size() - 1
     val packedFrom: Int = last - offset
     if (packedFrom >= 0 && argTypes.size() > packedFrom
@@ -281,11 +248,8 @@ fun semBindCallArgs(
     ) {
         val lastType: *AstXmlNode = xmlChildPtr(params[last], AstNodeKind.Type)
         // One argument at the last parameter is that parameter's own when its type is the
-        // parameter's - `spanOf(xs)` hands `spanOf` its list (a `List<Int>` into a `*List<T>`) -
-        // and an argument of any other type there is the pack's one element: `listOf(1)` is
-        // `List<Int>`. The literal of a single element went untyped before this rule, and
-        // with it every question asked of it in the same statement - a callee's `*List<T>`
-        // parameter reads its argument's type to take its address, and found none to take.
+        // parameter's (`spanOf(xs)`); any other type there is the pack's one element
+        // (`listOf(1)` is `List<Int>`). The single-element literal went untyped before this.
         var packed: Bool = argTypes.size() > packedFrom + 1
         if (!packed && !xmlIsEmpty(argTypes[packedFrom])) {
             val only: AstXmlNode = argTypes[packedFrom]
@@ -333,10 +297,9 @@ fun semBindCallArgs(
     }
 }
 
-// One pattern/actual pair into `bindings`, when their *shapes* match: a pair that does not
-// is either an argument the call converts (an `Int` into a `Float64`) or one another
-// overload takes, and binds nothing. Bindings are collected aside first, so a pair that
-// fails halfway does not leave a half-bound parameter behind.
+// One pattern/actual pair into `bindings`, when their *shapes* match: a mismatched pair is an
+// argument the call converts or one another overload takes, and binds nothing. Collected aside
+// first, so a pair failing halfway leaves no half-bound parameter.
 fun semBindBestEffort(
     pattern: AstXmlNode, actual: AstXmlNode, templateParams: *List<Str>,
     bindings: *Dictionary<Str, AstXmlNode>
@@ -357,12 +320,10 @@ fun semBindBestEffort(
     }
 }
 
-// The result of a member call (`recv.name(...)`): a declared extension/method, then a
-// native extension, then the built-in accessors, the way the emitter lowers it.
-// A receiver type through a `typealias` (`Emitter.resolveAlias`): `StrView` is
-// `Span<Char>`, so an extension on `Span<T>` is reachable through a view. A generic alias
-// carries its arguments into the target (`Row<Int>` is `List<Int>`), the shared walk
-// `semResolveTypeAlias` makes.
+// `memberReturn` tries a declared extension/method, then a native extension, then the built-in
+// accessors, the way the emitter lowers it. `resolveAlias` reads a receiver type through a
+// `typealias` (`Emitter.resolveAlias`): `StrView` is `Span<Char>`, so a `Span<T>` extension is
+// reachable through a view; a generic alias carries its arguments (`Row<Int>` is `List<Int>`).
 fun SemInfer.resolveAlias(typeNode: *AstXmlNode): AstXmlNode {
     return semResolveTypeAlias(typeNode, *this.facts.types)
 }
@@ -379,10 +340,9 @@ fun SemInfer.operatorGetReturn(recvExpr: *AstXmlNode, indexNode: *AstXmlNode): A
 }
 
 // `a < b`/`a == b`/`a + b` for a left operand whose type declares the operator
-// (specs/functions.md): the expression's type is the operator's return type - Bool for the
-// comparisons and `equals` by contract, whatever `plus` answers for `+`. Empty when no
-// operator matches: the built-in rule decides then. The operands' types are the caller's
-// to infer, once: `ExprBinary`'s rule.
+// (specs/functions.md): the expression's type is the operator's return - Bool for the
+// comparisons and `equals` by contract. Empty when no operator matches; the operands' types are
+// the caller's to infer, once (`ExprBinary`'s rule).
 fun SemInfer.operatorBinaryReturn(name: *Str, lhsType: AstXmlNode, rhsType: AstXmlNode): AstXmlNode {
     val recv: AstXmlNode = this.resolveAlias(semPointee(lhsType))
     if (xmlIsEmpty(recv)) {
@@ -423,10 +383,9 @@ fun SemInfer.operatorBinaryReturn(name: *Str, lhsType: AstXmlNode, rhsType: AstX
     return xmlEmptyNode()
 }
 
-// The element of the view a container iterates: `Str` holds `Char`, and `Span<T>`,
-// `List<T>` and `Array<T>` - the types a `for` borrows into a span (`spanConversion`) -
-// hold `T`. Empty for any other type: it declares no wrap. `outer` is the receiver's type
-// with its handles and aliases already resolved.
+// The element of the view a container iterates: `Str` holds `Char`; `Span<T>`, `List<T>`,
+// `Array<T>` - the types a `for` borrows into a span (`spanConversion`) - hold `T`. Empty
+// otherwise: the type declares no wrap. `outer` is the receiver's type, aliases resolved.
 fun semWrapElement(outer: AstXmlNode): AstXmlNode {
     val kind: AstNodeCategory = xmlKind(outer)
     if (kind != AstNodeCategory.TypeNamed && kind != AstNodeCategory.TypeGeneric) {
@@ -453,10 +412,9 @@ fun SemInfer.memberReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): Ast
         return xmlEmptyNode()
     }
     val calleeText: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-    // A name declared more than once on this receiver (`splitIter(StrView)` / `splitIter(Char)`)
-    // is decided by the arguments: the first candidate whose parameters the arguments can
-    // reach. A candidate the arguments cannot tell about (an untyped lambda, say) keeps the
-    // old behavior - the first receiver match answers - so only real overloads move.
+    // A name declared more than once on this receiver is decided by the arguments: the first
+    // candidate whose parameters the arguments reach. A candidate the arguments cannot tell
+    // about (an untyped lambda) keeps the old behavior - the first receiver match answers.
     var fallback: AstXmlNode = xmlEmptyNode()
     val named: *List<Int> = this.facts.functionsByName.getPtr(calleeText)
     if (named != null) {
@@ -519,9 +477,8 @@ fun SemInfer.memberReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): Ast
     }
     if (xmlKind(recv) == AstNodeCategory.TypeYield) {
         // A machine's surface is the lowering's ABI: `advance()` steps it, `current` holds
-        // what it yielded, and `tryAdvance(slot)` is the one-method form the `Yieldable`
-        // protocol names - step, and the element lands in the caller's slot. Typing them
-        // makes a `for`'s loop variable a typed binding.
+        // what it yielded, and `tryAdvance(slot)` is the `Yieldable` protocol's one-method
+        // form. Typing them makes a `for`'s loop variable a typed binding.
         if (calleeText == "advance" || calleeText == "tryAdvance") {
             return semNamedType("Bool")
         }
@@ -531,12 +488,10 @@ fun SemInfer.memberReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): Ast
             return receiverType
         }
     }
-    // A container's wrap (`impl_specs/for.md`): `xs.iterValues()` on a type a `for` borrows
-    // into a span is the machine over that view's element - the one iterator machine a
-    // program carries. No declaration says so (the checker rewrites the receiver to the
-    // view, `Analyzer.spanForAt`, and the type pass then meets `Span<T>.iterValues`), but
-    // the checker asks the question *before* that rewrite, so the rule is the oracle's
-    // (`semWrapElement`) and the checker reads it from here.
+    // A container's wrap (impl_specs/for.md): `xs.iterValues()` on a type a `for` borrows into
+    // a span is the machine over that view's element. No declaration says so (the checker
+    // rewrites the receiver to the view, `Analyzer.spanForAt`), but the checker asks *before*
+    // that rewrite, so the rule is the oracle's (`semWrapElement`) and the checker reads it here.
     if (calleeText == "iterValues" || calleeText == "iter") {
         val element: AstXmlNode = semWrapElement(recv)
         if (!xmlIsEmpty(element)) {
@@ -551,9 +506,9 @@ fun SemInfer.memberReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): Ast
         val typeArgs: List<AstXmlNode> = xmlChildren(recv, AstNodeKind.TypeArg)
         val recvName: Str = xmlAttr(recv, AstNodeAttributeKind.Name)
         // The static constructor forms (`Opt<int>.none()`, `Res<int>.ok(42)`,
-        // specs/core-types.md) have no declaration, so their result type is stated here:
-        // the type they are qualified by. Per *name* - `EnumType.fromInt(n)` is the enum
-        // rule's (`specs/declarations.md`), deliberately not in this list.
+        // specs/core-types.md) have no declaration, so their result type is stated here: the
+        // type they are qualified by. Per *name* - `EnumType.fromInt(n)` is the enum rule's,
+        // deliberately not in this list.
         if ((recvName == "Opt" && (calleeText == "none" || calleeText == "some"))
             || (recvName == "Res" && (calleeText == "ok" || calleeText == "err"))
         ) {
@@ -650,10 +605,9 @@ fun semIsStrType(typeNode: AstXmlNode): Bool {
 }
 
 // A member of a data class no `SemFnFact` stands for: a *prelude* class's methods
-// (`Emitter.collect` skips prelude declarations, so `Span<Char>.at`'s `T` is not in
-// the facts). The receiver's own type arguments bind the class's type parameters. The walk
-// follows the base chain, so a method a class inherits answers like its own; a base takes
-// no type parameters, so nothing binds at those steps.
+// (`Emitter.collect` skips prelude declarations). The receiver's own type arguments bind the
+// class's parameters; the walk follows the base chain (a base takes no type parameters, so
+// nothing binds at those steps).
 fun SemInfer.classMemberReturn(recv: *AstXmlNode, calleeName: *Str): AstXmlNode {
     val kind: AstNodeCategory = xmlKind(recv)
     if (kind != AstNodeCategory.TypeNamed && kind != AstNodeCategory.TypeGeneric) {
@@ -729,14 +683,12 @@ fun SemInfer.callableReturn(typeNode: *AstXmlNode): AstXmlNode {
     return xmlEmptyNode()
 }
 
-// A bare call that names only extensions is the implicit-`this` spelling: without the
-// rewrite the call lowers with no receiver at all - the C++ spelled from it has the wrong
-// arity (`ns1_count()` against `ns1_count(Out* self)`; the shape that broke the compiler's
-// own build when a module added a `collect`). The callee becomes the member form, `this`
-// the receiver, but only when the extension's receiver unifies with the *enclosing
-// function's own* `self` - a bare `xmlAtEnd()` inside an `XmlParser` method must not bind
-// to an `XmlCursor` extension just because the arity fits. Answers the extension's return
-// type, empty when nothing unified.
+// A bare call that names only extensions is the implicit-`this` spelling: without the rewrite
+// the call lowers with no receiver at all - the C++ has the wrong arity (`ns1_count()` against
+// `ns1_count(Out* self)`; the shape that broke the compiler's own build). The callee becomes the
+// member form, `this` the receiver, but only when the extension's receiver unifies with the
+// *enclosing function's own* `self` - a bare `xmlAtEnd()` in an `XmlParser` method must not
+// bind to an `XmlCursor` extension just because the arity fits.
 fun SemInfer.implicitThisReturn(callee: *AstXmlNode, argNodes: *List<AstXmlNode>): AstXmlNode {
     val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
     if (name.isEmpty()) {
@@ -914,10 +866,9 @@ fun SemInfer.infer(e: *AstXmlNode): AstXmlNode {
         }
 
         AstNodeCategory.ExprLambda -> {
-            // A lambda's type is the callable it is used as: the parameter types it
-            // annotates, plus its *result*, inferred from the body with the lambda's own
-            // parameters in scope. A callable's return has nothing else to name it, and a
-            // generic call that only its result can bind (`select`'s `U`) needs it.
+            // A lambda's type is the callable it is used as: the annotated parameter types
+            // plus its *result*, inferred from the body with the lambda's parameters in scope
+            // - a generic call that only its result can bind (`select`'s `U`) needs it.
             var fnType: AstXmlNode = AstXmlNode(
                 AstNodeKind.Type, AstNodeCategory.TypeFunction, List<AstNodeAttribute>(), Array<AstXmlNode>()
             )
@@ -1011,11 +962,9 @@ fun SemInfer.infer(e: *AstXmlNode): AstXmlNode {
                 return semNamedType("Bool")
             }
             // A declared operator answers the expression's type (`a + b` is `a.plus(b)`,
-            // specs/functions.md); the built-in rule below answers the operands. Each
-            // operand's type is inferred once, here: asked for again by each rule below,
-            // a left-nested chain cost three times its tail per `+` - the emitter's reach
-            // walk, which asks at every node, took 72 s over nine pieces
-            // (`stress/concat-pieces`).
+            // specs/functions.md); the built-in rule below answers the operands. Each operand's
+            // type is inferred once, here: a left-nested chain asked again per rule cost three
+            // times its tail per `+` - the emitter's reach walk took 72 s (`stress/concat-pieces`).
             val lhsType: AstXmlNode = this.infer(xmlChildPtr(e, AstNodeKind.Lhs))
             val rhsType: AstXmlNode = this.infer(xmlChildPtr(e, AstNodeKind.Rhs))
             return this.binaryFromTypes(op, lhsType, rhsType)
@@ -1027,9 +976,8 @@ fun SemInfer.infer(e: *AstXmlNode): AstXmlNode {
 }
 
 // The binary rule from the operands' *types* - what `ExprBinary` answers once it has inferred
-// them, and what the lowerer asks for an operand the rules cannot read off the syntax
-// (`semTypeOfBinary`): a declared operator's answer, else the wider of two numeric scalars,
-// else the left operand as a value.
+// them, and what the lowerer asks (`semTypeOfBinary`): a declared operator's answer, else the
+// wider of two numeric scalars, else the left operand as a value.
 fun SemInfer.binaryFromTypes(op: Str, lhsType: AstXmlNode, rhsType: AstXmlNode): AstXmlNode {
     val operatorName: Str = semBinaryOperatorName(op)
     if (operatorName != "") {
@@ -1040,12 +988,10 @@ fun SemInfer.binaryFromTypes(op: Str, lhsType: AstXmlNode, rhsType: AstXmlNode):
             return operatorType
         }
     }
-    // Two numeric scalars answer the *wider* one (`Int - Int64` is an `Int64`, the
-    // way the C++ the emitter writes computes it): the left operand alone made
-    // `0 - big` a 32-bit expression whose value wrapped on assignment. Anything
-    // else answers the left operand as a *value* - a handle operand is read
-    // through to its pointee, and returning the handle itself would make the
-    // emitter declare every slot for `a + b` as one.
+    // Two numeric scalars answer the *wider* one (`Int - Int64` is an `Int64`): the left
+    // operand alone made `0 - big` a 32-bit expression whose value wrapped on assignment.
+    // Anything else answers the left operand as a *value* - a handle is read through to its
+    // pointee, else the emitter would declare every slot for `a + b` as one.
     val wider: AstXmlNode = semWiderNumeric(lhsType, rhsType)
     if (!xmlIsEmpty(wider)) {
         return wider

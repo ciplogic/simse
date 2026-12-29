@@ -1,44 +1,17 @@
-// EscapeIl.kt
-//
-// The escape (retention) table the stack promotion reads (`PromoteRefs.kt`): for every
-// function and method, which parameters - the receiver at index 0 - the callee may
-// *retain*. A parameter the callee never retains is safe to hand a raw pointer to, so the
-// promotion may keep a `&T` local on the stack across the call; one the callee hands out
-// (`return p`, a store into a handle, a capture, a call to a parameter that escapes) keeps
-// the box.
-//
-// Was `src/parser/EscapeParams.kt`, a pre-sema scan of every declaration's syntax. The
-// fixpoint is the same - a name-keyed growth from below, votes applied together, so a
-// recursive cycle is never assumed clean and the outcome does not depend on declaration
-// order - and what changed is the per-body scan: the syntax walk became a walk over the
-// ops of the units `IlConstScan` already lowered and holds. The shapes on the ops:
-//
-//   Return of a rooted slot                          -> Escapes (the value is handed out)
-//   an address derivation over the parameter         -> a rooted pointer value: a call
-//     (`Addr`/`FieldAddr`/`IndexAddr`/`Box`/`Deref` of a handle)     argument whose callee
-//                                                                    Escapes retains it, and
-//                                                                    a store/return hands it out
-//   a store of a handle-typed (or address-derived)   -> Escapes (a second owner)
-//   parameter into a variable, field, index, static,
-//     container, construction, or the machine's
-//     `current` field
-//   a call argument rooted at the parameter          -> an event: the callee's own row
-//                                                         decides, a round re-reads
-//   a built-in conversion call (`Str(x)`)            -> a read, never an escape
-//   a capture (the unit's closures, by source name)  -> Escapes
-//
-// Three states per (name, parameter index):
-//   Clean    - every declaration proved it never retains the value;
-//   Escapes  - some occurrence hands it out;
-//   Unknown  - everything else: a call the table has no proof for, a body-less declaration
-//              with no mark, a cycle. The consumer keeps its structural rules for Unknown.
-//
-// The parameter's *declared* types decide the handle test - the frame's receiver is
-// pointer-formed where the declaration is a value - and the tree indexing is kept: the
-// receiver at 0 (a method's, a dot form's, or a `this:` parameter's, which the tree counted
-// as its first parameter), the declaration's parameters after it. Machine and task units
-// carry the instance's own `self` first (their slot 0 is not a declared parameter), so
-// their tree index is the slot index less one.
+// EscapeIl.kt: the escape (retention) table the stack promotion reads (`PromoteRefs.kt`) - for every
+// function and method, which parameters (the receiver at 0) the callee may *retain*. Never-retained
+// is safe to hand a raw pointer to; handing out (`return p`, a store into a handle, a capture, a call
+// to a parameter that escapes) keeps the box. Was `src/parser/EscapeParams.kt`; the fixpoint is the
+// same - a name-keyed growth from below, votes applied together, so a recursive cycle is never
+// assumed clean and declaration order does not matter - and the per-body scan now walks the ops of
+// the units `IlConstScan` holds. Escapes: a return of a rooted slot; an address derivation over the
+// parameter; a store of a handle-typed (or address-derived) parameter anywhere; a capture. A call
+// argument rooted at the parameter is an event - the callee's own row decides, a round re-reads; a
+// built-in conversion call (`Str(x)`) is a read. Three states per (name, index): Clean, Escapes,
+// Unknown (no proof, body-less unmarked, a cycle - the consumer keeps its structural rules). The
+// *declared* types decide the handle test; tree indexing is kept (receiver at 0, a `this:` parameter
+// counted as first); machine/task units carry the instance's `self` first, so their tree index is the
+// slot index less one.
 
 package linear
 
@@ -214,8 +187,7 @@ fun epSlotHandle(body: *IlBody, slot: Int): Bool {
 }
 
 // Whether the op is a *conversion* between the built-in scalars (`Str(x)`, `Int64(n)`): its
-// argument is copied, never retained. The record names the type the conversion builds and
-// carries no declaration.
+// argument is copied, never retained. The record names the type the conversion builds and carries no declaration.
 fun epIsConversionCall(method: *IlMethod): Bool {
     if (method.declAt >= 0 || method.symbol != "") {
         return false
@@ -458,8 +430,7 @@ fun epScanUnit(
             }
             if (dst >= 0 && src >= 0 && !slots.has(dst)) {
                 // A parameter slot itself is a root; a temporary carries every root through,
-                // while a persistent local keeps only an address-derived one (a value copy in
-                // a local does not retain the parameter).
+                // while a persistent local keeps only an address-derived one (a value copy in a local does not retain the parameter).
                 var addrOnly: Bool = epSlotPersistent(*body, dst)
                 val moved: Bool = prov.unionFrom(dst, src, addrOnly)
                 if (moved) {
@@ -475,8 +446,7 @@ fun epScanUnit(
         }
     }
 
-    // The op walk: every shape that hands a rooted value out, and the call arguments whose
-    // vote the callee's row decides.
+    // The op walk: every shape that hands a rooted value out, and the call arguments whose vote the callee's row decides.
     for (i in 0 until body.ops.size()) {
         val op: *IlOp = *body.ops[i]
         if (op.kind == IlOpKind.Return) {
@@ -617,8 +587,7 @@ fun epScanUnit(
 
 // One analyzed function's facts, gathered by the codegen side (where the held units live):
 // the table's key, the declared parameter count and handles, whether the declaration votes
-// only by its mark (body-less, native, union-generated), and the unit scan when a held unit
-// existed for it.
+// only by its mark (body-less, native, union-generated), and the unit scan when a held unit existed for it.
 data class EpInput(
     var name: Str,
     var declaredCount: Int,
@@ -637,8 +606,7 @@ fun epBuildFromInputs(inputs: List<EpInput>): Unit {
     epTable = Dictionary<Str, List<EpKind>>()
     epReport = List<Str>()
     if (epNoEscape()) {
-        // The escape hatch: no table, so every `epKindAt` is Unknown and the promotion falls
-        // back to its structural rules.
+        // The escape hatch: no table, so every `epKindAt` is Unknown and the promotion falls back to its structural rules.
         return
     }
 

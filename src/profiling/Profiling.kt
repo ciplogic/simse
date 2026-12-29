@@ -1,33 +1,6 @@
-// Profiling.kt
-//
-// The instrumented profiler (`--profile`, impl_specs/profiling.md): one RAII timer per
-// emitted body, and the call *tree* written when the program leaves. The runtime is emitted
-// into the program as text (the prologue below), and it is a *flag*: with `--profile` off
-// everything here returns "", so a program built without it is unchanged.
-//
-// A measured body is a *column*, not a name: the emitter hands each one a dense `Int`
-// constant while it writes the bodies (`Emitter.profIndexOf`), and the names are emitted as
-// one table of constants beside them (`profNameTableText`), so the runtime never compares or
-// stores a name while measuring - an entry pushes a node and the node's one body id.
-//
-// Every entry pushes a *node* on a stack and banks its elapsed time there: a node is one
-// exact call stack - the pair (the stack it was reached through, the body) - kept in one RTL
-// `Dictionary` keyed by the parent node's ordinal and the body id packed into an `Int64`
-// (0 is the root node, the frame outside `main`). The report reads those nodes back as a
-// tree - one line per node, indented, biggest child first - so a line says *who called whom*
-// along that path, and a child's total is inside its own line's, because two call sites of
-// one body are two nodes and not one shared row.
-//
-// The instant stays `Int64` (a nanosecond count is ~1000x a microsecond one, and the
-// `--profile-nanos` unit is a display choice, not a range one), and the report's names are
-// the packages the compiler knows (`ns1_emitFunction` is `codegen.emitFunction`). A name is
-// Simse-spelled, so the namespace separator is `.` (`profDots`), not C++'s `::`.
-//
-// The runtime is a backtick string (specs/built-in-types.md): raw and multi-line, so the C++
-// is written as it is read, and only the computed pieces - the clock, the unit, the file
-// path - are concatenated in.
-//
-// State machines' `advance`/`value` are not measured: a body's own timer covers them.
+// Profiling.kt — the instrumented profiler (`--profile`, impl_specs/profiling.md): one RAII timer per
+// emitted body and the call tree written when the program leaves; with the flag off everything here
+// returns "". State machines' `advance`/`value` are not measured: a body's own timer covers them.
 
 package profiling
 
@@ -341,12 +314,9 @@ namespace {
     return text
 }
 
-// The name table, emitted beside the bodies (`--profile`): the constant a `measure` call
-// indexes with is the index here. One C++ string constant per measured body, so the report
-// names a node without building a Simse `Str`. Empty when the flag is off.
-// A name as Simse spells it: a namespace separates with `.`, not C++'s `::` (`ns1_emitFunction`
-// is `codegen.emitFunction`). `prettySymbol` already writes the `.`, but a lambda symbol reaches
-// it with a `::operator()` suffix of its own, so the last pass folds any `::` left.
+// The name table emitted beside the bodies (`--profile`); the constant a `measure` call indexes
+// with is the index here. Names are Simse-spelled - `.` not `::` (`ns1_emitFunction` is
+// `codegen.emitFunction`); a lambda symbol arrives with a `::operator()` suffix, so this folds any `::` left.
 fun profDots(name: *Str): Str {
     var out: Str
     var i: Int = 0

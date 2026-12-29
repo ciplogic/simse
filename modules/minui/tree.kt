@@ -1,20 +1,10 @@
 package minui
 
 // The headless half of minui: the retained tree (an arena), names, listeners, hit-testing and the
-// leaf-to-root walk. No window, no Skia, no SDL - everything here is arithmetic over a `Frame`, so
-// it is testable in `stress/` without a screen (the drawing surface lives in `ui.kt` later).
-//
-// The shape is forced by two Simse facts, both pinned in `minui.md`:
-//
-//  - **No virtual dispatch.** A node cannot be a polymorphic object, so the tree is one `Node`
-//    struct plus a `NodeKind` tag, and behaviour is attached by *name*: the author names a node
-//    (`"beginner"`, `"board"`) and code registers a listener for that name once (`frameOn`),
-//    which resolves it to the arena index there and then. Nothing on the click path compares
-//    strings, and minui never knows what a button does.
-//  - **No recursive value type.** `List<Node>` can never live inside `Node` (an incomplete C++
-//    type), so children are *indices*: one flat `List<Node>`, and a node's identity is its index.
-//    That is also why hit-testing is integer arithmetic and why a grid can be one named node with
-//    one listener while each cell is an anonymous node whose `payload` says which cell it is.
+// leaf-to-root walk - arithmetic over a `Frame`, testable without a screen. Two Simse facts force
+// the shape (pinned in `minui.md`): no virtual dispatch, so behaviour attaches by *name* resolved
+// to an index once (`frameOn`; the click path compares no strings), and no recursive value type, so
+// children are *indices* into one flat `List<Node>` - a node's identity is its index.
 
 enum class NodeKind {
     Root = 0,
@@ -29,18 +19,17 @@ enum class NodeKind {
     Progress = 9
 }
 
-// How a node places its children: `None` is v1's absolute rects (the child's own `rect` is where
-// it is), `Column` stacks them top to bottom and `Row` lines them up left to right (`layoutFrame`).
-// A box keeps painting and hit-testing exactly as any node does - layout is only where the rects
-// come from.
+// How a node places its children: `None` is absolute rects (the child's own `rect` is where it is),
+// `Column` stacks top to bottom, `Row` lines up left to right (`layoutFrame`). A box paints and
+// hit-tests like any node - layout is only where the rects come from.
 enum class BoxLayout {
     None = 0,
     Column = 1,
     Row = 2
 }
 
-// Which of a kind's looks a node takes (paint.kt reads it). An enum, like `Align`, so a call site
-// says `Palette.Emphasized` rather than carrying an index of its own.
+// Which of a kind's looks a node takes (paint.kt reads it); an enum, like `Align`, so a call site
+// says `Palette.Emphasized` rather than carrying an index.
 enum class Palette {
     Plain = 0,
     Emphasized = 1,
@@ -50,9 +39,8 @@ enum class Palette {
 
 data class Rect(var x: Int, var y: Int, var width: Int, var height: Int)
 
-// The rect builder the app and the painter spell: `smRect(8, 8, 100, 24)`. It is the same value the
-// constructor builds (the language has no default arguments yet), named so a call site reads as the
-// Simse rect it is - there is no other rect type above the glue, and no float in it.
+// The rect builder the app and the painter spell: `smRect(8, 8, 100, 24)`. The same value the
+// constructor builds (no default arguments yet), named so a call site reads as the rect it is.
 fun smRect(x: Int, y: Int, width: Int, height: Int): Rect {
     return Rect(x, y, width, height)
 }
@@ -87,16 +75,14 @@ enum class Button {
     Right = 3
 }
 
-// The *mask* bits (`SDL_BUTTON_LMASK` and friends), which is what `UiEvent.buttons` holds - a
-// different thing from `Button`, which says which button an event is about. A chord (both
-// buttons held) is `MaskLeft + MaskRight`.
+// The *mask* bits (`SDL_BUTTON_LMASK` and friends), what `UiEvent.buttons` holds - different from
+// `Button`, which says which button an event is about. A chord is `MaskLeft + MaskRight`.
 val MaskLeft: Int = 1
 val MaskMiddle: Int = 2
 val MaskRight: Int = 4
 
-// `buttons` is the *mask* of buttons held when the event happened - SDL's `SDL_BUTTON_*MASK`
-// values, so `Left` is 1, `Middle` 2 and `Right` 4. That is how a chord (both buttons, or the
-// middle one) is told apart from a plain click: a Left+Right chord has `buttons == 5`.
+// `buttons` is the *mask* of buttons held when the event happened (SDL's `SDL_BUTTON_*MASK` values:
+// `Left` 1, `Middle` 2, `Right` 4) - how a chord (`buttons == 5`) is told from a plain click.
 data class UiEvent(
     var kind: UiEventKind,
     var x: Int,
@@ -107,8 +93,7 @@ data class UiEvent(
     var wheel: Int
 )
 
-// The three constructors a caller actually writes (the SDL wrapper fills the same struct from the
-// platform's event, so nothing else builds one field by field).
+// The constructors a caller actually writes (the SDL wrapper fills the same struct from the platform's event).
 fun mouseMove(x: Int, y: Int): UiEvent {
     return UiEvent(UiEventKind.MouseMove, x, y, Button.None, 0, 0, 0)
 }
@@ -121,23 +106,19 @@ fun mouseUp(x: Int, y: Int, button: Button, buttons: Int): UiEvent {
     return UiEvent(UiEventKind.MouseUp, x, y, button, buttons, 0, 0)
 }
 
-// A keystroke, for the headless tests of the key path (a script's `:K` entries reach the app's
-// loop as these, through SDL's own queue).
+// A keystroke, for the headless tests of the key path (a script's `:K` entries arrive as these).
 fun keyDown(key: Int): UiEvent {
     return UiEvent(UiEventKind.KeyDown, 0, 0, Button.None, 0, key, 0)
 }
 
-// One node. POD-ish on purpose: the walk reads these by pointer and never copies one.
-// `name` is the author's handle (`x:Name`, HTML's `id`), `""` when anonymous; `listener` is the
-// *resolved* registration (-1 = none); `payload` is the app's own index into what the node shows
-// (a cell, a difficulty, a slot) and the framework never reads it - with one exception, an
-// `Edit`'s max length; `palette` is the paint variant (which of the kind's looks, see
-// `paint.kt`); `align` places a `Label`'s text (`Align`). (`data` is a keyword here, so the field
-// is `payload` - `setPayload` is the setter.) The last four are the box model and the controls:
-// `layout`/`spacing`/`padding` say how a *box* arranges its children (`BoxLayout`, `layoutFrame`)
-// and `value` is the framework-owned state of a control (a Checkbox's 0/1, a Slider's and a
-// Progress's 0..1000) - hover and press are the frame's, but a control's own setting has to live
-// on the node.
+// One node. POD-ish on purpose: the walk reads these by pointer and never copies one. `name` is the
+// author's handle (HTML's `id`), `""` anonymous; `listener` is the *resolved* registration (-1 =
+// none); `payload` is the app's own index the framework never reads - one exception, an `Edit`'s max
+// length (`data` is a keyword here, hence the field name); `palette`/`align` are the paint variant
+// and a `Label`'s text placement. The last four are the box model and the controls:
+// `layout`/`spacing`/`padding` say how a *box* arranges its children, and `value` is the
+// framework-owned state of a control (Checkbox 0/1, Slider/Progress 0..1000) - hover and press are
+// the frame's, a control's own setting lives here.
 data class Node(
     var kind: NodeKind,
     var name: Str,
@@ -158,13 +139,11 @@ data class Node(
     var value: Int
 )
 
-// What a name resolved to, once: the node, the action code the screen wants called for it, and
-// the payload the registration carried.
+// What a name resolved to, once: the node, the action code the screen wants called for it, the payload.
 data class Listener(var node: Int, var action: Int, var payload: Int)
 
-// What the walk hands the screen. `node` is the node the listener sits on, `hit` the leaf-most
-// node the event is *about* - a grid shares one listener, so the leaf is what says which cell.
-// `action == -1` is "nobody consumed it".
+// What the walk hands the screen. `node` is where the listener sits, `hit` the leaf the event is
+// *about* (a grid shares one listener; the leaf says which cell). `action == -1` is "nobody consumed it".
 data class Hit(var action: Int, var node: Int, var hit: Int, var payload: Int)
 
 // Text placement for a `Label` (and the painter's centring of a `Button`'s label).
@@ -174,10 +153,9 @@ enum class Align {
     Right = 2
 }
 
-// A screen's whole UI. `names` is built as the tree is built (a duplicate is refused by `setName`),
-// `hover`/`pressed` are the framework's own interaction state, kept by arena index. `hover` is the
-// node a click *would reach* - the bubble target, not the raw leaf - which is what control chrome
-// wants; a grid that wants per-cell feedback reads the event's coordinates itself.
+// A screen's whole UI. `names` is built with the tree (duplicates refused by `setName`);
+// `hover`/`pressed` are the framework's interaction state, by arena index. `hover` is the node a
+// click *would reach* - the bubble target, not the raw leaf - which is what control chrome wants.
 data class Frame(
     var nodes: List<Node>,
     var listeners: List<Listener>,
@@ -204,12 +182,7 @@ fun newFrame(size: Size): Frame {
 
 // Append a child of `parent` and answer its arena index - the node's identity, which is what
 // hover, press and the walk compare. Geometry is absolute unless the parent is a layout box, in
-// which case `layoutFrame` places the child and only its width/height are read (0 = stretch or
-// fill, `layoutFrame` below).
-// Append a child of `parent` and answer its arena index - the node's identity, which is what
-// hover, press and the walk compare. Geometry is absolute unless the parent is a layout box, in
-// which case `layoutFrame` places the child and only its width/height are read (0 = stretch or
-// fill, `layoutFrame` below).
+// which case `layoutFrame` places the child and only its width/height are read (0 = stretch/fill).
 fun addNode(f: *Frame, parent: Int, kind: NodeKind, x: Int, y: Int, width: Int, height: Int): Int {
     val node: Node = Node(
         kind, "", Rect(x, y, width, height), parent, List<Int>(0, 0),
@@ -223,9 +196,8 @@ fun addNode(f: *Frame, parent: Int, kind: NodeKind, x: Int, y: Int, width: Int, 
     return index
 }
 
-// A grid: one named parent plus `cols * rows` anonymous children laid out on a cell size, each
-// with `payload` = its own index (row-major). This is the board: one listener for all of it, and
-// the leaf still says which cell was hit.
+// A grid: one named parent plus `cols * rows` anonymous children on a cell size, `payload` = its
+// own index (row-major). One listener for the board, and the leaf still says which cell was hit.
 fun addGrid(f: *Frame, parent: Int, name: Str, x: Int, y: Int, cell: Int, cols: Int, rows: Int): Int {
     val grid: Int = addNode(f, parent, NodeKind.Custom, x, y, cell * cols, cell * rows)
     setName(f, grid, name)
@@ -255,8 +227,8 @@ fun nodeNamed(f: *Frame, name: Str): Int {
     return * found
 }
 
-// Write a named node's text, if the name is in the tree. Quiet on a missing name (a bug the
-// binding's `frameOn` already reported at setup) so a rebuild cannot crash a frame.
+// Write a named node's text; quiet on a missing name (a bug `frameOn` already reported at setup),
+// so a rebuild cannot crash a frame.
 fun setTextNamed(f: *Frame, name: Str, text: Str): Unit {
     val node: Int = nodeNamed(f, name)
     if (node >= 0) {
@@ -275,10 +247,9 @@ fun setName(f: *Frame, node: Int, name: Str): Bool {
     return true
 }
 
-// Rename a frame's root, which starts as "root" (the name a background listener binds to before a
-// screen has a name of its own). A general rename would have to move the old entry out of the map;
-// this is the one case that needs it - the XML loader names its root from `<screen name="...">` -
-// and doing it here keeps the map honest instead of writing a second entry for the same node.
+// Rename the frame's root, which starts as "root" (what a background listener binds to). A general
+// rename would have to move the old entry out of the map; this is the one case that needs it (the
+// XML loader names its root from `<screen name="...">`).
 fun nameRoot(f: *Frame, name: Str): Bool {
     val old: Str = f.nodes[f.root].name
     if (name.size() == 0) {
@@ -325,10 +296,9 @@ fun setEnabled(f: *Frame, node: Int, enabled: Bool): Unit {
     f.nodes[node].enabled = enabled
 }
 
-// Make a node a layout box (`vbox`/`hbox` in XML): its children are placed by `layoutFrame`
-// instead of carrying their own x/y. `spacing` is the gap between children, `padding` the gap
-// around them, and a control's `value` is its own state (a Checkbox's 0/1, a Slider's and a
-// Progress's 0..1000) - the framework keeps hover and press, the app reads and writes this.
+// Make a node a layout box (`vbox`/`hbox` in XML): children placed by `layoutFrame` instead of
+// carrying their own x/y. `spacing`/`padding` are the gaps; `value` is a control's own state
+// (Checkbox 0/1, Slider/Progress 0..1000) - the framework keeps hover and press, the app reads and writes this.
 fun setLayout(f: *Frame, node: Int, layout: BoxLayout): Unit {
     f.nodes[node].layout = layout.toInt()
 }
@@ -347,24 +317,15 @@ fun setValue(f: *Frame, node: Int, value: Int): Unit {
 
 // ---- layout: the box model ---------------------------------------------------
 //
-// A box (any node with `layout != None`, the root included) places its children along one axis:
-// a `Column` stacks them top to bottom, a `Row` lines them up left to right, `spacing` apart
-// inside `padding`. A child's own size is what it asks for:
-//
-//   - main axis (the column's height, the row's width): the child's own value, or - when it is 0
-//     - an equal share of the space the other children left over (a board under a toolbar, a
-//     spring; several such children split it equally),
-//   - cross axis: the child's own value, or - when it is 0 - the box's inner width/height, so a
-//     button in a column is a full-width button and a row's children share one height.
-//
-// Layout is **one shot per build**: `layoutFrame` writes the resolved sizes over the requested
-// ones (a stretched child really is as wide as the box afterwards), so a frame that needs to
-// re-flow is rebuilt - the same idiom a difficulty change already uses. Children of a moved
-// child move with it (`moveNode`): a grid or a hand-placed panel inside a box keeps its inside.
+// A box (any node with `layout != None`, the root included) places its children along one axis,
+// `spacing` apart inside `padding`. A child's size: main axis - its own value, or 0 for an equal
+// share of the leftover space (a spring); cross axis - its own value, or the box's inner
+// width/height (a full-width button). Layout is **one shot per build**: resolved sizes are written
+// over the requested ones, so a re-flow is a rebuild; children of a moved child move with it
+// (`moveNode`).
 
-// Lay out every box in the frame, parents before children (an inner box is sized by its own
-// parent before it sizes its children). `loadScreen` runs this before answering; a frame built
-// in code runs it once, after the last node is added.
+// Lay out every box in the frame, parents before children. `loadScreen` runs this before answering;
+// a frame built in code runs it once, after the last node is added.
 fun layoutFrame(f: *Frame): Unit {
     layoutNode(f, f.root)
 }
@@ -380,9 +341,8 @@ fun layoutNode(f: *Frame, node: Int): Unit {
     }
 }
 
-// One box's children, along `layout`. All children are laid out whether or not they are visible:
-// hiding a row is not re-flowing the screen (rebuild the frame for that), it is taking it out of
-// the paint and the hit test only.
+// One box's children, along `layout`. All children are laid out whether visible or not: hiding a
+// row is not re-flowing (rebuild for that) - it is out of the paint and the hit test only.
 fun layoutChildren(f: *Frame, box: Int, layout: Int): Unit {
     val kids: List<Int> = f.nodes[box].children
     val count: Int = kids.size()
@@ -433,8 +393,7 @@ fun layoutChildren(f: *Frame, box: Int, layout: Int): Unit {
         each = remain / fills
     }
 
-    // The place pass: position the subtree (children of a child move with it), then write the
-    // resolved main size over the requested one.
+    // The place pass: position the subtree, then write the resolved main size over the requested one.
     var cursor: Int = innerY
     if (!column) {
         cursor = innerX
@@ -482,17 +441,15 @@ fun layoutChildren(f: *Frame, box: Int, layout: Int): Unit {
     }
 }
 
-// Write a whole rect. The two things v1 needs it for are both "the whole screen": a frame's own
-// size, which `stackResizeTop` reads from the root, and a modal overlay's scrim, which has to
-// cover a window the XML cannot know the size of.
+// Write a whole rect. The two things v1 needs it for are both "the whole screen": the frame's own
+// size (`stackResizeTop` reads the root's) and a modal overlay's scrim.
 fun setRect(f: *Frame, node: Int, rect: Rect): Unit {
     f.nodes[node].rect = rect
 }
 
-// Shift a node and everything under it by (dx, dy). This is the one geometry transform v1 has, and
-// it is what a dialog needs to sit in the middle of a window (the whole subtree moves, because the
-// rects are absolute). Moving is one-way and two calls add up; a caller that wants a clean offset
-// loads a fresh screen for each push, which is what the example's result panel does.
+// Shift a node and everything under it by (dx, dy) - the one geometry transform, what centers a
+// dialog (rects are absolute, so the whole subtree moves). Moving is one-way and calls add up; a
+// clean offset means a fresh screen.
 fun moveNode(f: *Frame, node: Int, dx: Int, dy: Int): Unit {
     f.nodes[node].rect.x = f.nodes[node].rect.x + dx
     f.nodes[node].rect.y = f.nodes[node].rect.y + dy
@@ -502,10 +459,9 @@ fun moveNode(f: *Frame, node: Int, dx: Int, dy: Int): Unit {
     }
 }
 
-// Bind behaviour to a name, once, when the screen is built: XAML's code-behind without
-// reflection. The name is resolved here, so the click path compares indices; a listener on a name
-// that is not in the tree answers false, which is a bug in the caller's binding (the caller can
-// check it at setup, where it is cheap to see).
+// Bind behaviour to a name, once, when the screen is built: XAML's code-behind without reflection.
+// The name resolves here, so the click path compares indices; a missing name answers false (the
+// caller can check it at setup, where it is cheap to see).
 fun frameOn(f: *Frame, name: Str, action: Int, payload: Int): Bool {
     val found: *Int = f.names.getPtr(name)
     if (found == null) {
@@ -544,11 +500,10 @@ fun uiHitTestNode(f: *Frame, node: Int, x: Int, y: Int): Int {
     return 0 - 1
 }
 
-// The node a click on `leaf` reaches: the first ancestor (leaf included) that is enabled and has
-// a listener - or is an enabled built-in control, which owns its own state and chrome even when
-// no listener is bound (a Checkbox toggles, a Slider tracks, whether or not the app asked to be
-// told). A disabled node is still *hit* (and still paints itself greyed out) but it does not take
-// the click - the walk steps over it to the parent, which is what `hover` shows.
+// The node a click on `leaf` reaches: the first ancestor (leaf included) that is enabled and has a
+// listener - or is an enabled built-in control, which owns its state and chrome with no listener
+// (a Checkbox toggles whether or not the app asked). A disabled node is still *hit* and paints
+// greyed out, but does not take the click - the walk steps over it, which is what `hover` shows.
 fun uiBubbleTarget(f: *Frame, leaf: Int): Int {
     var node: Int = leaf
     while (node >= 0) {
@@ -563,11 +518,10 @@ fun uiBubbleTarget(f: *Frame, leaf: Int): Int {
     return 0 - 1
 }
 
-// The leaf -> root walk: each enabled listener on the way is asked in turn, and the first one that
-// answers true consumes the event. `from` is where the walk starts (the leaf, or the captured node
-// on a release), `reported` is the leaf the event is about. The answer *is* the screen - minui
-// holds no callback of its own and needs no vtable to reach one - and it is handed the event too,
-// because which button was pressed (and whether this is the down or the up) is the app's business.
+// The leaf -> root walk: each enabled listener is asked in turn; the first `true` consumes the
+// event. `from` is where the walk starts (the leaf, or the captured node on a release), `reported`
+// the leaf the event is about. The answer *is* the screen - no vtable - and it is handed the event
+// too (which button, down or up, is the app's business).
 fun uiWalk(
     f: *Frame, e: *UiEvent, from: Int, reported: Int,
     answer: (Hit, *UiEvent) -> Bool
@@ -586,27 +540,19 @@ fun uiWalk(
     return Hit(0 - 1, 0 - 1, reported, 0)
 }
 
-// The framework's whole input path for one event:
+// The framework's whole input path for one event.
+//   move  -> `hover` = the node a click would reach; while pressed, delivered to the captured node
+//            (drag tracking), and a captured Slider follows the cursor (`value` updates before the
+//            walk, so a listener reads the position live).
+//   down  -> the walk runs from the leaf; the bubble target is captured. Acting on the press or the
+//            release is the app's business. A press also gives an `Edit` under the cursor the key
+//            focus (anywhere else gives it up) and toggles a `Checkbox`'s `value` - before the walk.
+//   up    -> delivered to the captured node (and ancestors) wherever the cursor is; capture
+//            released. `h.hit` is the leaf at release: drag-off-cancel compares it with `h.node`.
+//   key   -> a KeyDown goes to `keyFocus` when it is an `Edit` (`uiKey`); anything else is handed
+//            back unconsumed for the app.
 //
-//   move  -> `hover` becomes the node a click would reach; while a press is held, the move is
-//            delivered to the captured node (so a control can track a drag) and a captured
-//            Slider follows the cursor (its `value` is updated before the walk, so a listener
-//            reads the position live).
-//   down  -> the walk runs from the leaf; the node a click would reach is captured. Whether the
-//            app *acts* on the press or on the release is the app's business: Minesweeper's cells
-//            open on the press, a menu button fires on the release, and both get their event.
-//            A press also settles the two states a click owns outright: an `Edit` under the
-//            cursor takes the key focus (a press anywhere else gives it up), and a `Checkbox`
-//            toggles its `value` - before the walk, so its listener reads the new setting.
-//   up    -> delivered to the captured node (and its ancestors), wherever the cursor is now; the
-//            capture is released. `h.hit` is the leaf under the cursor at release, so a control
-//            can implement drag-off-cancel by comparing `h.hit` with `h.node`.
-//   key   -> a KeyDown goes to `keyFocus` when that is an `Edit` (printable keys append,
-//            Backspace removes, Return walks the Edit's listener - the commit hook); anything
-//            else, and every key with no Edit focused, is handed back unconsumed for the app.
-//
-// Wheel, close and tick do not hit-test; a caller sends those straight to the layer, and `Tick`
-// is what drives a redraw when nothing else happens.
+// Wheel, close and tick do not hit-test; `Tick` is what drives a redraw when nothing else happens.
 fun uiEvent(f: *Frame, e: *UiEvent, answer: (Hit, *UiEvent) -> Bool): Hit {
     if (e.kind == UiEventKind.MouseMove) {
         val leaf: Int = uiHitTest(f, e.x, e.y)
@@ -651,9 +597,9 @@ fun uiEvent(f: *Frame, e: *UiEvent, answer: (Hit, *UiEvent) -> Bool): Hit {
     return Hit(0 - 1, 0 - 1, 0 - 1, 0)
 }
 
-// The Edit a press on `leaf` focuses: the leaf itself when it is an enabled Edit, otherwise -1 -
-// a click anywhere else means the Edit gives the keys up. The *leaf* rather than the bubble
-// target, so an Edit whose listener sits on an ancestor still takes the focus.
+// The Edit a press on `leaf` focuses: the leaf when it is an enabled Edit, else -1 (a click anywhere
+// else gives the keys up). The *leaf*, not the bubble target, so an Edit whose listener sits on an
+// ancestor still takes the focus.
 fun uiEditAt(f: *Frame, leaf: Int): Int {
     if (leaf < 0 || f.nodes[leaf].kind != NodeKind.Edit || !f.nodes[leaf].enabled) {
         return 0 - 1
@@ -681,20 +627,18 @@ fun sliderTrack(f: *Frame, node: Int, x: Int): Unit {
     f.nodes[node].value = value
 }
 
-// The 95 printable ASCII characters, in code order: SDL's keycode for a letter or a digit *is*
-// its ASCII value, so the character a key means is this table's entry `key - 32`. (There is no
-// Int-to-Char conversion in the language, and this table is smaller than one.)
+// The 95 printable ASCII characters, in code order: SDL's keycode for a letter or digit *is* its
+// ASCII value, so the character a key means is this table's entry `key - 32` (the language has no
+// Int-to-Char conversion, and this table is smaller than one).
 val EditPrintable: Str = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
 
 // An Edit's default maximum length, when its `payload` does not name one. `payload` is otherwise
-// the app's own index and the framework never reads it - an Edit's max length is the one
-// documented exception (the loader's `payload="40"` is this and nothing else).
+// the app's own index the framework never reads - an Edit's max length is the one exception.
 val EditDefaultLimit: Int = 120
 
-// One keystroke for the focused Edit. Printable ASCII appends (to the end - there is no caret
-// to move, no selection, no IME in this UI), Backspace drops the last character, Return walks
-// the Edit's own listener so the app can commit on it. Escape is *not* consumed: what Escape
-// does stays the app's decision (the example pops a screen with it).
+// One keystroke for the focused Edit. Printable ASCII appends (no caret, no selection, no IME),
+// Backspace drops the last character, Return walks the Edit's listener (the commit hook). Escape is
+// *not* consumed - what Escape does stays the app's decision.
 fun uiKey(f: *Frame, e: *UiEvent, answer: (Hit, *UiEvent) -> Bool): Hit {
     val focus: Int = f.keyFocus
     if (focus < 0) {

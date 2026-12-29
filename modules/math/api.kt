@@ -1,21 +1,8 @@
 package math
 
-// The `math` module: the standard math library over `Float64` (and `Float32` for the
-// functions a float-heavy program actually calls), one `@SmGen("res", "libm", ...)`
-// declaration per wrapper in `_res.md`'s `libm` section. Every declaration is marked
-// `data` - read-only, a pure function of its arguments - so the borrow fixpoint trusts
-// callers through them and the purity machinery may reuse repeated calls.
-//
-// The compiler folds the exact identities of these calls on the form
-// (`src/linear/ConstIl.kt`, the constant round's fold rules): `sin(0.0)` becomes
-// `0.0`, `cos(0.0)` becomes `1.0`, `log(1.0)` becomes `0.0`, `pow(x, 1.0)` becomes
-// `x`, and so on - only identities that hold for the correctly rounded function,
-// never an evaluated approximation, so a folded program is bit-identical to the
-// unfolded one. The fold is gated on the call's record naming *these* declarations
-// (the wrapper symbols); a call that resolves to the program's own `sin` is left
-// alone.
-//
-// A program reaches the module with `--module modules/math` and `import math`.
+// The `math` module: libm over `Float64`/`Float32` (`--module modules/math`), all declarations
+// `data` (pure) so the borrow fixpoint trusts callers through them; the compiler folds exact
+// identities of calls resolving to these declarations (`src/linear/ConstIl.kt`), bit-identically.
 
 @SmGen("res", "libm", "simse_math_sin", "data")
 fun sin(x: Float64): Float64

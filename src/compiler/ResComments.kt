@@ -1,10 +1,6 @@
-// ResComments.kt
-//
-// A resource section's text is C++ written for a reader: the comments in `_res.md` explain the
-// runtime, and the `res` generator copies the text into every program that reaches it. They
-// are dropped where the text enters the amalgamation (`resGenAddSection`), so the emitted C++
-// carries the code without the prose. A `//` inside a string, character or raw-string literal
-// is data and is preserved (`stress/raw-strings`).
+// ResComments.kt — a resource section's text is C++ written for a reader, and the `res` generator
+// copies it into every program that reaches it, its comments dropped where the text enters the
+// amalgamation (`resGenAddSection`). A `//` inside a string/raw-string literal is data, preserved.
 
 package compiler
 
@@ -142,7 +138,6 @@ fun resCopyRawString(text: Str, start: Int, out: *Str): Int {
     return j
 }
 
-// The index after the `*/` of the block comment starting at `start`, or the end of `text`.
 fun resSkipBlockComment(text: Str, start: Int): Int {
     val n: Int = text.size()
     var i: Int = start + 2

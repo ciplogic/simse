@@ -1,10 +1,7 @@
-// Protocols.kt
-//
-// The `protocol` declarations and the `when T: P` constraints (specs/declarations.md,
-// "Protocols"): the checker's view. A protocol is a named method *signature*; a type
-// satisfies it when a receiver function matching that signature is in scope. The emitter
-// resolves the call through the protocol's dispatch overloads (src/codegen/CgProtocol.kt),
-// and this file's matcher is the one both sides read a signature with.
+// Protocols.kt - the `protocol` declarations and `when T: P` constraints (specs/declarations.md):
+// a protocol is a named method *signature*, satisfied when a matching receiver function is in
+// scope; this file's matcher is the one checker and emitter both read a signature with
+// (src/codegen/CgProtocol.kt).
 
 package sema
 import compiler
@@ -19,17 +16,15 @@ data class ProtocolConstraint(
     var protocol: Str
 )
 
-// One `param:protocol` item of a declaration's `Protocols` attribute. `slice` is the view's
-// own shape: one argument takes the tail, two take a window (no `-1` sentinel).
+// One `param:protocol` item of a declaration's `Protocols` attribute. `slice` is the view's own shape: one argument takes the tail, two take a window (no `-1` sentinel).
 fun semProtocolConstraintOf(item: *StrView): ProtocolConstraint {
     val at: Int = item.indexOfView(":")
     return ProtocolConstraint(item.slice(0, at).toString(), item.slice(at + 1).toString())
 }
 
-// The constraints a declaration carries, in written order (empty when it has no `when`).
-// The parser writes the attribute as `param:protocol` items joined by a comma. The split is a
-// lazy chain: an item that carries no `:` is filtered out before the `Str` copy the
-// `ProtocolConstraint` needs, and no `List<Str>` of items is built at all.
+// The constraints a declaration carries, in written order (empty when no `when`). The split is
+// a lazy chain: an item with no `:` is filtered before the `Str` copy, and no `List<Str>` of
+// items is built at all.
 fun semProtocolConstraints(decl: *AstXmlNode): List<ProtocolConstraint> {
     if (xmlIsEmpty(decl)) {
         return List<ProtocolConstraint>()
@@ -41,8 +36,7 @@ fun semProtocolConstraints(decl: *AstXmlNode): List<ProtocolConstraint> {
     return raw.splitIter(",").where((item: *StrView) -> item.indexOfView(":") >= 0).select((item: *StrView) -> semProtocolConstraintOf(item)).toList()
 }
 
-// The protocol's name (`Printable`) and the method name its signature declares
-// (`protocol fun Printable<T> T.toString(): Str` is `Printable`/`toString`).
+// The protocol's name (`Printable`) and the method name its signature declares (`protocol fun Printable<T> T.toString(): Str` is `Printable`/`toString`).
 fun semProtocolName(decl: *AstXmlNode): Str {
     return xmlAttr(decl, AstNodeAttributeKind.Protocol)
 }
@@ -51,8 +45,7 @@ fun semProtocolMethodName(decl: *AstXmlNode): Str {
     return xmlAttr(decl, AstNodeAttributeKind.Name)
 }
 
-// One `Param` child that is a *value* parameter: the explicit `this` the receiver spelling
-// adds is skipped.
+// One `Param` child that is a *value* parameter: the explicit `this` the receiver spelling adds is skipped.
 fun semIsValueParam(child: *AstXmlNode, skipsReceiver: Bool): Bool {
     if (child.name != AstNodeKind.Param) {
         return false
@@ -60,8 +53,7 @@ fun semIsValueParam(child: *AstXmlNode, skipsReceiver: Bool): Bool {
     return !(skipsReceiver && xmlAttr(child, AstNodeAttributeKind.Name) == "this")
 }
 
-// The non-receiver parameters of a declaration, in order. The walk is lazy (`where`) up to
-// the `toList` drain, so the parameters the predicate rejects never reach a list.
+// The non-receiver parameters of a declaration, in order. The walk is lazy (`where`) up to the `toList` drain, so the parameters the predicate rejects never reach a list.
 fun semProtocolValueParams(decl: *AstXmlNode): List<AstXmlNode> {
     val skipsReceiver: Bool = !xmlIsEmpty(semExtensionReceiver(decl))
     return decl.Children.iterOf().where((child: *AstXmlNode) -> semIsValueParam(child, skipsReceiver)).toList()
@@ -78,10 +70,9 @@ fun semReturnsNothing(typeNode: *AstXmlNode): Bool {
     return xmlAttr(typeNode, AstNodeAttributeKind.Name) == "Unit"
 }
 
-// Whether a declaration with `receiverPattern` satisfies the protocol: the receiver,
-// every parameter and the return type unify with the protocol's signature, the protocol's
-// own type parameters being the wildcards (so `fun Point.compareTo(other: *Point)` matches
-// `fun <T> T.compareTo(other: *T)`).
+// Whether a declaration satisfies the protocol: receiver, parameters and return type unify with
+// the signature, the protocol's own type parameters being the wildcards (`fun
+// Point.compareTo(other: *Point)` matches `fun <T> T.compareTo(other: *T)`).
 fun semProtocolMatches(protocolDecl: *AstXmlNode, fn: *AstXmlNode, receiverPattern: AstXmlNode): Bool {
     val protocolParams: List<Str> = xmlTypeParamNames(protocolDecl)
     val subjectPattern: AstXmlNode = semaReceiverPattern(protocolDecl)
@@ -117,8 +108,7 @@ fun semProtocolMatches(protocolDecl: *AstXmlNode, fn: *AstXmlNode, receiverPatte
     return semBindTypes(protocolRet, fnRet, protocolParams, bindings)
 }
 
-// The protocol's signature as a reader sees it, for a diagnostic that has to name the
-// missing declaration: `fun T.countItems(): Int`.
+// The protocol's signature as a reader sees it, for a diagnostic that has to name the missing declaration: `fun T.countItems(): Int`.
 fun semProtocolSignatureText(protocolDecl: *AstXmlNode): Str {
     var out: Str = "fun "
     val receiver: AstXmlNode = semaReceiverPattern(protocolDecl)

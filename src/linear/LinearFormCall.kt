@@ -1,7 +1,5 @@
-// LinearFormCall.kt
-//
-// `IlExtractor`'s call lowering (arguments, packs, conversions) and the lambda construct.
-// Extension methods on `IlExtractor` (LinearForm.kt).
+// LinearFormCall.kt: `IlExtractor`'s call lowering (arguments, packs, conversions) and the lambda
+// construct - extension methods on `IlExtractor` (LinearForm.kt).
 
 package linear
 
@@ -11,12 +9,9 @@ import common
 import sema
 
 // `dst < 0` means the result is dropped (`CallVoid`).
-// Whether `name` is a frame slot of *callable* type: a call by that bare name goes through
-// the value - the local shadows every same-named declaration (`step(10)` with a
-// `step: (Int) -> Int` local is the local's call, not the prelude `Range.step` extension
-// spelled as a plain call with its receiver as the first argument). A local of any other
-// type does not shadow: `step` held as an `Int` and called `step(10)` is the function's
-// call exactly as before.
+// Whether `name` is a frame slot of *callable* type: a call by that bare name goes through the value -
+// the local shadows every same-named declaration (`step(10)` with a `step: (Int) -> Int` local is the
+// local's call, not the prelude `Range.step` extension). A local of any other type does not shadow.
 fun IlExtractor.ilCalleeIsCallableLocal(name: Str): Bool {
     val at: Int = this.varIndex(name)
     if (at < 0) {
@@ -37,13 +32,11 @@ fun IlExtractor.ilCalleeIsCallableStatic(name: Str): Bool {
     return !xmlIsEmpty(this.ilCallableOf(declared))
 }
 
-// The type of the value a call answers, for its record (`IlMethod.valueType`). The
-// destination's own type is that answer wherever the rules typed the destination from this
-// call - an expression slot, a temporary, a fresh destination the call itself typed
-// (`callType`). A destination a *declaration* typed may differ from it: a `Str` slot written
-// by a call answering `*Str` (read through where it is spelled), a base-typed slot written by
-// a derived value. There, and only there, the rules are asked once for the call as written.
-// -1 when they name none.
+// The type of the value a call answers, for its record (`IlMethod.valueType`). The destination's own
+// type is that answer wherever the rules typed the destination from this call; a destination a
+// *declaration* typed may differ from it (a `Str` slot written by a call answering `*Str`, a
+// base-typed slot by a derived value) - there, and only there, the rules are asked once for the call
+// as written. -1 when they name none.
 fun IlExtractor.callValueType(dst: Int, e: *AstXmlNode, returnType: Int, callType: AstXmlNode): Int {
     if (!xmlIsEmpty(callType)) {
         return this.typeIndex(ilTypeText(callType), callType)
@@ -115,12 +108,10 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         }
     }
 
-    // A call through a closure-typed *field* of the machine this body advances
-    // (`this.f(args)` - the shape the yield rewrite gives `f(args)` once `f` is a field):
-    // the field read is materialized into a typed slot and the call goes flat, the free
-    // invoke taking the instance as its first argument - the same shape a captured callable
-    // takes below. Left as a `Method` call the C++ would be `self->f(args)`, and a closure
-    // struct has no `operator()` to call.
+    // A call through a closure-typed *field* of the machine this body advances (`this.f(args)`): the
+    // field read is materialized into a typed slot and the call goes flat, the free invoke taking the
+    // instance as its first argument - left a `Method` call the C++ would be `self->f(args)`, and a
+    // closure struct has no `operator()` to call.
     if (receiverCall && !xmlIsEmpty(this.fn.selfDecl)
         && xmlKind(lhs) == AstNodeCategory.ExprName
         && xmlAttr(lhs, AstNodeAttributeKind.Name) == "this"
@@ -188,10 +179,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             && xmlKind(callee) != AstNodeCategory.ExprGenericName
         ) {
             // A call through a *value* that is an expression of its own (`fs[0](5)`,
-            // `handler()(x)`): the callee is read into a slot first and the call names that
-            // slot, the shape a lambda called where it stands takes just above. Its kind is
-            // one the call never looked at, and the call went out under an empty name -
-            // spelled as its own argument list, so `fs[0](5)` answered `5`.
+            // `handler()(x)`): the callee is read into a slot first and the call names that slot.
+            // Its kind is one the call never looked at, and the call went out under an empty name - `fs[0](5)` answered `5`.
             val valueSlot: Int = this.valueOf(*callee)
             callName = this.out.vars[valueSlot].name
         }
@@ -213,11 +202,9 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         }
     }
 
-    // `h.getAs<T>()`: the language's one cast (specs/memory-model.md, "Memory operators on
-    // types"). `RawPtr` is a `void*` and C++ will not narrow one implicitly, so this is the
-    // single place the language spells the reinterpretation. The *destination's* type is what
-    // the instruction carries - the `Cast` the IL declares - and the type argument is what
-    // fixes that destination here, so the emitter never needs to see it (`ilValueText`).
+    // `h.getAs<T>()`: the language's one cast (specs/memory-model.md, "Memory operators on types");
+    // `RawPtr` is a `void*` and C++ will not narrow one implicitly. The *destination's* type is what
+    // the instruction carries, and the type argument fixes it here, so the emitter never needs to see it (`ilValueText`).
     if (member && !staticCall && calleeName == "getAs") {
         val typeArgs: List<AstXmlNode> = xmlChildren(callee, AstNodeKind.TypeArg)
         if (typeArgs.size() == 1 && argNodes.size() == 0) {
@@ -239,10 +226,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
 
     // The trailing arguments may pack into a list-valued last parameter. A static call
     // (`Res<Str>.ok(x)`) is not looked up: its callee is a type. A member call resolves its
-    // extension however the receiver reads - a same-named local is not the callee there -
-    // while a bare-name call through a callable local is the *value's* call, and no
-    // declaration can stand for it (`step(10)` with a `step: (Int) -> Int` local is the
-    // local's call, not the prelude `Range.step` extension's).
+    // extension however the receiver reads; a bare-name call through a callable local is the
+    // *value's* call, and no declaration can stand for it.
     var target: AstXmlNode = xmlEmptyNode()
     var targetPackage: Str = ""
     // The declaration's index into the facts, for the record (`IlMethod.declAt`).
@@ -265,8 +250,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
 
     // A source call to a generated task helper (`workTask(i)` in a spawner,
     // `<f>_smResult(h)`): the helper is added to the functions after the facts are
-    // collected (`CgTask.addTaskHelpers`), so its package comes from the suspend function
-    // it is made for.
+    // collected (`CgTask.addTaskHelpers`), so its package comes from the suspend function it is made for.
     if (xmlIsEmpty(target) && !receiverCall && !staticCall && this.fn.facts != null) {
         val helperPackage: Str = this.taskHelperPackage(callName)
         if (helperPackage != "") {
@@ -274,11 +258,9 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         }
     }
 
-    // A lambda argument to a name several declarations share: the compiler picked none of them
-    // (`callTarget` answers nothing when the arity alone does not choose), and the C++ overload
-    // resolution would silently take the *plain* parameter - an exact match, no conversion -
-    // while the call plainly asks for a callable. Report it, with the instantiation that
-    // disambiguates (`pick<Int>(lambda)` picks the callable one).
+    // A lambda argument to a name several declarations share: the compiler picked none of them, and
+    // the C++ overload resolution would silently take the *plain* parameter while the call plainly
+    // asks for a callable. Report it, with the instantiation that disambiguates (`pick<Int>(lambda)`).
     if (xmlIsEmpty(target) && packFrom < 0 && callName == calleeName && !staticCall
         && xmlKind(callee) != AstNodeCategory.ExprGenericName
     ) {
@@ -289,23 +271,19 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         }
     }
 
-    // The check (impl_specs/linear-form-plan.md, step 1): a member call on a receiver
-    // whose type the rules can name. Run whether a target resolved or not: `callTarget`
-    // binds a *single* same-named declaration by the arity alone - `kids.insert(0, 3)`
-    // resolved to `Dictionary.insert` - so a target is no answer to whether this
-    // receiver's type declares the name at all; `tcCheckMemberCall` asks the receiver.
+    // The check (impl_specs/linear-form-plan.md, step 1): a member call on a receiver whose type the
+    // rules can name, run whether a target resolved or not - `callTarget` binds a single same-named
+    // declaration by the arity alone (`kids.insert(0, 3)` resolved to `Dictionary.insert`), so
+    // `tcCheckMemberCall` asks the receiver itself.
     if (semCheckTypes() && receiverCall && packFrom < 0 && callName == calleeName) {
         this.tcCheckMemberCall(lhs, calleeName, e)
     }
 
-    // `listOf<T>(a, b, c)` is the language's list literal: the same `Pack` a packed call builds,
-    // so its elements convert the same way. It is not a call - the native it names exists only
-    // so the checker has a signature to read - so a literal whose value nothing takes (a dead
-    // store's kept initializer) is the literal too, built into a slot of its own, never the
-    // call the generic path below would spell. A lone argument that is a list is the list
-    // itself (`packStart`: no pack, `listOf(xs)` is `xs`), and where the rules gave the call
-    // no type - the argument a call through a local lambda - the literal's type is the
-    // destination's, for the reads that follow it.
+    // `listOf<T>(a, b, c)` is the language's list literal: the same `Pack` a packed call builds, so
+    // its elements convert the same way. It is not a call - the native exists only so the checker has
+    // a signature to read - so a literal whose value nothing takes is the literal too, built into a
+    // slot of its own. A lone argument that is a list is the list itself (`packStart`); where the
+    // rules gave the call no type, the literal's type is the destination's.
     if (!xmlIsEmpty(target) && this.ilIsListOf(target)) {
         var listType: AstXmlNode = this.ilListOfType(callee, argNodes, packFrom)
         if (xmlIsEmpty(listType) && hasDst && packFrom >= 0) {
@@ -350,8 +328,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
     var paramOwner: AstXmlNode = xmlEmptyNode()
     var paramNodes: List<AstXmlNode> = List<AstXmlNode>()
     var paramOffset: Int = 0
-    // A plain data-class construction's type, for its `Constructor` record
-    // (`IlMethod.staticBase`); -1 for anything else.
+    // A plain data-class construction's type, for its `Constructor` record (`IlMethod.staticBase`); -1 for anything else.
     var ctorType: Int = -1
     if (!xmlIsEmpty(target)) {
         paramOwner = target
@@ -362,8 +339,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         if (!xmlIsEmpty(decl)) {
             paramOwner = decl
             // A derived class's construction takes every *flattened* field, base first: the
-            // object is the base's fields and then the class's own
-            // (specs/declarations.md, "Inheritance").
+            // object is the base's fields and then the class's own (specs/declarations.md, "Inheritance").
             paramNodes = semAllFields(*this.fn.facts.types, decl)
             // A type whose C++ is hand-written keeps the name-based call spelling; the rest
             // are aggregate constructions marked on their record.
@@ -372,14 +348,11 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
                 ctorType = this.typeIndex(this.baseText(callee), this.calleeToType(callee))
             }
         } else if (xmlKind(callee) == AstNodeCategory.ExprName || callName != calleeName) {
-            // A call through a callable *value* (`handler(hit, event)`, `f(x)` on a
-            // `Func<...>`; a value that is an expression, `fs[0](x)`): the value's own
-            // signature is the conversion truth, the way a resolved declaration's would be - a
-            // pointer parameter stays the pointer the C++ `std::function` wants, a value
-            // parameter reads its pointee. Without it every argument fell to the no-target
-            // default, which passes names as they stand - and an auto-borrowed `*T` reached a
-            // callable wanting `T` raw. Each `ParamType` child is wrapped as a `Param`
-            // carrying its `Type`, the shape `convertArgument` reads.
+            // A call through a callable *value* (`handler(hit, event)`, `fs[0](x)`): the value's own
+            // signature is the conversion truth, the way a resolved declaration's would be. Without
+            // it every argument fell to the no-target default, which passes names as they stand -
+            // an auto-borrowed `*T` reached a callable wanting `T` raw. Each `ParamType` child is
+            // wrapped as a `Param` carrying its `Type`, the shape `convertArgument` reads.
             val at: Int = this.varIndex(callName)
             if (at >= 0) {
                 val slotType: AstXmlNode = ilVarType(this.out, at)
@@ -399,12 +372,11 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             }
         }
     }
-    // A `union class` construction has no aggregate spelling and no plain-call form: it is
-    // built through the generated `initByValue` arms. The lowerer routes the two authored
-    // declaration forms (`var x = U(v)`, `return (value)`) through them; an
-    // expression destination that is a *value* (`&U(v)`, `f(U(v))`, `x = U(v)`) reaches
-    // here, so the same arms are the construction - the aggregate spelling the generic
-    // branch below would build puts the argument in the tag, not in the arm.
+    // A `union class` construction has no aggregate spelling and no plain-call form: it is built
+    // through the generated `initByValue` arms (the lowerer routes `var x = U(v)` and
+    // `return (value)` through them). An expression destination that is a *value* (`&U(v)`,
+    // `f(U(v))`) reaches here, so the same arms are the construction - the aggregate spelling below
+    // would put the argument in the tag, not in the arm.
     if (this.ilIsUnionCtor(callee, paramOwner)) {
         if (hasDst) {
             val dstType: AstXmlNode = ilVarType(this.out, dst)
@@ -421,8 +393,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         )
         return
     }
-    // The receiver's declared kind (see `IlMethod.recvIsValue`); an unresolved callee is
-    // treated as the unsafe shape.
+    // The receiver's declared kind (see `IlMethod.recvIsValue`); an unresolved callee is treated as the unsafe shape.
     var recvIsValue: Bool = false
     if (!receiverCall) {
         recvIsValue = true
@@ -478,16 +449,12 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
                 g2++
             }
             // What *C++* can deduce is less: MSVC deduces no template parameter through a
-            // `std::function` shape, so a parameter only a callable names has nothing to
-            // instantiate the template with. The compiler's binding for it is spelled as an
-            // explicit instantiation (`peek<Int>(...)`) when the call can carry one - a plain
-            // call with a destination and no type arguments of its own - and reported
-            // otherwise, rather than left to fail under MSVC's own wording.
-            //
-            // The target is found by name (and receiver, when the names collide), so a member
-            // call's target must first *be* this call's callee: `list.clear()` on a `List`
-            // resolves to the one `clear` fact there is (`Dictionary.clear`), and those type
-            // parameters are not this call's.
+            // `std::function` shape, so a parameter only a callable names has nothing to instantiate
+            // the template with. The compiler's binding is spelled as an explicit instantiation
+            // (`peek<Int>(...)`) when the call can carry one, and reported otherwise, rather than
+            // left to fail under MSVC's own wording. The target is found by name, so a member call's
+            // target must first *be* this call's callee: `list.clear()` resolves to the one `clear`
+            // fact (`Dictionary.clear`), and those type parameters are not this call's.
             var targetIsCallee: Bool = true
             if (receiverCall && recvSlot >= 0) {
                 var recvPattern: AstXmlNode = xmlChild(target, AstNodeKind.Receiver)
@@ -572,12 +539,11 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         }
     }
 
-    // The write mask, before the arguments convert: an `Out` position's argument is the
-    // place the callee fills, and the conversion hands the place instead of a converted
-    // value (impl_specs/linear-form-plan.md, step 3b). Over a machine receiver with one
-    // argument, the protocol contract is the answer - the step fills the caller's out
-    // slot (`tryAdvance(current: *TItem)`, the one method the `Yieldable` surface
-    // names), whatever the element's own type spells.
+    // The write mask, before the arguments convert: an `Out` position's argument is the place the
+    // callee fills, and the conversion hands the place instead of a converted value
+    // (impl_specs/linear-form-plan.md, step 3b). Over a machine receiver with one argument, the
+    // protocol contract is the answer - the step fills the caller's out slot
+    // (`tryAdvance(current: *TItem)`), whatever the element's own type spells.
     var writesMask: Str = ""
     // Whether the machine contract is what answers: no table places the step, and none
     // has to - the record carries the contract (`IlMethod.unplaced`).
@@ -609,15 +575,13 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             && xmlKind(argNode) == AstNodeCategory.ExprName
             && this.ilOverloadsAllTakeValue(calleeName, i, argNodes.size())
         ) {
-            // A call no single Simse target answers, where every same-arity declaration's
-            // parameter at this position is a *value* - the C++ overload set the call
-            // hands the argument to resolves against value parameters. An auto-borrowed
-            // name (`return (message)` in `err2<T>(message: Str)`, held as `*Str`) is
-            // therefore spelled as the explicit deref, the value the set copies in; raw,
-            // the pointer would reach an overload wanting `Str`. A set that takes a
-            // pointer there (`parseModule(Span, *Str)`) keeps the raw spelling, and so
-            // does a name no declaration records - except the union arm constructor,
-            // whose arms are generated all-value (`initByValue`).
+            // A call no single Simse target answers, where every same-arity declaration's parameter
+            // at this position is a *value* - the C++ overload set the call hands the argument to
+            // resolves against value parameters. An auto-borrowed name (`return (message)` in
+            // `err2<T>(message: Str)`, held as `*Str`) is therefore spelled as the explicit deref;
+            // raw, the pointer would reach an overload wanting `Str`. A set that takes a pointer
+            // there (`parseModule(Span, *Str)`) keeps the raw spelling, and so does a name no
+            // declaration records - except the union arm constructor, whose generated arms are all-value.
             val at: Int = this.varIndex(xmlAttr(argNode, AstNodeAttributeKind.Name))
             if (at >= 0 && xmlKind(ilVarType(this.out, at)) == AstNodeCategory.TypePointer) {
                 argNode = ilDerefNode(argNode)
@@ -632,8 +596,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             }
         }
         // The parameter with the call's bindings substituted: a generic parameter's slot must
-        // be typed with `*List<Int>`, not the declaration's `*List<T>` (there is no `T` at the
-        // call).
+        // be typed with `*List<Int>`, not the declaration's `*List<T>` (there is no `T` at the call).
         var paramType: AstXmlNode = param
         if (!xmlIsEmpty(param) && genericParams.size() > 0 && genericBindings.size() > 0) {
             val mapped: AstXmlNode = semSubstitute(param, *genericBindings, *genericParams)
@@ -674,9 +637,8 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         i++
     }
     // A call to a suspending function in a task's body is the suspension itself
-    // (`LinearFormTask.kt`): the child's factory, the return and the resumption label, not
-    // a call the program could make. `member` and `staticCall` are no suspension (the
-    // coloring refuses them where the emitter lowers a task), and a callable local of the
+    // (`LinearFormTask.kt`): the child's factory, the return and the resumption label, not a call
+    // the program could make. `member` and `staticCall` are no suspension; a callable local of the
     // name shadows it as everywhere.
     if (this.machine == IL_MACHINE_TASK && !member && !staticCall
         && xmlKind(callee) == AstNodeCategory.ExprName
@@ -717,8 +679,7 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             }
         }
         // The mask was computed before the arguments converted; the record now carries it
-        // with the argument types the record spells (`fullTypes` - the mask's positions
-        // are the same numbering).
+        // with the argument types the record spells (`fullTypes` - the mask's positions are the same numbering).
         if (writesMask.isEmpty()) {
             writesMask = ilWritesOf(calleeName, fullTypes, this.out, target)
         }
@@ -825,12 +786,9 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
         this.emit(IlOpKind.CallCtor, operands)
         return
     }
-    // A plain function (or a native - the backend resolves the symbol). A callee that is a
-    // value was materialized above, so its slot name is the method's own.
-    // The package the resolution picked: a name several packages declare is two C++
-    // functions, and the first-collected one is not always the call's.
-    // A resolved native spells its own symbol: the emitter's native table is keyed by name, and
-    // a name two natives share must not spell the last one registered.
+    // A plain function (or a native - the backend resolves the symbol); a value callee was
+    // materialized above. The package the resolution picked: a name several packages declare is two
+    // C++ functions. A resolved native spells its own symbol (the native table is keyed by name).
     val nativeSymbol: Str = this.nativeDeclSymbol(target, callName)
     var plainKind: IlMethodKind = IlMethodKind.Function
     var plainBase: Int = -1
@@ -898,11 +856,10 @@ fun IlExtractor.emitCall(hasDst: Bool, operands: *List<Int>): Unit {
     }
 }
 
-// The type parameters of `target` the *C++ call* can deduce: the explicit instantiation (if
-// the source wrote one), the receiver, and the arguments whose parameter is not callable -
-// MSVC deduces nothing through a `std::function` shape, whether the argument is a closure, a
-// named function or a `Func<...>` value (`emitDeducedCallableOverload` is the other half:
-// it lets an argument deduce a parameter, never a callable parameter deduce its own type).
+// The type parameters of `target` the *C++ call* can deduce: the explicit instantiation (if the
+// source wrote one), the receiver, and the arguments whose parameter is not callable - MSVC deduces
+// nothing through a `std::function` shape (`emitDeducedCallableOverload` is the other half: an
+// argument may deduce a parameter, a callable parameter never deduces its own type).
 fun IlExtractor.ilCppDeducible(
     target: *AstXmlNode, recvType: AstXmlNode, argTypes: *List<AstXmlNode>,
     explicitArgs: *List<AstXmlNode>, params: *List<Str>
@@ -947,11 +904,10 @@ fun IlExtractor.ilCppDeducible(
     return found
 }
 
-// A lambda argument's *annotated* parameter types bind the callable parameter's own type
-// parameters (`peek((x: Int) -> x + 1)` fixes `T = Int`): C++ cannot deduce them through the
-// callable, so the binding is what lets the emitter spell `peek<Int>`. A lambda whose
-// parameter types are only partly written, or a pattern that is not a callable type, binds
-// nothing here - the ordinary diagnostic covers it.
+// A lambda argument's *annotated* parameter types bind the callable parameter's own type parameters
+// (`peek((x: Int) -> x + 1)` fixes `T = Int`): C++ cannot deduce them through the callable, so the
+// binding is what lets the emitter spell `peek<Int>`. A partly written lambda, or a pattern that is
+// not a callable type, binds nothing here.
 fun IlExtractor.ilBindLambdaParams(
     pattern: AstXmlNode, lambda: *AstXmlNode, params: *List<Str>,
     bindings: *Dictionary<Str, AstXmlNode>
@@ -977,8 +933,7 @@ fun IlExtractor.ilBindLambdaParams(
 
 // A lambda argument's *result* binds the callable pattern's return type where only the body
 // can name it (`select<T, U>((x: *Int) -> *x * 2)` fixes `U = Int`): the type pass infers a
-// lambda's result (`SemInfer.infer`'s ExprLambda case), and this is the one place the call
-// can take it from.
+// lambda's result (`SemInfer.infer`'s ExprLambda case), and this is the one place the call can take it from.
 fun IlExtractor.ilBindLambdaReturn(
     pattern: AstXmlNode, lambda: *AstXmlNode, params: *List<Str>,
     bindings: *Dictionary<Str, AstXmlNode>
@@ -1035,12 +990,11 @@ fun IlExtractor.ilBindCallableArg(
     }
 }
 
-// The report for a lambda argument that several of a name's declarations both accept: the
-// compiler picked none of them (`callTarget` answers nothing when the arity alone does not
-// choose), and the C++ overload resolution would silently take the *plain* parameter - the
-// exact match, no conversion - while the call plainly asks for a callable. The candidate
-// sets must stay apart: one declaration that takes both shapes does not make a call
-// ambiguous. "" when the call is not this shape.
+// The report for a lambda argument that several of a name's declarations both accept: the compiler
+// picked none of them, and C++ overload resolution would silently take the *plain* parameter - the
+// exact match, no conversion - while the call plainly asks for a callable. The candidate sets must
+// stay apart: one declaration that takes both shapes does not make a call ambiguous. "" when the call
+// is not this shape.
 fun IlExtractor.ilConfusingLambdaOverload(
     callee: *AstXmlNode, member: Bool, argNodes: *List<AstXmlNode>
 ): Str {
@@ -1099,14 +1053,11 @@ fun IlExtractor.ilConfusingLambdaOverload(
     return ""
 }
 
-// Whether every same-arity declaration of `name` takes its `at`-th parameter by *value*:
-// the C++ overload set an unresolved call hands the argument to resolves against value
-// parameters then, so an auto-borrowed name must arrive as its value (`ilAllOverloads`'s
-// caller spells the deref). A position where any overload takes a pointer or a handle -
-// `parseModule(Span, *Str)` - answers false, and so does a name no declaration records:
-// nothing proves the set wants the value. The union arm constructor is the one exception
-// spelled by name: its arms are compiler-generated, every one copying its value in, and
-// no declaration of them is collected.
+// Whether every same-arity declaration of `name` takes its `at`-th parameter by *value*: the C++
+// overload set an unresolved call hands the argument to resolves against value parameters then, so an
+// auto-borrowed name must arrive as its value (the caller spells the deref). Any overload taking a
+// pointer or handle (`parseModule(Span, *Str)`), or a name no declaration records, answers false;
+// the union arm constructor is the one exception - its generated arms all copy their values in.
 fun IlExtractor.ilOverloadsAllTakeValue(name: Str, at: Int, argCount: Int): Bool {
     if (name == "initByValue") {
         return true
@@ -1150,11 +1101,10 @@ fun IlExtractor.ownerSymbol(): Str {
     return this.fn.symbol
 }
 
-// A lambda: a data class with one field per captured variable and a free method. `dst < 0`
-// means the value goes nowhere (the class is still constructed); `expected` is the callable
-// type the lambda is used against, when the position names one - it supplies omitted
-// parameter types and the result type. `owner` is the declaration the expected type came
-// from (a generic callee), whose type parameters are not spellable at the lambda's site.
+// A lambda: a data class with one field per captured variable and a free method. `dst < 0` means the
+// value goes nowhere (the class is still constructed); `expected` is the callable type the lambda is
+// used against (it supplies omitted parameter types and the result type); `owner` is the declaration
+// that expected type came from, whose type parameters are not spellable at the lambda's site.
 fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: AstXmlNode): Int {
     // The class is named after the body being lowered, numbered per unit. A machine's
     // body carries its class's symbol (`ilMachineFor`), so a lambda in it is
@@ -1209,11 +1159,9 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
                     }
                 }
             } else if (paramNames.size() == 0 && expectedParams.size() > 0) {
-                // A block that names no parameter ignores every argument, so it takes the
-                // callable's whole list as unnamed ones: the closure's signature is the
-                // contract's, which is the only shape its conversion operator may spell -
-                // `repeat(4) { out = out + "!" }` never names the index, and its box
-                // converts to `Func<void(Int)>` only when it is one.
+                // A block that names no parameter ignores every argument, so it takes the callable's
+                // whole list as unnamed ones: the closure's signature is the contract's, the only
+                // shape its conversion operator may spell (`repeat(4) { out = out + "!" }`).
                 var at: Int = 0
                 for (*expectedParam in expectedParams) {
                     paramNames.append("_sm_arg" + at.toString())
@@ -1229,10 +1177,9 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
     }
 
     // The parameters neither an annotation nor the callable type named: the body's own uses may
-    // prove them (`sema/LambdaInfer.kt`) - a pass-through argument, a member call's receiver, a
-    // field's one owner - with the enclosing frame's types for the captured names seeding the
-    // first round. A parameter the sites disagree on stays untyped, and the emitter's own
-    // diagnostic answers for it: the closure is monomorphic, so ambiguity is a refusal.
+    // prove them (`sema/LambdaInfer.kt`), with the enclosing frame's types for the captured names
+    // seeding the first round. A parameter the sites disagree on stays untyped - the closure is
+    // monomorphic, so ambiguity is a refusal.
     while (paramTypes.size() < paramNames.size()) {
         paramTypes.append(xmlEmptyNode())
     }
@@ -1285,8 +1232,7 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         val name: Str = capturedName
         info.captures.insert(name, true)
         // The field's type is the enclosing slot's (or the machine field's, when the
-        // enclosing storage is the machine), so a read in the body is typed without
-        // inference.
+        // enclosing storage is the machine), so a read in the body is typed without inference.
         var slotType: AstXmlNode = xmlEmptyNode()
         val at: Int = this.varIndex(name)
         if (at >= 0) {
@@ -1314,8 +1260,7 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
             && semReturnsNothing(xmlChildPtr(callable, AstNodeKind.ReturnType))
     val lowered: List<AstXmlNode> = ilLambdaStatements(bodyList, unitResult)
 
-    // The lambda's result: the callable type's when it names one that stands where the
-    // lambda does.
+    // The lambda's result: the callable type's when it names one that stands where the lambda does.
     var returnType: AstXmlNode = xmlEmptyNode()
     if (!xmlIsEmpty(callable)) {
         val declaredReturn: AstXmlNode = xmlChild(callable, AstNodeKind.ReturnType)
@@ -1331,8 +1276,7 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
     )
     inner.begin(this.out.file)
     val innerBody: IlBody = inner.loweredRun(lowered)
-    // What the lambda's frame proves a `return`'s value: the frame as the lowerer left it,
-    // the body's own names in scope.
+    // What the lambda's frame proves a `return`'s value: the frame as the lowerer left it, the body's own names in scope.
     val provedFrame: *Dictionary<Str, AstXmlNode> = inner.frameTypes()
 
     // The type pass could not name every return a plain expression spells is one thing; what
@@ -1341,13 +1285,11 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         returnType = this.lambdaReturnOf(lowered, *lambdaSemantics, provedFrame, *innerBody)
     }
 
-    // The contract check: a lambda used against a callable type must agree with it, and the
-    // disagreement used to surface as a C++ conversion error at the call (`Func<Int(Int)>`
-    // against `Func<Str(Int)>`). Both sides are known here - the lambda's own annotations and
-    // its body's proved answer, against the callable position's - so the refusal is the
-    // compiler's, at the lambda. A `Unit` on either side of the answer is the supported
-    // drop-the-value shape (`repeat(n) { out.append(...) }`), and a piece the position could
-    // not spell (a callee's type parameter) is not compared at all.
+    // The contract check: a lambda used against a callable type must agree with it - the
+    // disagreement used to surface as a C++ conversion error at the call. Both sides are known here
+    // (the lambda's own annotations and its body's proved answer, against the callable position's),
+    // so the refusal is the compiler's, at the lambda. A `Unit` on either side is the supported
+    // drop-the-value shape; a piece the position could not spell is not compared at all.
     var contractError: Str = ""
     if (!xmlIsEmpty(callable)) {
         val expectedParams: List<AstXmlNode> = xmlChildren(callable, AstNodeKind.ParamType)
@@ -1527,11 +1469,10 @@ fun IlExtractor.callResultTypeOf(typeNode: AstXmlNode): AstXmlNode {
     return xmlEmptyNode()
 }
 
-// Whether a value of a closure's class stands where a callable is wanted and the closure's
-// contract agrees with the parameter's - a lambda *local* passed on (`applyTwice(f, 1)`). The
-// closure struct converts to the callable (`emitClosureStruct`'s `operator Func<...>()`), but
-// a class the lowering makes is in no table of the rules', so `semArgumentReaches` says no
-// and the argument check would refuse what the emission does. Asked only after it.
+// Whether a value of a closure's class stands where a callable is wanted and the closure's contract
+// agrees with the parameter's - a lambda *local* passed on (`applyTwice(f, 1)`). The closure struct
+// converts to the callable, but a class the lowering makes is in no table of the rules', so
+// `semArgumentReaches` says no and the argument check would refuse what the emission does. Asked only after it.
 fun IlExtractor.closureReachesCallable(actual: *AstXmlNode, param: *AstXmlNode): Bool {
     if (xmlKind(*actual) != AstNodeCategory.TypeNamed) {
         return false
@@ -1564,8 +1505,7 @@ fun IlExtractor.closureReachesCallable(actual: *AstXmlNode, param: *AstXmlNode):
 
 // The callable type a lambda is used against, following a `typealias` chain the way the
 // type rules do (`semResolveTypeAlias`, so a *generic* alias carries its arguments into
-// the target: `Handler<Int>`, `Handler<T> = (T) -> Unit`, answers `(Int) -> Unit`); empty
-// when the type is not one.
+// the target: `Handler<Int>`, `Handler<T> = (T) -> Unit`, answers `(Int) -> Unit`); empty when the type is not one.
 fun IlExtractor.ilCallableOf(expected: AstXmlNode): AstXmlNode {
     if (xmlIsEmpty(expected)) {
         return xmlEmptyNode()

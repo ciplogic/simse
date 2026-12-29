@@ -1,11 +1,7 @@
-// IlEscapeScan.kt
-//
-// The codegen side of the escape (retention) analysis (`linear/EscapeIl.kt`): gathers the
-// declaration facts and the held units' scans (`Emitter.ilHeldUnits`, `ilHeldMachines`,
-// `ilHeldTasks`) for every function, then hands them to the fixpoint. Runs after the reach
-// lowered every body (`collectReach`, `CgTask.run`) and the task scan the suspending ones,
-// where every emitted body has been lowered once and the held form is still the lowering's
-// own (no optimizer pass has touched it).
+// IlEscapeScan.kt — The codegen side of the escape analysis (`linear/EscapeIl.kt`): gathers
+// declaration facts and the held units' scans (`ilHeldUnits`/`ilHeldMachines`/`ilHeldTasks`)
+// for every function, then hands them to the fixpoint. Runs after the reach and the task scan,
+// while the held form is still the lowering's own (no optimizer pass has touched it).
 
 package codegen
 
@@ -38,10 +34,9 @@ fun Emitter.ilEscapeInput(i: Int): EpInput {
         names.append("this")
         handles.append(false)
     } else {
-        // An extension receiver is a `Receiver` child; a class method has none and its
-        // receiver *is* its class (`this` in the body). Both are index 0, as the IL spells a
-        // `Method` call. An explicit-`this` declaration carries it as a `Param` instead and
-        // needs no prepend.
+        // An extension receiver is a `Receiver` child; a class method has none and its receiver
+        // *is* its class (`this` in the body); both are index 0, as the IL spells a `Method`
+        // call. An explicit-`this` declaration carries it as a `Param` and needs no prepend.
         val recv: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.Receiver)
         if (!xmlIsEmpty(recv)) {
             names.append("this")

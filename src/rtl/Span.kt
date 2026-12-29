@@ -1,12 +1,6 @@
-// Span.kt
-//
-// `Span<T>` is a borrowed view over a contiguous run of `T`: a pointer and a length, owning
-// nothing (specs/containers.md), valid only while its memory is alive and unmodified; a
-// `spanOf(items)` borrow must outlive the span. The struct is generated from the
-// declaration below like any other data class (specs/attributes.md): the fields, and the
-// class-body members as free functions taking the receiver by pointer. Hand-written C++ that
-// names the type early - the `streams` module's `FileStream` header, the string table's
-// decoder - forward-declares it in types.hpp.
+// Span.kt — `Span<T>` is a borrowed view over a contiguous run of `T`: a pointer and a length, owning
+// nothing (specs/containers.md), valid only while its memory is alive and unmodified. The struct is
+// generated like any other data class; hand-written C++ naming the type early forward-declares it in types.hpp.
 
 package rtl
 
@@ -41,18 +35,15 @@ data class Span<T>(var ptr: *T, var len: Int) {
 @SmGen("res", "spanOf")
 borrow fun spanOf<T>(items: *List<T>): Span<T>
 
-// The same over an array's block: `for (x in array)` iterates this span
-// (`impl_specs/for.md`), so the array and the list share one iterator machine. A name of its
-// own, not a second `spanOf`: the extractor's plain-call resolution refuses two same-arity
-// overloads (it disambiguates *members* by receiver, not arguments by type).
+// The same over an array's block: `for (x in array)` iterates this span (`impl_specs/for.md`), so the
+// array and the list share one iterator machine. A name of its own, not a second `spanOf`: the
+// extractor's plain-call resolution refuses two same-arity overloads.
 @SmGen("res", "spanOf", "simse_spanOf")
 borrow fun spanOfArray<T>(items: *Array<T>): Span<T>
 
-// `span.atPtr(index)`: the element at `index` as a *place* (`*T`), so a write through it
-// reaches the source (the `*T` the class's own `auto` members cannot name). The body goes
-// through the pointer field, not the index syntax: an index read through `operator get`
-// is a *value* - the address of it would be the address of a temporary
-// (specs/functions.md). A raw-pointer index is always a place (`isPointerIndex`).
+// `span.atPtr(index)`: the element at `index` as a *place* (`*T`), so a write through it reaches the
+// source. The body goes through the pointer field, not the index syntax: an index read through
+// `operator get` is a *value*, whose address would be a temporary's (specs/functions.md).
 fun Span<T>.atPtr<T>(index: Int): *T {
     return *this.ptr[index]
 }

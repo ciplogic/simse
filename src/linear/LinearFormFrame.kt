@@ -1,7 +1,5 @@
-// LinearFormFrame.kt
-//
-// `IlExtractor`'s frame and tables: slots, types, methods, labels, the type context, and
-// `buildFrame`/`run`. Extension methods on `IlExtractor` (LinearForm.kt).
+// LinearFormFrame.kt: `IlExtractor`'s frame and tables - slots, types, methods, labels, the type
+// context, and `buildFrame`/`run` (extension methods on `IlExtractor`, LinearForm.kt).
 
 package linear
 
@@ -155,8 +153,7 @@ fun IlExtractor.scopeSlot(name: *Str): Int {
 // The slot a name means, where the extraction stands: the innermost scope that binds it
 // (`LinearFormLower.kt`). A compiler-made name (`_sm_`) answers from the flat frame: a
 // slot's own spelling reaches a synthesized node through it. Any other name no scope binds
-// is one the body met free - a file-level val, a function - and is remembered as that
-// (`frameNameFor`).
+// is one the body met free - a file-level val, a function - and is remembered as that (`frameNameFor`).
 fun IlExtractor.varIndex(name: *Str): Int {
     val scoped: Int = this.scopeSlot(name)
     if (scoped >= 0) {
@@ -171,8 +168,7 @@ fun IlExtractor.varIndex(name: *Str): Int {
     }
     // The receiver's own frame name is never one the body met free: a `self` no scope
     // binds is a local of another block's, gone, or a file-level name, and the receiver's
-    // slot keeps its name for either. A body with no receiver has no such slot, and its
-    // `self` is a name like any other.
+    // slot keeps its name for either. A body with no receiver has no such slot, and its `self` is a name like any other.
     if (wanted != "this" && (wanted != "self" || this.selfSlot < 0)) {
         this.noteFreeName(wanted)
     }
@@ -243,8 +239,7 @@ fun IlExtractor.frameAdd(name: *Str, typeNode: *AstXmlNode): Unit {
 // The receiver a body's function declares, whichever way its extension is written: the dot
 // form's (`fun Str.trim()`, `IlFunction.receiver`), or a `this:` parameter's - the prelude's
 // every generic method on a builtin - that first parameter's declared type, verbatim as the
-// dot form's is (the frame pointers a value receiver where it makes the `self` slot). Empty
-// for a plain function.
+// dot form's is (the frame pointers a value receiver where it makes the `self` slot). Empty for a plain function.
 fun ilFunctionReceiver(fn: *IlFunction): AstXmlNode {
     if (!xmlIsEmpty(fn.receiver)) {
         return fn.receiver
@@ -252,8 +247,7 @@ fun ilFunctionReceiver(fn: *IlFunction): AstXmlNode {
     return semExtensionReceiver(fn.decl)
 }
 
-// The borrowed context every question about this body is asked with; written once, on the
-// first question.
+// The borrowed context every question about this body is asked with; written once, on the first question.
 fun IlExtractor.bodyContext(): *SemBody {
     if (this.typeContextReady) {
         return this.typeContext
@@ -276,15 +270,12 @@ fun IlExtractor.bodyContext(): *SemBody {
     return this.typeContext
 }
 
-// The frame as a scope: every slot's name and type, the shape `semTypeOfExpr` takes. A slot
-// without one cannot be declared, so its reader inlines the expression it stands for. A body
-// lowered from the syntax answers by its scopes and by the names the program wrote - a local
-// is in the frame from its declaration to the end of its block, and under the name the
-// source uses it by - and, under each slot's own frame name, by the slots the compiler
-// names: a synthesized expression names a slot by it (`ilInitByValueStmt`'s receiver is the
-// fresh slot a boxed construction builds its value in, an item bound for its `toString`), and
-// a local spelled over (`_sm_x_2`, `frameNameFor`) sits in no scope under that name. Those
-// names begin with `_sm_`, which no source writes, so they shadow nothing a scope answers.
+// The frame as a scope: every slot's name and type, the shape `semTypeOfExpr` takes; a slot without
+// a type cannot be declared, so its reader inlines the expression. A lowered body answers by its
+// scopes and the names the program wrote (a local from declaration to block end), and under each
+// slot's own frame name by the slots the compiler names (`ilInitByValueStmt`'s receiver, an item
+// bound for its `toString`); a local spelled over (`_sm_x_2`, `frameNameFor`) sits in no scope under
+// that name - `_sm_` no source writes, so it shadows nothing a scope answers.
 fun IlExtractor.frameTypes(): *Dictionary<Str, AstXmlNode> {
     if (this.frameNamesStale) {
         this.frameNames.clear()
@@ -321,8 +312,7 @@ fun IlExtractor.exprType(e: *AstXmlNode): AstXmlNode {
     return semTypeOfExpr(e, this.fn.facts, this.bodyContext(), this.frameTypes())
 }
 
-// The type of the value an instruction writes for this expression: the rules' answer,
-// unchanged.
+// The type of the value an instruction writes for this expression: the rules' answer, unchanged.
 fun IlExtractor.valueType(e: *AstXmlNode): AstXmlNode {
     return this.exprType(e)
 }

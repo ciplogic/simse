@@ -1,45 +1,12 @@
-// VerifyIl.kt
-//
-// The IL's verifier (impl_specs/typed-il.md, step 1; impl_specs/linear-form-plan.md,
-// step 4). Two layers.
-//
-// **The structural checks, always on** (`ilVerifyStructure`, at emission): every op's
-// operands agree with its signature row - the count, and each operand inside the table it
-// indexes - a call's argument count agrees with its method record, and every jump lands on
-// a label the body defines. A finding is a compiler bug, and fails as `internal:`.
-//
-// **The pass checks, under `--verify-il`**: after every op-level pass the body is walked
-// again, and a must-defined analysis over the control flow (`ilVerifyFindings`) reports a
-// read that no write reaches on every path. The analysis is the *greatest* fixed point:
-// every block starts holding every slot and the joins only shrink. An intersection
-// iterated the other way - upward from nothing - cannot justify a slot that is defined
-// before a loop and read inside it: the loop's equations admit both answers, and the
-// least one is wrong (11,006 false findings on the compiler's own tree, before this was
-// understood).
-//
-// What defines a slot: the frame's arguments at entry, the destination of a writing op,
-// an argument at an `Out` position (the callee fills it). A `Declare` is storage. The
-// language default-constructs a declared slot, so an unwritten read is a value - the
-// program's own, read on a path that never assigned - and is not an error in itself. What
-// is never right is a *pass* creating one. So the findings are taken on the form as
-// extracted and again after each pass, and a finding a pass added names the pass: that is
-// what makes a rewrite that breaks a body say which rewrite did it.
-//
-// **The fields of a state object** (`IlVerifyFields`). A body the flattening made
-// (impl_specs/yield.md, async.md) keeps every named local in a field of its state object,
-// and a yield - a suspension - is a `return`: the next call enters at the dispatcher, a
-// chain of tests of one field against literals, each jumping to the label that value
-// resumes at. A slot is gone after the return; a field is not, and what the path to the
-// yield wrote is what the resumption starts from. So for a field the dispatcher's own edges
-// are left out - taken, they would say nothing was written - and each return hands its state
-// to the label of its own literal (`ilVerifyResumes`). The finding is the slots': a field
-// read where no write reaches it on every path, the form's own passed over and one a pass
-// added reported - by the field and its line; and for a field the body never writes (a
-// task's parameter, which its factory fills) by the field alone, such a one being read
-// unwritten wherever it is read (`ilVerifyNeverWritten`). It is what a loop variable's field
-// is when a rewrite writes it after the body's first read of it - on the resumption's path as
-// on the first entry - and the slots' finding cannot see that (impl_specs/for-walk.md, "The
-// index nothing reads").
+// VerifyIl.kt: the IL's verifier (impl_specs/typed-il.md, step 1; linear-form-plan.md, step 4).
+// Structural checks always on (`ilVerifyStructure`, at emission) - a finding is a compiler bug; pass
+// checks under `--verify-il`: after each op-level pass a must-defined analysis over the control flow
+// (`ilVerifyFindings`, the *greatest* fixed point - every block starts holding every slot and the
+// joins only shrink; what defines a slot is the frame's arguments at entry, a writing op's
+// destination, an `Out` argument; a `Declare` is storage the language default-constructs) reports a
+// read no write reaches on every path, against the form's own findings, a pass-added one naming the
+// pass. A flattened body's fields leave the dispatcher's edges out and take each return's resumption
+// edge (`ilVerifyResumes`); a field the body never writes is reported by the field alone (`ilVerifyNeverWritten`).
 
 package linear
 import compiler
@@ -83,8 +50,7 @@ var ilVerifyLastTests: Int = 0
 var ilVerifyLastResumes: Int = 0
 var ilVerifyLastEnds: Int = 0
 
-// The structural checks: "" when the body verifies, else the first finding, with the
-// source line named.
+// The structural checks: "" when the body verifies, else the first finding, with the source line named.
 fun ilVerifyStructure(il: *IlBody): Str {
     var labels: List<Bool> = List<Bool>(il.labels.size(), false)
     var i: Int = 0
@@ -197,8 +163,7 @@ fun ilVerifyStructure(il: *IlBody): Str {
             if (op.operands.size() != 3) {
                 problem = "a span conversion with other than one argument"
             } else {
-                // The argument is a literal where the source is (`spanOfStr("a")`), and
-                // then it is no slot to read a type off.
+                // The argument is a literal where the source is (`spanOfStr("a")`), and then it is no slot to read a type off.
                 val argSlot: Int = op.operands[2]
                 val dstType: AstXmlNode = ilVarType(il, op.operands[0])
                 if (argSlot >= 0) {
@@ -222,20 +187,18 @@ fun ilVerifyStructure(il: *IlBody): Str {
 }
 
 // The dispatch of a body the flattening made, read off its first ops (`ilVerifyDispatch`):
-// the state object's slot, and each test's literal - a pool entry - beside the op of its
-// jump.
+// the state object's slot, and each test's literal - a pool entry - beside the op of its jump.
 data class IlVerifyDispatch(
     var stateSlot: Int,
     var literals: List<Int>,
     var jumps: List<Int>
 )
 
-// The state object's fields as storages: the slot the object is, where the first field
-// stands after the slots, each one's pool entry, and for each slot the field it stands for.
-// A slot stands for a field when one op alone makes it, and makes it from the field: an
-// untyped slot a `GetField` filled - it cannot hold a copy, and the emitter spells the
-// field's own place where the slot is used - or the address a `FieldAddr` took (`address`
-// says which of the two).
+// The state object's fields as storages: the slot the object is, where the first field stands after
+// the slots, each one's pool entry, and for each slot the field it stands for. A slot stands for a
+// field when one op alone makes it, and makes it from the field: an untyped slot a `GetField` filled
+// (it cannot hold a copy; the emitter spells the field's own place at the slot), or the address a
+// `FieldAddr` took (`address` says which).
 data class IlVerifyFields(
     var stateSlot: Int,
     var first: Int,
@@ -244,13 +207,11 @@ data class IlVerifyFields(
     var address: List<Bool>
 )
 
-// The dispatcher: after the hoisted storage - `Declare` ops, which a jump may not cross - a
-// chain of tests of one field of one slot, `GetField b, O, F`, `BinaryOp e, "==", b,
-// <literal>`, `IfTrue e, L`, two at least: the end's and the first resumption's. A plain
-// body's `if (o.f == 1)` stands alone - its label follows its jump, or its branch's ops do -
-// so a second test's read cannot follow it; a task with nothing to suspend has one test,
-// and nothing resumes in it. The jumps are named by their ops; where each lands is
-// `ilVerifyFindings`'s own reading of the body.
+// The dispatcher: after the hoisted storage (`Declare` ops, which a jump may not cross) a chain of
+// tests of one field of one slot - `GetField b, O, F`, `BinaryOp e, "==", b, <literal>`, `IfTrue e,
+// L` - two at least: the end's and the first resumption's. A plain body's `if (o.f == 1)` stands
+// alone - its label follows its jump, or its branch's ops do - so a second test's read cannot follow;
+// a task with nothing to suspend has one test. Where each jump lands is `ilVerifyFindings`'s reading.
 fun ilVerifyDispatch(il: *IlBody): IlVerifyDispatch {
     var none: IlVerifyDispatch = IlVerifyDispatch(-1, List<Int>(), List<Int>())
     val ops: Int = il.ops.size()
@@ -310,8 +271,7 @@ fun ilVerifySoleMake(il: *IlBody, slot: Int, at: Int): Bool {
     return true
 }
 
-// The storage of the field whose pool entry is `poolAt`, among the state object's; -1 when
-// the body does not name it.
+// The storage of the field whose pool entry is `poolAt`, among the state object's; -1 when the body does not name it.
 fun ilVerifyFieldOf(fields: *IlVerifyFields, poolAt: Int): Int {
     var i: Int = 0
     while (i < fields.pool.size()) {
@@ -418,13 +378,11 @@ fun ilVerifyFieldUses(
     }
 }
 
-// For each op, the block a `Return` there hands its state to - the label its resumption
-// enters, where the dispatcher's jump for its literal lands - and -1 for every other op. The
-// literal is the one the op before the return ends with: the branch a yield stores
-// (`LinearFormMachine.kt`), the number a suspension passes the runtime (`LinearFormTask.kt`).
-// A return that ends
-// with nothing the dispatcher tests - a task's completion - resumes nowhere: its path ends,
-// as a slot's does.
+// For each op, the block a `Return` there hands its state to - the label its resumption enters, where
+// the dispatcher's jump for its literal lands - and -1 for every other op. The literal is the one the
+// op before the return ends with: the branch a yield stores (`LinearFormMachine.kt`), the number a
+// suspension passes the runtime (`LinearFormTask.kt`). A return ending with nothing the dispatcher
+// tests - a task's completion - resumes nowhere: its path ends, as a slot's does.
 fun ilVerifyResumes(
     il: *IlBody, dispatch: *IlVerifyDispatch, branchOf: *List<Int>, blockOf: *List<Int>
 ): List<Int> {
@@ -515,26 +473,15 @@ fun ilVerifyLeaves(kind: IlOpKind): Bool {
 }
 
 // The reads no write reaches on every path, as keys (`<slot>:<line>`, a field's
-// `<object>.<field>:<line>`), in op order.
-//
-// The blocks are the runs with one way in: they start at a label, and where an op is one
-// control leaves by - a jump carries the state where *it* stands to its target, and what the
-// run defined after it is not on that path. A block that ran on to the next label gave the
-// jump the state at the label instead, with it everything defined after the jump: a
-// flattened body's entry dispatch jumps from the top of its first run to each resume label,
-// and the slots its preheader writes below it then read as written on the resume path,
-// where nothing wrote them.
-//
-// The sets are flat - block `b`'s storages live at `b * stores` - and every block but the
-// entry starts holding every storage: the analysis intersects, so it must start from the top
-// and shrink. A block nothing reaches is skipped, so its emptiness neither poisons a join nor
-// reports.
-//
-// The storages are the slots, then the state object's fields (`IlVerifyFields`), and the two
-// read different edges at a join. A slot's are every edge's. A field's leave the
-// dispatcher's jumps out - taken, the fields are as the resumption left them, not as the
-// entry's path has them - and take each return's edge to the label its literal resumes at
-// (`ilVerifyResumes`).
+// `<object>.<field>:<line>`), in op order. The blocks are the runs with one way in: they start at a
+// label and where an op is one control leaves by - a jump carries the state where *it* stands to its
+// target; a block that ran on to the next label gave the jump the state at the label, with everything
+// defined after the jump (a flattened body's entry dispatch would make its preheader writes read as
+// written on the resume path). The sets are flat - block `b`'s storages live at `b * stores` - and
+// every block but the entry starts holding every storage: the analysis intersects, so it starts from
+// the top and shrinks; a block nothing reaches is skipped. The storages are the slots, then the
+// state object's fields (`IlVerifyFields`); the two read different edges at a join - a field's leave
+// the dispatcher's jumps out and take each return's edge to the label its literal resumes at (`ilVerifyResumes`).
 fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
     val slots: Int = il.vars.size()
     val ops: Int = il.ops.size()
@@ -706,8 +653,7 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
         b = 0
         while (b < blocks) {
             if (reachBlock[b]) {
-                // The entry holds the arguments and no field - and, where a jump returns
-                // to it, only what every way back still holds.
+                // The entry holds the arguments and no field - and, where a jump returns to it, only what every way back still holds.
                 k = 0
                 while (k < stores) {
                     if (b == 0 && k < slots) {
@@ -881,14 +827,12 @@ fun ilVerifyBaseline(unit: *IlUnit): List<List<Str>> {
     return baseline
 }
 
-// A machine's step as the field pass left it (`MachineIl.kt`): a lowering slot the step reads
-// after a resume, before any write of that step, stayed a local of the step - and is empty
-// when the step is entered again. The analysis finds it as a read no write reaches on every
-// path (a resuming `return` is no slot's edge), but in the body as extracted that finding is
-// the form's own: every later stage is measured against it, and none reports it. So it is
-// asked here, once, of the baseline. A body with a dispatcher is a machine's; a key with no
-// dot names a slot; a parameter is the caller's. The fields are not asked - the factory fills
-// them (`ilVerifyNeverWritten`).
+// A machine's step as the field pass left it (`MachineIl.kt`): a lowering slot the step reads after a
+// resume, before any write of that step, stayed a local of the step - and is empty when the step is
+// entered again. The analysis finds it as a read no write reaches, but in the body as extracted that
+// finding is the form's own: every later stage is measured against it, and none reports it. So it is
+// asked here, once, of the baseline. A body with a dispatcher is a machine's; a key with no dot names
+// a slot; a parameter is the caller's; the fields are not asked (the factory fills them, `ilVerifyNeverWritten`).
 fun ilVerifyMachineStep(unit: *IlUnit, baseline: *List<List<Str>>): Unit {
     val il: *IlBody = *unit.body
     val dispatch: IlVerifyDispatch = ilVerifyDispatch(il)
@@ -942,13 +886,11 @@ fun ilVerifyAnyLine(key: Str): Str {
     return key.substr(0, colon) + ":*"
 }
 
-// For each field of the state object the form reads unwritten and never writes - a task's
-// parameter, which its factory fills before the first entry - one more key of the baseline,
-// its line a star. Such a field is read unwritten wherever it is read, and the form reads it
-// so itself: a pass that reads it where the form did not (the span binding's conversion of
-// a second root, before the loop: `self.b` at the loop's line, where the form first read it
-// in the body) has made no unwritten read. A field the form writes somewhere keeps its
-// findings by line: there a line is a path, and a path can be new.
+// For each field of the state object the form reads unwritten and never writes - a task's parameter,
+// which its factory fills before the first entry - one more key of the baseline, its line a star.
+// Such a field is read unwritten wherever it is read, so a pass that reads it where the form did not
+// (the span binding's conversion of a second root, before the loop) has made no unwritten read; a
+// field the form writes somewhere keeps its findings by line: there a line is a path, and a path can be new.
 fun ilVerifyNeverWritten(il: *IlBody, found: *List<Str>): List<Str> {
     var out: List<Str> = List<Str>()
     val slots: Int = il.vars.size()
@@ -1023,8 +965,7 @@ fun ilVerifyTraceDispatch(il: *IlBody): Unit {
 
 // One body after one stage: its findings against the form's own. A finding the stage
 // added is the stage's, and is reported with the stage's name. The form's own is the key as
-// it stands, or - for a field the body never writes - the key's name with any line
-// (`ilVerifyNeverWritten`).
+// it stands, or - for a field the body never writes - the key's name with any line (`ilVerifyNeverWritten`).
 fun ilVerifyCompare(il: *IlBody, baseline: *List<Str>, stage: Str): Unit {
     val symbol: Str = il.symbol
     val structural: Str = ilVerifyStructure(il)

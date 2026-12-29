@@ -1,9 +1,6 @@
-// ParserOps.kt
-//
-// The parser's small free helpers: the attribute-argument spelling, the operator
-// predicates and binding powers the Pratt loop reads, and the `when`-lowering switches.
-// They need nothing from `Parser`'s state, so they live outside the class and outside
-// Parser.kt.
+// ParserOps.kt - the parser's small free helpers: attribute-argument spelling, the operator
+// predicates and binding powers the Pratt loop reads, the `when`-lowering switches. They need
+// nothing from `Parser`'s state, so they live outside the class.
 
 package parser
 
@@ -27,10 +24,10 @@ fun attrLiteralText(text: Str): Str {
     return unquoteLiteral(text)
 }
 
-// A *marker* attribute annotates a declaration rather than naming a C++ source generator
-// (specs/attributes.md, "Marker attributes"): it takes no arguments, the function keeps
-// its body, nothing is native, and a later pass reads the mark off the `Attribute`
-// attribute. `Test` is the first (specs/testing.md).
+// A *marker* attribute annotates a declaration rather than naming a C++ generator
+// (specs/attributes.md, "Marker attributes"): it takes no arguments, the function keeps its
+// body, nothing is native, and a later pass reads the mark off the `Attribute` attribute.
+// `Test` is the first (specs/testing.md).
 fun attrIsMarker(name: *Str): Bool {
     return name == "Test"
 }
@@ -70,11 +67,9 @@ fun isStepOp(op: *Str): Bool {
 }
 
 // The extension method a range-sugar operator stands for (src/rtl/Range.kt): `a..b` is
-// `a.rangeTo(b)`, and the three Kotlin range words are the same shape as *identifier*
-// operators - `a until b`, `a downTo b`, `r step n` - so a copied Kotlin `for` header needs
-// no rewriting. The method is on the *left* operand, the way Kotlin's own infix range
-// functions are. "" for anything else. `in`/`!in` are not here: their call takes its
-// arguments the other way round (the container is the receiver).
+// `a.rangeTo(b)`, the three Kotlin range words the same shape as *identifier* operators - so a
+// copied Kotlin `for` header needs no rewriting; the method is on the *left* operand. `in`/`!in`
+// are not here: their call takes its arguments the other way round (the container is the receiver).
 fun rangeSugarCallee(op: *Str): Str {
     when (op) {
         ".." -> {

@@ -1,7 +1,4 @@
-// SemaAnalyze.kt
-//
-// `Analyzer`'s walk: declarations, statements, expressions and the call checks. Extension
-// methods on `Analyzer` (Sema.kt); SemaCollect.kt has the collection and scopes.
+// SemaAnalyze.kt - `Analyzer`'s walk: declarations, statements, expressions and the call checks. Extension methods on `Analyzer` (Sema.kt); SemaCollect.kt has the collection and scopes.
 
 package sema
 
@@ -88,11 +85,10 @@ fun Analyzer.analyzeDecl(decl: *AstXmlNode): Unit {
     }
 }
 
-// The declaration-time `union class` rules (`specs/declarations.md`): no user-declared
-// fields named like the tag's storage or a generated member, and no user method that
-// collides with a generated name. Two fields of one type are allowed: a by-value
-// construction picks the earlier one (`checkUnionConstruction`), and the later arm stays
-// reachable through its `set<Field>`.
+// The declaration-time `union class` rules (specs/declarations.md): no user-declared fields named
+// like the tag's storage or a generated member, and no user method colliding with a generated
+// name. Two fields of one type are allowed: a by-value construction picks the earlier one, and
+// the later arm stays reachable through its `set<Field>`.
 fun Analyzer.checkUnionDecl(decl: *AstXmlNode): Unit {
     val name: Str = xmlAttr(decl, AstNodeAttributeKind.Name)
     val fields: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Field)
@@ -131,8 +127,7 @@ fun Analyzer.checkUnionDecl(decl: *AstXmlNode): Unit {
     }
 }
 
-// Whether `methodName` is one a `union class` generates: the fixed tag surface, the
-// managed form's members, or a field's `get<Field>`/`set<Field>` arm.
+// Whether `methodName` is one a `union class` generates: the fixed tag surface, the managed form's members, or a field's `get<Field>`/`set<Field>` arm.
 fun unionGeneratedName(methodName: *Str, fields: *List<AstXmlNode>): Bool {
     if (methodName == "getTypeOf" || methodName == "isOfType" || methodName == "setNone"
         || methodName == "initByValue" || methodName == "destroyActive"
@@ -149,12 +144,10 @@ fun unionGeneratedName(methodName: *Str, fields: *List<AstXmlNode>): Bool {
     return false
 }
 
-// The prelude's arm builder a union class's static constructor spelling reaches:
-// `Opt<Int>.some(x)` builds through `simse_optSome`, `Opt<Int>.none()` through
-// `simse_optNone`, `Res<Int>.ok(x)` through `simse_resOk`, `Res<Str>.err(m)` through
-// `simse_resErr` (src/rtl/optres.kt). "" for any other owner and name. The one table of
-// these names: the checker's rewrite below reads it, and so does the surface the
-// extractor records for a spelling the rewrite does not visit (`ilCallSurface`).
+// The prelude's arm builder a union's static constructor spelling reaches: `Opt.some(x)` ->
+// `simse_optSome`, `none()` -> `simse_optNone`, `Res.ok(x)` -> `simse_resOk`, `err(m)` ->
+// `simse_resErr` (src/rtl/optres.kt); "" otherwise. Read by the rewrite and by the extractor's
+// surface for spellings the rewrite does not visit (`ilCallSurface`).
 fun semArmBuilder(baseName: *Str, calleeName: *Str): Str {
     if (baseName == "Opt" && calleeName == "some") {
         return "simse_optSome"
@@ -171,13 +164,10 @@ fun semArmBuilder(baseName: *Str, calleeName: *Str): Str {
     return ""
 }
 
-// The static constructor spellings `Opt<T>.some(v)`, `Opt<T>.none()`, `Res<T>.ok(v)` and
-// `Res<T>.err(m)` (specs/core-types.md) name no declaration: the checker rewrites the call
-// onto the prelude functions that build the arm (`simse_optSome`, ..., src/rtl/optres.kt),
-// which the ordinary call path then checks, types, emits and reaches. The rewritten callee
-// keeps the receiver's type arguments (`Res<Str>.ok(x)` becomes `simse_resOk<Str>(x)`), so
-// nothing depends on C++ overload resolution - which matters for `Res<Str>`, whose two arms
-// are both `Str`.
+// The static constructor spellings `Opt<T>.some(v)`, `none()`, `Res<T>.ok(v)`, `err(m)`
+// (specs/core-types.md) name no declaration: the checker rewrites the call onto the prelude
+// builders. The rewritten callee keeps the receiver's type arguments (`simse_resOk<Str>(x)`),
+// so nothing depends on C++ overload resolution - which matters for `Res<Str>` (both arms `Str`).
 fun Analyzer.expandResOptCtor(call: *AstXmlNode): Unit {
     val callee: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
     if (xmlKind(callee) != AstNodeCategory.ExprMember) {
@@ -213,12 +203,10 @@ fun Analyzer.expandResOptCtor(call: *AstXmlNode): Unit {
     replaceRoleChild(call, AstNodeKind.Callee, rewritten)
 }
 
-// The member surface of the ported `Opt`/`Res` - `hasValue()`, `isOk()`, `value()`,
-// `error()` - is declared under collision-safe names (src/rtl/optres.kt): a *prelude*
-// function is spelled bare in the emitted C++ (`value(&x)`), and a generated body is full
-// of locals that would shadow one (`var value: T`). The checker renames a call on a union
-// `Opt`/`Res` receiver to the `simse_*` spelling, so no language-level member name ever
-// reaches a C++ scope where a local could shadow it.
+// The ported `Opt`/`Res` member surface is declared under collision-safe names
+// (src/rtl/optres.kt): a *prelude* function is spelled bare in the emitted C++, and a generated
+// body is full of locals that would shadow one. The checker renames a call on a union `Opt`/`Res`
+// receiver to the `simse_*` spelling, so no member name reaches a shadowable C++ scope.
 fun Analyzer.expandResOptMember(call: *AstXmlNode): Unit {
     val callee: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
     if (xmlKind(callee) != AstNodeCategory.ExprMember) {
@@ -264,13 +252,10 @@ fun Analyzer.expandResOptMember(call: *AstXmlNode): Unit {
     replaceRoleChild(call, AstNodeKind.Callee, renamed)
 }
 
-// A comparison against a union class is a **tag comparison**: `when (u)`'s arms, which the
-// parser has already desugared into `u == <label>`, and a hand-written `u == A` alike. The
-// class's generated `==`/`!=` operators compare it with its tag enum, so the comparison
-// needs no rewriting at all - except that a bare arm name (`A`, `None`) has to be spelled
-// as the tag member `SmUTypes.A`, which only the checker can qualify. A name bound as a
-// local, parameter or static stays the user's own expression (shadowing), and an unbound
-// name that is no arm is reported rather than left to fail in C++.
+// A comparison against a union class is a **tag comparison** (`u == A`, hand-written or a
+// desugared `when` label). The generated `==`/`!=` compare with the tag enum, so no rewriting is
+// needed - except a bare arm name must be spelled `SmUTypes.A`, which only the checker can
+// qualify; a bound name stays the user's own, and an unbound non-arm is reported, not left to C++.
 fun Analyzer.expandUnionTagTest(expr: *AstXmlNode, lhs: *AstXmlNode, rhs: *AstXmlNode): Unit {
     val unionDecl: AstXmlNode = this.unionDeclOf(lhs)
     if (xmlIsEmpty(unionDecl)) {
@@ -298,8 +283,7 @@ fun Analyzer.expandUnionTagTest(expr: *AstXmlNode, lhs: *AstXmlNode, rhs: *AstXm
     replaceRoleChild(expr, AstNodeKind.Rhs, unionEnumMemberAccess(tagName, member, rhs))
 }
 
-// The union class `expr` is a value of, or empty: through handles, pointers and aliases, the
-// same peeling a member call does.
+// The union class `expr` is a value of, or empty: through handles, pointers and aliases, the same peeling a member call does.
 fun Analyzer.unionDeclOf(expr: *AstXmlNode): AstXmlNode {
     val type: AstXmlNode = this.exprType(expr)
     if (xmlIsEmpty(type)) {
@@ -444,8 +428,7 @@ fun Analyzer.analyzeFunction(decl: *AstXmlNode): Unit {
     this.currentConstraints = Dictionary<Str, List<Str>>()
 }
 
-// The declaration's `when` clause, as the constraints available to calls in its body
-// (`typeSatisfiesProtocol` reads it when a parameter is passed on).
+// The declaration's `when` clause, as the constraints available to calls in its body (`typeSatisfiesProtocol` reads it when a parameter is passed on).
 fun Analyzer.collectCurrentConstraints(decl: *AstXmlNode): Unit {
     this.currentConstraints = Dictionary<Str, List<Str>>()
     for (*constraint in semProtocolConstraints(decl)) {
@@ -460,10 +443,9 @@ fun Analyzer.collectCurrentConstraints(decl: *AstXmlNode): Unit {
     }
 }
 
-// The shape a `protocol` declaration must have (specs/declarations.md, "Protocols"): the
-// receiver is the subject - a type parameter when the protocol declares type parameters,
-// any type name otherwise - and every signature parameter has a type, because the matcher
-// reads those types.
+// The shape a `protocol` declaration must have (specs/declarations.md): the receiver is the
+// subject - a type parameter when the protocol declares type parameters, any type name otherwise
+// - and every signature parameter has a type, because the matcher reads those types.
 fun Analyzer.checkProtocolDeclShape(decl: *AstXmlNode): Unit {
     val nameText: Str = semProtocolName(decl)
     val typeParams: List<Str> = xmlTypeParamNames(decl)
@@ -613,8 +595,7 @@ fun Analyzer.typeSatisfiesProtocol(actual: AstXmlNode, protocolName: Str): Bool 
     return false
 }
 
-// The declaration of a type name, from what is visible first and the whole program second:
-// a protocol is satisfied by declarations the call site may not import.
+// The declaration of a type name, from what is visible first and the whole program second: a protocol is satisfied by declarations the call site may not import.
 fun Analyzer.protocolTypeDecl(name: *Str): AstXmlNode {
     val visible: *AstXmlNode = this.types.getPtr(name)
     if (visible != null) {
@@ -645,10 +626,9 @@ fun semClassReceiver(decl: *AstXmlNode): AstXmlNode {
     return semGenericType(xmlAttr(decl, AstNodeAttributeKind.Name), args)
 }
 
-// A call to a constrained generic function: every constraint the call's own type arguments
-// or arguments fix is checked here, so a type that does not satisfy a protocol is a
-// language diagnostic instead of a C++ error on the emitted dispatch call. A constraint no
-// argument fixes is left to instantiation.
+// A call to a constrained generic function: every constraint the call's own type arguments or
+// arguments fix is checked here, so an unsatisfied protocol is a language diagnostic instead of a
+// C++ error on the emitted dispatch call. A constraint no argument fixes is left to instantiation.
 fun Analyzer.checkProtocolCall(call: *AstXmlNode, callee: *AstXmlNode): Unit {
     val kind: AstNodeCategory = xmlKind(callee)
     if (kind != AstNodeCategory.ExprName && kind != AstNodeCategory.ExprGenericName) {
@@ -708,12 +688,10 @@ fun Analyzer.checkProtocolCall(call: *AstXmlNode, callee: *AstXmlNode): Unit {
     }
 }
 
-// The type of a destructuring initializer, as far as the checker can spell it: the
-// `exprType` arms (constructions, extension calls, member reads, names), plus the two
-// call shapes those miss - a receiver-less function with one candidate, and a class-body
-// method found on the receiver's class or its base chain. Empty for anything else; the
-// binders then defer like an ordinary inferred `val`, and SemInfer gives them the field
-// types at lowering.
+// The type of a destructuring initializer, as far as the checker can spell it: the `exprType`
+// arms, plus the two call shapes those miss - a receiver-less function with one candidate, and a
+// class-body method on the receiver's class or its base chain. Empty otherwise: the binders
+// defer like an inferred `val`, and SemInfer types them at lowering.
 fun Analyzer.destructureInitType(init: *AstXmlNode): AstXmlNode {
     val direct: AstXmlNode = this.exprType(init)
     if (!xmlIsEmpty(direct)) {
@@ -776,14 +754,11 @@ fun Analyzer.destructureInitType(init: *AstXmlNode): AstXmlNode {
     return xmlEmptyNode()
 }
 
-// `val (a, b, _) = e` (specs/declarations.md, "Destructuring bind"): the temp declaration
-// is analyzed like any `val` - the initializer, then its type - and each binder is declared
-// with the field its position names, `_` skipping a slot. The value must be a plain data
-// class, inheritance included (`semAllFields` is the base-fields-first order the source
-// spells); a union class, a generic class, anything else, or a count mismatch is a
-// diagnostic when the checker can spell the value's type. When it cannot - a plain call,
-// say - the binders defer like an ordinary inferred `val` (declared with the empty type,
-// uses pass here), and SemInfer fans them out with the field types at lowering.
+// `val (a, b, _) = e` (specs/declarations.md, "Destructuring bind"): each binder is declared with
+// the field its position names, `_` skipping a slot. The value must be a plain data class,
+// inheritance included; a union class, a generic class, or a count mismatch is a diagnostic when
+// the checker can spell the type - otherwise the binders defer like an inferred `val`, and
+// SemInfer fans them out at lowering.
 fun Analyzer.analyzeDestructuring(stmt: *AstXmlNode, init: *AstXmlNode, destructures: *Str): Unit {
     if (!xmlIsEmpty(init)) {
         this.analyzeExpr(init)
@@ -849,8 +824,7 @@ fun Analyzer.analyzeDestructuring(stmt: *AstXmlNode, init: *AstXmlNode, destruct
     }
 }
 
-// Every binder of a destructuring pattern, for `localDeclared`: called when the walk meets the
-// declaration, whatever it then decides.
+// Every binder of a destructuring pattern, for `localDeclared`: called when the walk meets the declaration, whatever it then decides.
 fun Analyzer.destructureBindersReached(destructures: *Str): Unit {
     var binders: List<Str> = destructures.split(",")
     for (*binder in binders) {
@@ -882,9 +856,8 @@ fun Analyzer.analyzeStmt(stmt: *AstXmlNode): Unit {
             }
             if (xmlIsEmpty(type) && xmlIsEmpty(init)) {
                 // A `for` template's out slot (`var _sm_item<n>`, ParserStmt.parseFor): the
-                // element of the machine declared right above it, which the template names
-                // on the slot (`ForMachine`). The binding that follows reads the slot, so
-                // the loop variable is typed here as `m.current` was.
+                // element of the machine declared right above it (named on the slot,
+                // `ForMachine`), so the loop variable is typed here as `m.current` was.
                 if (xmlAttr(stmt, AstNodeAttributeKind.ForTemplate) == "slot") {
                     val machine: Opt<ValueBinding> = this.lookupValue(
                         xmlAttr(stmt, AstNodeAttributeKind.ForMachine)
@@ -1127,10 +1100,10 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
             val op: Str = xmlAttr(expr, AstNodeAttributeKind.Op)
             val rhs: *AstXmlNode = xmlChildPtr(expr, AstNodeKind.Rhs)
             if (!xmlIsEmpty(rhs)) {
-                // The right side of a comparison is the union-tag test's territory
-                // (`expandUnionTagTest` qualifies a bare arm name and reports a wrong one,
-                // and a `when` label stands here by the desugar): the walk keeps the scope
-                // diagnostics and leaves the unknown-name report.
+                // The comparison's right side is the union-tag test's territory
+                // (`expandUnionTagTest` qualifies a bare arm name; a `when` label stands here
+                // by the desugar): the walk keeps the scope diagnostics and leaves the
+                // unknown-name report.
                 if ((op == "==" || op == "!=") && xmlKind(rhs) == AstNodeCategory.ExprName) {
                     this.checkLocalInScope(rhs, true)
                 } else {
@@ -1197,8 +1170,7 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
     }
 }
 
-// The first `this` a lambda's own body names, as the node to position the diagnostic at. A
-// nested lambda is its own body and reports its own; empty when there is none.
+// The first `this` a lambda's own body names, as the node to position the diagnostic at. A nested lambda is its own body and reports its own; empty when there is none.
 fun semLambdaThisNode(node: *AstXmlNode): AstXmlNode {
     if (xmlKind(node) == AstNodeCategory.ExprLambda) {
         return xmlEmptyNode()

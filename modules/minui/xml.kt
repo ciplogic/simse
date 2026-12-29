@@ -2,42 +2,18 @@ package minui
 
 import xml
 
-// The screen loader: XML text in, a `Frame` out - the arena the painter and the hit test walk.
-//
-// The direction is the whole point (minui.md §7): the runtime model is the arena, and XML is a
-// front end that builds it *once*, when a screen is loaded. Nothing walks XML per frame, nothing
-// compares strings to hit-test, and behaviour is not in the document at all: the XML carries
-// geometry, kinds and **names**, and the app binds behaviour to those names with `frameOn`. A name
-// no one bound is inert; a binding to a name that is not in the tree is reported at setup.
-//
-// The vocabulary, and nothing beyond it:
-//
-//   <screen name="menu" width="360" height="348">   the root; the name renames the frame's root
-//     <screen layout="column" spacing="6" padding="10">   ... or a box: its children are placed
-//     <panel  rect="12,16,120,40" palette="plain"/>       by the box, not by their own rects
-//     <vbox   rect="..." spacing="6">   a panel whose children stack top to bottom
-//     <hbox   rect="..." spacing="6">   a panel whose children line up left to right
-//     <label  rect="..." palette="emphasized|accent|dim" align="left|center|right">TEXT</label>
-//     <button name="ok" rect="...">OK</button>       a name is optional; a listener needs one
-//     <sprite rect="..." index="3"/>                 one atlas cell (uiLoadSheet)
-//     <custom name="board" rect="..." payload="0"/>  the app paints it (paintFrame's custom hook)
-//     <grid   name="board" rect="8,8,288,288" cell="32"/>   expanded to one cell per square
-//     <check  name="opt" rect="..." checked="true">TEXT</check>   a checkbox; the tree toggles it
-//     <edit   name="field" rect="..." payload="40">text</edit>    a one-line field; payload is
-//                                                    the max length (the tree edits `text`)
-//     <slider name="vol" rect="..." value="500"/>    the tree tracks the drag into `value`
-//     <progress name="bar" rect="..." value="250"/>  display only: the app writes `value`
-//     <text is the element's content, or a text="..." attribute; one or the other, not both>
-//
-// Geometry is where a screen says which model it is in: outside a layout box an element carries a
-// `rect`; inside one it carries `width`/`height` instead, where 0 means "the box decides" (stretch
-// on the cross axis, a share of the remainder on the main one). A `grid` keeps its `rect` either
-// way - its cell count *is* its size - and a box positions it without resizing it.
-//
-// Every element takes `visible="false"` and `enabled="false"`; every element takes a `name`.
-// Anything else - an unknown element, an unknown attribute, a missing rect, a duplicate name, a
-// grid whose size does not divide into its cells - is an error with the line it is on, never a
-// silently ignored document. A screen that loads is a screen that says what it means.
+// The screen loader: XML text in, a `Frame` out - the arena the painter and the hit test walk. The
+// direction is the point (minui.md §7): the XML builds the arena *once*, at load; it carries
+// geometry, kinds and **names**, and the app binds behaviour to names with `frameOn` (an unbound
+// name is inert; a binding to a missing name is reported at setup). The vocabulary:
+// `<screen name width height layout spacing padding>` (the root, may be a box), `<panel>`,
+// `<vbox>`/`<hbox>` (children stacked / lined up), `<label palette align>TEXT`, `<button name>TEXT`,
+// `<sprite index>`, `<custom name payload>` (the app paints it), `<grid name cell>` (one node per
+// cell), `<check checked>TEXT`, `<edit payload>text` (payload = max length), `<slider value>`,
+// `<progress value>`. Text is the element's content or a `text="..."`, one or the other. Outside a
+// layout box an element carries a `rect`; inside one, `width`/`height` (0 = the box decides); a
+// grid keeps its `rect` - its cell count *is* its size. Every element takes `visible`, `enabled`
+// and a `name`; anything unknown, missing or duplicated is an error with its line, never silence.
 
 // The attribute's value, or "" when it is not there. The first match wins.
 fun xmlAttrOf(node: *XmlNode, name: Str): Str {
@@ -177,9 +153,8 @@ fun xmlAlignAttr(node: *XmlNode): Res<Align> {
     return xmlFail<Align>(xmlLine(node), "no align \"" + name + "\"")
 }
 
-// `layout="column|row"` on a `<screen>` or a `<panel>`: the box a node's children are arranged
-// along (`layoutFrame`, tree.kt). `<vbox>`/`<hbox>` carry the attribute's meaning in their name,
-// so they do not take it.
+// `layout="column|row"` on a `<screen>`/`<panel>`: the box a node's children are arranged along
+// (`layoutFrame`, tree.kt). `<vbox>`/`<hbox>` carry the meaning in their name, so they take no `layout`.
 fun xmlLayoutAttr(node: *XmlNode): Res<BoxLayout> {
     val name: Str = xmlAttrOf(node, "layout")
     if (name.size() == 0 || name == "none") {
@@ -194,10 +169,8 @@ fun xmlLayoutAttr(node: *XmlNode): Res<BoxLayout> {
     return xmlFail<BoxLayout>(xmlLine(node), "no layout \"" + name + "\"")
 }
 
-// `spacing`/`padding` on a box, and `width`/`height` on a box's child: zero or more. A negative
-// spacing would overlap the neighbours and a negative size is not a size; and zero on a child is
-// meaningful - "the box decides" (stretch on the cross axis, a share of the remainder on the
-// main one).
+// `spacing`/`padding` on a box, `width`/`height` on a box's child: zero or more. Zero on a child is
+// meaningful - "the box decides" (stretch on the cross axis, a share of the remainder on the main one).
 fun xmlNonNegative(node: *XmlNode, name: Str): Res<Int> {
     val parsed: Res<Int> = xmlIntAttr(node, name, 0)
     if (!parsed.isOk()) {
@@ -209,11 +182,9 @@ fun xmlNonNegative(node: *XmlNode, name: Str): Res<Int> {
     return parsed
 }
 
-// What each element is allowed to write. The empty answer is "no such element". The geometry an
-// element takes depends on where it sits: `rect` under a parent that is not a box, `width` and
-// `height` inside one (a box places its children; their own x/y would be overwritten anyway).
-// The one exception is a grid, whose cell count *is* its rect - it keeps its rect everywhere and
-// a box positions it without resizing it.
+// What each element is allowed to write; the empty answer is "no such element". Geometry depends on
+// where it sits: `rect` under a parent that is not a box, `width`/`height` inside one (a box places
+// its children; their own x/y would be overwritten anyway). A grid keeps its `rect` everywhere.
 fun xmlAllowedAttrs(element: Str, boxed: Bool): Str {
     var attrs: Str = ""
     if (element == "panel") {
@@ -247,10 +218,9 @@ fun xmlAllowedAttrs(element: Str, boxed: Bool): Str {
     return attrs + " width height"
 }
 
-// One element and its children. `Returns` the arena index it built, so the parent can recurse.
-// A child of a layout box is placed by the box (`layoutFrame`): only its width and height are
-// read, so those are the attributes it takes - a `rect` there is the one geometry mistake the
-// loader can name rather than just refuse.
+// One element and its children; `Returns` the arena index it built. A child of a layout box is
+// placed by the box (`layoutFrame`), so only its width and height are read - a `rect` there is the
+// one geometry mistake the loader can name rather than just refuse.
 fun xmlMapElement(f: *Frame, parent: Int, node: XmlNode): Res<Int> {
     val element: Str = xmlElementName(*node)
     val line: Int = xmlLine(*node)
@@ -473,9 +443,8 @@ fun xmlMapElement(f: *Frame, parent: Int, node: XmlNode): Res<Int> {
 }
 
 // A whole screen: one `<screen width height>` element with everything else inside it. The screen
-// itself may be a layout box (`layout="column"`, the usual toolbar-over-content shape); whatever
-// boxes the screen names, their arrangement is resolved once, here, before the frame is answered -
-// the painter and the hit test only ever see placed rects.
+// itself may be a layout box; whatever boxes the screen names, their arrangement is resolved once,
+// here, before the frame is answered - the painter and the hit test only ever see placed rects.
 fun loadScreen(text: Str): Res<Frame> {
     val parsed: Res<XmlNode> = parseXmlText(text)
     if (!parsed.isOk()) {

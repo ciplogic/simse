@@ -1,22 +1,10 @@
 package jsonnode
 
-// The `json` module's *dynamic* reader and writer, a module of its own so a program that only
-// wants the generator's typed writer (`import json`, `value.toJson()`) does not carry the
-// parser: `--module modules/jsonnode` is what opts in, and the express example names it
-// beside `modules/json`.
-//
-// A request's payload is JSON whose shape the program does not know at compile time, so it
-// lands in `JsonNode` first: a tagged union (`union class`, specs/declarations.md) where one
-// of the six JSON shapes is live - `None` is JSON `null`, the other five are the arms.
-// `parseJson` is the reader (`text -> Res<JsonNode>`), `JsonNode.toJson()` is the writer
-// (`JsonNode -> text`), and the accessors below are how a handler reaches into a node.
-//
-// The recursive arms are `List<&JsonNode>` / `List<&JsonMember>`: a list of counted *handles*
-// (pointers), so the type is complete where its own definition names it. `List<JsonNode>`
-// (inline storage) is not - `SmallVector` embeds its elements - and neither is `PList<JsonNode>`
-// (`&List<JsonNode>`), whose generated destructor instantiates `List<JsonNode>`. A list of
-// handles also keeps the runtime to `List` alone (no `Array`), and a default-constructed list
-// is safe with no shared block (see `containers.hpp`).
+// The `json` module's *dynamic* reader and writer, its own module so a program using only the typed
+// writer (`import json`) does not carry the parser (`--module modules/jsonnode` opts in). `JsonNode`
+// is a tagged union over the six JSON shapes (`None` is `null`); `parseJson` reads, `toJson()` writes.
+// The recursive arms are handle lists (`List<&JsonNode>`), the only complete-type shape
+// (`containers.hpp`; inline storage would embed its elements).
 
 // ---- the value ----
 
@@ -151,8 +139,7 @@ fun jsonText(value: Str): JsonNode {
     return node
 }
 
-// A field: the value is boxed into a handle, so a caller writes `jsonField("k", jsonText(..))`
-// and never spells the `&`.
+// The value is boxed into a handle: `jsonField("k", jsonText(..))`, no `&` spelled.
 fun jsonField(key: Str, value: JsonNode): &JsonMember {
     var boxed: JsonNode = value
     return &JsonMember(key, &boxed)
@@ -178,9 +165,8 @@ fun jsonObject(members: List<&JsonMember>): JsonNode {
 
 // ---- writing a node ----
 
-// A number is a `Float64` here, but a JSON number should read back the way it was written:
-// C++'s own `to_string` always prints six decimals (`12.000000`), so an integral value loses
-// its trailing zeros and a fractional one keeps only its significant digits.
+// A number is a `Float64`, but a JSON number should read back as written: C++'s `to_string` always
+// prints six decimals, so integral values lose trailing zeros, fractional ones keep significant digits.
 fun jsonNumberText(value: Float64): Str {
     val printed: Str = value.toString()
     if (printed.find(".") < 0) {
@@ -281,7 +267,6 @@ data class JsonWriter(var out: Str) {
     }
 }
 
-// The node's JSON text.
 fun JsonNode.toJson(): Str {
     var writer: JsonWriter = JsonWriter(Str())
     writer.write(this)
@@ -290,8 +275,7 @@ fun JsonNode.toJson(): Str {
 
 // ---- the parser ----
 
-// The reader: a cursor over the text. `Res` carries a failure with the byte it happened at,
-// so a malformed body answers a diagnostic instead of a crash (there are no exceptions).
+// The reader: a cursor over the text; `Res` failures carry the byte they happened at (no exceptions).
 data class JsonReader(var text: Str, var at: Int) {
     fun fail(message: Str): Res<JsonNode> {
         return Res<JsonNode>.err(fmtStr("json: | at byte |", message, this.at.toString()))
@@ -482,8 +466,7 @@ data class JsonReader(var text: Str, var at: Int) {
         }
     }
 
-    // A node over the array's handles (the parser builds handles directly; `jsonArray` takes
-    // values for a call site).
+    // A node over the array's handles (the parser builds handles directly; `jsonArray` takes values).
     fun arrayNode(items: List<&JsonNode>): JsonNode {
         var node: JsonNode = JsonNode()
         node.setItems(items)
@@ -543,9 +526,8 @@ fun jsonHexValue(ch: Char): Int {
     return -1
 }
 
-// The reader's entry point: the whole body, or a `Res` error naming the byte the parse
-// stopped at. Trailing whitespace is allowed; trailing text is not (a partial parse is a
-// malformed body).
+// The reader's entry point: the whole body, or a `Res` error naming the byte. Trailing whitespace
+// is allowed; trailing text is not (a partial parse is a malformed body).
 fun parseJson(text: Str): Res<JsonNode> {
     var reader: JsonReader = JsonReader(text, 0)
     val parsed: Res<JsonNode> = reader.parseValue()
