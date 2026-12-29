@@ -15,6 +15,9 @@
 // - `async`   - the suspension coloring: how many task functions the program reached;
 // - `il`      - the extracted IL per body, op counts after the fusion and the reuse;
 // - `codegen` - the emitter's phases: sections, reached names, task/prototype/body passes.
+// - `reach`   - the reach off the held units (`codegen/IlReach.kt`), sorted: the names and
+//               the types the first reach decided by, then the names again where the
+//               generators read them;
 // - `time`    - one line at the end, in milliseconds: the compile's stages (reading and
 //               parsing, generators, the rewrites before the analysis, analysis, emission),
 //               the emission's steps (collection, tables, types, statics, prototypes,

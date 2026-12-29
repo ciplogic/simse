@@ -118,20 +118,14 @@ fun ilConcatCapableUnit(unit: *IlUnit): Bool {
 // functions' held units (`ilHeldUnits`/`ilHeldMachines`) for what fusion could fire on and
 // marks the trio reached up front; the late insertion stays as the belt-and-suspenders half.
 // A program whose bodies hold no `+` and no `fmtStr` carries none of the three.
-// The literal half of the reach walk (`collectNames`'), for a body that became reached
-// after the fixpoint ran: its string literals still have to be pooled, or the emission
-// spells a raw C++ literal where the table entry belongs (a `return "true"` into a
-// `Span<Char>` - which is exactly how small programs first caught this).
-fun Emitter.ilConcatPoolLiterals(node: *AstXmlNode): Unit {
-    if (xmlKind(node) == AstNodeCategory.ExprStrLit) {
-        this.literals.add(xmlAttr(node, AstNodeAttributeKind.Text))
-    }
-    for (child in node.Children) {
-        this.ilConcatPoolLiterals(child)
-    }
-}
-
-fun Emitter.ilConcatReachScan(): Unit {
+// The literal half of the reach (`collectReach`), for the trio: it became reached after the
+// reach ran, and its string literals still have to be pooled, or the emission spells a raw
+// C++ literal where the table entry belongs (a `return "true"` into a `Span<Char>` - which is
+// exactly how small programs first caught this). A helper the reach lowered already pooled
+// its literals with everything else it reached; one it did not is lowered here for the
+// literals alone, as the walk over the syntax read them - not held, so the passes that read
+// the held units (the escape table among them, name-keyed) see the same bodies they did.
+fun Emitter.ilConcatReachScan(facts: *SemFacts): Unit {
     var i: Int = 0
     while (i < this.functions.size()) {
         val fn: *CgFn = *this.functions[i]
@@ -140,19 +134,7 @@ fun Emitter.ilConcatReachScan(): Unit {
         if (fn.prelude && !this.reachesPreludeBody(fn)) {
             continue
         }
-        var unitPtr: *IlUnit = null
-        if (at < this.ilHeldUnits.size()) {
-            val held: *IlHeldUnit = *this.ilHeldUnits[at]
-            if (held.ready) {
-                unitPtr = *held.unit
-            }
-        }
-        if (unitPtr == null) {
-            val made: *IlMachineMade = this.ilHeldMachines.getPtr(at)
-            if (made != null) {
-                unitPtr = *made.unit
-            }
-        }
+        val unitPtr: *IlUnit = this.ilHeldUnitOf(at)
         if (unitPtr == null) {
             continue
         }
@@ -160,15 +142,37 @@ fun Emitter.ilConcatReachScan(): Unit {
             this.referencedNames.insert("strAddInt", true)
             this.referencedNames.insert("strCountDigits", true)
             this.referencedNames.insert("strBoolView", true)
-            for (*helper in this.functions) {
-                if (helper.prelude && helper.hasBody
-                    && (helper.name == "strAddInt" || helper.name == "strCountDigits"
-                        || helper.name == "strBoolView")
-                ) {
-                    this.ilConcatPoolLiterals(helper.decl)
-                }
-            }
+            this.ilConcatPoolHelperLiterals(facts)
             return
+        }
+    }
+}
+
+fun Emitter.ilConcatPoolHelperLiterals(facts: *SemFacts): Unit {
+    var i: Int = 0
+    while (i < this.functions.size()) {
+        val helper: *CgFn = *this.functions[i]
+        val at: Int = i
+        i++
+        if (!helper.prelude || !helper.hasBody) {
+            continue
+        }
+        if (helper.name != "strAddInt" && helper.name != "strCountDigits"
+            && helper.name != "strBoolView"
+        ) {
+            continue
+        }
+        if (this.ilReachAttempted.has(at)) {
+            continue
+        }
+        this.ilReachAttempted.insert(at, true)
+        val lowered: IlScanBody = IlScanBody(false, ilEmptyUnit())
+        if (!this.ilLowerHolding(-1, helper, facts, *lowered)) {
+            continue
+        }
+        val reached: IlReachFacts = ilReachOfUnit(*lowered.unit)
+        for (*literal in reached.literals) {
+            this.literals.add(*literal)
         }
     }
 }

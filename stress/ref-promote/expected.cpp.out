@@ -117,17 +117,11 @@ inline void simse_println(const T& value, FILE* out) {
     std::fputc('\n', out);
 }
 
-void set(Str* self, Int index, Char value);
 void ns1_add(ns1_Cell* self, Int n);
 Int ns1_bump();
 Ref<ns1_Cell> ns1_make();
 Int ns1_point();
 
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
-}
 // stress/ref-promote/src/main.kt
 void ns1_add(ns1_Cell* self, Int n) {
     self->value = self->value + n;

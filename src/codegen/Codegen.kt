@@ -214,10 +214,10 @@ data class Emitter(
     var referencedNames: Dictionary<Str, Bool>,
 
 // The types that declare an `initByValue` extension: a construction of one reaches that
-// convention, which the AST walk records (the setter call is the lowering's, not the AST's).
+// convention, which the reach records off the unit (the setter call is the lowering's).
     var initByValueTypes: Dictionary<Str, Bool>,
 
-// The program's string literals; the walk below pools them (CgStringTable.kt).
+// The program's string literals; the reach pools them (CgStringTable.kt).
     var literals: StringTable,
 
 // The types the program names, for the prelude rule's per-container part: an `iter` per
@@ -251,11 +251,6 @@ data class Emitter(
     var activeTypeParams: Dictionary<Str, Bool>,
     var nameKinds: Dictionary<Str, NameKind>,
     var localTypes: Dictionary<Str, AstXmlNode>,
-    // The locals the reach walk has seen declared (`collectNames`): `localTypes` is
-    // seeded per body at emission, after the walk has run, so a comparison's operand
-    // type is answered from here (`CgEmitType.kt`'s binary rule). Over-approximation is
-    // the safe direction - the walk decides whether a prelude operator may be needed.
-    var reachLocalTypes: Dictionary<Str, AstXmlNode>,
     var selfKind: NameKind,
     var selfType: AstXmlNode,
     var curReturnType: AstXmlNode,
@@ -381,7 +376,7 @@ data class Emitter(
     var structsFinal: Bool,
 
 // The suspending functions whose factory the program spells itself (`tasksSpawn(sizeOfTask(s))`:
-// `collectProgramNames` has the name before any rewrite does), by name. Such a factory has a
+// the reach has the name before any rewrite does), by name. Such a factory has a
 // twin that takes the borrowed containers by value, for a spawned child - which is parentless,
 // so what it reads has to be its own (`emitTaskTwin`). An awaited call never spells the
 // factory, and is emitted as it always was.
@@ -395,11 +390,10 @@ data class Emitter(
     var planBodies: List<Str>,
     var planNamed: List<List<CapturedWrite>>,
 
-// The for-walk's reach counters (`collectNames`, CgEmitType.kt; read by `CgReach.kt`), by
-// callee name and filled with the walk on only: the calls that are a `for` template's own
-// - the machine's wrap and the step - and every other call the reach walk sees (a bare name
-// in an argument position counts there too). Both start empty with `collectProgramNames`
-// and fill over its module walks and its prelude-body closure.
+// The for-walk's reach counters (`IlReach.kt`; read by `CgReach.kt`), by callee name and
+// filled with the walk on only: the calls that are a `for` template's own - the machine's wrap
+// and the step - and every other call a body makes (a name read as a value counts there too).
+// Both start empty with the reach and fill over the units it folds.
     var forTemplateCalls: Dictionary<Str, Int>,
     var forOtherCalls: Dictionary<Str, Int>,
 
@@ -416,7 +410,18 @@ data class Emitter(
     var ilHeldUnits: List<IlHeldUnit>,
     var ilHeldStatics: List<IlHeldUnit>,
     var ilHeldTasks: Dictionary<Int, CgTaskLowered>,
-    var ilHeldMachines: Dictionary<Int, IlMachineMade>
+    var ilHeldMachines: Dictionary<Int, IlMachineMade>,
+
+// The reach facts of the bodies the reach lowered (`IlReach.kt`): by index into `functions`,
+// one per body the scan lowered, and each static initializer group's in the scan's order.
+// Taken when the reach first met the unit - before the emission's passes rewrite a held form,
+// and before `ilScanTasks` gives a task's plain unit up - so the reach asked again of the
+// forms (`reachAfterWalk`, CgReach.kt) and the plan's template counts read what the bodies
+// reached as written. `ilReachAttempted` is the set of function indices the reach lowered
+// (or tried to: a body its lowerer refuses is reported where the emission lowers it again).
+    var ilReachFacts: List<IlReachFacts>,
+    var ilReachStatics: List<IlReachFacts>,
+    var ilReachAttempted: Dictionary<Int, Bool>
 ) {
 }
 
@@ -444,7 +449,6 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         Dictionary<Str, List<CgNativeExt>>(),
         Dictionary<Str, Bool>(),
         Dictionary<Str, NameKind>(),
-        Dictionary<Str, AstXmlNode>(),
         Dictionary<Str, AstXmlNode>(),
         NameKind.Value,
         xmlEmptyNode(),
@@ -494,7 +498,10 @@ fun newEmitter(inputs: *List<CgInput>, resourceStored: *List<Str>): Emitter {
         List<IlHeldUnit>(),
         List<IlHeldUnit>(),
         Dictionary<Int, CgTaskLowered>(),
-        Dictionary<Int, IlMachineMade>()
+        Dictionary<Int, IlMachineMade>(),
+        List<IlReachFacts>(),
+        List<IlReachFacts>(),
+        Dictionary<Int, Bool>()
     )
 }
 

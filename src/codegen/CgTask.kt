@@ -15,10 +15,10 @@ import resources
 
 // The async side of the program (impl_specs/async.md): which functions can suspend and what a
 // call to each answers, plus the per-callee factory/result pair the lowering calls. The
-// coloring reads the form: every body the scan lowered (`ilConstScanForm`) carries the calls
+// coloring reads the form: every body the reach lowered (`IlReach.kt`) carries the calls
 // its lowering resolved (`IlMethod.declAt`, a declaration's index), so a declaration is
 // colored by its own `suspend` seed and its own calls - per declaration, exact where the
-// name-level walk approximated. It runs after the scan (`CgTask.run`) and before `ilScanTasks`
+// name-level walk approximated. It runs after the reach (`CgTask.run`) and before `ilScanTasks`
 // lowers the colored bodies as the tasks they become.
 fun Emitter.collectAsync(): Unit {
     val count: Int = this.functions.size()
@@ -71,7 +71,7 @@ fun Emitter.collectAsync(): Unit {
                     i++
                     continue
                 }
-                val unitPtr: *IlUnit = this.ilAsyncUnitOf(i)
+                val unitPtr: *IlUnit = this.ilHeldUnitOf(i)
                 if (unitPtr != null) {
                     val body: *IlBody = *unitPtr.body
                     var k: Int = 0
@@ -171,23 +171,6 @@ fun Emitter.collectAsync(): Unit {
     while (this.ilHeldUnits.size() < this.functions.size()) {
         this.ilHeldUnits.append(IlHeldUnit(ilEmptyUnit(), false))
     }
-}
-
-// The unit the scan lowered for the function, or null: a plain body's or a destructor's in
-// `ilHeldUnits`, a machine's in `ilHeldMachines`. A task has none here - `ilScanTasks` makes
-// those after this coloring - and what this reads is the task's plain body, as written.
-fun Emitter.ilAsyncUnitOf(i: Int): *IlUnit {
-    if (i >= 0 && i < this.ilHeldUnits.size()) {
-        val held: *IlHeldUnit = *this.ilHeldUnits[i]
-        if (held.ready) {
-            return *held.unit
-        }
-    }
-    val machineMade: *IlMachineMade = this.ilHeldMachines.getPtr(i)
-    if (machineMade != null) {
-        return *machineMade.unit
-    }
-    return null
 }
 
 // The task runtime's reach, before the tables that spell it (`emitResourceTable`): the
@@ -416,7 +399,7 @@ fun Emitter.addTaskHelpers(fn: *CgFn): Unit {
     val decl: *AstXmlNode = *fn.decl
     // The program spells this factory itself (`tasksSpawn(sizeOfTask(s))`): what it hands a
     // spawned child by value is copied into the task (`emitTaskTwin`). Reachability ran before
-    // this (`collectProgramNames`), so the name is the program's own - no rewrite spells it yet.
+    // this (`collectReach`), so the name is the program's own - no rewrite spells it yet.
     if (this.referencedNames.has(taskName + "Task")) {
         this.taskTwins.insert(taskName, true)
     }
@@ -1075,15 +1058,23 @@ fun Emitter.run(): Res<Str> {
     val facts: SemFacts = this.collectFacts()
     val savedFacts: *SemFacts = cgSemFacts
     cgSemFacts = * facts
-            // The protocol implementations the dispatch sets will reach must count as reached
-            // *before* the reached-name fixpoint runs (`CgProtocol.kt`): a prelude body the glue
-            // reaches calls its own callees, and the fixpoint is what pulls those in - after it,
-            // `StrView.toString` would be emitted while the `size`/`substr` it calls are not.
-            this.collectProtocolReach()
-    // Reachability before the coloring: `collectAsync` keeps only the suspending declarations
-    // the program reaches, which is what tells a prelude `suspend fun` from one of the
-    // program's own.
-    this.collectProgramNames()
+    cgStepNext(CgStep.Tables)
+    // The assembly phases, in order (impl_specs/generators.md): includes, support,
+    // profile, types, strings, resources, forward, statics, prototypes, closures, init,
+    // bodies. `support` and `forward` are not begun here because a generator writes them,
+    // and `closures` is written by the emitter's body pass (`emitClosureClasses`).
+    this.sections.begin("includes")
+    this.preludeText()
+    this.emitNativeDeclarations()
+    // The reach, read off the held units (`collectReach`, IlReach.kt): the program's bodies
+    // are lowered here, each once, and a prelude body on the round that first reaches it -
+    // before the coloring, which keeps the suspending declarations the program reaches, and
+    // before the tables that depend on the reach. The program's constant globals
+    // (`linear/ConstGlobals.kt`) are read off the same ops, the table built once every body
+    // the reach will lower is, before the optimizer's constant fold first reads it
+    // (`ConstIl.kt`); a plain body's form is kept for its own emission (`Emitter.ilHeldUnits`).
+    // One table per program: a property of the whole.
+    this.collectReach(facts)
     // The for-walk asks the reach again of the forms later, and starts from what this left
     // (`reachAfterWalk`, CgReach.kt).
     this.reachAfterNames()
@@ -1093,30 +1084,12 @@ fun Emitter.run(): Res<Str> {
     }
     // The task runtime's reach, before the tables that spell it (`ilReachTaskRuntime`): a
     // task exists only where a `suspend` declaration is emitted, and the coloring that lowers
-    // one runs after the scan, which lowers every body for it to read.
+    // one runs after the reach, which lowered every body for it to read.
     this.ilReachTaskRuntime()
-    cgStepNext(CgStep.Tables)
-    // The assembly phases, in order (impl_specs/generators.md): includes, support,
-    // profile, types, strings, resources, forward, statics, prototypes, closures, init,
-    // bodies. `support` and `forward` are not begun here because a generator writes them,
-    // and `closures` is written by the emitter's body pass (`emitClosureClasses`).
-    this.sections.begin("includes")
-    this.preludeText()
-    this.emitNativeDeclarations()
-    // The program's constant globals (`linear/ConstGlobals.kt`), read off the lowered ops of
-    // every body (`ilConstScanForm`, IlConstScan.kt): each body is lowered once, here,
-    // before the optimizer's constant fold first reads the table (`ConstIl.kt`), and a plain
-    // body's form is kept for its own emission (`Emitter.ilHeldUnits`). One table per
-    // program: a property of the whole.
-    ilConstGlobalsReset()
-    for (*input in this.inputs) {
-        ilConstScanDecls(*input.module)
-    }
-    this.ilConstScanForm(facts)
     // The concat trio's reach, read off the held units' ops (`ilConcatReachScan`'s header
     // says why this cannot wait for the fusion itself): the helpers' literals must be in the
     // string table, so it stands before the literals are sorted and written.
-    this.ilConcatReachScan()
+    this.ilConcatReachScan(facts)
     // Sorting is what makes the indices canonical, so the table does not depend on the
     // order the walk met literals in. The resources are literals too, pooled before the sort.
     this.collectResourceLiterals()
@@ -1222,6 +1195,9 @@ fun Emitter.run(): Res<Str> {
     // The generators last (impl_specs/generators.md): their text goes into named sections,
     // so when this runs does not decide where it renders, and the reachability rule sees
     // every body. `this.sections` *is* the pointer - `*this.sections` would fill a copy.
+    if (diagOn("reach")) {
+        this.ilReachFinalDump()
+    }
     val generated: Res<Str> = sourceGenEmit(this.sections, *this.referencedNames)
     if (!generated.isOk()) {
         this.fail(xmlEmptyNode(), generated.Error)

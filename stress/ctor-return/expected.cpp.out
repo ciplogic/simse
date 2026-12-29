@@ -468,7 +468,6 @@ Res<T> simse_resOk(T value);
 template <class T>
 Res<T> simse_resErr(Str* message);
 void initByValue(Str* self);
-void set(Str* self, Int index, Char value);
 void ns1_initByValue(ns1_Point* self, Int x, Int y);
 void ns1_three(Opt<Int>* _sm_out);
 void ns1_nothing(Opt<Int>* _sm_out);
@@ -534,11 +533,6 @@ Res<T> simse_resErr(Str* message) {
     return result;
 }
 void initByValue(Str* self) {
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 // stress/ctor-return/src/main.kt
 void ns1_initByValue(ns1_Point* self, Int x, Int y) {

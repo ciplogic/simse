@@ -82,14 +82,18 @@ fun ilReachCount(table: *Dictionary<Str, Int>, name: *Str): Int {
 
 // The heads of every type `node` names, nesting included - `List<Array<Int>>` names both -
 // with no alias followed. Asked only of a node known to be a type (a declaration's, in one of
-// the roles a type occupies; a `types` entry's), so the roles are not tested here.
+// the roles a type occupies; a `types` entry's), so the roles are not tested here. A machine's
+// `..T` names its class, which the machine's own function writes: not a type the program
+// reaches, though its arguments (`..List<Int>`) are.
 fun ilReachTypeNames(node: *AstXmlNode, out: *Dictionary<Str, Bool>): Unit {
     if (xmlIsEmpty(node)) {
         return
     }
-    val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
-    if (name != "") {
-        out.insert(name, true)
+    if (xmlKind(node) != AstNodeCategory.TypeYield) {
+        val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
+        if (name != "") {
+            out.insert(name, true)
+        }
     }
     for (*child in node.Children) {
         ilReachTypeNames(child, out)

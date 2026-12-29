@@ -214,7 +214,6 @@ inline void simse_println(const T& value, FILE* out) {
 
 template <class T>
 Int size(Span<T>* self);
-void set(Str* self, Int index, Char value);
 Str intToStr(Int64 value);
 Str toString(Int* self);
 Str toString(Int16* self);
@@ -224,11 +223,6 @@ Str toString(Char* self);
 template <class T>
 Int size(Span<T>* self) {
     return self->len;
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 Str intToStr(Int64 value) {
     Int64 rest;

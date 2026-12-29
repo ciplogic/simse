@@ -2,9 +2,10 @@
 //
 // The codegen side of the escape (retention) analysis (`linear/EscapeIl.kt`): gathers the
 // declaration facts and the held units' scans (`Emitter.ilHeldUnits`, `ilHeldMachines`,
-// `ilHeldTasks`) for every function, then hands them to the fixpoint. Runs right after
-// `ilConstScanForm` (`CgTask.run`), where every emitted body has been lowered once and the
-// held form is still the lowering's own (no optimizer pass has touched it).
+// `ilHeldTasks`) for every function, then hands them to the fixpoint. Runs after the reach
+// lowered every body (`collectReach`, `CgTask.run`) and the task scan the suspending ones,
+// where every emitted body has been lowered once and the held form is still the lowering's
+// own (no optimizer pass has touched it).
 
 package codegen
 

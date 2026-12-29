@@ -491,13 +491,9 @@ Int size(Span<T>* self);
 template <class T>
 Bool isEmpty(Span<T>* self);
 template <class T>
-T at(Span<T>* self, Int index);
-template <class T>
 T* atPtr(Span<T>* self, Int index);
 template <class T>
 T get(Span<T>* self, Int index);
-template <class T>
-void set(Span<T>* self, Int index, T value);
 Bool startsWith(Span<Char>* self, Str* text);
 Int find(Span<Char>* self, Str* sub);
 Int indexOf(Span<Char>* self, Str* sub);
@@ -538,7 +534,6 @@ Int find(Str* self, Str* sub);
 Int indexOf(Str* self, Str* sub);
 Int lastIndexOf(Str* self, Str* sub);
 Str substr(Str* self, Int start, Int len);
-void set(Str* self, Int index, Char value);
 Bool startsWith(Str* self, Str* prefix);
 Bool endsWith(Str* self, Str* suffix);
 Str replace(Str* self, Str* from, Str* to);
@@ -575,12 +570,6 @@ Bool isEmpty(Span<T>* self) {
     return self->len <= 0;
 }
 template <class T>
-T at(Span<T>* self, Int index) {
-    T _sm_expr1;
-    _sm_expr1 = self->ptr[index];
-    return _sm_expr1;
-}
-template <class T>
 T* atPtr(Span<T>* self, Int index) {
     return simse_addressOf(self->ptr[index]);
 }
@@ -589,10 +578,6 @@ T get(Span<T>* self, Int index) {
     T _sm_expr1;
     _sm_expr1 = self->ptr[index];
     return _sm_expr1;
-}
-template <class T>
-void set(Span<T>* self, Int index, T value) {
-    self->ptr[index] = value;
 }
 Bool startsWith(Span<Char>* self, Str* text) {
     Int count, thisLen;
@@ -1200,11 +1185,6 @@ Str substr(Str* self, Int start, Int len) {
     simse_str_setBytes(out, simse_str_data(self), begin, count);
     L9:;
     return out;
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 Bool startsWith(Str* self, Str* prefix) {
     Int count, i;

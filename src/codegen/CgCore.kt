@@ -565,13 +565,13 @@ fun Emitter.ilUnitValueUses(unit: *IlUnit, used: *Dictionary<Str, Bool>): Unit {
 // The out-parameter set, keyed by the qualified C++ name every call site's method table
 // carries. A name joins only when *every* declaration of it is eligible - a caller cannot
 // know which overload a call resolves to, so one ineligible twin keeps the name's ABI as
-// written (`collectNames` fills `this.functions` before this runs).
+// written (`collect` fills `this.functions` before this runs).
 fun Emitter.collectSretFns(): Unit {
     // A function held as a value keeps the by-value signature (`std::function` and the
     // emitter's forwarding overloads convert against it), so the ABI cannot change under
     // it. The names are the bodies' own: a name a local or a static binds resolves in the
     // lowerer and never reaches the tables, so a read of a same-named local keeps nothing
-    // off the set. The held units are the scan's (`ilConstScanForm`), so this runs after
+    // off the set. The held units are the reach's (`collectReach`), so this runs after
     // it (`CgTask.kt`), before any emission reads the set.
     var used: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
     for (*held in this.ilHeldStatics) {

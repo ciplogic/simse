@@ -177,18 +177,12 @@ inline void simse_println(const T& value, FILE* out) {
 
 template <class T>
 Int size(Span<T>* self);
-void set(Str* self, Int index, Char value);
 void ns1_mut(Str* _sm_out, Str s);
 void ns1_mutList(List<Int>* _sm_out, List<Int> xs);
 
 template <class T>
 Int size(Span<T>* self) {
     return self->len;
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 // stress/by-value-copy/src/main.kt
 void ns1_mut(Str* _sm_out, Str s) {

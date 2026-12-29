@@ -2,12 +2,13 @@
 //
 // The constant-globals analysis on the form (`linear/ConstGlobals.kt`): the candidates are
 // the module-level declarations; whether one stays constant is read off the ops of every
-// body the program emits (`ilConstScanUnit`). Every body is lowered here, before the
-// optimizer's constant fold first runs (`ConstIl.kt`), so the table it reads is whole; what
-// the lowerer makes of each plain body and destructor is kept in `Emitter.ilHeldUnits` and
-// handed to the body's own emission (`emitSyntaxAt`), so no body is lowered twice - except a
-// suspending one, which the scan lowers as the plain body it is written as and `ilScanTasks`
-// lowers again as the task it becomes, the coloring having read the calls in between.
+// body the program emits (`ilConstScanUnit`). Every body is lowered by the reach
+// (`IlReach.kt`), which runs this scan's lowering as it goes - before the optimizer's
+// constant fold first runs (`ConstIl.kt`), so the table it reads is whole. What the lowerer
+// makes of each plain body and destructor is kept in `Emitter.ilHeldUnits` and handed to the
+// body's own emission (`emitSyntaxAt`), so no body is lowered twice - except a suspending one,
+// which the scan lowers as the plain body it is written as and `ilScanTasks` lowers again as
+// the task it becomes, the coloring having read the calls in between.
 
 package codegen
 
@@ -23,6 +24,37 @@ data class IlScanBody(
     var cacheable: Bool,
     var unit: IlUnit
 )
+
+// The scan's tables, empty: nothing held yet, and one slot per collected function for a plain
+// body's form.
+fun Emitter.ilConstScanBegin(): Unit {
+    this.ilHeldUnits = List<IlHeldUnit>()
+    this.ilHeldStatics = List<IlHeldUnit>()
+    this.ilHeldTasks = Dictionary<Int, CgTaskLowered>()
+    this.ilHeldMachines = Dictionary<Int, IlMachineMade>()
+    var units: Int = 0
+    while (units < this.functions.size()) {
+        this.ilHeldUnits.append(IlHeldUnit(ilEmptyUnit(), false))
+        units++
+    }
+}
+
+// The unit the scan lowered for the function, or null: a plain body's or a destructor's in
+// `ilHeldUnits`, a machine's in `ilHeldMachines`. A task has none here - `ilScanTasks` makes
+// those after the coloring - and what this reads is the task's plain body, as written.
+fun Emitter.ilHeldUnitOf(i: Int): *IlUnit {
+    if (i >= 0 && i < this.ilHeldUnits.size()) {
+        val held: *IlHeldUnit = *this.ilHeldUnits[i]
+        if (held.ready) {
+            return *held.unit
+        }
+    }
+    val machineMade: *IlMachineMade = this.ilHeldMachines.getPtr(i)
+    if (machineMade != null) {
+        return *machineMade.unit
+    }
+    return null
+}
 
 // The unit the emission path would lower for `fn`, lowered for the scan only. A task and a
 // machine keep their whole lowering in `ilHeldTasks`/`ilHeldMachines`, keyed by the
@@ -119,19 +151,11 @@ fun Emitter.ilScanTasks(facts: *SemFacts): Unit {
     }
 }
 
-// One function's contribution to the scan; a body its lowerer refuses is skipped - the
-// real emission reports it, in the order it always did.
-fun Emitter.ilConstScanFunction(index: Int, fn: *CgFn, facts: *SemFacts): Unit {
-    if (fn.isNative || !fn.hasBody) {
-        return
-    }
-    if (fn.prelude && !this.reachesPreludeBody(fn)) {
-        return
-    }
-    val decl: *AstXmlNode = *fn.decl
-    if (xmlAttr(decl, AstNodeAttributeKind.IsUnionGenerated) == "true") {
-        return
-    }
+// `fn`'s body lowered as the emission path would lower it (`ilLowerForScan`), into `out`, the
+// failure state held aside: a body its lowerer refuses is reported where the emission lowers
+// it again, in the order it always did - never by a scan. False for a refusal, and `out` is
+// the empty body.
+fun Emitter.ilLowerHolding(index: Int, fn: *CgFn, facts: *SemFacts, out: *IlScanBody): Bool {
     val savedFailed: Bool = this.failed
     val savedError: Str = this.error
     val savedRefusal: Str = this.ilRefusalError
@@ -141,7 +165,7 @@ fun Emitter.ilConstScanFunction(index: Int, fn: *CgFn, facts: *SemFacts): Unit {
     this.error = ""
     this.ilRefusalError = ""
     diagStageStart()
-    val lowered: IlScanBody = this.ilLowerForScan(index, fn, decl, facts)
+    val lowered: IlScanBody = this.ilLowerForScan(index, fn, *fn.decl, facts)
     diagStageEnd(CompileStage.Extract)
     val ok: Bool = !this.failed
     this.failed = savedFailed
@@ -150,12 +174,38 @@ fun Emitter.ilConstScanFunction(index: Int, fn: *CgFn, facts: *SemFacts): Unit {
     this.ilAtLine = savedLine
     this.ilAtCol = savedCol
     if (!ok) {
-        return
+        out.cacheable = false
+        out.unit = ilEmptyUnit()
+        return false
+    }
+    out.cacheable = lowered.cacheable
+    out.unit = lowered.unit
+    return true
+}
+
+// One function's contribution to the scan: its body lowered for the constant-global table and
+// kept for its own emission. False, and nothing held, for a body the scan does not take - a
+// native, a body-less declaration, a generated union member, a prelude body the program does
+// not reach - and for one its lowerer refuses.
+fun Emitter.ilConstScanFunction(index: Int, fn: *CgFn, facts: *SemFacts): Bool {
+    if (fn.isNative || !fn.hasBody) {
+        return false
+    }
+    if (fn.prelude && !this.reachesPreludeBody(fn)) {
+        return false
+    }
+    if (xmlAttr(fn.decl, AstNodeAttributeKind.IsUnionGenerated) == "true") {
+        return false
+    }
+    val lowered: IlScanBody = IlScanBody(false, ilEmptyUnit())
+    if (!this.ilLowerHolding(index, fn, facts, *lowered)) {
+        return false
     }
     ilConstScanUnit(*lowered.unit, true)
     if (lowered.cacheable && index >= 0 && index < this.ilHeldUnits.size()) {
         this.ilHeldUnits[index] = IlHeldUnit(lowered.unit, true)
     }
+    return true
 }
 
 // One file's static initializers as the init body lowers them; its own top-level
@@ -208,26 +258,4 @@ fun Emitter.ilConstScanStatics(facts: *SemFacts): Unit {
     if (group.size() > 0) {
         this.ilConstScanStaticsGroup(*group, groupFile, groupAt, facts)
     }
-}
-
-// The whole scan: every emitted body's ops, lowered once and kept where the body can be
-// emitted from the same form (`ilHeldUnits`).
-fun Emitter.ilConstScanForm(facts: *SemFacts): Unit {
-    this.ilHeldUnits = List<IlHeldUnit>()
-    this.ilHeldStatics = List<IlHeldUnit>()
-    this.ilHeldTasks = Dictionary<Int, CgTaskLowered>()
-    this.ilHeldMachines = Dictionary<Int, IlMachineMade>()
-    var units: Int = 0
-    while (units < this.functions.size()) {
-        this.ilHeldUnits.append(IlHeldUnit(ilEmptyUnit(), false))
-        units++
-    }
-    var i: Int = 0
-    while (i < this.functions.size()) {
-        val fn: *CgFn = *this.functions[i]
-        this.ilConstScanFunction(i, fn, facts)
-        i++
-    }
-    this.ilConstScanStatics(facts)
-    ilConstGlobalsBuild()
 }

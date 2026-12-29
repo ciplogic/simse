@@ -123,7 +123,7 @@ support:
 // `emit: reached`: a program that reads the clock reaches these by name like any call,
 // and a `--profile` build - whose runtime is emitted by the *compiler* rather than named
 // by the program - has the clock's name seeded into the reached set for it
-// (src/codegen/CgEmitType.kt, `collectProgramNames`).
+// (src/codegen/IlReach.kt, `collectReach`).
 Int64 simse_nowMillis();
 Int64 simse_nowMicros();
 Int64 simse_nowNanos();

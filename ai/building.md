@@ -105,7 +105,7 @@ three hundred operands in one sum, two hundred calls in calls, two hundred `if`s
 
 `--diagnostics <topics>` is the one flag for tracing the compiler through its stages: a
 comma-separated topic list - `driver`, `parse`, `gen`, `borrow`, `escape`, `sema`,
-`async`, `il`, `walk`, `codegen`, `time`, or `all` - prints per-stage lines on stderr.
+`async`, `il`, `walk`, `codegen`, `reach`, `time`, or `all` - prints per-stage lines on stderr.
 `time` prints one line at the end, in milliseconds: the compile's stages (reading and
 parsing, generators, the rewrites before the analysis, analysis, emission), the
 emission's steps (collection, tables, types, statics, prototypes, initializers, bodies,
@@ -131,8 +131,11 @@ every read of it in the loop stays on the container: nothing is bound, no slot n
 and again as it leaves the pass where it changed; a task's body is read once more, before
 its class is written, for a span its state keeps across a suspension, and that reading
 dumps nothing (`impl_specs/for-walk.md`, "The span binding on the form"). `codegen`
-follows the emitter's sections. `--showBorrow`/`--showEscape` stay the standalone
-per-decision views.
+follows the emitter's sections. `reach` prints what the reach off the held units decided
+(`codegen/IlReach.kt`), sorted: the names and the types the first reach settled on, and the
+names again where the generators read them - the view to reach for when a prelude body is in
+the file that nothing calls, or missing that something does. `--showBorrow`/`--showEscape`
+stay the standalone per-decision views.
 Trace text is built only when the topic is on (`diagOn` guards) - the flag-off path pays
 nothing.
 

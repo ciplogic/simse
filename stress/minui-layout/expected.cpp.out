@@ -966,18 +966,13 @@ Str ns1_gridBoxXml{};
 template <class T>
 Int size(Span<T>* self);
 template <class T>
-T at(Span<T>* self, Int index);
-template <class T>
 T* atPtr(Span<T>* self, Int index);
 template <class T>
 T get(Span<T>* self, Int index);
-template <class T>
-void set(Span<T>* self, Int index, T value);
 Bool startsWith(Span<Char>* self, Str* text);
 Int find(Span<Char>* self, Str* sub);
 Str substr(Span<Char>* self, Int from, Int count);
 Str toString(Span<Char>* self);
-Int compareTo(Span<Char>* self, Span<Char> other);
 Bool equals(Span<Char>* self, Span<Char> other);
 Str plus(Span<Char>* self, Span<Char> other);
 template <class T>
@@ -1053,7 +1048,6 @@ Span<Char> strBoolView(Bool value);
 Int findFrom(Str* self, Str* sub, Int from);
 Int find(Str* self, Str* sub);
 Str substr(Str* self, Int start, Int len);
-void set(Str* self, Int index, Char value);
 Bool startsWith(Str* self, Str* prefix);
 Str trim(Str* self);
 List<Str> split(Str* self, Str* separator);
@@ -1381,12 +1375,6 @@ Int size(Span<T>* self) {
     return self->len;
 }
 template <class T>
-T at(Span<T>* self, Int index) {
-    T _sm_expr1;
-    _sm_expr1 = self->ptr[index];
-    return _sm_expr1;
-}
-template <class T>
 T* atPtr(Span<T>* self, Int index) {
     return simse_addressOf(self->ptr[index]);
 }
@@ -1395,10 +1383,6 @@ T get(Span<T>* self, Int index) {
     T _sm_expr1;
     _sm_expr1 = self->ptr[index];
     return _sm_expr1;
-}
-template <class T>
-void set(Span<T>* self, Int index, T value) {
-    self->ptr[index] = value;
 }
 Bool startsWith(Span<Char>* self, Str* text) {
     Int count, thisLen;
@@ -1505,42 +1489,6 @@ Str toString(Span<Char>* self) {
     Str _sm_expr1;
     _sm_expr1 = substr(self, 0, size(self));
     return _sm_expr1;
-}
-Int compareTo(Span<Char>* self, Span<Char> other) {
-    Bool _sm_expr1;
-    Int _sm_expr2, _sm_expr3, _sm_diff_2, diff;
-    _sm_expr2 = self->len;
-    _sm_expr3 = other.len;
-    _sm_expr1 = _sm_expr2 <= _sm_expr3;
-    if (_sm_expr1) goto L1;
-    goto L2;
-    L1:;
-    _sm_diff_2 = simse_mem_compare(self->ptr, 0, other.ptr, 0, self->len);
-    _sm_expr1 = _sm_diff_2 != 0;
-    if (_sm_expr1) goto L3;
-    goto L4;
-    L3:;
-    return _sm_diff_2;
-    L4:;
-    _sm_expr2 = self->len;
-    _sm_expr3 = other.len;
-    _sm_expr1 = _sm_expr2 == _sm_expr3;
-    if (_sm_expr1) goto L5;
-    goto L6;
-    L5:;
-    return 0;
-    L6:;
-    _sm_expr2 = -1;
-    return _sm_expr2;
-    L2:;
-    diff = simse_mem_compare(self->ptr, 0, other.ptr, 0, other.len);
-    _sm_expr1 = diff != 0;
-    if (_sm_expr1) goto L7;
-    goto L8;
-    L7:;
-    return diff;
-    L8:;
-    return 1;
 }
 Bool equals(Span<Char>* self, Span<Char> other) {
     Bool _sm_expr1;
@@ -1893,11 +1841,6 @@ Str substr(Str* self, Int start, Int len) {
     simse_str_setBytes(out, simse_str_data(self), begin, count);
     L9:;
     return out;
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 Bool startsWith(Str* self, Str* prefix) {
     Int count, i;

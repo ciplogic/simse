@@ -1197,7 +1197,7 @@ fun Emitter.ilIsViewableStringOperand(il: *IlBody, frame: *IlFrame, v: IlVal): B
 // One string operand read as a view: a literal as it stands (the string
 // table's entry *is* a `StrView`), a `Str` borrowed by its address, a `*Str` as it is, a `&Str`
 // unwrapped. The `spanOfStr` reach is recorded here: the conversion is synthesized, so no
-// call node exists for `collectNames` to see (the rule the indexers follow).
+// op spells the call for the reach to see (the rule the indexers follow).
 fun Emitter.ilStringOperandView(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
     val text: Str = this.ilValText(il, frame, v, 12, xmlEmptyNode())
     if (ilValIsStrLit(v)) {
@@ -1216,7 +1216,7 @@ fun Emitter.ilStringOperandView(il: *IlBody, frame: *IlFrame, v: IlVal): Str {
 
 // The synthesized call for one index operator, as the receiver
 // argument the method convention takes (`T* self`) plus the index. The reach is recorded here
-// because the form has no call for `collectNames` to see: a prelude `get`/`set` is emitted only
+// because the form has no op spelling the call for the reach to see: a prelude `get`/`set` is emitted only
 // when reached, and this is its only caller. The index goes through `ilMethodStrArgs`: a
 // string literal into a bare type parameter must materialize the way a method call's does, or
 // C++ cannot deduce the operator's `T`.

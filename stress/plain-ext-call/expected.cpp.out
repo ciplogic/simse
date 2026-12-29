@@ -7,20 +7,12 @@ template <class T>
 void simse_strTableExpand(const T* stream, Int* out, Int count);
 void simse_strTableDecode(const char* pool, const Int* starts, const Int* lengths, Span<Char>* table, Int count);
 
-struct Range;
 template <class T>
 struct Span;
 template <class T>
 struct Opt;
 template <class T>
 struct Res;
-// src/rtl
-SIMSE_PACK_PUSH
-struct Range {
-    Int from;
-    Int to;
-};
-SIMSE_PACK_POP
 // src/rtl
 SIMSE_PACK_PUSH
 template <class T>
@@ -483,13 +475,10 @@ inline void simse_println(const T& value, FILE* out) {
     std::fputc('\n', out);
 }
 
-Bool contains(Range* self, Int value);
 template <class T>
 Int size(Span<T>* self);
 template <class T>
 T get(Span<T>* self, Int index);
-template <class T>
-void set(Span<T>* self, Int index, T value);
 template <class T>
 Bool simse_optHasValue(Opt<T>* self);
 template <class T>
@@ -521,25 +510,11 @@ template <class K, class V>
 Opt<V> get(Dictionary<K, V>* self, K key);
 Int findFrom(Str* self, Str* sub, Int from);
 Int indexOf(Str* self, Str* sub);
-void set(Str* self, Int index, Char value);
 Str intToStr(Int64 value);
 Str toString(Int* self);
 Str toString(Int64* self);
 Str toString(Char* self);
 
-Bool contains(Range* self, Int value) {
-    Bool _sm_expr1, _sm_expr2;
-    Int _sm_expr3;
-    _sm_expr3 = self->from;
-    _sm_expr2 = value >= _sm_expr3;
-    _sm_expr1 = _sm_expr2;
-    if (!(_sm_expr1)) goto L1;
-    _sm_expr3 = self->to;
-    _sm_expr2 = value <= _sm_expr3;
-    _sm_expr1 = _sm_expr2;
-    L1:;
-    return _sm_expr1;
-}
 template <class T>
 Int size(Span<T>* self) {
     return self->len;
@@ -549,10 +524,6 @@ T get(Span<T>* self, Int index) {
     T _sm_expr1;
     _sm_expr1 = self->ptr[index];
     return _sm_expr1;
-}
-template <class T>
-void set(Span<T>* self, Int index, T value) {
-    self->ptr[index] = value;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
@@ -740,11 +711,6 @@ Int findFrom(Str* self, Str* sub, Int from) {
 }
 Int indexOf(Str* self, Str* sub) {
     return findFrom(self, sub, 0);
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 Str intToStr(Int64 value) {
     Int64 rest;

@@ -185,18 +185,12 @@ inline void simse_println(const T& value, FILE* out) {
 
 template <class T>
 Int size(Span<T>* self);
-void set(Str* self, Int index, Char value);
 Ref<ns1_User> ns1_createUser(Str name, Int age);
 void ns1_createUser_v(ns1_User* _sm_out, Str name, Int age);
 
 template <class T>
 Int size(Span<T>* self) {
     return self->len;
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 // stress/escape-twin/src/main.kt
 Ref<ns1_User> ns1_createUser(Str name, Int age) {

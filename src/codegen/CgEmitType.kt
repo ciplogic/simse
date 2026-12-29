@@ -36,7 +36,7 @@ fun Emitter.emitStatics(): Unit {
     }
 }
 
-// Whether a prelude static's storage is emitted. `collectNames` records calls, not variable
+// Whether a prelude static's storage is emitted. The reach records calls, not variable
 // reads, so a prelude static's reach is the reach of the code that reads it: the storage and
 // the install that fills it are the resources pair (`resourcesInstall` is recorded when the
 // program carries a table, `resourcesEntries` when the API is called).
@@ -1067,260 +1067,6 @@ fun Emitter.emitNativeDeclarations(): Unit {
     }
 }
 
-// The symbol a call on a *type name* reaches (`Resources.get(k)`): the declaration's own
-// symbol, looked up among the explicit-`this` natives; empty when there is none.
-fun Emitter.staticCallSymbol(receiverName: *Str, calleeName: *Str): Str {
-    val extensions: *List<CgNativeExt> = this.nativeExtensions.getPtr(calleeName)
-    if (extensions == null) {
-        return ""
-    }
-    for (*ext in extensions) {
-        if (this.outerTypeName(ext.receiver) == receiverName) {
-            return ext.symbol
-        }
-    }
-    return ""
-}
-
-// Every call name in a node's subtree; a call also records the symbol it reaches,
-// because that symbol may name C++ emitted elsewhere (a `res` declaration's text is
-// emitted only when its section is reached).
-// Whether a reach-walk operand may be a `Str`: a literal is, a local is what its
-// declaration said (`reachLocalTypes`, the walk's own map), and anything else answers
-// the oracle (`cgOracleTypeIn`), which reads no frame. Over-approximating is the safe direction here - the
-// answer only decides whether a prelude operator body is emitted.
-fun Emitter.reachOperandStringy(expr: *AstXmlNode): Bool {
-    if (xmlKind(expr) == AstNodeCategory.ExprStrLit) {
-        return true
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprName) {
-        return this.reachNameIsStr(xmlAttr(expr, AstNodeAttributeKind.Name))
-    }
-    if (xmlKind(expr) == AstNodeCategory.ExprMember) {
-        val recv: *AstXmlNode = xmlChildPtr(expr, AstNodeKind.Receiver)
-        if (!xmlIsEmpty(recv) && xmlKind(recv) == AstNodeCategory.ExprName
-            && xmlAttr(recv, AstNodeAttributeKind.Name) == "this"
-        ) {
-            return this.reachNameIsStr(xmlAttr(expr, AstNodeAttributeKind.Name))
-        }
-    }
-    val type: AstXmlNode = this.resolveAlias(this.pointee(this.cgOracleTypeIn(expr, *this.reachLocalTypes)))
-    if (xmlIsEmpty(type)) {
-        return false
-    }
-    val kind: AstNodeCategory = xmlKind(type)
-    if (kind == AstNodeCategory.TypeNamed && xmlAttr(type, AstNodeAttributeKind.Name) == "Str") {
-        return true
-    }
-    if (kind == AstNodeCategory.TypeGeneric && xmlAttr(type, AstNodeAttributeKind.Name) == "Span") {
-        val args: List<AstXmlNode> = xmlChildren(type, AstNodeKind.TypeArg)
-        return args.size() == 1 && xmlKind(args[0]) == AstNodeCategory.TypeNamed
-                && xmlAttr(args[0], AstNodeAttributeKind.Name) == "Char"
-    }
-    return false
-}
-
-// The map lookup behind both spellings of a walk operand: a local's or a parameter's
-// name, or a field read off `this`.
-fun Emitter.reachNameIsStr(name: *Str): Bool {
-    val declared: *AstXmlNode = this.reachLocalTypes.getPtr(name)
-    if (declared == null || xmlIsEmpty(declared)) {
-        return false
-    }
-    val resolved: AstXmlNode = this.resolveAlias(this.pointee(declared))
-    if (xmlIsEmpty(resolved) || xmlKind(resolved) != AstNodeCategory.TypeNamed) {
-        return false
-    }
-    return xmlAttr(resolved, AstNodeAttributeKind.Name) == "Str"
-}
-
-fun Emitter.collectNames(node: *AstXmlNode, names: *Dictionary<Str, Bool>): Unit {
-    // The for-walk's reach counters (`CgReach.kt`), with the walk on only: the calls that are
-    // a `for` template's own - the machine's wrap and the step - by name in
-    // `forTemplateCalls`, every other call in `forOtherCalls`. The wrap is known at its
-    // declaration, where the initializer is, and the next call node is the one that makes
-    // it (`cgForWrapNext`); the step's callee carries its stamp. The tables are filled by
-    // the first collection only: they are what the second one (`reachAfterWalk`) is decided
-    // from, and that one still tells a template's call, to leave a gone name out.
-    var wrapCall: Bool = false
-    val walking: Bool = ilForWalk()
-    val counting: Bool = walking && !cgReachRecounting && !cgReachHoldCount
-    if (walking) {
-        if (cgForMachineDecl(node)) {
-            val wrapName: Str = cgForWrapNameOf(node)
-            if (wrapName != "") {
-                if (counting) {
-                    ilCountBump(*this.forTemplateCalls, wrapName)
-                    cgReachWrapNames.insert(wrapName, true)
-                }
-                cgForWrapNext = true
-            }
-        }
-        if (xmlKind(node) == AstNodeCategory.ExprCall) {
-            wrapCall = cgForWrapNext
-            cgForWrapNext = false
-        }
-    }
-    // The string literals ride the same walk, the emitter's one pass over the whole
-    // program; a literal the *lowering* invents keeps its own spelling. The reach's second
-    // collection (`reachAfterWalk`) pools none: the table was written from the first.
-    if (xmlKind(node) == AstNodeCategory.ExprStrLit && !cgReachRecounting) {
-        this.literals.add(xmlAttr(node, AstNodeAttributeKind.Text))
-    }
-    // A derived class names its base in an *attribute*, not a type node, so the name would
-    // not otherwise reach `referencedTypes`: a prelude base is emitted only when it is there
-    // (`computeEmittedTypes`), and a value conversion needs the struct complete.
-    if (node.name == AstNodeKind.DataClass) {
-        val baseName: Str = semaBaseName(node)
-        if (baseName != "") {
-            this.referencedTypes.insert(baseName, true)
-        }
-    }
-    if (node.name == AstNodeKind.Param || node.name == AstNodeKind.Field) {
-        // The same map, for parameters and class fields: a method body compares its
-        // parameters (`text == ...`) and its fields the way a function's locals are
-        // compared, and the declarations are where the walk sees their types. Names
-        // across functions collide into one map - the safe direction, the answer only
-        // decides whether an operator body is emitted.
-        val memberName: Str = xmlAttr(node, AstNodeAttributeKind.Name)
-        val memberType: AstXmlNode = xmlChild(node, AstNodeKind.Type)
-        if (memberName != "" && !xmlIsEmpty(memberType)) {
-            this.reachLocalTypes.insert(memberName, memberType)
-        }
-    }
-    if (xmlKind(node) == AstNodeCategory.StmtVarDecl) {
-        // The walk's own local types: a comparison's operands are typed from here, since
-        // `localTypes` is seeded per body at emission - after this pass has run. An
-        // inferred initializer answers the oracle (`cgOracleTypeIn`), which reads no frame.
-        val declName: Str = xmlAttr(node, AstNodeAttributeKind.Name)
-        if (declName != "") {
-            var declType: AstXmlNode = xmlChild(node, AstNodeKind.Type)
-            if (xmlIsEmpty(declType)) {
-                val init: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Init)
-                if (!xmlIsEmpty(init)) {
-                    declType = this.cgOracleTypeIn(init, *this.reachLocalTypes)
-                }
-            }
-            if (!xmlIsEmpty(declType)) {
-                this.reachLocalTypes.insert(declName, declType)
-            }
-        }
-    }
-    if (xmlKind(node) == AstNodeCategory.ExprBinary) {
-        // A comparison or concatenation a declared operator implements (`a == b` on a
-        // string is the view's `equals`, specs/functions.md): the call is synthesized at
-        // emission, so no call node exists for this walk to see - the same gap the
-        // indexers and the `spanOfStr` conversion follow (`operatorBinaryFn` resolves it
-        // with the same predicate). The string-operand test is what keeps a scalar `==`
-        // from reaching the view operators: they are the only prelude bodies these names
-        // have, and integer arithmetic spells its C++ directly.
-        val op: Str = xmlAttr(node, AstNodeAttributeKind.Op)
-        val binaryName: Str = semBinaryOperatorName(op)
-        if (binaryName != "") {
-                val lhs: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Lhs)
-            val rhs: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Rhs)
-            if (this.reachOperandStringy(lhs) || this.reachOperandStringy(rhs)) {
-                names.insert(binaryName, true)
-            }
-        }
-    }
-    // A span the binding makes on the form (src/linear/SpanHoistIl.kt) is a local typed
-    // `Span` that no syntax declares. A body that indexes a plain name, through a pointer's
-    // deref or not, may bind one: noted here, and the two rules of a prelude body's reach
-    // read the `Span` type as named for a *machine* on it (`spanMachineReached`) - the
-    // span's iterator is then told from the one it shares a name with - and for nothing
-    // else: an operator's body reached for it would name the type in the fixpoint, and
-    // every operator with it.
-    if (xmlKind(node) == AstNodeCategory.ExprIndex) {
-        var recv: AstXmlNode = xmlChildPtr(node, AstNodeKind.Receiver)
-        if (xmlKind(recv) == AstNodeCategory.ExprDeref) {
-            recv = xmlChildPtr(recv, AstNodeKind.Operand)
-        }
-        if (xmlKind(recv) == AstNodeCategory.ExprName) {
-            cgSpanIndexed = true
-        }
-    }
-    if (xmlKind(node) == AstNodeCategory.ExprCall) {
-        val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
-        val name: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-        val stepCall: Bool = walking && cgForStepCall(node)
-        // A call that is the template's own is the wrap's or the step's.
-        val templateCall: Bool = wrapCall || stepCall
-        // The reach's second collection (`reachAfterWalk`): a template's call of a name no
-        // form makes any more is not reached.
-        val dropped: Bool = templateCall && cgReachRecounting && cgReachGone.has(name)
-        if (name != "" && !dropped) {
-            names.insert(name, true)
-            if (counting && stepCall) {
-                ilCountBump(*this.forTemplateCalls, name)
-            }
-            if (counting && !templateCall) {
-                ilCountBump(*this.forOtherCalls, name)
-            }
-            if (this.initByValueTypes.has(name)) {
-                names.insert("initByValue", true)
-            }
-            val named: Opt<Str> = this.nativeSymbols.get(name)
-            if (named.hasValue() && !this.nativeExtensions.has(name)) {
-                // The flat symbol map holds one symbol per name, so it is only unambiguous
-                // for a plain native; an explicit-`this` extension's symbol comes from
-                // `staticCallSymbol` at the call site that has a receiver type to match.
-                names.insert(named.value(), true)
-            }
-        }
-        if (!dropped && xmlKind(callee) == AstNodeCategory.ExprMember) {
-            val recv: *AstXmlNode = xmlChildPtr(callee, AstNodeKind.Receiver)
-            if (!xmlIsEmpty(recv)) {
-                // The receiver-typed symbol the call reaches: a type name receiver
-                // (`Resources.get`) as before; a local from the walk's own type map; any
-                // other receiver expression answers the oracle (`cgOracleTypeIn`, the walk
-                // reads no frame). An extension native's name is in no flat map, so this is
-                // the only record of which section its call means - and the section loop
-                // reads symbols, not names (`reserve` is two declarations').
-                var symbol: Str = ""
-                if (xmlKind(recv) == AstNodeCategory.ExprName) {
-                    val localType: *AstXmlNode = this.reachLocalTypes.getPtr(
-                        xmlAttr(recv, AstNodeAttributeKind.Name)
-                    )
-                    if (localType != null) {
-                        symbol = this.staticCallSymbol(this.outerTypeName(*localType), name)
-                    }
-                    if (symbol == "") {
-                        symbol = this.staticCallSymbol(
-                            xmlAttr(recv, AstNodeAttributeKind.Name), name
-                        )
-                    }
-                } else {
-                    val recvType: AstXmlNode = this.cgOracleTypeIn(recv, *this.reachLocalTypes)
-                    if (!xmlIsEmpty(recvType)) {
-                        symbol = this.staticCallSymbol(this.outerTypeName(recvType), name)
-                    }
-                }
-                if (symbol != "") {
-                    names.insert(symbol, true)
-                }
-            }
-        }
-        // A function passed by *name* (a comparator, `items.sort(compareLessThan)`) is a
-        // bare name in an argument position, not a call - but it is reached the same way,
-        // so its own prelude body has to be emitted or the emitted C++ calls a function
-        // nothing declared.
-        for (*arg in node.Children) {
-            if (arg.name == AstNodeKind.Arg && xmlKind(arg) == AstNodeCategory.ExprName) {
-                val argName: Str = xmlAttr(arg, AstNodeAttributeKind.Name)
-                names.insert(argName, true)
-                if (counting) {
-                    ilCountBump(*this.forOtherCalls, argName)
-                }
-            }
-        }
-    }
-    this.collectTypeNames(node)
-    for (child in node.Children) {
-        this.collectNames(child, names)
-    }
-}
-
 // The resources pool with the program's literals (`specs/resources.md`): the list already
 // arrives spelled as C++ literals (`resources.resStoredLiterals`), so pooling is an append.
 fun Emitter.collectResourceLiterals(): Unit {
@@ -1450,9 +1196,14 @@ fun Emitter.emitStringTable(): Unit {
 }
 
 // Whether a prelude body is one the program reaches: its name is called, and - for an
-// extension - the program names the receiver's type too (impl_specs/for.md). Under the
-// for-walk, a machine's wrap the second collection knows per machine is reached by the
-// machines the planned forms still build (`reachAfterWalk`, CgReach.kt).
+// extension - the program names the receiver's type too (impl_specs/for.md), whichever way
+// the extension is written (`cgReceiverPattern`: the dot form's receiver, or the `this:`
+// parameter's). A body reached only by its name used to take the `this:` form for a
+// receiver that names nothing, and every body of the name came along with it: `get` reached
+// for the `Span` operator carried `Dictionary.get` and the `Opt` it answers into every
+// program with a span. Under the for-walk, a machine's wrap the second collection knows per
+// machine is reached by the machines the planned forms still build (`reachAfterWalk`,
+// CgReach.kt).
 fun Emitter.reachesPreludeBody(fn: *CgFn): Bool {
     if (!fn.hasBody) {
         return false
@@ -1464,7 +1215,7 @@ fun Emitter.reachesPreludeBody(fn: *CgFn): Bool {
     if (cgReachPrecise.has(name)) {
         return cgReachMachines.has(this.yieldClassName(fn))
     }
-    val receiverName: Str = this.outerTypeName(fn.receiver)
+    val receiverName: Str = this.outerTypeName(cgReceiverPattern(fn))
     if (receiverName == "") {
         return true
     }
@@ -1490,7 +1241,7 @@ fun Emitter.preludeReceiverNamed(name: *Str): Bool {
         if (other.name != name) {
             continue
         }
-        val otherReceiver: Str = this.outerTypeName(other.receiver)
+        val otherReceiver: Str = this.outerTypeName(cgReceiverPattern(other))
         if (otherReceiver != ""
             && (this.referencedTypes.has(otherReceiver) || this.spanMachineReached(other))
         ) {
@@ -1514,8 +1265,8 @@ fun Emitter.spanMachineReached(fn: *CgFn): Bool {
 }
 
 // The type names that declare an `initByValue` extension. A construction of one is a call
-// the lowering turns into a setter, so the AST walk (below) records the convention's name
-// from the constructor call itself - otherwise the prelude body a synthesized setter reaches
+// the lowering turns into a setter, so the reach records the convention's name off the unit
+// that constructs it (`IlReach.kt`) - otherwise the prelude body a synthesized setter reaches
 // would never be emitted.
 fun Emitter.collectInitByValueTypes(): Unit {
     for (*fn in this.functions) {
@@ -1537,196 +1288,47 @@ fun Emitter.collectInitByValueTypes(): Unit {
     }
 }
 
-// Fills `referencedNames` and `referencedTypes` from the program, never from the prelude's
-// own unused bodies, then closes them over the prelude it reaches: an emitted body may
-// call another, and a native's signature names the types a call reaches.
-fun Emitter.collectProgramNames(): Unit {
-    // The for-walk's reach counters (`collectNames`, CgReach.kt) start empty with the first
-    // collection and fill over every `collectNames` it makes - one per program module, then
-    // one per reached prelude body in the closure loop below, on the round that first meets
-    // it. The second collection leaves them: they are what it was decided from.
-    if (!cgReachRecounting) {
-        this.forTemplateCalls = Dictionary<Str, Int>()
-        this.forOtherCalls = Dictionary<Str, Int>()
-        cgReachWrapNames = Dictionary<Str, Bool>()
-    }
-    cgSpanIndexed = false
-    this.collectInitByValueTypes()
-    for (*input in this.inputs) {
-        if (!input.prelude) {
-            this.collectNames(input.module, *this.referencedNames)
-        }
-    }
-    // The resource table's installer is a generated call (the initialization pass), not the
-    // program's own, so the reach is recorded here (the rule `simse_list_append`'s `main`
-    // argument list follows); the storage it fills is gated with it (`staticReached`).
-    if (this.resourceStored.size() > 0) {
-        this.referencedNames.insert("resourcesInstall", true)
-    }
-    // The profiler's clock is the same shape: a `--profile` build's emitted timers call
-    // `simse_nowMicros`/`simse_nowNanos` (and the report reads `simse_nowMillis`), spelled
-    // by generated text with no call node for the walk above to see. All three are seeded
-    // under the flag, so the clocks a program never asks for cost it nothing
-    // (src/rtl/_res.md, `timeops`).
-    if (profEnabled()) {
-        this.referencedNames.insert("simse_nowMillis", true)
-        this.referencedNames.insert("simse_nowMicros", true)
-        this.referencedNames.insert("simse_nowNanos", true)
-    }
-    var changed: Bool = true
-    var reachedSections: Dictionary<Str, Bool> = Dictionary<Str, Bool>()
-    // The prelude bodies whose template calls the counters hold already: a body is counted
-    // on the round that first reaches it, and returned to after that for the names only.
-    var countedBodies: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
-    while (changed) {
-        changed = false
-        val namesBefore: Int = this.referencedNames.size()
-        val typesBefore: Int = this.referencedTypes.size()
-        val sectionsBefore: Int = reachedSections.size()
-        // The ported `Opt`/`Res` members and builders are declared under collision-safe
-        // names (src/rtl/optres.kt). A call inside a `return (...)` block is mapped only at
-        // emission, too late for the prelude-body rule, so a named union pulls its whole
-        // small set: `Opt` its two members and two builders, `Res` its three and two.
-        if (this.referencedTypes.has("Opt")) {
-            this.referencedNames.insert("simse_optValue", true)
-            this.referencedNames.insert("simse_optHasValue", true)
-            this.referencedNames.insert("simse_optSome", true)
-            this.referencedNames.insert("simse_optNone", true)
-        }
-        if (this.referencedTypes.has("Res")) {
-            this.referencedNames.insert("simse_resValue", true)
-            this.referencedNames.insert("simse_resHasValue", true)
-            this.referencedNames.insert("simse_resError", true)
-            this.referencedNames.insert("simse_resOk", true)
-            this.referencedNames.insert("simse_resErr", true)
-        }
-        // An `operator fun get`/`set` (specs/functions.md) is reached through the *index*
-        // syntax: the emitter synthesizes the call at the index site, so no call node exists
-        // for the walk above to see. A program that names the receiver's type can index one
-        // of its values, so the type's operators are marked reached with it; a program that
-        // names none cannot call them at all.
-        for (*fn in this.functions) {
-            if (!fn.prelude || !fn.hasBody) {
-                continue
-            }
-            if (xmlAttr(fn.decl, AstNodeAttributeKind.IsOperator) != "true") {
-                continue
-            }
-            val receiverName: Str = this.outerTypeName(fn.receiver)
-            if (receiverName != "" && this.referencedTypes.has(receiverName)) {
-                this.referencedNames.insert(fn.name, true)
-            }
-        }
-        // A shared resource section (`strops`, `dictops`, ...) is emitted whole once any of
-        // its symbols is reached, so every declaration its text holds is emitted with it -
-        // and every signature's types come along (`Opt<Int> simse_str_toInt(...)`). The
-        // section is the first `@SmGen("res", ...)` argument; a `cpp` declaration's
-        // arguments name a symbol, not a section, so it is left out here.
-        for (*fn in this.functions) {
-            if (!fn.prelude || fn.hasBody) {
-                continue
-            }
-            if (xmlAttr(fn.decl, AstNodeAttributeKind.Generator) != "res") {
-                continue
-            }
-            val genArgs: Str = xmlAttr(fn.decl, AstNodeAttributeKind.GeneratorArgs)
-            val section: Str = cgGeneratorArg(genArgs, 0)
-            val symbol: Str = cgGeneratorArg(genArgs, 1)
-            if (section == "") {
-                continue
-            }
-            // A declaration with an explicit symbol is reached by that symbol, as the
-            // declaration's own reach below is: a section is spelled whole, and the name
-            // alone would spell it into every program that calls an unrelated declaration
-            // of the name - `reserve` is also `Str.reserve`'s (`listops`), so a program
-            // that formats a string spelled this section without calling either of its
-            // functions (`src/rtl/_res.md`, `!liststorage`).
-            if (symbol != "") {
-                if (this.referencedNames.has(symbol)) {
-                    reachedSections.insert(section, true)
-                }
-            } else if (this.referencedNames.has(fn.name)) {
-                reachedSections.insert(section, true)
-            }
-        }
-        // A body's template calls stand from its first round (`cgReachHoldCount`): the plan
-        // counts a declaration's once (`cgCountForTemplates`), and these must be its unit.
-        var bodyAt: Int = 0
-        for (*fn in this.functions) {
-            val at: Int = bodyAt
-            bodyAt++
-            if (!fn.prelude) {
-                continue
-            }
-            if (fn.hasBody) {
-                if (!this.reachesPreludeBody(fn)) {
-                    continue
-                }
-                cgReachHoldCount = countedBodies.has(at)
-                this.collectNames(fn.decl, *this.referencedNames)
-                cgReachHoldCount = false
-                countedBodies.insert(at, true)
-                continue
-            }
-            // A native extension is reached by its *symbol* (`simse_str_toInt`), which a
-            // call site records, not always by its language name; either one - or a
-            // sibling in the same emitted section - marks the declaration's own types as
-            // reached, so the `Opt` its signature returns is emitted with it.
-            //
-            // A declaration with an *explicit* symbol (`@SmGen("cpp", "resourcesGet")`) is
-            // reached by that symbol and not by its language name: many declarations share a
-            // language name (`get`, `has`, `count`), so the name alone would drag one in
-            // when an unrelated declaration of the same name is reached - `Span.get`, the
-            // operator, would carry the resources API into every program that indexes a
-            // span.
-            var reachedName: Bool = false
-            if (xmlAttr(fn.decl, AstNodeAttributeKind.HasNativeSymbol) == "true") {
-                reachedName = this.referencedNames.has(
-                    sourceGenUnquote(xmlAttr(fn.decl, AstNodeAttributeKind.NativeSymbol))
-                )
-            } else {
-                reachedName = this.referencedNames.has(fn.name)
-            }
-            var bySection: Bool = false
-            if (!reachedName) {
-                if (xmlAttr(fn.decl, AstNodeAttributeKind.Generator) == "res") {
-                    val section: Str = cgGeneratorArg(
-                        xmlAttr(fn.decl, AstNodeAttributeKind.GeneratorArgs), 0
-                    )
-                    if (section != "" && reachedSections.has(section)) {
-                        reachedName = true
-                        bySection = true
-                    }
-                }
-            }
-            if (!reachedName) {
-                continue
-            }
-            // A section is spelled whole once any of its declarations is reached, and its
-            // text names types beyond the reached declaration's own signature (`strops`'s
-            // `toFloat` returns `Opt`, and a `Str` a program never parses spells with it):
-            // the reached declaration marks its section, and the fixpoint reaches the
-            // section's siblings - whose signatures' types the spelling needs - next round.
-            if (!bySection && xmlAttr(fn.decl, AstNodeAttributeKind.Generator) == "res") {
-                val section: Str = cgGeneratorArg(
-                    xmlAttr(fn.decl, AstNodeAttributeKind.GeneratorArgs), 0
-                )
-                if (section != "") {
-                    reachedSections.insert(section, true)
-                }
-            }
-            this.collectTypeNames(fn.receiver)
-            this.collectTypeNames(xmlChildPtr(fn.decl, AstNodeKind.ReturnType))
-            val params: List<AstXmlNode> = xmlChildren(fn.decl, AstNodeKind.Param)
-            for (*param in params) {
-                this.collectTypeNames(xmlChildPtr(param, AstNodeKind.Type))
-            }
-        }
-        if (this.referencedNames.size() != namesBefore
-            || this.referencedTypes.size() != typesBefore
-            || reachedSections.size() != sectionsBefore
-        ) {
-            changed = true
+// A type name the program reaches - one a declaration writes, or one a lowered body's tables
+// name (`IlReach.kt`): in `referencedTypes`. A prelude typealias names its target: `StrView`
+// *is* `Span<Char>` everywhere, so what the alias reaches is what the target reaches. The
+// prelude operators are the reason this matters: they are reached by a receiver's *type
+// name* (the fixpoint's operator rule), and a body that indexes its `StrView` parameter
+// (`fmtStrWith`'s template walk) names the alias and, through it, `Span` - without the
+// resolution the emitted body called a `get` nothing declared.
+fun Emitter.reachTypeName(name: Str): Unit {
+    this.referencedTypes.insert(name, true)
+    val alias: *AstXmlNode = this.types.getPtr(name)
+    if (alias != null && alias.name == AstNodeKind.TypeAlias) {
+        val target: *AstXmlNode = xmlChildPtr(alias, AstNodeKind.TargetType)
+        if (!xmlIsEmpty(target)) {
+            this.collectTypeNames(target)
         }
     }
 }
+
+// What the program's *declarations* reach, never the prelude's own: every type a signature,
+// a field, a static or an alias writes (`collectTypeNames`), and a derived class's base - an
+// attribute, not a type node, which would not otherwise reach `referencedTypes`: a prelude
+// base is emitted only when it is there (`computeEmittedTypes`), and a value conversion
+// needs the struct complete. A body is not read here: its reach is its unit's
+// (`collectReach`, IlReach.kt), and a static's initializer is lowered as one.
+fun Emitter.collectDeclReach(node: *AstXmlNode): Unit {
+    val role: AstNodeKind = node.name
+    if (role == AstNodeKind.Body || role == AstNodeKind.Init) {
+        return
+    }
+    if (node.name == AstNodeKind.DataClass) {
+        val baseName: Str = semaBaseName(node)
+        if (baseName != "") {
+            this.referencedTypes.insert(baseName, true)
+        }
+    }
+    if (cgIsTypeRole(role)) {
+        this.collectTypeNames(node)
+        return
+    }
+    for (*child in node.Children) {
+        this.collectDeclReach(child)
+    }
+}
+

@@ -630,7 +630,6 @@ Res<T> simse_resOk(T value);
 template <class T>
 Res<T> simse_resErr(Str* message);
 void initByValue(Str* self);
-void set(Str* self, Int index, Char value);
 Str intToStr(Int64 value);
 Str toString(Int* self);
 Str toString(Int64* self);
@@ -729,11 +728,6 @@ Res<T> simse_resErr(Str* message) {
     return result;
 }
 void initByValue(Str* self) {
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 Str intToStr(Int64 value) {
     Int64 rest;

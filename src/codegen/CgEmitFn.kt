@@ -242,36 +242,22 @@ fun Emitter.outerTypeName(typeNode: *AstXmlNode): Str {
     return xmlAttr(node, AstNodeAttributeKind.Name)
 }
 
+// The roles a type occupies: `Type` for a declaration's, `Inner` for a handle's pointee, ...
+fun cgIsTypeRole(role: AstNodeKind): Bool {
+    return role == AstNodeKind.Type || role == AstNodeKind.Inner || role == AstNodeKind.TypeArg
+        || role == AstNodeKind.ReturnType || role == AstNodeKind.TargetType
+        || role == AstNodeKind.ParamType || role == AstNodeKind.Receiver
+}
+
 // Every type name in a type node, nesting included: `List<Array<Int>>` names both. The
-// roles are the positions a type occupies (`Type` for a declaration's, `Inner` for a
-// handle's pointee, ...).
+// roles are the positions a type occupies (`cgIsTypeRole`).
 fun Emitter.collectTypeNames(node: *AstXmlNode): Unit {
-    val role: AstNodeKind = node.name
-    if (role != AstNodeKind.Type && role != AstNodeKind.Inner && role != AstNodeKind.TypeArg
-        && role != AstNodeKind.ReturnType && role != AstNodeKind.TargetType
-        && role != AstNodeKind.ParamType && role != AstNodeKind.Receiver
-    ) {
+    if (!cgIsTypeRole(node.name)) {
         return
     }
     val name: Str = xmlAttr(node, AstNodeAttributeKind.Name)
     if (name != "") {
-        this.referencedTypes.insert(name, true)
-        // A prelude typealias names its target: `StrView` *is* `Span<Char>` everywhere, so
-        // what the alias reaches is what the target reaches. The prelude operators are the
-        // reason this matters - an index site synthesizes its `get` at emission, so no call
-        // node exists for the walk to see and only the receiver's *type name* can reach it
-        // (`collectProgramNames`'s operator rule). A body that indexes its `StrView`
-        // parameter (`fmtStrWith`'s template walk) names the alias, which without this
-        // resolution never reached `Span` and left the emitted body calling a `get` nothing
-        // declared - a program that indexes a span of its own papered over it by naming
-        // `Span` itself.
-        val alias: *AstXmlNode = this.types.getPtr(name)
-        if (alias != null && alias.name == AstNodeKind.TypeAlias) {
-            val target: *AstXmlNode = xmlChildPtr(alias, AstNodeKind.TargetType)
-            if (!xmlIsEmpty(target)) {
-                this.collectTypeNames(target)
-            }
-        }
+        this.reachTypeName(name)
     }
     for (child in node.Children) {
         this.collectTypeNames(child)
@@ -282,7 +268,7 @@ fun Emitter.collectTypeNames(node: *AstXmlNode): Unit {
 // structs it names: naming AstXmlNode reaches AstNodeAttribute, which reaches
 // AstNodeAttributeKind, and so on. A program that never names the compiler AST carries
 // none of it; the compiler itself names it everywhere and carries it all. The seed is
-// `referencedTypes` - which collectProgramNames closed over the reached prelude bodies,
+// `referencedTypes` - which the reach (`collectReach`) closed over the reached prelude bodies,
 // and which collectTypeNames filled from the program itself, so the fields of a program
 // struct are already here and only the prelude structs need walking.
 //

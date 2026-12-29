@@ -434,7 +434,6 @@ Res<T> simse_resOk(T value);
 template <class T>
 Res<T> simse_resErr(Str* message);
 void initByValue(Str* self);
-void set(Str* self, Int index, Char value);
 void ns1_stash(ns1_Cell* p);
 void ns1_leak(ns1_Cell* self);
 Int ns1_escaped();
@@ -507,11 +506,6 @@ Res<T> simse_resErr(Str* message) {
     return result;
 }
 void initByValue(Str* self) {
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 // stress/escape-params/src/main.kt
 void ns1_stash(ns1_Cell* p) {

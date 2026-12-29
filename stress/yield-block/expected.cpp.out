@@ -486,7 +486,6 @@ Res<T> simse_resOk(T value);
 template <class T>
 Res<T> simse_resErr(Str* message);
 void initByValue(Str* self);
-void set(Str* self, Int index, Char value);
 // stress/yield-block/src/main.kt
 struct ns1_tally_yieldable {
     Int branch{};
@@ -592,11 +591,6 @@ Res<T> simse_resErr(Str* message) {
     return result;
 }
 void initByValue(Str* self) {
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 // stress/yield-block/src/main.kt
 ns1_tally_yieldable ns1_tally(List<Str>* words) {

@@ -488,8 +488,6 @@ Int size(Span<T>* self);
 template <class T>
 T get(Span<T>* self, Int index);
 template <class T>
-void set(Span<T>* self, Int index, T value);
-template <class T>
 Bool simse_optHasValue(Opt<T>* self);
 template <class T>
 T simse_optValue(Opt<T>* self);
@@ -520,7 +518,6 @@ template <class K, class V>
 Opt<V> get(Dictionary<K, V>* self, K key);
 Int findFrom(Str* self, Str* sub, Int from);
 Int indexOf(Str* self, Str* sub);
-void set(Str* self, Int index, Char value);
 Str intToStr(Int64 value);
 Str toString(Int* self);
 Str toString(Int64* self);
@@ -575,10 +572,6 @@ T get(Span<T>* self, Int index) {
     T _sm_expr1;
     _sm_expr1 = self->ptr[index];
     return _sm_expr1;
-}
-template <class T>
-void set(Span<T>* self, Int index, T value) {
-    self->ptr[index] = value;
 }
 template <class T>
 Bool simse_optHasValue(Opt<T>* self) {
@@ -766,11 +759,6 @@ Int findFrom(Str* self, Str* sub, Int from) {
 }
 Int indexOf(Str* self, Str* sub) {
     return findFrom(self, sub, 0);
-}
-void set(Str* self, Int index, Char value) {
-    Char* bytes;
-    bytes = simse_str_data(self);
-    bytes[index] = value;
 }
 Str intToStr(Int64 value) {
     Int64 rest;

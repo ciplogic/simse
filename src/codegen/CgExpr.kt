@@ -1,10 +1,9 @@
 // CgExpr.kt
 //
 // The type predicates the emitter shares: the pointee of a handle, whether a type is a
-// handle or an indexable container, pattern unification, and the oracle query
-// (`cgOracleTypeIn`) for the expressions that are still nodes (reachability, static
-// initializers). The expressions the IL spells are printed by `IlPrint.kt`. Extension
-// methods on `Emitter` (Codegen.kt).
+// handle or an indexable container, pattern unification, and the program-wide semantic facts
+// the printer's type questions read. The expressions the IL spells are printed by
+// `IlPrint.kt`. Extension methods on `Emitter` (Codegen.kt).
 
 package codegen
 import compiler
@@ -183,26 +182,7 @@ fun Emitter.unifyType(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *Li
     return false
 }
 
-// The program-wide semantic facts (`Emitter.run` binds them right after `collect`), so
-// every type question asked over an expression node - reachability, static initializers -
+// The program-wide semantic facts (`Emitter.run` binds them right after `collect`), so every
+// type question the printer asks over a body - `IlPrint.kt`'s member and index spellings -
 // goes to the single oracle `semTypeOfExpr` (`impl_specs/linear-form-plan.md`, step 7).
 var cgSemFacts: *SemFacts = null
-
-// Queries the single semantic oracle (`SemInfer.infer` via `semTypeOfExpr`) with `names`
-// as the active local map.
-fun Emitter.cgOracleTypeIn(e: *AstXmlNode, names: *Dictionary<Str, AstXmlNode>): AstXmlNode {
-    if (cgSemFacts == null) {
-        return xmlEmptyNode()
-    }
-    var selfDecl: AstXmlNode = xmlEmptyNode()
-    if (!xmlIsEmpty(this.machineDecl) && !xmlIsEmpty(this.selfType)
-        && xmlAttr(this.machineDecl, AstNodeAttributeKind.Name) == xmlAttr(this.selfType, AstNodeAttributeKind.Name)
-    ) {
-        selfDecl = this.machineDecl
-    }
-    var ctx: SemBody = SemBody(
-        xmlEmptyNode(), this.activeTypeParams.keys(), this.selfType, selfDecl,
-        List<Str>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>()
-    )
-    return semTypeOfExpr(e, cgSemFacts, *ctx, names)
-}
