@@ -5960,8 +5960,9 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   invisible to field collection, mangled into the method body as an empty statement
   (`unsupported: statement`, the shape that hid the real cause), and their suspend points
   never expanded - the dispatcher jumped to a label nothing defined. `yldContainerStmts`
-  is the one reader now (`collectLocals`, the `StmtBlock` arm, `linHasYield` - which also
-  hardens the `suspend`-with-yield refusal), and `yldExpandSuspend` recurses into a block,
+  is the one reader now (`collectLocals`, the `StmtBlock` arm; `linHasYield` - which also
+  hardened the `suspend`-with-yield refusal - is deleted with the task's syntax refusal in
+  the 2026-12-29 remainder slice), and `yldExpandSuspend` recurses into a block,
   expanding the suspension where it stands: legal C++, because the rewrite has made every
   user local a field by then, so the block declares only bare slots. A lambda local in a
   yielding body is the one honest refusal left (a closure class is not a type the machine's
@@ -9351,3 +9352,24 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   with `--verify-il`; the self-compile under `--verify-il` is clean and the fixed point
   holds. Verified: `bun tools/stress.js` - **244/244** with the emission goldens under
   `--verify-il`, and with the walk off (`--no-for-walk`).
+
+- **The remainders around the form go: fresh-handle eligibility, task yield refusal and the
+  concat reach read the held units** (2026-12-29; `CgCore.kt`, `CgTask.kt`, `IlConcat.kt`,
+  `EscapeIl.kt`, `LinearFormStmt.kt`, `LinearFormTask.kt`; the record is
+  `impl_specs/linear-form-next-session.md`, "Step 13's record"). `freshReturnCount`'s AST
+  walk is replaced by `ilFreshReturns` over the held unit's ops (every return is a `CallCtor`
+  destination and an `IlVarKind.Expression` temporary, at least one return, no
+  lambdas/closures); `collectFreshHandles` runs after `ilConstScanForm`. `linHasYield` and
+  `ilContainerStmts` are deleted - the lowerer refuses a `StmtYield` in a task
+  (`IL_MACHINE_TASK`) - and `TskTask` keeps only `fields`; `EpProv.hasRoot` is deleted.
+  `ilConcatCapable`'s syntax walk is replaced by `ilConcatCapableBody`/`Unit` over the held
+  units: a `+` or `fmtStr`/`fmtStrWith` whose destination type is `Str` (the rule
+  `plusParts`/`fmtParts` apply), so a machine's expanded `i++` on an `Int` slot is no
+  candidate. Twenty-two goldens were re-pinned after classification: each is only the
+  unused concat trio (`strAddInt`/`strCountDigits`/`strBoolView`) and its `"false"`/`"true"`
+  pool entries dropping out of programs whose only `+` is arithmetic; no program's output
+  changed. The corpus is 244/244 with the emission goldens under `--verify-il` and 244/244
+  with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean (no stderr
+  bytes), the fixed point holds at 121,029 lines (4,079,978 bytes), and the full iterate
+  loop is green. Left: the syntax reachability walk (`collectProgramNames`/`collectNames`),
+  operator operands in `EscapeIl` and dot-form generics.

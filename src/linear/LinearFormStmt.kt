@@ -166,6 +166,12 @@ fun IlExtractor.statement(stmt: *AstXmlNode): Unit {
             if (this.machine != 0 && this.lowerYield(stmt)) {
                 return
             }
+            if (this.machine == IL_MACHINE_TASK) {
+                this.unsupported(
+                    "suspend: a body that both yields and awaits is not supported (a `yield` returns to the consumer, an await to the scheduler: one body cannot be lowered as both)"
+                )
+                return
+            }
         }
     }
     this.unsupported("statement")

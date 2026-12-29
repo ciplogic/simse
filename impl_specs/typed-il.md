@@ -1,8 +1,9 @@
 # A typed linear form, one operation at a time
 
-Status: steps 1, 2 and 4 and the buffer hoist are in; what remains is ordered, with its
-decisions taken, in `impl_specs/linear-form-plan.md` (2026-11-27). This is the spec the
-span-hoist attempt motivated (2026-10-23), and the method it states is the one still kept.
+Status: implemented (steps 1, 2, 4 and the buffer hoist are in; the linear-form plan is
+done, `impl_specs/linear-form-plan.md`). This is the spec the span-hoist attempt motivated
+(2026-10-23), and the method it states is the one still kept. Remaining migration work is
+in `impl_specs/linear-form-next-session.md`.
 
 ## Why
 

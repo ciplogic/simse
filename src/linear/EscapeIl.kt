@@ -293,20 +293,6 @@ data class EpProv(
         return true
     }
 
-    fun hasRoot(slot: Int): Bool {
-        if (slot < 0 || slot >= this.rootAt.size()) {
-            return false
-        }
-        var k: Int = 0
-        while (k < this.count) {
-            if (this.rootAt[slot][k]) {
-                return true
-            }
-            k++
-        }
-        return false
-    }
-
     fun escapeAll(slot: Int, escapes: *Dictionary<Int, Bool>): Unit {
         if (slot < 0 || slot >= this.rootAt.size()) {
             return

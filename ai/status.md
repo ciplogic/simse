@@ -159,7 +159,17 @@ under `--verify-il`, the second with the walk off).
   `src/linear/EscapeIl.kt` + `src/codegen/IlEscapeScan.kt` build the same name-keyed
   fixpoint from the held units' ops after `ilConstScanForm`, with per-slot provenance
   from address derivations and handle-aware stores; the corpus is 244/244 byte-identical
-  and the fixed point holds.
+  and the fixed point holds. The remainders went on 2026-12-29: the fresh-handle twin's
+  eligibility (`ilFreshReturns`), the task's yield-in-body refusal (the lowerer's
+  `IL_MACHINE_TASK` arm) and the concat reach (`ilConcatCapableBody`/`Unit`) read the held
+  units' ops now, `linHasYield`/`ilContainerStmts`/`TskTask`'s body fields and
+  `EpProv.hasRoot` are gone, and 22 goldens were re-pinned by classification (only the
+  unused concat trio and its `"false"`/`"true"` pool entries drop out where a program's
+  only `+` is arithmetic; no output changed). The corpus is 244/244 both passes, the
+  self-compile is clean under `--verify-il`, and the fixed point holds. Left: the
+  reachability walk (`collectProgramNames`/`collectNames`) is the largest syntax walk
+  still standing; overloaded operator operands are not events in `EscapeIl`; the dot form
+  for generics.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from

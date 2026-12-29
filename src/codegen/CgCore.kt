@@ -322,10 +322,9 @@ fun Emitter.collect(): Unit {
         }
     }
     }
-    // The out-parameter set is collected after the scan now (`CgTask.kt`): it reads the
-    // bodies' value names (`collectSretFns`), which only the lowered forms carry. The
-    // fresh-handle twins consult no body and stay here.
-    this.collectFreshHandles()
+    // The out-parameter set and the fresh-handle twins are collected after the scan now
+    // (`CgTask.kt`): both read bodies - the value names (`collectSretFns`) and the returns'
+    // shapes (`collectFreshHandles`) - which only the lowered forms carry.
 }
 
 // Whether a return type is one the out-parameter ABI pays for: a *class* value (a user
@@ -390,7 +389,9 @@ fun Emitter.sretEligible(fn: *CgFn): Bool {
 // caller's storage - which a call whose handle never escapes takes
 // (`PromoteRefs.ilPromoteFind`'s fresh-call arm rewrites the call); the authored `Ref<T>`
 // ABI stays for every other call, so both spellings of one function live in one program.
-fun Emitter.freshHandleEligible(fn: *CgFn): Bool {
+// The body's answer is the held unit's ops (`ilFreshReturns`): every `Return` is the
+// destination of a construction and no lambda hides anywhere.
+fun Emitter.freshHandleEligible(at: Int, fn: *CgFn): Bool {
     val decl: *AstXmlNode = *fn.decl
     if (!fn.hasBody || fn.isNative || fn.prelude) {
         return false
@@ -434,47 +435,63 @@ fun Emitter.freshHandleEligible(fn: *CgFn): Bool {
             return false
         }
     }
-    val body: *AstXmlNode = xmlChildPtr(decl, AstNodeKind.Body)
-    if (xmlIsEmpty(body)) {
+    if (at < 0 || at >= this.ilHeldUnits.size()) {
         return false
     }
-    val returns: Int = this.freshReturnCount(body)
-    return returns > 0
+    val held: *IlHeldUnit = *this.ilHeldUnits[at]
+    if (!held.ready) {
+        return false
+    }
+    return ilFreshReturns(*held.unit)
 }
 
-// The number of `return` statements under `node` when every one is `&Ctor(...)` and no
-// lambda hides anywhere (its returns are its own, and a capture could hold the very
-// handle the twin removes the box from); -1 the moment either refuses.
-fun Emitter.freshReturnCount(node: *AstXmlNode): Int {
-    val kind: AstNodeCategory = xmlKind(node)
-    if (kind == AstNodeCategory.ExprLambda) {
-        return -1
+// Whether every `return` of the unit's body builds the value it hands back (`&Ctor(...)`),
+// with at least one return and no lambda anywhere (its returns are its own, and a capture
+// could hold the very handle the twin removes the box from). The construction is the
+// `CallCtor` that defines the returned slot, and the slot is the temporary the expression
+// wrote (`IlVarKind.Expression`): a named local (`var c = &Ctor(...); return c`) is a
+// handle the body bound, not the expression shape the twin's caller storage replaces.
+// Anything else defines it, or no construction does, refuses.
+fun ilFreshReturns(unit: *IlUnit): Bool {
+    if (unit.closures.size() > 0 || unit.lambdas.size() > 0) {
+        return false
     }
-    var count: Int = 0
-    if (kind == AstNodeCategory.StmtReturn) {
-        count = 1
-        val value: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Value)
-        if (xmlKind(value) != AstNodeCategory.ExprRef) {
-            return -1
+    val body: *IlBody = *unit.body
+    var ctorDst: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
+    var otherDst: Dictionary<Int, Bool> = Dictionary<Int, Bool>()
+    for (*op in body.ops) {
+        if (op.kind == IlOpKind.Return) {
+            continue
         }
-        val built: *AstXmlNode = xmlChildPtr(value, AstNodeKind.Operand)
-        if (xmlKind(built) != AstNodeCategory.ExprCall) {
-            return -1
-        }
-        val callee: *AstXmlNode = xmlChildPtr(built, AstNodeKind.Callee)
-        val calleeKind: AstNodeCategory = xmlKind(callee)
-        if (calleeKind != AstNodeCategory.ExprName && calleeKind != AstNodeCategory.ExprGenericName) {
-            return -1
+        if (ilWritesDestination(op.kind) && op.operands.size() > 0 && op.operands[0] >= 0) {
+            if (op.kind == IlOpKind.CallCtor) {
+                ctorDst.insert(op.operands[0], true)
+            } else {
+                otherDst.insert(op.operands[0], true)
+            }
         }
     }
-    for (*child in node.Children) {
-        val sub: Int = this.freshReturnCount(child)
-        if (sub < 0) {
-            return -1
+    var returns: Int = 0
+    for (*op in body.ops) {
+        if (op.kind != IlOpKind.Return) {
+            continue
         }
-        count = count + sub
+        if (op.operands.size() == 0 || op.operands[0] < 0) {
+            return false
+        }
+        val slot: Int = op.operands[0]
+        if (slot >= body.vars.size()) {
+            return false
+        }
+        if (body.vars[slot].kind != IlVarKind.Expression) {
+            return false
+        }
+        if (!ctorDst.has(slot) || otherDst.has(slot)) {
+            return false
+        }
+        returns++
     }
-    return count
+    return returns > 0
 }
 
 // The fresh-handle twins: eligibility over the collected functions, each twin registered
@@ -493,12 +510,16 @@ fun Emitter.collectFreshHandles(): Unit {
     for (*fn in this.functions) {
         taken.insert(fn.name, true)
     }
-    for (*fn in this.functions) {
-        if (!this.freshHandleEligible(fn)) {
+    var fi: Int = 0
+    while (fi < this.functions.size()) {
+        val fn: *CgFn = *this.functions[fi]
+        if (!this.freshHandleEligible(fi, fn)) {
+            fi++
             continue
         }
         val twinName: Str = fn.name + "_v"
         if (taken.has(twinName)) {
+            fi++
             continue
         }
         val returnNode: *AstXmlNode = xmlChildPtr(fn.decl, AstNodeKind.ReturnType)
@@ -509,12 +530,14 @@ fun Emitter.collectFreshHandles(): Unit {
         this.failed = savedFailed
         this.error = savedError
         if (this.failed || text == "") {
+            fi++
             continue
         }
         val twinKey: Str = this.qualify(fn.packageName, twinName)
         this.sretFns.insert(twinKey, true)
         this.sretRets.insert(twinKey, text)
         this.freshHandles.insert(fn.packageName + "|" + fn.name, true)
+        fi++
     }
 }
 

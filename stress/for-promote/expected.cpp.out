@@ -303,13 +303,13 @@ SIMSE_PACK_POP
 // The program's string literals: one pool, and two run-length encoded index
 // series (offsets as deltas, then lengths), each as what to subtract from the
 // previous value; strtable.hpp has the stream format.
-static const Int __sm_stringCount = 7;
+static const Int __sm_stringCount = 5;
 static const char __sm_stringPool[] =
-    "gamma!" "alpha" "false" "cdef" "true" "ab" "be" 
+    "gamma!" "alpha" "cdef" "ab" "be" 
 ;
-static const Int16 __sm_stringStarts[] = {7,7,0,-6,1,0,1,0,2};
-static const Int16 __sm_stringLens[] = {7,7,-6,1,0,1,0,2,0};
-static_assert(sizeof(__sm_stringPool) - 1 == 28, "the string pool and its length index disagree");
+static const Int16 __sm_stringStarts[] = {5,2,0,-6,1,2,1,1,2};
+static const Int16 __sm_stringLens[] = {5,1,-6,1,2,1,2,2,0};
+static_assert(sizeof(__sm_stringPool) - 1 == 19, "the string pool and its length index disagree");
 static Span<Char> __sm_stringTable[__sm_stringCount];
 static struct __SmStringTableInitType {
     __SmStringTableInitType() {
@@ -507,9 +507,6 @@ Res<T> simse_resErr(Str* message);
 void initByValue(Str* self);
 template <class K, class V>
 Opt<V> get(Dictionary<K, V>* self, K key);
-Int strCountDigits(Int64 value);
-void strAddInt(Char* target, Int64 value, Int count);
-Span<Char> strBoolView(Bool value);
 void set(Str* self, Int index, Char value);
 Int64 ns1_partPromoted(List<Str>* words);
 Int ns1_partEscaped(List<Str>* words);
@@ -608,102 +605,6 @@ Opt<V> get(Dictionary<K, V>* self, K key) {
     _sm_expr2 = simse_optSome<V>(_sm_expr4);
     return _sm_expr2;
 }
-Int strCountDigits(Int64 value) {
-    Bool _sm_expr1;
-    Int bits, guess, i, digits;
-    Int64 limit;
-    _sm_expr1 = value > -10;
-    if (_sm_expr1) goto L3;
-    goto L2;
-    L3:;
-    _sm_expr1 = value < 10;
-    if (_sm_expr1) goto L1;
-    goto L2;
-    L1:;
-    _sm_expr1 = value < 0;
-    if (_sm_expr1) goto L4;
-    goto L5;
-    L4:;
-    return 2;
-    L5:;
-    return 1;
-    L2:;
-    bits = simse_bit_width64(value);
-    guess = bits * 1233 / 4096;
-    _sm_expr1 = guess >= 19;
-    if (_sm_expr1) goto L6;
-    goto L7;
-    L6:;
-    return 20;
-    L7:;
-    limit = 10;
-    i = 1;
-    L8:;
-    _sm_expr1 = i < guess;
-    if (!(_sm_expr1)) goto L9;
-    limit = limit * 10;
-    i = i + 1;
-    goto L8;
-    L9:;
-    digits = guess;
-    _sm_expr1 = value >= limit;
-    if (_sm_expr1) goto L10;
-    _sm_expr1 = value <= 0 - limit;
-    if (_sm_expr1) goto L10;
-    goto L11;
-    L10:;
-    digits = digits + 1;
-    L11:;
-    _sm_expr1 = value < 0;
-    if (_sm_expr1) goto L13;
-    goto L14;
-    L13:;
-    digits = digits + 1;
-    L14:;
-    return digits;
-}
-void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest;
-    Bool _sm_expr1;
-    Int at, _sm_expr4;
-    Char ch;
-    rest = value;
-    _sm_expr1 = rest > 0;
-    if (_sm_expr1) goto L1;
-    goto L2;
-    L1:;
-    rest = 0 - rest;
-    L2:;
-    at = count;
-    _sm_expr1 = value < 0;
-    if (_sm_expr1) goto L3;
-    goto L4;
-    L3:;
-    target[0] = '-';
-    L4:;
-    _sm_expr4 = -10;
-    _sm_expr1 = rest <= _sm_expr4;
-    if (!(_sm_expr1)) goto L6;
-    _sm_expr4 = 0 - Int(rest % 10);
-    at = at - 1;
-    ch = Char('0' + _sm_expr4);
-    target[at] = ch;
-    rest = rest / 10;
-    goto L4;
-    L6:;
-    at = at - 1;
-    _sm_expr4 = Int(0 - rest);
-    ch = Char('0' + _sm_expr4);
-    target[at] = ch;
-}
-Span<Char> strBoolView(Bool value) {
-    if (value) goto L1;
-    goto L2;
-    L1:;
-    return __sm_stringTable[4];
-    L2:;
-    return __sm_stringTable[2];
-}
 void set(Str* self, Int index, Char value) {
     Char* bytes;
     bytes = simse_str_data(self);
@@ -764,7 +665,7 @@ int main() {
     List<Str> words;
     words = List<Str>(0);
     simse_list_append(words, __sm_stringTable[1]);
-    simse_list_append(words, __sm_stringTable[6]);
+    simse_list_append(words, __sm_stringTable[4]);
     simse_list_append(words, __sm_stringTable[0]);
     simse_println((ns1_partPromoted(&words)), stdout);
     simse_println((ns1_partEscaped(&words)), stdout);
@@ -800,9 +701,9 @@ Int ns1_main2() {
     ns1_Offer _sm_expr1, _sm_expr2;
     Str out;
     items = List<ns1_Offer>(0);
-    _sm_expr1 = ns1_Offer{__sm_stringTable[5], 1};
+    _sm_expr1 = ns1_Offer{__sm_stringTable[3], 1};
     simse_list_append(items, _sm_expr1);
-    _sm_expr2 = ns1_Offer{__sm_stringTable[3], 2};
+    _sm_expr2 = ns1_Offer{__sm_stringTable[2], 2};
     simse_list_append(items, _sm_expr2);
     out = Str();
     ns1_renderOffers(items, &out);

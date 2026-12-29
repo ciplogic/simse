@@ -36,11 +36,7 @@ data class TskField(
 )
 
 data class TskTask(
-    var fields: List<TskField>,
-    var body: List<AstXmlNode>,
-    var inferred: Dictionary<Str, AstXmlNode>,
-    var error: Str,
-    var errorAt: AstXmlNode
+    var fields: List<TskField>
 ) {
     // The member a field is emitted as, by the field's source name: the factory fills
     // parameters by it, the accessor and `main` read `result`.
@@ -52,35 +48,6 @@ data class TskTask(
         }
         return ""
     }
-}
-
-// Whether a body yields anywhere: a task's body that also yields is refused (`CgTask.kt`).
-fun linHasYield(body: List<AstXmlNode>): Bool {
-    for (*stmt in body) {
-        if (xmlKind(stmt) == AstNodeCategory.StmtYield) {
-            return true
-        }
-        if (linHasYield(ilContainerStmts(stmt, AstNodeKind.Body))) {
-            return true
-        }
-        if (linHasYield(ilContainerStmts(stmt, AstNodeKind.Then))) {
-            return true
-        }
-        if (linHasYield(ilContainerStmts(stmt, AstNodeKind.Else))) {
-            return true
-        }
-    }
-    return false
-}
-
-// The statements a container role holds: the node's `Stmt` children, one level below it
-// (the parser's `container`).
-fun ilContainerStmts(node: *AstXmlNode, role: AstNodeKind): List<AstXmlNode> {
-    val container: *AstXmlNode = xmlChildPtr(node, role)
-    if (xmlIsEmpty(container)) {
-        return List<AstXmlNode>()
-    }
-    return xmlChildren(container, AstNodeKind.Stmt)
 }
 
 // A value a task's `return` hands out: the slot it was read into, and the statement's

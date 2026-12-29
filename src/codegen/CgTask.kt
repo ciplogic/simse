@@ -596,8 +596,8 @@ fun Emitter.emitTask(fn: *CgFn, decl: *AstXmlNode, prototypeOnly: Bool, facts: *
     }
 }
 
-// A task lowered: its fields and body (`TskTask`), and the unit the lowerer made and the
-// pass made the instance from (`IlTaskMade`).
+// A task lowered: its fields (`TskTask`), and the unit the lowerer made and the pass made
+// the instance from (`IlTaskMade`).
 data class CgTaskLowered(var task: TskTask, var made: IlTaskMade)
 
 // A task lowered from the syntax: `ilLowerTaskable` below.
@@ -633,7 +633,7 @@ fun Emitter.ilLowerTaskable(
     }
     if (this.failed) {
         return IlTaskMade(
-            TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+            TskTask(List<TskField>()),
             lowered.unit, List<IlMachineField>(), info0, -1, List<Str>()
         )
     }
@@ -653,7 +653,7 @@ fun Emitter.ilLowerTaskable(
         this.ilAtLine = savedLine
         this.ilAtCol = savedCol
         return IlTaskMade(
-            TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+            TskTask(List<TskField>()),
             lowered.unit, List<IlMachineField>(), info0, -1, List<Str>()
         )
     }
@@ -669,7 +669,7 @@ fun Emitter.ilLowerTaskable(
                 `suspend: a value of no type ('@fieldNameDiag') would have to live in the task across a suspension`
             )
             return IlTaskMade(
-                TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+                TskTask(List<TskField>()),
                 lowered.unit, List<IlMachineField>(), info0, -1, List<Str>()
             )
         }
@@ -686,9 +686,7 @@ fun Emitter.ilLowerTaskable(
     for (*field in fields) {
         info.stateNames.insert(field.member, field.name)
     }
-    val task: TskTask = TskTask(
-        fields, List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()
-    )
+    val task: TskTask = TskTask(fields)
     return IlTaskMade(task, lowered.unit, instance.fields, info, lowered.resultSlot, lowered.sourceNames)
 }
 
@@ -727,23 +725,9 @@ fun Emitter.lowerTask(fn: *CgFn, decl: *AstXmlNode, facts: *SemFacts): CgTaskLow
             "suspend: a body-less `suspend` declaration has no lowering yet (the leaves arrive with the file and socket steps)"
         )
         return CgTaskLowered(
-            TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+            TskTask(List<TskField>()),
             IlTaskMade(
-                TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
-                IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>()),
-                List<IlMachineField>(), ilTaskEmptyInfo(), -1, List<Str>()
-            )
-        )
-    }
-    if (linHasYield(xmlChildren(body, AstNodeKind.Stmt))) {
-        this.fail(
-            decl,
-            "suspend: a body that both yields and awaits is not supported (a `yield` returns to the consumer, an await to the scheduler: one body cannot be lowered as both)"
-        )
-        return CgTaskLowered(
-            TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
-            IlTaskMade(
-                TskTask(List<TskField>(), List<AstXmlNode>(), Dictionary<Str, AstXmlNode>(), "", xmlEmptyNode()),
+                TskTask(List<TskField>()),
                 IlUnit(ilEmptyBody(), List<IlBody>(), List<IlClosure>()),
                 List<IlMachineField>(), ilTaskEmptyInfo(), -1, List<Str>()
             )
@@ -1107,9 +1091,6 @@ fun Emitter.run(): Res<Str> {
         val reachDiag: Str = this.referencedNames.size().toString()
         diagTrace("codegen", `@reachDiag name(s) reached for emission`)
     }
-    // The concat trio's reach, before `emitFunctions` decides it (`ilConcatReachScan`'s
-    // header says why this cannot wait for the fusion itself).
-    this.ilConcatReachScan()
     // The task runtime's reach, before the tables that spell it (`ilReachTaskRuntime`): a
     // task exists only where a `suspend` declaration is emitted, and the coloring that lowers
     // one runs after the scan, which lowers every body for it to read.
@@ -1122,6 +1103,20 @@ fun Emitter.run(): Res<Str> {
     this.sections.begin("includes")
     this.preludeText()
     this.emitNativeDeclarations()
+    // The program's constant globals (`linear/ConstGlobals.kt`), read off the lowered ops of
+    // every body (`ilConstScanForm`, IlConstScan.kt): each body is lowered once, here,
+    // before the optimizer's constant fold first reads the table (`ConstIl.kt`), and a plain
+    // body's form is kept for its own emission (`Emitter.ilHeldUnits`). One table per
+    // program: a property of the whole.
+    ilConstGlobalsReset()
+    for (*input in this.inputs) {
+        ilConstScanDecls(*input.module)
+    }
+    this.ilConstScanForm(facts)
+    // The concat trio's reach, read off the held units' ops (`ilConcatReachScan`'s header
+    // says why this cannot wait for the fusion itself): the helpers' literals must be in the
+    // string table, so it stands before the literals are sorted and written.
+    this.ilConcatReachScan()
     // Sorting is what makes the indices canonical, so the table does not depend on the
     // order the walk met literals in. The resources are literals too, pooled before the sort.
     this.collectResourceLiterals()
@@ -1142,16 +1137,9 @@ fun Emitter.run(): Res<Str> {
     // anything depends on the reach: the types, the statics, the prototypes. The literals
     // are pooled and sorted above, which a definition's text reads. Its time is the bodies'.
     cgStepNext(CgStep.Bodies)
-    // The program's constant globals (`linear/ConstGlobals.kt`), read off the lowered ops of
-    // every body (`ilConstScanForm`, IlConstScan.kt): each body is lowered once, here,
-    // before the optimizer's constant fold first reads the table (`ConstIl.kt`), and a plain
-    // body's form is kept for its own emission (`Emitter.ilHeldUnits`). One table per
-    // program: a property of the whole.
-    ilConstGlobalsReset()
-    for (*input in this.inputs) {
-        ilConstScanDecls(*input.module)
-    }
-    this.ilConstScanForm(facts)
+    // The fresh-handle twins' eligibility reads the bodies' returns, the held units' ops
+    // (`CgCore.collectFreshHandles`), so it follows the scan like the other body passes.
+    this.collectFreshHandles()
     // The coloring over the held units' calls (`collectAsync`), then the suspending bodies
     // again as the tasks they become (`ilScanTasks`) - before the escape table, which reads a
     // task's own unit.

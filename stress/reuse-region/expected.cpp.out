@@ -311,13 +311,13 @@ SIMSE_PACK_POP
 // The program's string literals: one pool, and two run-length encoded index
 // series (offsets as deltas, then lengths), each as what to subtract from the
 // previous value; strtable.hpp has the stream format.
-static const Int __sm_stringCount = 15;
+static const Int __sm_stringCount = 13;
 static const char __sm_stringPool[] =
-    "false" "true" "want" "one" "two" "10" "20" "30" "1" "2" "a" "b" "c" "x" "" 
+    "want" "one" "two" "10" "20" "30" "1" "2" "a" "b" "c" "x" "" 
 ;
-static const Int16 __sm_stringStarts[] = {15,7,0,-5,1,0,1,0,1,1,2,0,1,1,1,5,0};
-static const Int16 __sm_stringLens[] = {15,6,-5,1,0,1,0,1,1,2,0,1,1,1,5,0,1,1};
-static_assert(sizeof(__sm_stringPool) - 1 == 31, "the string pool and its length index disagree");
+static const Int16 __sm_stringStarts[] = {13,5,0,-4,1,0,1,1,2,0,1,1,1,5,0};
+static const Int16 __sm_stringLens[] = {13,4,-4,1,0,1,1,2,0,1,1,1,5,0,1,1};
+static_assert(sizeof(__sm_stringPool) - 1 == 22, "the string pool and its length index disagree");
 static Span<Char> __sm_stringTable[__sm_stringCount];
 static struct __SmStringTableInitType {
     __SmStringTableInitType() {
@@ -516,9 +516,6 @@ Res<T> simse_resErr(Str* message);
 void initByValue(Str* self);
 template <class K, class V>
 Opt<V> get(Dictionary<K, V>* self, K key);
-Int strCountDigits(Int64 value);
-void strAddInt(Char* target, Int64 value, Int count);
-Span<Char> strBoolView(Bool value);
 void set(Str* self, Int index, Char value);
 void ns1_scan(Str* _sm_out, ns1_Node* n);
 void ns1_armOf(Str* _sm_out, ns1_Node* n);
@@ -683,102 +680,6 @@ Opt<V> get(Dictionary<K, V>* self, K key) {
     _sm_expr2 = simse_optSome<V>(_sm_expr4);
     return _sm_expr2;
 }
-Int strCountDigits(Int64 value) {
-    Bool _sm_expr1;
-    Int bits, guess, i, digits;
-    Int64 limit;
-    _sm_expr1 = value > -10;
-    if (_sm_expr1) goto L3;
-    goto L2;
-    L3:;
-    _sm_expr1 = value < 10;
-    if (_sm_expr1) goto L1;
-    goto L2;
-    L1:;
-    _sm_expr1 = value < 0;
-    if (_sm_expr1) goto L4;
-    goto L5;
-    L4:;
-    return 2;
-    L5:;
-    return 1;
-    L2:;
-    bits = simse_bit_width64(value);
-    guess = bits * 1233 / 4096;
-    _sm_expr1 = guess >= 19;
-    if (_sm_expr1) goto L6;
-    goto L7;
-    L6:;
-    return 20;
-    L7:;
-    limit = 10;
-    i = 1;
-    L8:;
-    _sm_expr1 = i < guess;
-    if (!(_sm_expr1)) goto L9;
-    limit = limit * 10;
-    i = i + 1;
-    goto L8;
-    L9:;
-    digits = guess;
-    _sm_expr1 = value >= limit;
-    if (_sm_expr1) goto L10;
-    _sm_expr1 = value <= 0 - limit;
-    if (_sm_expr1) goto L10;
-    goto L11;
-    L10:;
-    digits = digits + 1;
-    L11:;
-    _sm_expr1 = value < 0;
-    if (_sm_expr1) goto L13;
-    goto L14;
-    L13:;
-    digits = digits + 1;
-    L14:;
-    return digits;
-}
-void strAddInt(Char* target, Int64 value, Int count) {
-    Int64 rest;
-    Bool _sm_expr1;
-    Int at, _sm_expr4;
-    Char ch;
-    rest = value;
-    _sm_expr1 = rest > 0;
-    if (_sm_expr1) goto L1;
-    goto L2;
-    L1:;
-    rest = 0 - rest;
-    L2:;
-    at = count;
-    _sm_expr1 = value < 0;
-    if (_sm_expr1) goto L3;
-    goto L4;
-    L3:;
-    target[0] = '-';
-    L4:;
-    _sm_expr4 = -10;
-    _sm_expr1 = rest <= _sm_expr4;
-    if (!(_sm_expr1)) goto L6;
-    _sm_expr4 = 0 - Int(rest % 10);
-    at = at - 1;
-    ch = Char('0' + _sm_expr4);
-    target[at] = ch;
-    rest = rest / 10;
-    goto L4;
-    L6:;
-    at = at - 1;
-    _sm_expr4 = Int(0 - rest);
-    ch = Char('0' + _sm_expr4);
-    target[at] = ch;
-}
-Span<Char> strBoolView(Bool value) {
-    if (value) goto L1;
-    goto L2;
-    L1:;
-    return __sm_stringTable[1];
-    L2:;
-    return __sm_stringTable[0];
-}
 void set(Str* self, Int index, Char value) {
     Char* bytes;
     bytes = simse_str_data(self);
@@ -792,7 +693,7 @@ void ns1_scan(Str* _sm_out, ns1_Node* n) {
     List<ns1_Attr>* _sm_base1;
     Span<Char> _sm_expr4;
     ns1_Attr* _sm_base4;
-    found = __sm_stringTable[14];
+    found = __sm_stringTable[12];
     i = 0;
     L1:;
     _sm_base1 = simse_addressOf(n->attributes);
@@ -800,7 +701,7 @@ void ns1_scan(Str* _sm_out, ns1_Node* n) {
     if (!(_sm_expr1)) goto L2;
     _sm_base4 = simse_addressOf((*_sm_base1)[i]);
     _sm_expr4 = simse_spanOfStr(simse_addressOf(_sm_base4->name));
-    _sm_expr1 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[2]);
+    _sm_expr1 = equals(simse_addressOf(_sm_expr4), __sm_stringTable[0]);
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
@@ -824,7 +725,7 @@ void ns1_armOf(Str* _sm_out, ns1_Node* n) {
     if (_sm_expr1) goto L3;
     goto L2;
     L3:;
-    _sm_expr2 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[3]);
+    _sm_expr2 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[1]);
     if (_sm_expr2) goto L1;
     goto L2;
     L1:;
@@ -835,7 +736,7 @@ void ns1_armOf(Str* _sm_out, ns1_Node* n) {
     if (_sm_expr1) goto L7;
     goto L6;
     L7:;
-    _sm_expr2 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[4]);
+    _sm_expr2 = equals(simse_addressOf(_sm_when1_v), __sm_stringTable[2]);
     if (_sm_expr2) goto L5;
     goto L6;
     L5:;
@@ -855,22 +756,22 @@ int main() {
     ns1_Attr _sm_expr2, _sm_expr3, _sm_expr7, _sm_expr8, _sm_expr9;
     Str _sm_expr4, _sm_expr10;
     _sm_expr1 = List<ns1_Attr>(0);
-    n = ns1_Node{__sm_stringTable[13], _sm_expr1};
+    n = ns1_Node{__sm_stringTable[11], _sm_expr1};
     _sm_base1 = simse_addressOf(n.attributes);
-    _sm_expr2 = ns1_Attr{__sm_stringTable[10], __sm_stringTable[8]};
+    _sm_expr2 = ns1_Attr{__sm_stringTable[8], __sm_stringTable[6]};
     simse_list_append((*_sm_base1), _sm_expr2);
-    _sm_expr3 = ns1_Attr{__sm_stringTable[2], __sm_stringTable[9]};
+    _sm_expr3 = ns1_Attr{__sm_stringTable[0], __sm_stringTable[7]};
     simse_list_append((*_sm_base1), _sm_expr3);
     ns1_scan(&_sm_expr4, &n);
     simse_println((_sm_expr4), stdout);
     _sm_expr6 = List<ns1_Attr>(0);
-    m = ns1_Node{__sm_stringTable[4], _sm_expr6};
+    m = ns1_Node{__sm_stringTable[2], _sm_expr6};
     _sm_base3 = simse_addressOf(m.attributes);
-    _sm_expr7 = ns1_Attr{__sm_stringTable[10], __sm_stringTable[5]};
+    _sm_expr7 = ns1_Attr{__sm_stringTable[8], __sm_stringTable[3]};
     simse_list_append((*_sm_base3), _sm_expr7);
-    _sm_expr8 = ns1_Attr{__sm_stringTable[11], __sm_stringTable[6]};
+    _sm_expr8 = ns1_Attr{__sm_stringTable[9], __sm_stringTable[4]};
     simse_list_append((*_sm_base3), _sm_expr8);
-    _sm_expr9 = ns1_Attr{__sm_stringTable[12], __sm_stringTable[7]};
+    _sm_expr9 = ns1_Attr{__sm_stringTable[10], __sm_stringTable[5]};
     simse_list_append((*_sm_base3), _sm_expr9);
     ns1_armOf(&_sm_expr10, &m);
     simse_println((_sm_expr10), stdout);

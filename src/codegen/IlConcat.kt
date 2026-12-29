@@ -60,28 +60,52 @@ fun ilConcatPoolOf(il: *IlBody): IlConcatPool {
     return pool
 }
 
-// Whether a declaration's tree holds anything the concat fusion could fire on: a `+` (the
-// chains MergeConcat builds over `Str`/`Char`/`Bool`/numbers, and any declared `plus` the
-// fusion accepts) or an `fmtStr`/`fmtStrWith` call (the interpolation lowering's shape).
-// Conservative on purpose - it may say yes where fusion later declines - because the cost
-// of a yes is three small bodies, while the cost of a no the fusion disagrees with is a
-// program that references functions nothing emitted.
-fun ilConcatCapable(node: *AstXmlNode): Bool {
-    val kind: AstNodeCategory = xmlKind(node)
-    if (kind == AstNodeCategory.ExprBinary && xmlAttr(node, AstNodeAttributeKind.Op) == "+") {
-        return true
-    }
-    if (kind == AstNodeCategory.ExprCall) {
-        val callee: *AstXmlNode = xmlChildPtr(node, AstNodeKind.Callee)
-        if (xmlKind(callee) == AstNodeCategory.ExprName) {
-            val calleeName: Str = xmlAttr(callee, AstNodeAttributeKind.Name)
-            if (calleeName == "fmtStr" || calleeName == "fmtStrWith") {
-                return true
+// Whether a body's ops hold anything the concat fusion could fire on: a `+` writing a
+// `Str` slot (the chains MergeConcat builds over `Str`/`Char`/`Bool`/numbers, and any
+// declared `plus` the fusion accepts) or an `fmtStr`/`fmtStrWith` call writing one (the
+// interpolation lowering's shape). The destination's type is the same rule `plusParts` and
+// `fmtParts` apply (`MergeConcat.kt`), so only what fusion actually rewrites counts: a
+// machine's expanded `i += 1` - a `+` on an `Int` slot - is not a candidate, and the scan
+// no longer drags the trio into a program whose only `+` is arithmetic. Conservative on
+// purpose where fusion can still decline: the cost of a yes is three small bodies, while
+// the cost of a no the fusion disagrees with is a program that references functions
+// nothing emitted.
+fun ilConcatCapableBody(body: *IlBody): Bool {
+    for (*op in body.ops) {
+        if (op.kind == IlOpKind.BinaryOp && op.operands.size() > 1) {
+            if (ilPoolText(*body, op.operands[1]) == "+") {
+                val dst: Int = op.operands[0]
+                if (dst >= 0 && dst < body.vars.size()) {
+                    if (ilTypeName(body, body.vars[dst].typeIndex) == "Str") {
+                        return true
+                    }
+                }
+            }
+        }
+        if (op.kind == IlOpKind.Call && op.operands.size() > 1) {
+            val record: Int = op.operands[1]
+            if (record >= 0 && record < body.methods.size()) {
+                val name: Str = body.methods[record].name
+                if (name == "fmtStr" || name == "fmtStrWith") {
+                    val dst: Int = op.operands[0]
+                    if (dst >= 0 && dst < body.vars.size()) {
+                        if (ilTypeName(body, body.vars[dst].typeIndex) == "Str") {
+                            return true
+                        }
+                    }
+                }
             }
         }
     }
-    for (child in node.Children) {
-        if (ilConcatCapable(child)) {
+    return false
+}
+
+fun ilConcatCapableUnit(unit: *IlUnit): Bool {
+    if (ilConcatCapableBody(*unit.body)) {
+        return true
+    }
+    for (*lambda in unit.lambdas) {
+        if (ilConcatCapableBody(*lambda)) {
             return true
         }
     }
@@ -91,9 +115,9 @@ fun ilConcatCapable(node: *AstXmlNode): Bool {
 // The concat trio's reach, decided before `emitFunctions` runs: fusion itself happens while
 // bodies are extracted - after the reached-name rule - so the names it records
 // (`ilFuseConcatUnit`) arrive too late for the prototype pass. This scan walks the emitted
-// functions' declarations for what fusion could fire on and marks the trio reached up
-// front; the late insertion stays as the belt-and-suspenders half. A program whose bodies
-// hold no `+` and no `fmtStr` carries none of the three.
+// functions' held units (`ilHeldUnits`/`ilHeldMachines`) for what fusion could fire on and
+// marks the trio reached up front; the late insertion stays as the belt-and-suspenders half.
+// A program whose bodies hold no `+` and no `fmtStr` carries none of the three.
 // The literal half of the reach walk (`collectNames`'), for a body that became reached
 // after the fixpoint ran: its string literals still have to be pooled, or the emission
 // spells a raw C++ literal where the table entry belongs (a `return "true"` into a
@@ -108,11 +132,31 @@ fun Emitter.ilConcatPoolLiterals(node: *AstXmlNode): Unit {
 }
 
 fun Emitter.ilConcatReachScan(): Unit {
-    for (*fn in this.functions) {
+    var i: Int = 0
+    while (i < this.functions.size()) {
+        val fn: *CgFn = *this.functions[i]
+        val at: Int = i
+        i++
         if (fn.prelude && !this.reachesPreludeBody(fn)) {
             continue
         }
-        if (ilConcatCapable(fn.decl)) {
+        var unitPtr: *IlUnit = null
+        if (at < this.ilHeldUnits.size()) {
+            val held: *IlHeldUnit = *this.ilHeldUnits[at]
+            if (held.ready) {
+                unitPtr = *held.unit
+            }
+        }
+        if (unitPtr == null) {
+            val made: *IlMachineMade = this.ilHeldMachines.getPtr(at)
+            if (made != null) {
+                unitPtr = *made.unit
+            }
+        }
+        if (unitPtr == null) {
+            continue
+        }
+        if (ilConcatCapableUnit(unitPtr)) {
             this.referencedNames.insert("strAddInt", true)
             this.referencedNames.insert("strCountDigits", true)
             this.referencedNames.insert("strBoolView", true)
