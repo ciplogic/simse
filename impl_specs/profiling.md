@@ -165,7 +165,7 @@ bun build.js --release --profile --exe build/digits/simse_prof.exe --out build/d
 
 - **Not a sampling profiler.** It measures every function's body exactly, and is blind to
   the rest: the scanner's per-character work before a body is entered, the `main`
-  prologue, static initialization (a body per file since 2026-12-09, under a name the
+  prologue, static initialization (a body per file, under a name the
   profiler does not list), and a state machine's *factory* (which has no IL body).
 - **Not free.** A measurement costs two clock calls and one hash per *body entry* - `xmlKind`
   at millions of calls pays it millions of times - so a `--profile` build is slower than a clean
@@ -177,11 +177,10 @@ bun build.js --release --profile --exe build/digits/simse_prof.exe --out build/d
 ## Status
 
 Implemented: the flag (`Request.profile`, `--profile` in both drivers), the report (the two
-top-50 summaries and the call tree), `--profile-file` (default `simse_profile.txt`, `-` for
-stderr) and `--profile-nanos`, the emitted runtime (path-keyed `CallNode`s in one RTL
-`Dictionary`), the dense `Int` method table with package-qualified `kMethodNames[]`,
-`simse_nowMicros` / `simse_nowNanos`, and `bun build.js --profile` / `--profile-file` /
-`--profile-nanos`.
+top-50 summaries and the call tree), `--profile-file` and `--profile-nanos`, the emitted
+runtime (path-keyed `CallNode`s in one RTL `Dictionary`), the dense `Int` method table with
+package-qualified `kMethodNames[]`, `simse_nowMicros` / `simse_nowNanos`, and the `build.js`
+flags of the same names.
 
 Verified: a profiled `stress/linq` program writes the summaries and the tree (lambdas and all)
 to a named file, and to stderr with `--profile-file -`, and in `ns` with `--profile-nanos`; a

@@ -115,7 +115,7 @@ The `Box` rewrite is smaller still: `Box c, src` becomes `Deref c, src` (`c = &s
 becomes `*T`. There is no new slot and no type entry for the payload - `src` already is the stack
 value (`var valList = List<Int>(); var list = *valList;`).
 
-Two payloads the earlier slices refused are carried now. A **generic data class**
+Two more payloads are carried. A **generic data class**
 (`&Gen<Int>(v)`) is retargeted to `Gen<Int>{v}` like a plain one. A **`union class`** never builds
 in place at all: `isBoxedConstruction` excludes it, so `&Opt<Int>(v)` lowers as the construction
 into a value temp (`CallVoid initByValue, temp, args` - the arm is picked by the generated
@@ -149,9 +149,7 @@ that could have been a stack value, never a dangling pointer.
 `src/linear/EscapeIl.kt`, built once during codegen (`src/codegen/IlEscapeScan.kt`, once the
 reach - `collectReach`, `src/codegen/IlReach.kt` - has lowered every body the program reaches)
 over the ops of every held unit - the whole-program table the promotion's call
-rules read (`linear/PromoteRefs.kt`). It was a pre-sema scan of the syntax
-(`src/parser/EscapeParams.kt`; deleted); the fixpoint is the same and the per-body scan is now a
-walk over the lineally lowered units. The question is *retention*, not writes: may the callee keep
+rules read (`linear/PromoteRefs.kt`). The question is *retention*, not writes: may the callee keep
 what a parameter refers to past the call?
 The answer is three states per `(name, index)` - a method's receiver is index 0, so a call's operand
 positions map straight onto it:
@@ -280,11 +278,9 @@ Both sides are rewritten - the prelude's Simse bodies borrow like a module's. Th
 program carries (the `_res.md` sections) are scanned for `<name>(`, and a name the scan finds
 keeps its authored signature, because that C++ is compiled against it. The scan is coarse on
 purpose (a member call on another type counts), so it can only cost a borrow, never make a wrong
-one. The runtime headers were part of the scan once, but in the amalgamation a header precedes
-every emitted declaration, so a name it mentions can only be a C++ member (`SmString::find`) and
-never a prelude function - counting those members refused borrows for names that merely shared a
-spelling, which is how `find` stayed un-borrowed for years after its own C++ caller
-(`strops`' `self.find(`) was deleted.
+one. The runtime headers are not scanned: in the amalgamation a header precedes every emitted
+declaration, so a name it mentions can only be a C++ member (`SmString::find`) and never a
+prelude function.
 
 The same proof covers a `for` variable: `SemaCall.promoteForLoops` promotes the value form of a
 `for` over a deep element (`bpDeepElement`) to the pointer wrap when `bpLoopReadOnly` (the
@@ -330,13 +326,10 @@ call place with a new temporary" shape, at the cost the callee used to pay.
 **Reach.** A body-less declaration is trusted by its mark, so the RTL's read-only operations carry
 `borrow` (`src/rtl/rtl.kt`: the string and character reads and conversions, the `List`/
 `Dictionary` reads, `iterValues`/`iter`), as do the compiler's own read-only `common` accessors
-(`src/common/xmlutil.kt`) and `fmtStr`. Two shapes an earlier pass got wrong are fixed:
-`bpIsConstruct` recognizes a construction with **no type argument** (`AstXmlNode(...)`, `Str(...)`,
-and the `Opt`/`Res` statics) - the `specs` always said a construction is not a call on the
-parameter, the pass weighed a bare `ExprName` callee as a call - and `Opt.hasValue()` is a
-**declared** operation (the `union class`'s own method, `src/rtl/optres.kt`) instead of a
-built-in member with nothing to mark, the `lenOf` treatment applied to the `Opt`/`Res`
-surface.
+(`src/common/xmlutil.kt`) and `fmtStr`. `bpIsConstruct` recognizes a construction with **no type
+argument** (`AstXmlNode(...)`, `Str(...)`, and the `Opt`/`Res` statics) - a construction is not a
+call on the parameter - and `Opt.hasValue()` is a **declared** operation (the `union class`'s own
+method, `src/rtl/optres.kt`) instead of a built-in member with nothing to mark.
 
 What is still out of reach, in the order a histogram of the `borrow-` lines puts it:
 
@@ -349,10 +342,10 @@ What is still out of reach, in the order a histogram of the `borrow-` lines puts
   subtree mentions - a write to `this.f` or to a local cannot reach a by-value parameter, whose only
   alias would come from an `&p`/`*p`, which already excludes it - while a target that mentions a
   module-level `var` blocks everything, for the reason the file-level write rule exists.
-- *(closed by the `Opt`/`Res` port)* **the one built-in member that could not be declared.**
-  `hasValue()`, `isOk()`, `value()` and `error()` are `union class` methods now
-  (`src/rtl/optres.kt`), so each carries a declaration the proof reads, and `value()`'s `T`
-  comes from the declared method with the receiver's type argument substituted at the call.
+- **the `Opt`/`Res` built-in members are declared**, so they no longer block: `hasValue()`,
+  `isOk()`, `value()` and `error()` are `union class` methods (`src/rtl/optres.kt`), each
+  carrying a declaration the proof reads, and `value()`'s `T` comes from the declared method
+  with the receiver's type argument substituted at the call.
 - and the cascade behind them - `eprintln`, and the emitter's own helpers (`line`, `emit`,
   `ilValType`, `operandOf`, ...), each blocked by one of the above. Nothing is inferred from a
   whole-program call graph beyond the name-keyed fixpoint, no size model exists, and only a type it
@@ -383,25 +376,24 @@ run through their twins in the self-transpile.
 
 ## Decisions
 
-1. **Auto-borrow exposes `*T`, not `const T&`.** Settled by the author: `*T` is the language's
+1. **Auto-borrow exposes `*T`, not `const T&`.** `*T` is the language's
    borrow spelling, so there is one style of code. The proof "the body only reads" is what makes it
    observationally equal to the copy it replaces.
 2. **The "heavy" test is a type test, not a size.** `Str`, a `data class`, or a container
    (`List`/`Dictionary`/`Opt`/`Res`) is heavy; a scalar, a handle, `Span` and `Array` are not. A
    `sizeof`-driven threshold is the eventual refinement.
-3. **Decided: the read-only proof looks through bodies, and borrowness is its own flag.** A
+3. **The read-only proof looks through bodies, and borrowness is its own flag.** A
    name-keyed fixpoint (`bpInferReads`) proves which callees write nothing, so a plain helper is
    trusted; `data` stays the *declared* input, and the emitter keeps the *purity* flag the reuse
    pass reads.
-4. **`borrow` is the mark for what the proof cannot see** (the author's suggestion, and the
-   weaker sibling of `data` in `specs/functions.md`): a body-less declaration can only be trusted by
-   a mark, and the RTL's read-only natives are exactly that. Marking them was worth it because
-   `size`-style `data` was the wrong promise - a read-only `toString` returns a fresh `Str` and must
+4. **`borrow` is the mark for what the proof cannot see** (the weaker sibling of `data` in
+   `specs/functions.md`): a body-less declaration can only be trusted by
+   a mark, and the RTL's read-only natives are exactly that. `size`-style `data` would be the wrong
+   promise - a read-only `toString` returns a fresh `Str` and must
    not be folded, but a caller may still borrow into it.
 5. **Two switches, not a mode.** `--no-borrow` disables the rewrite (the escape hatch, and what one
    corpus case builds with so the off side is pinned); `--showBorrow` prints the per-candidate
-   decision. Both are the shape the other passes already use
-   (`--showLinearRepresentation`). The escape-parameter pass follows with `--showEscape` and
+   decision. The escape-parameter pass follows with `--showEscape` and
    `--no-escape`.
 6. **Escape parameters are their own whole-program pass, not a flag on the borrow fixpoint.**
    Retention and read-only-ness are different properties - `xs.append(1)` writes through its
@@ -448,18 +440,14 @@ carries the type shapes: `&Opt<Int>(7)` through the generated arm
 (`--showEscape`; 847 Escapes, 1571 Clean, 95 Unknown) - the counts are of the disposition, not of
 the win. The same tree carries no promotable `&T` local, so the emitted compiler is byte-identical
 with the analysis on and off (`cmp`), and the self-transpile A/B (release, `tools/_bench_ab.mjs`,
-interleaved) is pure analysis cost - about **+3-4%** (a 9-run sample on a warm machine: 2473 ms
-with it, 2393 ms without; a throttled machine keeps the ratio and moves the absolute numbers).
-The coverage it *enables* shows on a program instead: a million iterations that box, print and drop
-a `&Str` run **196 ms** with the `print` mapping and **212 ms** without (~16 ns of
-allocation+refcount per iteration).
+interleaved) is pure analysis cost - about **+3-4%** (a throttled machine keeps the ratio and
+moves the absolute numbers). The coverage it *enables* shows on a program instead: a million
+iterations that box, print and drop a `&Str` run **196 ms** with the `print` mapping and
+**212 ms** without (~16 ns of allocation+refcount per iteration).
 
 On the compiler's own tree the borrowed set is 25 parameters (`--showBorrow`; the count is of the
-disposition, not of the win - the shapes above are what unblock the *candidates*); the
-self-transpile measured ~1748 ms before the borrowness work and ~1433 ms after
-(`bun tools/bootstrap.js`, wall clock). The corpus is
+disposition, not of the win - the shapes above are what unblock the *candidates*). The corpus is
 **88/88** and the bootstrap fixed point holds byte for byte.
 
-Note the coverage gap this closes: before this work **nothing** in `src` or `stress` used a
-counted reference (`&T`), so the whole `&T` path was untested; `ref-promote` is the first case that
-pins it.
+`ref-promote` is the case that pins the `&T` path, which nothing in `src` or `stress` exercised
+before it.

@@ -49,7 +49,7 @@ it is not written (`@SmGen("cpp")`). It produces no text: the *manager* does wha
 declaration needs - the symbol a call reaches, the prototype, the receiver pattern
 (`sourceGenDeclare`, `sourceGenDeclaresPrototype`) - and the header has the C++.
 
-`native("sym") fun f(...)`, the keyword that used to be sugar for it, is **gone from the
+`native("sym") fun f(...)` is **gone from the
 language (T83)**: `native` is an ordinary identifier again, and every declaration that
 reaches generated C++ writes the attribute - `@SmGen("res", section, symbol)` when the text
 is a resource section (which is all of the RTL's C++ now, `impl_specs/rtl-abi.md`),
@@ -429,8 +429,6 @@ text is the point - an `expected.cpp` golden), or a focused check.
   symbol chosen per instantiation. The other half is shape coverage: a `List<T>`/`Opt<T>`/`*T`
   field and a generic data class each need a serializer for a shape that has no name of its own
   yet, built through the same naming helper.
-- **The compiler's resources as the generator's input everywhere**: done - `res` and
-  `kt` both read the tree's own `_res.md` files first and the compiler's second.
 - Attributes on types, fields, parameters, and statements; stacked attributes; multiple
   attributes per declaration; user-supplied generators (a generator the *program* writes,
   which needs either an interpreter or a self-compile); generators influencing call

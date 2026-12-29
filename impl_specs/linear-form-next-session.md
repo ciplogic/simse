@@ -23,6 +23,17 @@ itself.
   (parser receiver/unifier hole).
 - **For-walk coverage**: 105 loops are not of the walk's shape (stepped ranges, a machine's
   own iteration); a real iterator's machine stays a contract (`for-walk.md`).
+- **A converted range-for keeps machines in the program around it** (found by the
+  token-diet branch, deferred): a `while (i < n)` counting loop converted to
+  `for (i in 0 until n)` in code that is compiled *into* a program - the prelude
+  (`src/rtl/resources.kt`'s `resourcesInstall`) or a module - moved every corpus golden
+  whose program walks a `0 until` loop to its machine form (`Range` and `until` emitted,
+  the loop counting through the machine's fields), with `--diagnostics walk` traces
+  identical between the two compilers. The suspicion is the lowered range-for's `until`
+  call entering `IlReachFacts.calls` as an other-call, so the second reach's gone-template
+  logic keeps the machine - but the traces say the walk decided the same both ways, so the
+  channel is not found. Those loops stay `while` until it is. Conversions inside the
+  compiler's own `src` (not compiled into corpus programs) are unaffected.
 - **Small:** the machine's two speeds (cause not found); the compiler's time is quadratic
   in a body's nesting depth; the Linux run has not been taken (`docs/building-on-linux.md`).
 

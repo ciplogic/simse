@@ -1,6 +1,6 @@
 # Native interop (hand-written C++)
 
-Status: decision recorded for T10; the spelling settled in T83; the run-time `native`
+Status: the run-time `native`
 generator (`LoadLibraryA`/`GetProcAddress`) is implemented
 (`src/compiler/NativeInvokeGen.kt`, `stress/native-invoke`, `examples/sdl2`,
 `examples/http`).
@@ -21,8 +21,7 @@ generator (`LoadLibraryA`/`GetProcAddress`) is implemented
   such as `FileUtils::readFile` is rejected with a positioned `unsupported`
   diagnostic; expose such an implementation through a thin global wrapper whose
   name is the global identifier.
-- `native fun` / `native("Symbol") fun` is **gone from the language (T83)**: it was
-  sugar for `@SmGen("cpp", ...)`, and there were then two spellings of one thing
+- `native fun` / `native("Symbol") fun` is **gone from the language (T83)**:
   (`impl_specs/generators.md`). A program that wants a runtime symbol writes the
   attribute (`stress/native-read-file` names `simse_native_readFile`, which no
   prelude declaration reaches - which is why `fileio` is `emit: always`).

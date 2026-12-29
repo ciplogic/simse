@@ -40,12 +40,9 @@ The task instance is still a ref-counted heap frame — `&`-counted, so a task o
 that started it, and a parent kept alive by a child still running, both just work — but that frame
 is the *lowering's*, and a program never names its type. The modifier is required only where the
 body cannot show the suspension (a `@SmGen` leaf); an inferred caller may write it as
-documentation.
-
-*(Landed: the scanner reserves `suspend`; the parser carries it as the `IsSuspend` attribute
+documentation. The scanner reserves `suspend`; the parser carries it as the `IsSuspend` attribute
 (`src/parser/Parser.kt`); the coloring keys on it (`src/sema/Async.kt`); `Propagate.kt`'s
-one-wrapper hop is gone, so `!!` reads a plain `Res<T>`; and `examples/async/src/main.kt`
-writes `suspend fun readFileTextAsync(path: Str): Res<Str>` - `stress/suspend` pins the syntax.)*
+one-wrapper hop is gone, so `!!` reads a plain `Res<T>`; `stress/suspend` pins the syntax.
 
 ## No coloring to write
 
@@ -55,30 +52,25 @@ async(f) = declared suspend(f)  ∨  ∃ edge f → g with async(g)      -- leas
 
 and a call site suspends exactly when its resolved callee is `suspend` — declared or inferred —
 and the value the call produces is the callee's own return value. There is **no `await`, and no
-`suspend` at a call site** — the call *is* the suspension, which is the "invisible" half of the
-feature; the modifier marks only the leaves, where the body is C++. `Async<Async<T>>` is not a
-thing because there is no `Async` to nest.
+`suspend` at a call site** — the call *is* the suspension; the modifier marks only the leaves,
+where the body is C++. `Async<Async<T>>` is not a thing because there is no `Async` to nest.
 
 The graph is **name-level**, the approximation the prelude reachability already uses
 (`impl_specs/for.md`): a callee is the name a call spells (`f`, `f<T>`, or the member of `x.f`).
-Consequences to keep in mind:
+Consequences:
 
 - a name two declarations share is one node, so a collision colors conservatively (an
-  over-approximation: safe, just slower). Two cuts keep that over-approximation from being
-  a refusal (2026-12-21, `stress/suspend-name-collision`): a member call colors the node
-  `.f` and a plain call the node `f`, since a call binds across the two never - a program's
-  `suspend fun at` no longer colors the prelude's `Span<T>.at`, which no task lowers and
-  which the lowering used to refuse, failing the whole transpile from a program the
-  prelude's bodies never enter (`src/rtl:23:5: suspend: an extension function is not
-  supported yet`; every prelude extension name did it - `size`, `append`, `get`, `toList`,
-  `contains`). And the calls a body makes through its own names - a callable parameter, a
-  local the walk has passed - reach nothing: `forEach(f)` must not color from a user's
-  `suspend fun f` because its own parameter is spelled `f`. A node's color then says which
-  declarations *own* it: one that declares `suspend`, or whose own body reaches a colored
-  node (`asyncOwnsDecl`), lowers as a task; one that merely shares a colored name stays the
-  ordinary function it was, and the type the table carries is the owning declaration's. A
-  call site still suspends by the name it spells. `--showAsync` prints the member spelling,
-  and its legend says so;
+  over-approximation: safe, just slower). Two cuts keep that from being a refusal
+  (`stress/suspend-name-collision`): a member call colors the node `.f` and a plain call the
+  node `f`, since a call binds across the two never - a program's `suspend fun at` does not
+  color the prelude's `Span<T>.at`, which no task lowers. And the calls a body makes through
+  its own names - a callable parameter, a local the walk has passed - reach nothing:
+  `forEach(f)` must not color from a user's `suspend fun f` because its own parameter is
+  spelled `f`. A node's color then says which declarations *own* it: one that declares
+  `suspend`, or whose own body reaches a colored node (`asyncOwnsDecl`), lowers as a task; one
+  that merely shares a colored name stays the ordinary function it was, and the type the table
+  carries is the owning declaration's. A call site still suspends by the name it spells.
+  `--showAsync` prints the member spelling, and its legend says so;
 - a call *through a function-typed local or a lambda parameter* has no name to reach, so the
   pass cannot see it. Closed world is what makes the rest knowable — every module is scanned
   and nothing links separately. What such a call could reach is closed at the source of the
@@ -96,7 +88,7 @@ It lives on the ref-counted task header, next to the count, because the runtime 
 through the type-erased base rather than as the generated machine class. Three jobs:
 
 - **the enqueue guard** - `Suspended -> Runnable` enqueues, and a second wake on an already
-  `Runnable` or `Done` task is a no-op. Without it a duplicate completion runs the resumption
+  `Runnable` or `Done` task is a no-op; without it a duplicate completion runs the resumption
   body twice, from a branch whose awaited value is being written.
 - **the late wake** - a finished task is still alive while its parent reads its result, so
   `Done` is what keeps a trailing completion from re-entering a machine that returned.
@@ -115,31 +107,28 @@ fun asyncRunTransform<T, TResult>(
 ): List<Res<TResult>>
 ```
 
-`runAsync` (a fixed-arity tuple of thunks returning a `Pair`) was in the design and is **dropped**:
-it is the same machinery, and two compiler-known constructs for one idea is one too many. What the
-drop costs is honest and small - two tasks of *different* types can no longer be started together
-directly, so a heterogeneous fan-out models its jobs as items and dispatches in the transformer,
-while same-typed thunks are simply items whose transformer calls them. `Pair` drops off the
-requirements with it.
+`runAsync` (a fixed-arity tuple of thunks returning a `Pair`) was in the design and is
+**dropped**: two compiler-known constructs for one idea is one too many. What the drop costs:
+two tasks of *different* types cannot be started together directly, so a heterogeneous fan-out
+models its jobs as items and dispatches in the transformer, while same-typed thunks are simply
+items whose transformer calls them. `Pair` drops off the requirements with it.
 
-The fan-out is **dynamic** (`items.size()`), so unlike a fixed-arity form it cannot be unrolled
-into N children: the lowering needs a **list of child handles in the frame** and a
-**pending-children count** the join drains. That is why `asyncRunTransform` is compiler-known -
-like `listOf` and its `Pack` instruction (`impl_specs/linear-il.md`) - with the signature above,
-which is the price of the one shape a server actually wants. It is also why the language needs no
-`spawn` keyword and no `join`: **a task is never a first-class value**, a suspension has no type to
-spell, and a task's handle is always the compiler's storage for it.
+The fan-out is **dynamic** (`items.size()`), so it cannot be unrolled into N children: the
+lowering needs a **list of child handles in the frame** and a **pending-children count** the
+join drains. That is why `asyncRunTransform` is compiler-known - like `listOf` and its `Pack`
+instruction (`impl_specs/linear-il.md`) - with the signature above. It is also why the language
+needs no `spawn` keyword and no `join`: **a task is never a first-class value**, a suspension
+has no type to spell, and a task's handle is always the compiler's storage for it.
 
-The token is a **borrow** (`*TaskToken`), not a copy: a copy would carry its own cancelled flag, so
-cancellation would not be shared. `items` is borrowed too, which only the structural join makes
-safe - a task may borrow what outlives it, and nothing else. Cancellation is **cooperative and
-explicit**: `token.validate(): Res<Unit>` is the check, `token.validate()!!` is how a transformer
-surfaces it (the message carried into *that item's* `Res<TResult>` by the ordinary `!!` remap
-path), and `asyncRunTransform` cancels the token when an item fails so the rest notice at their next
-check. A task that never checks runs to completion and keeps its result. Testing the token
-automatically at every suspension was the alternative and is **not** taken: it would put a token
-reference in every task header and a test at every resume, taxing every async function in the
-program to serve one pattern.
+The token is a **borrow** (`*TaskToken`), not a copy: a copy would carry its own cancelled flag,
+so cancellation would not be shared. `items` is borrowed too, which only the structural join
+makes safe - a task may borrow what outlives it, and nothing else. Cancellation is
+**cooperative and explicit**: `token.validate(): Res<Unit>` is the check, `token.validate()!!`
+is how a transformer surfaces it (the message carried into *that item's* `Res<TResult>` by the
+ordinary `!!` remap path), and `asyncRunTransform` cancels the token when an item fails so the
+rest notice at their next check. A task that never checks runs to completion and keeps its
+result. Testing the token automatically at every suspension was the alternative and is **not**
+taken: it would put a token reference in every task header and a test at every resume.
 
 Results are per item rather than `Res<List<TResult>>`, so a failure is information about *that*
 item; a caller who wants "stop at the first failure" folds the list.
@@ -153,14 +142,13 @@ first, so their `!!` belongs to *their* result and the enclosing function need n
 itself. `stress/propagate-lambda` covers both paths inside a lambda - the identity one and the
 remap one - with a `main` that returns an `Int`.
 
-The cost of that reach is that the lookup is **name-level**, one of the approximations this compiler
-uses twice now (the coloring pass does the same): a name two declarations share resolves to the
-first, which can cost the identity path but never correctness, because the remap form is always
-right. Because a lambda's target is often a *prelude* declaration (`asyncRunTransform`), the pass
-runs once in the driver, after every module including the prelude is parsed, rather than per module
-as it did when the target was only ever the enclosing function's own return type. A lambda the pass
-cannot place - no resolvable callee, or a parameter that is not a function type - is left alone
-unless it holds a `!!`, which is reported rather than handed to the C++ compiler.
+The lookup is **name-level**, the same approximation the coloring pass uses: a name two
+declarations share resolves to the first, which can cost the identity path but never correctness,
+because the remap form is always right. Because a lambda's target is often a *prelude*
+declaration (`asyncRunTransform`), the pass runs once in the driver, after every module including
+the prelude is parsed. A lambda the pass cannot place - no resolvable callee, or a parameter that
+is not a function type - is left alone unless it holds a `!!`, which is reported rather than
+handed to the C++ compiler.
 
 The API takes results rather than **write-back closures**, and that is not stylistic: Simse
 lambdas capture **by value**, so `(item) -> { text = readFile(); }` assigns to the lambda's own copy
@@ -169,7 +157,7 @@ are a deferred feature, and even with them two tasks writing one location is cro
 state, which is what the pool rule forbids.
 
 The status and the pending-children count remain, but they are the *lowering's* business rather
-than an ABI a program can see. Slice 1 keeps **structural joins only**: a join that awaits all of
+than an ABI a program can see. Joins are **structural only**: a join that awaits all of
 its children has a deterministic result whatever order the pool answered in. A "first one wins"
 race does not, so it is a separate, deliberate construct rather than something the queue gives
 away.
@@ -306,14 +294,12 @@ across `run()`, so a task cannot be freed under its own completion step; no per-
 needed, because the count is the only shared field and it is one atomic word.
 
 A **spawned** task's own reference, the one its creation left in nobody's hands, is dropped by the
-thread that runs its body to the end, in `finish()`, under that guard. It used to be dropped by
-whichever runner saw `Done` after `run()`, and there can be two of those: the thread that ran the
-task's *last suspension* can be delayed just past `run()`'s return while another resumes the task
-and runs it to the end, and then both see `Done`, both drop, and the frame is freed under the
-second one's guard. `stress/task-lifetime` shows it under AddressSanitizer in 97 runs of 1600,
-sixteen at a time; in a plain build the second drop lands in a freed block, and about one run in
-300 ended with the program's own output lost on the way out, exit 0. A runner now drops its guard
-and nothing else, and **completion is once**, as the resume is: `finish` answers false for a body
+thread that runs its body to the end, in `finish()`, under that guard - not by whichever runner
+saw `Done` after `run()`, of which there can be two: the thread that ran the task's *last
+suspension* can be delayed just past `run()`'s return while another resumes the task and runs it
+to the end, and both would see `Done`, both drop, and the frame would be freed under the second
+one's guard (`stress/task-lifetime`, under AddressSanitizer). A runner drops its guard and
+nothing else, and **completion is once**, as the resume is: `finish` answers false for a body
 already Done, and `completed` is not called for it.
 
 Three structures, and only two of them are shared:
@@ -367,11 +353,11 @@ The corpus case is the program in `examples/async/`, run twice: the file present
 succeeds and the byte count is printed) and the file absent (the failure propagates out of
 `copyFile` through `!!` and `main` reports it).
 
-## The emitted shapes (`linear/Async.kt`, `codegen`) - what is left to write
+## The emitted shapes (`linear/Async.kt`, `codegen`)
 
-The design above is settled; these are the concrete shapes step 4 has to produce, recorded so it can
-be written without re-deriving anything. Each async function becomes a task class, reified per
-instantiation and named like the machine is (`<fn>_task`, `<outer>_<fn>_task` for an extension).
+The design above is settled; these are the concrete shapes the emitted code produces. Each async
+function becomes a task class, reified per instantiation and named like the machine is
+(`<fn>_task`, `<outer>_<fn>_task` for an extension).
 
 **The class:** `branch` (0 = start, `k` = the k-th suspension, `-1` = done - the `yield` convention,
 so the dispatcher is the same chain of conditional jumps the yield machine's kit writes
@@ -433,45 +419,31 @@ dispatcher; the pass makes the instance from the ops. The task follows the yield
 the form (`impl_specs/yield.md`; `impl_specs/linear-form-next-session.md`, step 3), and the
 three statement stages have no caller any more.
 
-**Order of assembly, so each step is verifiable on its own:** the task header and the loop in the
-`tasks` section first (a hand-written two-task chain proves the status discipline, the release order
-and the loop's idle behaviour with no compiler change at all - **done**, `stress/task-chain`) - the
-queues it runs on are already there as *named queues*; then `suspend` on a declaration and in the
-coloring (**done**, `stress/suspend`); then the lowering and
-`emitTask`, tested against a **synchronous fake leaf** so the whole ABI is exercised with no
-threading; then `asyncRunTransform`/`runAndForget`; then the file leaves over the pool and the corpus
-case; then the socket leaves and the server.
-
 ## Known restrictions to diagnose, not to miscompile
 
-- **A `for` inside a suspending body** is not a restriction any more, and was a miscompile:
-  the iterator was a field and kept the address of a span left in a local of `run()`, so
-  `suspend fun total(n: Int): Int { for (i in 0 until n) { ... one() ... } }` answered 29890
-  for 6 (512 under `--for-walk`, whose index loop leaves a slot *live* across the suspension
-  instead). The task's rewrite makes the iterable, and anything else of
-  the body that has to cross a suspension, a field (`yldHeldSlots` and `yldLiveSlots`);
-  the yield and task machines read the same two rules off the ops (`ilMachineHeld` and
-  `ilMachineLive`, `impl_specs/yield.md`, "The instance: which slots are fields");
-  `stress/yield-for` pins it beside the `yield` shapes. A plain temporary made before a
-  suspension and read after it (`pairOf(g(7), one())`) was lost the same way, and is kept
-  the same way. So was a view of a *literal* (`val v: StrView = spanOfStr("wxyz")`, a
-  suspending call, then a read of `v`): the text's storage is made after the rewrite by
-  the IL's frame, where no walk could name it. The lowerer makes the literal a slot of the
-  step and the held rule keeps it a field on both paths (`impl_specs/yield.md`, "The
-  instance: which slots are fields"); `stress/yield-for`'s `heldView` pins it, and answered
-  `4:` followed by four nulls. Still refused: a body that both yields and suspends.
-- **A task factory's argument through a local** is not a restriction any more, and was a
-  miscompile: `suspend fun main() { val k: Int = 3; tasksSpawn(workTask(k)) }` built the child
-  with `0`. The lowering leaves the factory's handle in a slot of its own, and that slot had
+- **A `for` inside a suspending body** is not a restriction any more, and was the shape most
+  likely to miscompile: the iterator was a field and kept the address of a span left in a
+  local of `run()`. The task's rewrite makes the iterable, and anything else of the body
+  that has to cross a suspension, a field (`yldHeldSlots` and `yldLiveSlots`); the yield and
+  task machines read the same two rules off the ops (`ilMachineHeld` and `ilMachineLive`,
+  `impl_specs/yield.md`, "The instance: which slots are fields"); `stress/yield-for` pins it
+  beside the `yield` shapes. A plain temporary made before a suspension and read after it
+  (`pairOf(g(7), one())`) is kept the same way, and so is a view of a *literal* (`val v:
+  StrView = spanOfStr("wxyz")`, a suspending call, then a read of `v`): the text's storage is
+  made after the rewrite by the IL's frame, where no walk could name it, so the lowerer makes
+  the literal a slot of the step and the held rule keeps it a field on both paths
+  (`impl_specs/yield.md`, "The instance: which slots are fields"; `stress/yield-for`'s
+  `heldView`). Still refused: a body that both yields and suspends.
+- **A task factory's argument through a local** is not a restriction any more. The lowering
+  leaves the factory's handle in a slot of its own, and that slot had
   no type - the factories are declared after the program's facts are collected
   (`collectFacts` runs before `collectAsync`), so the type pass cannot name what they answer -
   so it kept its initializer, and `TskMachinery.method` hoists every slot's declaration above
   the dispatcher: the call ran at the top of *every* entry, before the statement that sets
   `k`. The slot takes the factory's type now (`tskFactoryHandleType`: `*Unit`, the one type
   this lowering knows) and is split the way the finishing splits a typed slot - the bare
-  declaration up, the call as an assignment where it was written. `stress/spawn` pins it, and
-  answered `1 2 0 done`. A slot whose type nothing names still keeps its initializer, `auto`
-  needing one at the declaration.
+  declaration up, the call as an assignment where it was written (`stress/spawn`). A slot
+  whose type nothing names still keeps its initializer, `auto` needing one at the declaration.
 - **A container argument to a `suspend fun`** is not a restriction any more, and the repair
   was the task rewrite's to make. The call is spelled through the factory (`<f>Task`), which
   takes the function's parameters as the borrow rewrite left them - a container the body only
@@ -506,16 +478,16 @@ case; then the socket leaves and the server.
   rewrite makes it in a field of the caller's task, before the factory call (`suspension`:
   `this->_sm_arg<n> = listOf(elements...)`, the elements lowered like any argument), and
   hands it on as any field's value: the field's address for a pointer parameter, the field
-  itself for a value one. It was `C2660`, then the compiler's report. *Read in the emitted
+  itself for a value one. *Read in the emitted
   C++:* `this->_sm_f9 = _sm_base13; _sm_base15 = simse_addressOf(this->_sm_f9);`
   (`stress/task-pack`). Still refused by C++: the empty pack (`totalOf()`), which has no
   element to type the list by.
 
-  **A spawned task owns what it is handed (step 12).** `tasksSpawn(sizeOfTask(s))` spells
-  the factory call itself, and it is no suspension of the rewrite's: it was refused by C++
-  (`C2664`), and that was the sound side - `tasksSpawn` hands the loop "a fresh, parentless
+  **A spawned task owns what it is handed.** `tasksSpawn(sizeOfTask(s))` spells
+  the factory call itself, and it is no suspension of the rewrite's: `tasksSpawn` hands the
+  loop "a fresh, parentless
   task" (`src/rtl/tasks.kt`), so nothing keeps the spawner alive for it, and a container it
-  reads has to be a copy. Now a factory the program spells itself has a twin
+  reads has to be a copy. A factory the program spells itself has a twin
   (`Emitter.emitTaskTwin`, `src/codegen/CgTask.kt`): the same name, taking the borrowed
   containers by value - the parameters that are pointers to a container owning its storage
   (`Str`, `List`, `Array`, `Dictionary`), never a view, whose copy still looks into the
@@ -527,12 +499,12 @@ case; then the socket leaves and the server.
   corpus's task cases byte for byte. *Pinned:* `stress/task-spawn-copy` - a plain function
   enqueues a child with a `Str` and a `List` on a compute queue and returns, so its locals
   are a dead frame by the time the child runs; the child answers from its copies
-  (`child: alpha 6`). *Found on the way, and not this rule's:* a *plain* `main` that awaits
-  a task which spawns a child, then calls `tasksDrain()`, never returns - on the compiler
-  before this change too, and with a scalar (`impl_specs/linear-form-plan.md`, step 12); a
+  (`child: alpha 6`). *Open, and not this rule's:* a *plain* `main` that awaits
+  a task which spawns a child, then calls `tasksDrain()`, never returns (also with a scalar;
+  `impl_specs/linear-form-plan.md`, step 12); a
   suspending `main` runs the same program.
 
-  **The literal's way in was another hole.** A read-only callee whose one call site passes a
+  **The literal's way in.** A read-only callee whose one call site passes a
   literal builds, because the constant-parameter fold removes the parameter
   (`impl_specs/const-params.md`). A callee that *writes* its parameter was refused its own
   assignment (`cannot assign to val 'text'`): the fold had made it a `val`. The fold declines
@@ -559,30 +531,24 @@ case; then the socket leaves and the server.
   **Pinned:** `stress/task-machine` - a module's machine in a `for`'s slot, one declared in a
   local and read before and after a suspension, one declared before its task (the order as it
   stood), the chain above, and a generator declared before the one it loops over
-  (`chain: 307`, `genlater: 101 102 103`, from the source). On the previous compiler it is
-  `C3646`. **The count came first:** 23 task fields of machine type in the corpus, all in
-  `stress/yield-for`, each already after its machine, and none in the tree - so no golden moved
-  and the tree's bytes are main's compiler's own. **The linq call on the field, closed by the
-  next commit.** With the order right, `val m = ptrGen(ys)`, a suspension, `m.toList()` was
-  refused one step later (`C2664`): the receiver slot is the field's *address*, typed `M*`;
-  `ilCallNode` reads through it for the argument, and `attachMachineCallArgs` attached that
-  same slot's type as the call's `_SmIter` argument - the pointer, where the template takes
-  the class. It reads through as `ilCallNode` does now, and the call is
+  (`chain: 307`, `genlater: 101 102 103`, from the source). **The count:** 23 task fields of
+  machine type in the corpus, all in `stress/yield-for`, each already after its machine, and
+  none in the tree. The linq call on the field: with the order right, `val m = ptrGen(ys)`, a
+  suspension, `m.toList()` - the receiver slot is the field's *address*, typed `M*`;
+  `ilCallNode` reads through it for the argument, and the call is
   `ns1_toList<Int, M>(simse_addressOf((*simse_addressOf(this->_sm_f2))))` - the class, on the
   argument as before (`stress/task-machine`'s `held` and `slotLinq`; in a plain function the
   same call always built). (`.toList()` on a `..Int` machine is
   a wrong program, whatever holds it - the linq methods are declared for `Yieldable<*T>` - and
-  is the "resolves to nothing" report of step 12's next commit.)
+  is the "resolves to nothing" report.)
 
-  `stress/task-argument` pins it, in both configurations, and did not build before: a `Str`
+  `stress/task-argument` pins it, in both configurations: a `Str`
   and a `List<Int>` read from a declared local, a call's result, a suspending caller's own
   field, a static, and after an await of the callee's own; the two writing callees; the
   literal to a writing callee; and the fold's shape in a plain function.
 - **A suspension in a condition** is not a restriction any more: `while (i + one() <= n)`,
   `if (one() + i > 2)` build and answer what the source says (`stress/task-condition`: 21
-  for `total(6)`, and the third element for `firstBig`). It was rejected, with a report that
-  pointed into the prelude instead of the condition (`src/rtl:199:31: unsupported type 'T'`),
-  and the page still said so on 2026-12-05; the case pins what the compiler does.
+  for `total(6)`, and the third element for `firstBig`).
 - **A `suspend fun` has no value.** `applyIndirect(leaf, 7)`, with `fun applyIndirect(f: () ->
   Int, n: Int)` and a `suspend fun leaf()`: `leaf` lowers to a task, and no function of its
   name is left to call, so the program transpiled and C++ refused the name (`C2065`:
@@ -596,11 +562,10 @@ case; then the socket leaves and the server.
   `return spanOf(listOf(n, n + 1))`, or a span of any of the task's locals, is not a wrong
   slot. The caller copies the result out of the task and then releases the task
   (`<f>_smResult(handle)`, then `simse_tasksReleaseHandle`), so the view is dead on arrival
-  whatever the task kept its storage in - `suspend fun view(n: Int): Span<Int>` answering
-  `spanOf(listOf(n, n + 1))` read `1, 1` for `7, 8`. It is the borrow rule (`src/rtl/Span.kt`:
+  whatever the task kept its storage in. It is the borrow rule (`src/rtl/Span.kt`:
   the list must outlive the span), and no slot rule can keep it. So it is the compiler's
-  report, at the `return`, naming the rule and the two ways out; before it the program
-  compiled. Five shapes are pinned, each a folder of its own: a list made in the `return`
+  report, at the `return`, naming the rule and the two ways out. Five shapes are pinned, each
+  a folder of its own: a list made in the `return`
   (`stress/diagnostic-task-view`), a list the task declares (`-local`), a literal
   (`-literal` - the text is a copy the task holds), a view stored into a list of views
   through a method (`-stored`), and one handed to a callee by value (`-by-value`).
@@ -619,21 +584,14 @@ case; then the socket leaves and the server.
   value) and a pack with a tainted item taint their result; a store carries taint into the
   place; a method with arguments stores what they are - `parts.append(spanOf(*ys))` is
   refused, `parts.append(v)` of the caller's view is not; a container read carries its
-  container's taint. What the walk cannot read is reported, never passed: a refusal is the
-  status quo's wrong answer turned into a report at the `return`.
+  container's taint. What the walk cannot read is reported, never passed.
 
   `stress/task-view` is the control, nine shapes that build and answer what their source says:
   the owner returned; `spanOf(xs)` on a pointer parameter, directly; the same held in a field
   of the task across a suspension and sliced; through a copy of the pointer; a view handed in
   and handed back; a view of a static; a view built in the `return` itself
   (`spanOf(xs).slice(1)`); one out of a list of views of the caller's list that the task made;
-  and one out of a data class the task made from it. All nine answer the same under the
-  previous compiler, and the last three are shapes a coarser first cut of the rule refused -
-  it read every local of the task as its storage whole. Beyond the cases, thirty-seven
-  throwaway shapes were transpiled,
-  compiled and run before and after (2026-12-05): seventeen that read a dead frame are refused
-  at their `return`, thirteen that were right build and answer what they did, and seven are
-  another question's (below, and step 11's argument). By the sources, no task in the
+  and one out of a data class the task made from it. By the sources, no task in the
   compiler's tree, in the examples or in the benchmarks answers a view, so the refusal moves
   no program but its own cases.
 
@@ -660,28 +618,21 @@ the target is the parameter's function-type result, so a transformer can be an i
 (`stress/propagate-lambda`); the coloring with its dump -
 `src/sema/Async.kt`, `--showAsync`, checked against `examples/async/src/main.kt`
 (`copyFile` and `main` inferred async, the two leaves declared, `describe` and the whole prelude
-synchronous, and the compiler's own 903 declarations all synchronous); and the **work pool as
+synchronous, and the compiler's own 903 declarations all synchronous); the **work pool as
 named queues** (`src/rtl/tasks.kt` + the `tasks` section, `stress/tasks`) - the half of the
 runtime that has nothing to do with tasks: an `Int`-identified queue per kind with its own
 workers, a reference transferred under the queue's lock, values crossing and handles never, one
-shared completion side, and a structural join. Its surface is synchronous on purpose - submit,
-join, read what settled - so it could be built and verified before any of the machine work
-started. *(The pool was rewritten from one work queue to the named-queue table while the server
-was being designed; the compiler's own emitted bytes did not move, because nothing under
-`src` reaches the pool.)*
+shared completion side, and a structural join, its surface synchronous on purpose (submit,
+join, read what settled); and the **task header and the loop**, proved by a hand-written
+two-task chain rather than by the lowering (`stress/task-chain`) - the frame, the ready
+queue, the enqueue guard and the release order as "Status, calls, and `asyncRunTransform`"
+lists them, exercised with no machine, no compiler change and no thread.
+`emitTask` replaces the chain; the header and the loop are what it emits against.
 
-The **task header and the loop** are done as well, proved by a hand-written two-task chain rather
-than by the lowering (`stress/task-chain`): the ref-counted frame with a status orthogonal to
-`branch`, the loop-only ready queue, the `Suspended -> Runnable` enqueue guard, and the release
-order - the child drops its parent reference *before* resuming it, and the parent reads the result
-*before* dropping the child - all exercised with no machine, no compiler change and no thread.
-`emitTask` replaces the chain; the header and the loop are what it emits against. The **push
-machine and `emitTask`** have since landed on top of it (`src/linear/LinearFormTask.kt`,
+**`emitTask` has landed** on top of that (`src/linear/LinearFormTask.kt`,
 `emitTask` in `src/codegen/CgTask.kt`), with **no fast path** - every suspension is a heap task the loop runs
-(the `ValueTask`-style shortcut is noted in the runtime, not taken). A suspending body lowers to a
-task class; a call becomes `<f>_smNew(args)` then `tasksSuspendAt(handle, k)` then a `return`, with
-the resume label reading `<f>_smResult(handle)` and releasing it; `return v` stores `result` and
-calls `tasksFinish()`. The protocol is free functions over an opaque `RawPtr` handle (`tasksBranch`,
+(the `ValueTask`-style shortcut is noted in the runtime, not taken). The call and `return`
+shapes are the ones above; the protocol is free functions over an opaque `RawPtr` handle (`tasksBranch`,
 `tasksSuspendAt`, `tasksFinish`, `tasksReleaseHandle` in the `tasks` section), so the lowering never
 names a task type, and a suspending `main` is the root task (`simse_tasksStart` + `simse_tasksRunLoop`).
 `stress/suspend` (`suspend fun answer(): Int { return 42 }`, called by `main`) runs the whole chain:
@@ -694,16 +645,6 @@ label. The *waiting* leaf is what is still missing, which is the next step.
 already drifted, and the example still writes the body-less leaves. One pass at the end updates
 them together - the counts, the `suspend` story, the runtime's opt-in thread pool, and the
 example's narrative.
-
-**`suspend` is a declaration modifier** now, and `Async<...>` is gone from the language: the
-scanner reserves the keyword, the parser carries the `IsSuspend` attribute (`src/parser/
-Parser.kt`, with/without an `@SmGen` attribute), the coloring keys on it (`src/sema/Async.kt`),
-and `Propagate.kt`'s one-wrapper hop is dropped, so `!!` reads a plain `Res<T>`. A declaration's
-signature keeps its plain return type, so there is nothing for a caller to spell and no reserved
-type name - `examples/async/src/main.kt` writes `suspend fun readFileTextAsync(path: Str):
-Res<Str>`, and `--showAsync` still infers `copyFile` and `main` while `describe` stays
-synchronous. `stress/suspend` pins the syntax (`suspend fun answer(): Int { return 42 }`, called
-by `main`).
 
 Next, in order: the **file leaves** - `readFileTextAsync`/`writeFileAsync` as body-less `suspend`
 `@SmGen` declarations whose C++ submits to a pool queue and completes the task from the loop's

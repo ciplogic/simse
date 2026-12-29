@@ -57,11 +57,9 @@ using the template, which the flag below already does - trades N copies for 1 on
 yet makes every `Str`-local subject pay a copy it does not pay today. Two sides, so it is a
 measurement before it is a change.
 
-**And that measurement already exists:** `--when-copy-subject` *was* this A/B - the driver took
-it and `whenCopySubject()` was read by the one predicate that decides - documented at its flag as
-"the A/B for the copy, not a mode to ship", until the switch went (2026-12-27) and the default
-stands: a place subject is read in place. Running the corpus and the self-transpile with
-and without it prices both sides before any of this is written.
+**And that measurement already exists:** the `--when-copy-subject` switch *was* this A/B and is
+gone; the default stands: a place subject is read in place. Running the corpus and the
+self-transpile with and without it prices both sides before any of this is written.
 
 **B. Global simple expression elimination** (the `usedef/` passes of the statement optimizer,
 since moved onto the form: `src/linear/DeadIl.kt`, `MergeSlotsIl.kt`). The framework was
@@ -122,17 +120,17 @@ should be recorded as such.
 ## Measuring, and the corrected order
 
 The `when`'s copies are *a* symptom of B, not a separate fix: with B in place the eight reads
-collapse to one, whatever the desugaring was able to bind. So the order is **measure A's two sides,
-then B, then C**:
+collapse to one, whatever the desugaring was able to bind. So the order is **measure A's two
+sides, then B, then C**:
 
 - **A first, as a measurement only**: run the corpus and the self-transpile with and without
-  the copy (the `--when-copy-subject` switch it was taken by is gone). That is the number that decides whether the type-aware version of A is
-  worth writing, and it costs an afternoon rather than a compiler change.
-- **B** is the general fix and subsumes this instance. Count the `_sm_baseN = *(name)` sites in the
-  amalgamation before and after - the copies are the countable symptom - and profile the
+  the copy. That is the number that decides whether the type-aware version of A is worth
+  writing, and it costs an afternoon rather than a compiler change.
+- **B** is the general fix and subsumes this instance. Count the `_sm_baseN = *(name)` sites in
+  the amalgamation before and after - the copies are the countable symptom - and profile the
   self-transpile (`--profile`), which is the published number.
-- **C** last, and priced as a readability change: it adds an instruction and touches the emitted
-  C++ everywhere.
+- **C** last, and priced as a readability change: it adds an instruction and touches the
+  emitted C++ everywhere.
 
 ## Purity, effects and value numbering
 

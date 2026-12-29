@@ -26,8 +26,7 @@ for ((v, i) in m) { body }         var _sm_for1 = m.iterValues()
 The step is the machine contract's one method, `tryAdvance` (`impl_specs/yield.md`, "A
 machine as a receiver": `protocol fun Yieldable<TStateMachine, TItem>
 TStateMachine.tryAdvance(current: *TItem): Bool`) - it fills the caller's slot, and the loop
-variable binds that slot. Until November 2026 the template stepped with `advance()` and the
-body read the machine's `current` field; `advance()`/`current` remain what the lowering
+variable binds that slot. `advance()`/`current` remain what the lowering
 generates (the machine's own step) and what a program may call by hand.
 
 A `*` on the variable is the same template with the *pointer* wrap
@@ -84,18 +83,17 @@ return, return into `v` - `impl_specs/yield.md`, "One protocol"). `TypeKind::Yie
 substitutes like a pointer does (`substituteBindings`), or a generic function's `..T` loses its
 element type before reaching that rule.
 
-**The template's parts are facts on its nodes, not spellings** (2026-12-19). The names
+**The template's parts are facts on its nodes, not spellings.** The names
 above are still the names - they have to be unique, and `_sm_` is the compiler's - but
 nothing decides by them. The parser stamps each part where it makes it
 (`ParserStmt.parseFor`; `modules/compiler/astxml.kt`): `ForTemplate` is `machine` on the
 machine's declaration, `slot` on the out slot, `binding` on the loop variable's value
 binding and `step` on the step call's callee, and `ForMachine` carries the machine's name
-on the slot and on the binding. Nine readers asked the prefixes before - the `for`
+on the slot and on the binding. Nine readers key on the stamps - the `for`
 promotion, the span conversion and the iterable check (`semaIsForMachine`), the element
 binding (`semaForElementBinding`, `semaForElementSlot`), the two typing passes, the borrow
 pass's provenance and its trusted step, and the two flattenings' "a `for` cannot cross a
-yield/suspension" - and the emission did not move by a byte
-(`impl_specs/capability-matrix.md`).
+yield/suspension" (`impl_specs/capability-matrix.md`).
 
 The slot is also where the borrow pass reads a loop's reach. For the pointer wrap it holds an
 address *into the iterated storage*, so a write through the loop variable is a write into a
@@ -179,8 +177,7 @@ binding (with `this`), a literal (`val s = "x"` is a `Str`), a field read (`this
 `box.items`), a `for`'s out slot (`_sm_item1`, typed as its machine's element), a member call
 (`xs.toArray()`,
 `words.keys()`), and a construction. A literal in the header is its spelling: `0 until n`
-is an `Int`, and `for (ch in "abc")` is a `Str` - the string arm was missing until November
-2026, and that loop failed to transpile rather than iterate (`stress/for-string-literal`).
+is an `Int`, and `for (ch in "abc")` is a `Str` (`stress/for-string-literal`).
 A loop variable binds the slot of the machine it comes
 from, so `for (line in lines) for (ch in line.text)` resolves the inner
 receiver through the outer variable.
@@ -193,7 +190,7 @@ receiver through the outer variable.
 - **A machine**, which is already what `for` wants: `x.iterValues()` on a `..T` receiver is
   the *identity* (no wrapper object, no extra step); the pointer wrap has no machine form.
   `..T` is not a spellable type, so the identity is the compiler's rather than a function's.
-- **A range**: landed. `a..b` is sugar for `a.rangeTo(b)` (`specs/built-in-types.md`,
+- **A range**: `a..b` is sugar for `a.rangeTo(b)` (`specs/built-in-types.md`,
   "Ranges"), a prelude extension returning a `Range` (or `SteppedRange` for the
   `until`/`downTo`/`step` words), and both types declare their own `iterValues` in
   `src/rtl/Range.kt` - one more `iterValues` whose machine holds the two bounds, the shape
@@ -346,10 +343,8 @@ invisible: the same reads, the same values, one fewer copy. `--no-borrow` disabl
 the rest of the rewrite.
 
 Reach is the same coarse one the parameter rule has: a body that calls something the fixpoint
-cannot trust (an `append`, an emitter helper) keeps the value form — conversions used to sit
-in that set, which is what kept the strlist benchmark's scan (`Int64(w.size())` per word) on
-the copying form; `bpBuiltinType` now names every scalar, so the set is only the calls that
-really may write.
+cannot trust (an `append`, an emitter helper) keeps the value form; `bpBuiltinType` names
+every scalar, so the set is only the calls that really may write.
 
 ## Status
 
@@ -366,11 +361,8 @@ a *machine* is its own identity for `iterValues`, so `for (x in m)` iterates `m`
   type parameter from the receiver (`memberReturn` -> `bindTypes`), so the loop variable is
   typed; a plain `iterValues(source)` would leave it untyped. `Yield` patterns unify and bind
   like a pointer's pointee (`sema::unifyType`, `bindTypes`).
-- **the gate is `Sema.kt`'s** (`checkForIterable`): it asks "is this a machine, a type with
-  an `iterValues`, or a container with a span view?", names the receiver's type otherwise
-  (`stress/diagnostic-not-iterable`), and compares receiver *names* (`List<T>` takes any
-  `List<...>`); an unknown receiver stays silent (the C++ compiler gets the last word). The
-  call itself resolves with the full unification in `codegen`.
+- **the gate is `Sema.kt`'s** (`checkForIterable`), and compares receiver *names* (`List<T>`
+  takes any `List<...>`); the call itself resolves with the full unification in `codegen`.
 - **the rewrite runs per scope, before the scope pops** (`promoteForLoops` is called at the
   end of a function body, a lambda body, an `if` arm and a `while` body): resolving
   `val xs = ...; for (x in xs)` needs the binding that a body's own scope holds, so a pass

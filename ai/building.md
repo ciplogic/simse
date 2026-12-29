@@ -43,7 +43,7 @@ directly:
 dotnet run --project tools/iterate -- --full   # the C# loop, same options as iterate.js
 # or published once as a native binary (NativeAOT - no runtime startup):
 dotnet publish tools/iterate -c Release -r win-arm64 -p:PublishAot=true
-tools/iterate/bin/Release/net8.0/win-arm64/publish/simse-iterate.exe --full
+tools/iterate/bin/Release/net10.0/win-arm64/publish/simse-iterate.exe --full
 ```
 
 ## The commands
@@ -195,14 +195,9 @@ nothing.
   the change log (`capability-matrix.md`).
 - `stress/` — the end-to-end corpus (`stress/README.md`). `examples/` — the runnable examples.
 - `tools/` — the JavaScript harness: `iterate.js` (the loop), `stress.js` (the corpus),
-  `bootstrap.js` (the fixed point), `vscheck.mjs` (the VS project check) and `msvc.mjs` (the
-  MSVC toolchain they share, also used by `build.js`). A few **evidence probes** a design doc
-  cites sit beside them and are run by hand, never by the loop: `_bench_ab.mjs` (interleaved
-  A/B timing), `_strtable_runs.mjs`, `_check_tree.mjs` (verifies a `--profile` report: the two
-  summaries against the tree, and the nesting), `_cost.mjs` (a report's true per-method cost,
-  recursion folded out), `_profile_ab.mjs` (round-robin A/B of profiled
-  builds by their reports' `main():` line), `_pe_sections.mjs` (`impl_specs/rtl-abi.md`) and
-  `array_layout_probe.cpp`. The `smt`
+  `bootstrap.js` (the fixed point), `vscheck.mjs` (the VS project check), `msvc.mjs` (the
+  MSVC toolchain they share, also used by `build.js`), `roots.mjs` (`build.js`'s module
+  discovery) and `bootstrap-path.mjs` (the sibling checkout's path). The `smt`
   toolset is not part of this harness: it is a Simse program under `bin/smt-tool/`, built and
   run by `smt.bat`, and its `build`/`run` commands drive the native toolchain themselves
   (`simse.exe` + `cl`, through the `process` module) with no script runtime.

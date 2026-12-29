@@ -71,9 +71,8 @@ the kit's (`LinearFormMachine.kt`), written as the body is lowered:
    evaluated before them, as any operand is.
 2. **A `return`**, or the end of the body, finishes the machine: `self->branch = -1; return
    false;` - `yield break`. A `return` *with a value* is refused at the statement: a machine
-   answers its values by `yield`, and one a `return` carries has nowhere to go. (The statement
-   rewrite refused it too, by the way: the value became an expression statement, and "an
-   expression statement must be a call" was the report.) A bare `return` and a `Unit`-valued
+   answers its values by `yield`, and one a `return` carries has nowhere to go. A bare `return`
+   and a `Unit`-valued
    one (`return println(x)`) finish the machine.
 3. **The dispatcher** is built last, when the count of suspensions is known, and spliced in
    after the frame's declarations: `b = self->branch; if (b == -1) goto LYend;` then
@@ -100,17 +99,16 @@ a field of`; for a `for` over a machine a call creates, the hint to collect the 
 
 The class carries `branch`, `current`, then - in the frame's order:
 
-- **every parameter and every local the source wrote**, those with a type. Whatever a resume
-  reads: this is what the statement rewrite made, and the corpus and the compiler's own tree
-  measure it well.
+- **every parameter and every local the source wrote**, those with a type - whatever a resume
+  reads.
 - **a lowering temporary that is live where a suspension resumes** - read there before any
   write of the next step reaches it. Liveness over the ops, backwards to a fixed point
   (`ilMachineLive`): a temporary is a local of the step, and the step is entered again at the
-  label. Nothing reaches this rule today. With it disabled, the corpus in both configurations
+  label. Nothing reaches this rule today: with it disabled, the corpus in both configurations
   and every shape tried on top (a range loop with a yield, a list walk, loops two deep, a
-  string built across yields, a lambda made per iteration) transpile and run the same: on this
-  path everything that crosses a resume is a declared local or a held temporary (next). It
-  stays for the shape the lowering does not make yet, and the verifier guards it: a lowering
+  string built across yields, a lambda made per iteration) transpile and run the same - on
+  this path everything that crosses a resume is a declared local or a held temporary (next).
+  It stays for the shape the lowering does not make yet, and the verifier guards it: a lowering
   slot the step reads after a resume is the analysis's own finding ("is read where no write
   reaches it on every path" - a resuming `return` is no slot's edge), which for a machine's
   step is reported rather than taken as the form's own (`ilVerifyMachineStep`), and a later
@@ -122,19 +120,17 @@ The class carries `branch`, `current`, then - in the frame's order:
   field or an index is read or written through, the source of an address (`Addr`), of a box
   (`Box`), of a deref over a value, an argument the call's record names a place or fills
   (`places`, `writes`), or whose parameter is declared `*T` - and a copy is followed to what it
-  was made from, all the way down. This reads the record's own masks, where the statement
-  rewrite over-approximated (a receiver, and any argument that was a name or `&name`): the
-  `Int` count that `slice` takes by value is a local of the step now, not a field of
-  `splitIter`'s machine. And a literal bound for a pointer parameter, which the rewrite bound
-  to a local of the step, is a field here (`0 until n`, `stress/for-walk-counter`).
+  was made from, all the way down. It reads the record's own masks: the
+  `Int` count that `slice` takes by value is a local of the step, not a field of
+  `splitIter`'s machine. And a literal bound for a pointer parameter is a field here
+  (`0 until n`, `stress/for-walk-counter`).
   `stress/yield-span` pins the shapes: a view yielded from a list made in the loop, a slice of
   it, a call's result, two loops deep, a literal.
 
   Two rules the statement rewrite needed are not rules here. A `yield`'s store into `current`
   is a store like any other in the IL (`SetField`), and seeds the worklist with the rest. A
   literal bound to a pointer parameter is a slot the lowerer makes (`convertArgument`), which
-  the held rule then keeps; the rewrite had to bind it to a declared local ahead of its
-  statement.
+  the held rule then keeps.
 
 A field keeps its frame name unless that names a member of the machine or an earlier field:
 `branch`, `current`, `_sm_self` and `advance` give way as `_sm_f_<name>`
@@ -159,9 +155,8 @@ a call through it       the callable copied into a typed slot, and the call's re
 A read is typed because two readers decide by a slot's type. The printer does (`ilReceiverArg`
 passes a pointer-typed receiver as the value it holds, and so does the wrap that reads a
 machine behind a pointer), and so does the concat fusion, which runs after the field pass and
-writes an interpolation item's digits by its type: `"n=$n"` with `n` a field. The statement
-rewrite's extraction produced the same shape - scalars and handles in place, records as named
-copies - which is the shape those passes were written against. A call's callee is typed and
+writes an interpolation item's digits by its type: `"n=$n"` with `n` a field. A call's callee
+is typed and
 *not* inlined because the printer names a callee by the slot its record names, and a field has
 no name of its own in the method: the copy is the form the lowerer makes for a capture that a
 lambda calls.
@@ -176,7 +171,7 @@ address of a copy.
 A lambda declared in a yielding body is lowered as any lambda is (`lambdaOf`): a closure class
 with a field per capture and a free method. Its class is named `<machineClass>_closure<n>`
 because the machine's frame carries the class's symbol (`ilMachineFor`) - a name at namespace
-scope, as the statement rewrite stamped it. The local that holds the lambda is a field typed
+scope. The local that holds the lambda is a field typed
 with the class, and the class is defined right before the machine struct that carries it by
 value (`emitMachineLowered`: forward declaration, invoke declaration, struct - the machine is
 emitted in the `prototypes` section, which renders before `closures`, so the later definitions
@@ -229,13 +224,11 @@ variable).
 hand - `while (evens.advance()) { println(evens.current.toString()) }` (`stress/machines`).
 `current` has the *element* type (`..T`'s inner), not `Opt<T>`: the type pass types it so,
 which makes a typed binding of it rather than an `auto` the emitter would resolve the wrong
-native for. That surface is why the step is a wrapper and not the lowering itself. Folding
-`advance` into
-`tryAdvance` (the machine writing through `out` where it now writes `current`) would remove
-a field and a copy from every machine; it is also a change to a surface programs use, so it
-is a decision to take rather than a cleanup. `toPtrs` would still need the old surface: its
-yield is the *place* of the source's `current`, and a contract that hands out values cannot
-give it.
+native for - and that surface is why the step is a wrapper and not the lowering itself.
+Folding `advance` into `tryAdvance` (the machine writing through `out` where it now writes
+`current`) would remove a field and a copy from every machine, but it is a change to a
+surface programs use. `toPtrs` would still need the old surface: its yield is the *place* of
+the source's `current`, and a contract that hands out values cannot give it.
 
 ## A machine as a receiver
 
@@ -268,8 +261,7 @@ Two rules make it express:
   `ilCallNode` attaches them to the callee from what the type pass made - the result type's
   arguments in order, then the receiver's machine type (`attachMachineCallArgs`), read through
   a pointer when the slot is the machine's address (a field reached through `this`: a task's,
-  or `this` in a machine-receiver function - it was attached as the pointer, `_SmIter = M*`,
-  `C2664`) - and the
+  or `this` in a machine-receiver function) - and the
   linear pass skips its own C++-deducibility check for such a call
   (`semMachineReceiverDecl`). A lambda argument's *result* binds the pattern's return
   parameter (`select`'s `U`), which is why `SemInfer.infer` types a lambda with its body's
@@ -313,9 +305,7 @@ built it.
   `stress/yield` (a machine advanced by hand, one advanced after it finished, a body that
   names every machine member, both `for` forms) and `stress/generic-yield` (a generic
   yielding extension over `List<Int>` and `List<Str>`), verified by transpiling, compiling and
-  running them through the self-hosted compiler. When the statement rewrite went, ten machine
-  cases' emission goldens moved and were read and re-pinned; the rest of the corpus's emission
-  did not move.
+  running them through the self-hosted compiler.
 - **The class and the step are separate declarations.** The machine is a fields-only data class
   (`struct M { ... };`) and `advance` is a free *extension* function (`Bool advance(M* self)`, a
   template beside a generic machine's class) - the shape a lambda has (a data class plus a free
@@ -361,42 +351,29 @@ built it.
     machine of a generator that yields by value - *no member `toList` on a machine that
     yields `Bool`*, at the call (`stress/diagnostic-machine-member`, `-local`). The surface
     is a stamp now (`IlCallSurface.MachineStep`: `advance`, `tryAdvance`, by name in
-    `ilCallSurface`), and the emitter's arm requires it; it used to spell *any* name on a
-    machine receiver as the surface - `ys = advance(&_sm_expr2);` - for C++ to refuse. The
-    count came first: over the tree and the corpus, in both configurations, those two names
-    and no others reached the arm.
+    `ilCallSurface`), and the emitter's arm requires it. Over the tree and the corpus, in
+    both configurations, those two names and no others reach the arm.
 - Known, and left to the C++ compiler for now - each a rejected program, not a wrong one:
   - a boxed machine cannot be stepped ("What the caller gets").
   - a lambda nested inside another captures only what the enclosing closure's frame carries,
     so `val k = 10; val outer = (a: Int) -> { val inner = (b: Int) -> b * 2 + k; inner(a) +
-    1 }` is `C2065: 'k': undeclared` - in a plain function alike, and on the compiler before
-    this lowering (`ai/status.md`, the lambda note). A lambda whose *result* calls a nested
-    lambda (`inner(a) + 1`, `k` a parameter) used to answer `void` for a root of its own - a
-    binary over an operand the rules cannot read - and is typed by its operands now, with a
-    call through an expression's value (`fs[0](5)`) and a lambda local passed to a callable
-    parameter: three shapes the statement rewrite lowered and the lowerer did not, fixed in
-    the lowerer before this landed.
-  - an argument the rules cannot type off the syntax was the statement rewrite's to type,
-    and is the lowerer's now: a call through a lambda local (`f(1)`), which the type pass
-    typed as the function it is. `yield "f=${f(1)}"` was `C2664` here and in a plain
-    function alike - the lone argument of a pack parameter, passed as it stood - and
-    `listOf(f(1))` in a machine ran on the rewrite and was refused by the lowerer. An
-    argument's type is read frame first (`argumentType`): a call through a local by its
+    1 }` is `C2065: 'k': undeclared` - in a plain function alike (`ai/status.md`, the lambda
+    note). A lambda whose *result* calls a nested lambda (`inner(a) + 1`, `k` a parameter) is
+    typed by its operands now; so are a call through an expression's value (`fs[0](5)`) and a
+    lambda local passed to a callable parameter.
+  - an argument the rules cannot type off the syntax is typed by the lowerer: an argument's
+    type is read frame first (`argumentType`): a call through a local by its
     callee's own type, a binary, a member read or an index over such operands by the rules'
     own arms; the pack, the `listOf` element, a generic callee's bindings and the argument
     conversion read it, and a value slot the rules left untyped is typed after the
     lowering (`typeValueFromFrame`). The same lets a plain callee's pack take the shape
     (`total(f(1))` on `*List<Int>`). **Left:** a `for` over a list whose literal holds
     such an item (`val xs = listOf(7, f(1))`), which the parser's desugar asks the
-    analyzer for and the analyzer cannot type - refused on the compiler before in both
-    forms. A packing call skips the member-call check, as every packing call does; that
-    class predates this lowering.
+    analyzer for and the analyzer cannot type. A packing call skips the member-call check,
+    as every packing call does.
 - A machine's struct goes after the machines its fields hold by value ("The instance", the
   rule the task's struct follows too - `impl_specs/async.md`, "A machine in a task"): a
-  generator whose body `for`s over a generator *declared after it* builds and runs now
-  (`stress/task-machine`'s `overMachine`). It was `C3646` on the field, from the emitted
-  file - the outer machine's struct named the inner machine's class before the emitter had
-  defined it - with no report of the compiler's.
+  generator whose body `for`s over a generator *declared after it* builds and runs
+  (`stress/task-machine`'s `overMachine`).
 - A view yielded from a literal is kept ("The instance"): its slot is one the lowerer makes,
-  and the held rule keeps it. It was known and not rejected once - the program compiled and
-  the consumer read a dead frame.
+  and the held rule keeps it.

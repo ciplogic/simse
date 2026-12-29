@@ -133,11 +133,9 @@ Accesses: `requests` -> `ns1_requests`; `Defaults.retries` ->
 ## The initializer is a body
 
 Each file-level variable's initializer is spelled from the IL, as a function's own
-expressions are (`impl_specs/linear-form-plan.md`, step 14). It used to be spelled from the
-syntax alone (`expr` on the initializer), which gave it none of the lowering a body gets -
-a lambda in one was `unsupported: a lambda outside a closure construction`, and a union
-class's construction was refused - and which kept a call resolved by name in the emitter a
-second time.
+expressions are (`impl_specs/linear-form-plan.md`, step 14): a lambda in one is a closure
+class, a union class's construction goes through its `initByValue` arm, and a call is
+resolved once, by the lowering.
 
 `emitStaticInit` (`src/codegen/CgEmitType.kt`) makes each initializer the statement
 `name = initializer` (`cgStaticInitStmt`) and gives each **file's** statements to
@@ -170,13 +168,11 @@ void simse_initStatics() {
   omitted parameter types come from the variable's declared type as a local's come from the
   local's; a union class is constructed through its `initByValue` arm.
 - **A static of callable type is called through its value.** `handler(2)` on a file-level
-  `handler: (Int) -> Int` used to be spelled `handler(2)`, unqualified, and C++ refused it;
-  the extraction reads the static into a slot and calls through it, as it does for a
-  captured callable (`ilCalleeIsCallableStatic`).
+  `handler: (Int) -> Int`: the extraction reads the static into a slot and calls through it,
+  as it does for a captured callable (`ilCalleeIsCallableStatic`).
 - **A function an initializer calls takes the ABI its calls give it.** `collectSretFns`
-  (`src/codegen/CgCore.kt`) used to keep every name an initializer mentions by value,
-  because the by-name spelling could not spell the out-parameter form. On the compiler's
-  own tree 15 functions take it now.
+  (`src/codegen/CgCore.kt`) includes the names an initializer mentions; on the compiler's
+  own tree 15 functions take the out-parameter form.
 - **The emitter asks `ilCallSurface` in one place.** The rule is asked at the extraction and
   read from the call's record; the emitter's own tables no longer ask it
   (`callSurfaceFromSyntax` is gone), and neither is the spelling of a list literal from
@@ -203,13 +199,10 @@ name over the whole program, because the AST does not record what a name
 resolved to - so one binding anywhere retires the name everywhere.
 
 "The whole program" is the whole module: every function's body, a class's member
-functions included, and a file-level initializer. The walk used to cover the
-top-level functions alone, so three things a member does were invisible to it - a
-write, a parameter or local that shadows the name, and a name handed to a member
-function through a pointer parameter - and every read of such a name became its
-initial literal: `late = late + 1` in a member emitted `ns1_late = 1;`, a
-parameter named like a constant read as the constant. `stress/statics-member`
-pins the three shapes, and the fold that still reaches a member.
+functions included, and a file-level initializer. A member's write, a parameter or local
+that shadows the name, and a name handed to a member function through a pointer parameter
+each retire the fold; `stress/statics-member` pins the three shapes, and the fold that
+still reaches a member.
 
 ## Slices
 
@@ -221,7 +214,7 @@ and adds its own `stress/<name>` case.
    statics). Codegen: storage, the pass, and the call at the top of `main`, plus expression
    names.
 
-   *Landed.* The declaration role is `Var`, the parser requires the `:` type (a missing
+   The declaration role is `Var`, the parser requires the `:` type (a missing
    annotation reports `expected ':'`), the module scope is pushed per file by `buildVisible`
    and popped by `run`, and codegen collects the declarations in source order into
    `statics`/`staticsByName` (prelude statics skipped) and emits them before the function

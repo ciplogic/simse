@@ -9,13 +9,12 @@ spelled. A later optimization reads one instruction at a time. The model is Smal
 Status: **implemented, and the only codegen.** `src/linear/LinearForm.kt` holds the model
 and the extractor's entry (`ilLowerUnit`); `src/linear/LinearFormLower.kt` lowers a body's
 statements to ops; `src/codegen/IlCodeGen.kt` is the backend (`emitIlBodyText` /
-`ilEmitOps` / `emitClosureClass`); the tables, operand kinds and instruction list below are
-what the code does. `--showLinearRepresentation` dumps the IL; the statement emitter and its
-`--linearCodegen` / `--statementsCodegen` flags are deleted, so what the IL cannot spell is a
-hard error, not a fallback. "What the corpus says" is the measured state over the whole
-compiler. Every body is lowered straight from the syntax ("Lowering from the syntax",
-below) - a function, a lambda, a file initializer, a machine's method, a task's `run`; the
-statement lowering and the type pass over statements are gone.
+`ilEmitOps` / `emitClosureClass`). `--showLinearRepresentation` dumps the IL; the statement
+emitter and its `--linearCodegen` / `--statementsCodegen` flags are deleted, so what the IL
+cannot spell is a hard error, not a fallback. Every body is lowered straight from the
+syntax ("Lowering from the syntax", below) - a function, a lambda, a file initializer, a
+machine's method, a task's `run`; the statement lowering and the type pass over statements
+are gone.
 
 ## Body
 
@@ -61,33 +60,32 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
   (`"+"`), a native's symbol. A callee is **not** here - it has its own table (below) -
   so a call operand is never ambiguous with a string.
 - **A call's record says what the callee writes, and whether that is known at all.**
-  Beyond the signature the sketch shows, `IlMethod` carries what a proof on the form
-  asks of a call: the positions the callee writes (`writes`), whether it grows its
-  receiver (`grows`), which `places` it fills, and the `surface` it is spelled by. And
-  `unplaced` (2026-12-09): the borrow fixpoint could not place the callee - it is not a
+  Beyond the signature, `IlMethod` carries what a proof on the form asks of a call: the
+  positions the callee writes (`writes`), whether it grows its receiver (`grows`), which
+  `places` it fills, and the `surface` it is spelled by. And `unplaced`
+  (`ilCallUnplaced`): the borrow fixpoint could not place the callee - not a
   construction, not proved to write nothing under its own name, not `mutates`-marked,
-  and has no write signature (`ilCallUnplaced`). Such a callee may write what no mask
-  names - a file-level variable that is a loop's root, a value parameter it mutates
-  through - so a proof that rests on the masks refuses it whatever its operands
-  (`src/linear/ForWalkIl.kt`), as the walk of the syntax did. The dump prints
-  `:unplaced` on the record. A mask of all zeros is a statement; `unplaced` is the
-  absence of one.
-- **A type's text can be in the table with no node behind it** (2026-12-18). The frame
-  registers a text for a callee's argument type, a machine's class, a record's word,
-  with an empty node, and takes the first node that comes for that text (`typeIndex`).
-  The dump prints the text either way, and the text is what a backend spells a
-  declaration from - a slot typed by such an index alone is declared `auto`. A pass that
-  types a slot of its own making gives the text its node (`ilForType`,
-  `src/linear/ForWalkRewrite.kt`). And a machine's step says `?` for the element it
-  writes: what the machine *yields* is the type - its declaration's `..T`, with the
-  arguments the construction bound - and it holds where nothing on the body does, a
-  task's state class being synthesized and no declared type.
+  and no write signature. Such a callee may write what no mask names - a file-level
+  variable that is a loop's root, a value parameter it mutates through - so a proof that
+  rests on the masks refuses it whatever its operands (`src/linear/ForWalkIl.kt`), as
+  the walk of the syntax did. The dump prints `:unplaced` on the record. A mask of all
+  zeros is a statement; `unplaced` is the absence of one.
+- **A type's text can be in the table with no node behind it.** The frame registers a
+  text for a callee's argument type, a machine's class, a record's word, with an empty
+  node, and takes the first node that comes for that text (`typeIndex`). The dump prints
+  the text either way, and the text is what a backend spells a declaration from - a slot
+  typed by such an index alone is declared `auto`; a pass that types a slot of its own
+  making gives the text its node (`ilForType`, `src/linear/ForWalkRewrite.kt`). A
+  machine's step says `?` for the element it writes: what the machine *yields* is the
+  type - its declaration's `..T`, with the arguments the construction bound - and it
+  holds where nothing on the body does, a task's state class being synthesized and no
+  declared type.
 - **An opcode is an enum, not a string** (`IlOpKind`), and the signature table is keyed
   by it: a row *is* its `IlOpKind`, so `ilOperandKind(op, index)` reads an operand's kind
-  from the row's tokens at `op.kind.toInt()` - a lookup, not a search over spellings. The spelling
-  (`"CallIndirectVoid"`) exists only for the dump (`ilOpKindText`) and for diagnostics;
-  the backend switches on the enum and never compares text. An instruction the
-  extractor cannot build is `IlOpKind::Unsupported` - a value in the enum, not a
+  from the row's tokens at `op.kind.toInt()` - a lookup, not a search over spellings. The
+  spelling (`"CallIndirectVoid"`) exists only for the dump (`ilOpKindText`) and
+  diagnostics; the backend switches on the enum and never compares text. An instruction
+  the extractor cannot build is `IlOpKind::Unsupported` - a value in the enum, not a
   missing string.
 - **The IL infers nothing.** Every slot has the type the type rules gave it, and the
   backend decides spelling from those types (`+` on two `Str`s is an append,
@@ -122,17 +120,18 @@ IlOpKind     = Label | Goto | IfTrue | IfFalse | ...   # one per row of the tabl
 
 ## Lowering from the syntax
 
-A body the parser wrote becomes the form in **one pass** (2026-12-26, step 1 of
-`linear-form-next-session.md`): `ilLowerUnit` (`src/linear/LinearForm.kt`) makes an
-extractor over the body's function record, and `loweredRun` (`src/linear/LinearFormLower.kt`)
-reads its statements to ops. No statement stage runs before it - no rounds, no peephole over
-statements, no hoisting pass, no type pass over statements: what those did is done here, once,
-as each statement is met, and what it leaves the form's passes take ("The optimizer on the
-form"). Every body is lowered so: a function, its fresh-handle twin, a destructor, a file's
-initializers and the lambdas inside them enter by `emitSyntaxAt` (`src/codegen/IlMachine.kt`);
-a yielding body's methods by `ilLowerYieldable`/`emitMachineLowered` (`IlMachine.kt`,
-`LinearFormMachine.kt`); a task's `run` by `ilLowerTaskable`/`emitTask` (`src/codegen/CgTask.kt`,
-`LinearFormTask.kt`). The statement lowering and the type pass over statements are deleted.
+A body the parser wrote becomes the form in **one pass**: `ilLowerUnit`
+(`src/linear/LinearForm.kt`) makes an extractor over the body's function record, and
+`loweredRun` (`src/linear/LinearFormLower.kt`) reads its statements to ops. No statement
+stage runs before it - no rounds, no peephole over statements, no hoisting pass, no type
+pass over statements: what those did is done here, once, as each statement is met, and
+what it leaves the form's passes take ("The optimizer on the form"). Every body is
+lowered so: a function, its fresh-handle twin, a destructor, a file's initializers and
+the lambdas inside them enter by `emitSyntaxAt` (`src/codegen/IlMachine.kt`); a yielding
+body's methods by `ilLowerYieldable`/`emitMachineLowered` (`IlMachine.kt`,
+`LinearFormMachine.kt`); a task's `run` by `ilLowerTaskable`/`emitTask`
+(`src/codegen/CgTask.kt`, `LinearFormTask.kt`). The statement lowering and the type pass
+over statements are deleted.
 
 **Scopes.** A stack of scopes, each a source name to its slot; `varIndex` answers through
 it, innermost first, and an argument is in scope from the first statement while a local is
@@ -144,15 +143,16 @@ A captured variable is a field of the closure, read and written through the rece
 only where no scope binds the name.
 
 **Names.** The frame is flat and the language lets two scopes reuse a name, so a
-declaration's slot takes a *frame name* (`frameNameFor`): the program's own unless the frame
-cannot hold it - a name the body's C++ scope already declares (a parameter, `self`), one an
-earlier slot has, one the body met free before this declaration (a use that stood for a
-file-level val or a function), one an enclosing list declares, or one its own initializer
-names - and then `_sm_<name>_<n>`, the spelling the rename before it made and the span
-binding reads the program's name back from (`ilSpanSourceName`). A name the body meets free
-*after* a local of it was declared (`noteFreeName`) gives that local way as it is met: its
-slot is renamed in the frame alone, since every op names a slot by its index
-(`stress/local-after-block`, where the old path read a stale local for a file-level name).
+declaration's slot takes a *frame name* (`frameNameFor`): the program's own unless the
+frame cannot hold it - a name the body's C++ scope already declares (a parameter,
+`self`), one an earlier slot has, one the body met free before this declaration (a use
+that stood for a file-level val or a function), one an enclosing list declares, or one
+its own initializer names - and then `_sm_<name>_<n>`, the spelling the rename before it
+made and the span binding reads the program's name back from (`ilSpanSourceName`). A name
+the body meets free *after* a local of it was declared (`noteFreeName`) renames that
+local's slot in the frame alone as it is met - every op names a slot by its index
+(`stress/local-after-block`, where the old path read a stale local for a file-level
+name).
 
 **What the type rules see.** The lowerer asks the rules (`semTypeOfExpr`) what a value's type
 is, and the frame it hands them (`frameTypes`) is rebuilt from the
@@ -197,10 +197,10 @@ of the body and assigned where the declaration stood, so evaluation order does n
 other keeps an `auto` where it stands, the one place a value is inlined at its use.
 `var x = T(a)` is the construction convention: declared empty, set by `T.initByValue`.
 
-**Labels and temporaries.** Labels are `L<n>` from 1, one counter per body, never reused;
-a value short-circuit's slot and a value's temporary are `_sm_expr<n>` of the same body. The
-exact numbers are not a contract - the corpus asks only that a run is reproducible. A branch
-keeps the condition it was given: nothing inverts a jump.
+**Labels and temporaries.** Labels are `L<n>` from 1, one counter per body, never
+reused; a value short-circuit's slot and a value's temporary are `_sm_expr<n>` of the
+same body. The exact numbers are not a contract - the corpus asks only that a run is
+reproducible.
 
 **Types the rules decide.** A type parameter in scope is spelled symbolically (the C++ is a
 template; nothing is reified at lowering). A type is written only when every name in it is a
@@ -225,15 +225,15 @@ on `IlClosure.error` to the emitter's report at the lambda
 (`stress/diagnostic-lambda-contract`, `stress/lambda-infer`). A `Unit` on either side is the
 supported drop-the-value shape and is not compared.
 
-**What it costs.** The compiler's own roots, release, both compilers in one sitting: the
-emission 3,149 → 2,348 ms and its bodies 3,018 → 2,209. The three statement stages were 1,203
-ms at the lowerer's landing and 2 ms before they were deleted (the 19 machine bodies); the
-lowering from the syntax, timed under `extraction`,
-is 1,013 against 614 - it types every declaration it makes and resolves every name through
-the scopes - and the passes after it are as they were. The compiler's own C++ is 128,094
-lines against 128,006. The goldens moved (50 of the 54, re-pinned): a branch's position and
-label numbers, a temporary's family and number, the local merge's choices, a call folded into
-its consumer, declarations grouped and ordered by first use.
+**What it costs.** Over the compiler's own roots, release, both compilers in one
+sitting: emission 2,348 ms, bodies 2,209. The lowering from the syntax, timed under
+`extraction`, is 1,013 ms against the 614 the three deleted statement stages took
+(2 ms just before they were deleted - the 19 machine bodies); it types every declaration
+it makes and resolves every name through the scopes, and the passes after it are as they
+were. The compiler's own C++ is 128,094 lines. The goldens moved (50 of the 54,
+re-pinned): a branch's position and label numbers, a temporary's family and number, the
+local merge's choices, a call folded into its consumer, declarations grouped and ordered
+by first use.
 
 ## Operand kinds
 
@@ -333,25 +333,24 @@ The table is also what the implicit copy becomes: wherever a `T` is required and
 expression has type `*T`/`&T`, the same instruction is inserted - no new opcode, and no
 `copy` in the language. `copy(v)` on a value is the first row (the identity), so `copy`
 disappears without the IL gaining anything to replace it - `src/**/*.kt` spells no
-`copy(...)`, and every conversion folds into the destination that asks for it. The positions
-that ask are a call argument (`specs/functions.md`, "Handles at a call") and a **binary
-operand** whose fellow operand is a value (`specs/memory-model.md`): `out + separator` with
-`separator: *Str` is `CopyValue` into a slot and then `out + that` - the same row the
-explicit `*separator` would spell.
+`copy(...)`. The positions that ask are a call argument (`specs/functions.md`, "Handles
+at a call") and a **binary operand** whose fellow operand is a value
+(`specs/memory-model.md`): `out + separator` with `separator: *Str` is `CopyValue` into
+a slot and then `out + that` - the same row the explicit `*separator` would spell.
 
 **A parameter the call cannot type is read from the argument.** Three parameter shapes
 carry a type the callee's own signature does not fix, so the table above cannot be entered
 from `param` alone; the extraction resolves them from the *argument* instead:
 
 - **A native extension's receiver**, which the declaration spells as an explicit `this`
-  first parameter (`...has<K, V>(this: Dictionary<K, V>, key: K): Bool`).
-  Two consequences beyond the conversion: the fact's own `receiver` is *empty*, so
-  `callTarget` counts such a declaration as a member through
+  first parameter (`...has<K, V>(this: Dictionary<K, V>, key: K): Bool`). Consequences
+  beyond the conversion: the fact's own `receiver` is *empty*, so `callTarget` counts
+  such a declaration as a member through
   `extensionReceiver`/`receiverParams`/`isExtensionDecl` - which is also what tells two
-  same-named overloads apart (`append` on a `List<T>` and on a `Str`), and `functionReturn`
-  must *not* match a plain call to one, or `fun find(...)` picks up `Str.find`'s signature -
-  and the parameters an argument converts against start *after* the receiver, which is what
-  `packStart` and the pack-arity test count.
+  same-named overloads apart (`append` on a `List<T>` and on a `Str`) - and
+  `functionReturn` must *not* match a plain call to one, or `fun find(...)` picks up
+  `Str.find`'s signature; the parameters an argument converts against start *after* the
+  receiver, which is what `packStart` and the pack-arity test count.
 - **A bare type parameter** (`key: K`, `value: T`), which the *receiver* binds and no
   argument can be compared against - a slot typed `K` could not even be declared outside
   the callee's template. Its form is a value, so a handle argument is read through to the
@@ -419,17 +418,18 @@ body whose dump has neither is fully covered by the IL.
   whose kind says so (the backend's receiver convention differs there, the rule T47
   already follows); a *method* puts the receiver in `args[0]`, whose slot type (`*T` or
   `&T`) decides `simse_addressOf(x)` vs `x.get()`.
-- **A callable slot is called by name.** A call through a lambda, a function-typed local or a
-  parameter (`val scan = table[code];  scan(view)`) is a `Call` or a `CallVoid` whose record
-  is a `Function` *named as the slot*: the emitted C++ resolves the name to the slot, as the
-  source did. No operand says so, which is why a pass that reads a body by its operands asks
-  `ilNamedCallee` (`LinearFormSig.kt`) - the facts (`IlFacts`) and the verifier among them.
-  The first dead-store pass did not, and dropped the slot's store and its declaration: in the
-  compiler's own `Scanner.kt` (a `Call`, whose record is its second operand), then in three
-  `minui` cases, a closure's `self.custom(...)` (a `CallVoid`, whose record is its *first*).
-  The verifier could not see the read either; it reads it now, so a pass that drops such a
-  store is reported by name. `CallIndirect` and `CallIndirectVoid` name their callee by an
-  operand; nothing produces them today.
+- **A callable slot is called by name.** A call through a lambda, a function-typed local
+  or a parameter (`val scan = table[code];  scan(view)`) is a `Call` or a `CallVoid`
+  whose record is a `Function` *named as the slot*: the emitted C++ resolves the name to
+  the slot, as the source did. No operand says so, which is why a pass that reads a body
+  by its operands asks `ilNamedCallee` (`LinearFormSig.kt`) - the facts (`IlFacts`) and
+  the verifier among them. The first dead-store pass did not, and dropped the slot's
+  store and its declaration: in the compiler's own `Scanner.kt` (a `Call`, whose record
+  is its second operand), then in three `minui` cases, a closure's `self.custom(...)`
+  (a `CallVoid`, whose record is its *first*). The verifier could not see the read
+  either; it reads it now, so a pass that drops such a store is reported by name.
+  `CallIndirect` and `CallIndirectVoid` name their callee by an operand; nothing
+  produces them today.
 - **`Cast` exists because the language has exactly one cast**: `Enum.toInt()` is
   `static_cast<Int>(x)`, and `Enum.fromInt(v)` is a *call* to a synthesized helper
   (`ns1_simse_NameKind_fromInt`), so the method table covers it. Every other conversion
@@ -455,23 +455,23 @@ body whose dump has neither is fully covered by the IL.
   copied. A backend spells it as the RTL's initializer-list construction, which is what
   makes a packed list of up to four elements allocate nothing (`List` is
   `SmallVector<T, 4>`).
-- **A `Pack` into a `List<Str>` holds `Str`s** (2026-12-23). The stringification builtins'
-  items (`fmtStr`/`fmtStrWith`, and an interpolation through them) reach the pack as they
-  are typed, and the backend spells a pack as the list's initializer list - where C++ reads
-  a number as the list's *count*: `List<Str>{n}` was `n` empty strings, the item gone and
-  the template printed unfilled (`x|y` for `x14y`), and a float or a class was cl.exe's own
-  refusal. An item is its text at each layer that meets it. The extractor makes an item of a
-  type no concatenation appends its `toString` (`ilStringItem`, LinearFormExpr.kt) - a member
-  call like any other, so a type without one is the compiler's member report at the item; an
-  enum, which has none by design, is its value as `println` prints it, `e.toInt().toString()`
-  - and a lone argument is the list itself only while it is a list of `Str`s (`packStart`).
-  The constants pass makes a literal number or bool riding on the pack a string literal
-  (`ilStringified`; it had done so for a slot's literal only, so `"x${5}y"` printed `x@y`).
-  And after the fusion a pack left for the runtime has each remaining item of a part type
-  made a one-part `Concat` where the pack stands (`ilPackItemsText`), spelled by the
-  expansion that writes the same item inside a fused chain - so `fmtStr(tpl, n)` and
-  `"n=$n"` answer alike, a `Char` being its byte in both. The new slots are declared with
-  the body's, as the for-walk's are.
+- **A `Pack` into a `List<Str>` holds `Str`s.** The stringification builtins' items
+  (`fmtStr`/`fmtStrWith`, and an interpolation through them) reach the pack as they
+  are typed, and the backend spells a pack as the list's initializer list - where C++
+  reads a number as the list's *count* (`List<Str>{n}` would be `n` empty strings) and
+  a float or a class is cl.exe's own refusal. An item is its text at each layer that
+  meets it. The extractor makes an item of a type no concatenation appends its
+  `toString` (`ilStringItem`, LinearFormExpr.kt) - a member call like any other, so a
+  type without one is the compiler's member report at the item; an enum, which has none
+  by design, is its value as `println` prints it, `e.toInt().toString()` - and a lone
+  argument is the list itself only while it is a list of `Str`s (`packStart`). The
+  constants pass makes a literal number or bool riding on the pack a string literal
+  (`ilStringified`; it had done so for a slot's literal only, so `"x${5}y"` printed
+  `x@y`). And after the fusion a pack left for the runtime has each remaining item of a
+  part type made a one-part `Concat` where the pack stands (`ilPackItemsText`), spelled
+  by the expansion that writes the same item inside a fused chain - so `fmtStr(tpl, n)`
+  and `"n=$n"` answer alike, a `Char` being its byte in both. The new slots are declared
+  with the body's, as the for-walk's are.
 - **`Concat` is the fused string concatenation** (`src/linear/MergeConcat.kt`). The
   language's `+` is binary, so `a + b + c` is two `BinaryOp`s with a `Str` temporary
   between them and one allocation per link, and an `fmtStr`/`fmtStrWith` whose format (and
@@ -487,28 +487,29 @@ body whose dump has neither is fully covered by the IL.
   the chain's own first part is appended onto in place. It declines rather than guess - a
   `+` operand that is a number (`s + n` appends one *byte*), a format that is not a
   literal, a separator that is not, a `+`-count that does not match the packed items, a
-  destination the chain reads somewhere but first - and leaves the call as it was for the
-  runtime's own `fmtStr`/`fmtStrWith` to answer, its items made `Str`s first (the `Pack`
-  bullet above). The fusion has no off switch (2026-12-27): `--no-concat`, the A/B it was
-  measured by, is gone with the unfused path, which could not build `Str + Char`.
+  destination the chain reads somewhere but first - and leaves the call as it was for
+  the runtime's own `fmtStr`/`fmtStrWith` to answer, its items made `Str`s first (the
+  `Pack` bullet above). The fusion has no off switch: `--no-concat` is gone with the
+  unfused path, which could not build `Str + Char`.
 - **A repeated pure call of an unchanged slot is merged into the first one**
   (`src/linear/ReusePure.kt`). A `Str` tested against literals lowers to a view of it per
-test - `spanOfStr(name) == "Int" || spanOfStr(name) == "Int8" || ...` (`Parser.kt`'s
-comparison rewrite) - and every one of those calls answers the same view, because `name` is
-not written in the body and no call could write through it. The pass keeps the *first* call
-of a `(callee, argument)` pair - which must stand in the body's first block, so it dominates
-every use - and every later one becomes a read of its slot. A slot a callee receives as a raw
-pointer or counted reference counts as written (the callee may write through it), and a slot
-a writer outside the group also writes refuses the group (its writer set must be the
-group's own calls). It declines rather than guess - a call whose argument is written, a
-first call outside the first block, an untyped slot, an indirect callee - and leaves the
-code as it was. Which callees it may reuse is the emitter's `pureCallees`: every function
-declared `data` (a *pure* function, `specs/functions.md`), the length accessors among them -
-`lenOf` for `Str`/`List` and `Array.count`/`Dictionary.size`/`StrView.size()`
-(`src/rtl/rtl.kt`) are `data` declarations, so nothing is listed by hand. `spanOfStr`,
-`lenOf` and `isEmpty` carry the mark in the prelude, so the shape above folds; a user's
-`data fun Str.toLen()` folds the same way (`stress/pure-function`), while an unmarked
-function's two calls are left alone however alike they look.
+  test - `spanOfStr(name) == "Int" || spanOfStr(name) == "Int8" || ...` (`Parser.kt`'s
+  comparison rewrite) - and every one of those calls answers the same view, because
+  `name` is not written in the body and no call could write through it. The pass keeps
+  the *first* call of a `(callee, argument)` pair - which must stand in the body's first
+  block, so it dominates every use - and every later one becomes a read of its slot. A
+  slot a callee receives as a raw pointer or counted reference counts as written (the
+  callee may write through it), and a slot a writer outside the group also writes
+  refuses the group (its writer set must be the group's own calls). It declines rather
+  than guess - a call whose argument is written, a first call outside the first block,
+  an untyped slot, an indirect callee - and leaves the code as it was. Which callees it
+  may reuse is the emitter's `pureCallees`: every function declared `data` (a *pure*
+  function, `specs/functions.md`), the length accessors among them - `lenOf` for
+  `Str`/`List` and `Array.count`/`Dictionary.size`/`StrView.size()` (`src/rtl/rtl.kt`)
+  are `data` declarations, so nothing is listed by hand. `spanOfStr`, `lenOf` and
+  `isEmpty` carry the mark in the prelude, so the shape above folds; a user's
+  `data fun Str.toLen()` folds the same way (`stress/pure-function`), while an unmarked
+  function's two calls are left alone however alike they look.
 - **A call argument's handle is inferred by the extractor** (`specs/functions.md`,
   "Handles at a call"): the instruction list gets a `Deref` (an address, or a counted
   reference's `.get()`), a `CopyValue` (a copy of a pointee) or a `Box` (a boxed copy)
@@ -539,19 +540,19 @@ function's two calls are left alone however alike they look.
 
 ## The optimizer on the form
 
-The optimizer is on the form. The passes that optimized the lowered statements moved onto
-the instruction list one at a time, and each was deleted from the statements once its twin
-here held - measured, as the plan's rule has it (`impl_specs/linear-form-plan.md`, "What this
-plan does not do") - and with the last of them `src/optimizations/` and the statement
-lowering are gone (what the jump cleanup and the dead stores take, the finishing's re-clean
-took before them; with it gone the corpus's emission is byte-identical, 151 cases of 151). What a pass asks of a body is its facts
-(`src/linear/OptimizeIl.kt`,
-`IlFacts`): per instruction the slots it reads and the slots it writes, and the block it falls
-in - the run between a boundary and the next, a boundary being a label or a jump, so no jump
-lands inside one; once per body, the slots whose storage is handed out (`ilFactsOf`): an
-argument of a call, a construction or a pack, the source of an address, of a box, of a load or
-a store through a pointer, and the root of an address into a slot (`FieldAddr`, `IndexAddr`)
-unless every read of that address spends it in place, in the block it was taken in. A pass is
+The optimizer is on the form: each statement pass moved onto the instruction list once
+its twin here held - measured, as the plan's rule has it
+(`impl_specs/linear-form-plan.md`, "What this plan does not do") - and with the last of
+them `src/optimizations/` and the statement lowering are gone (what the jump cleanup and
+the dead stores take, the finishing's re-clean took before them; with it gone the
+corpus's emission is byte-identical, 151 cases of 151). What a pass asks of a body is
+its facts (`src/linear/OptimizeIl.kt`, `IlFacts`): per instruction the slots it reads
+and the slots it writes, and the block it falls in - the run between a boundary and the
+next, a boundary being a label or a jump, so no jump lands inside one; once per body,
+the slots whose storage is handed out (`ilFactsOf`): an argument of a call, a
+construction or a pack, the source of an address, of a box, of a load or a store through
+a pointer, and the root of an address into a slot (`FieldAddr`, `IndexAddr`) unless
+every read of that address spends it in place, in the block it was taken in. A pass is
 checked like the others under `--verify-il`, and the `time` topic times them together.
 
 - **The jump cleanup: every jump lands where it ends** (`src/linear/JumpsIl.kt`) - the
@@ -563,13 +564,11 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   jump names that label and the rest of the run goes. Then what no path reaches goes - a jump to
   the label right after it, the instructions after a `goto` or a `return` up to the next label,
   and a label no jump names. A round can expose the next (a conditional branch to its own
-  label, dropped, leaves a label a `goto` follows), so it runs to a fixed point, under a guard;
-  a loop of labels only jumping is left where the guard stops. Nothing is reordered. Measured
-  against the compiler before, with the statement passes deleted: the corpus is 247,353 lines,
-  as it was - 146 cases byte-identical and 5 renumbered (a temporary's or a label's number):
-  `linq`, `span-join`, `span-task`, `task-machine` and `yieldable-receiver`. It could not go
-  before the dead stores: without them on the form, deleting the statement passes left the
-  temporaries of each dropped branch behind - ten lines over those five cases.
+  label, dropped, leaves a label a `goto` follows), so it runs to a fixed point, under a
+  guard; a loop of labels only jumping is left where the guard stops. Nothing is
+  reordered. Measured: the corpus is 247,353 lines, as it was - 146 cases byte-identical
+  and 5 renumbered (a temporary's or a label's number): `linq`, `span-join`,
+  `span-task`, `task-machine` and `yieldable-receiver`.
 - **Constants and branches: a slot written once with a literal is that literal at its reads**
   (`src/linear/ConstIl.kt`) - the statement optimizer's `foldConst`, `foldAll` (the
   arithmetic, the comparison and the `toString` folds) and `foldBranch` as one pass, between
@@ -587,29 +586,26 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   statement pass could read it: a slot whose every read takes its value - an operand no callee
   writes, not an address, not a receiver - is not handed out as a call's argument either
   (`h(3)`, `makeRef<Cell>(10)`, a closure's capture), where the facts count every argument as
-  handed out. (On the way the facts were found marking a `Store`'s *value* as the pointer it
-  goes through; they mark the pointer.) Three reads are not that, and each was a
-  `List<Str>{5}` the C++ would not take: a method's receiver, which the emitter spells by its
-  address - but for the `toString` with no arguments the pass takes whole; an element of a
-  `Pack` that is not of the list's type, since a `List<Str>` packs a number or a bool as its
-  text (the stringification builtins' items, `"n is $n"`), so the literal stands there as a
-  string literal and any other conversion is left (and since 2026-12-23 a literal riding on
-  the pack with no slot behind it is its text too - `"x${5}y"` printed `x@y` - as far as
-  `Int64`'s range, `ilIntLiteralText`; the `Pack` bullet under "Operand kinds"); and a slot the
-  literal is not a value of,
-  since a narrow `Int` wraps what does not fit (`Int8` holds 300 as 44). A literal `0` or
-  `-1` is not put into a divisor: the C++ refuses `10 / 0` at compile time, where the
-  statement pass put it and the program divided at run time. A string literal the pass writes
-  is one the reach never pools - it pools the source's, `IlBody.sourceLiterals` - so the
-  emitter spells it a `Str` built from the literal (`StringTable.spelling`): the literal alone
-  is a `const char*`, which `println` reads as a
-  `bool`. Measured against the compiler before, with the statement passes deleted: the corpus
-  is 247,036 lines against 247,353 - 111 cases byte-identical of the 151 that emit and 40
-  moved, 35 smaller and 5 as long (renumbered), none larger; the largest are `minui-xml`
-  (54 lines), `minui-layout` (52) and `minui-dispatch` (44). Eleven goldens moved: a local
-  that became its literal, a `toString` that became a string, a separator a `Char` local
-  held (which the concat fusion takes as a literal now), and `yieldable-receiver`, its labels
-  renumbered. The compiler's own C++ is 129,509 lines, 158 fewer.
+  handed out. (The facts mark a `Store`'s *pointer*, not its value.) Three reads are not
+  that, and each was a `List<Str>{5}` the C++ would not take: a method's receiver, which
+  the emitter spells by its address - but for the `toString` with no arguments the pass
+  takes whole; an element of a `Pack` that is not of the list's type, since a `List<Str>`
+  packs a number or a bool as its text (the stringification builtins' items, `"n is $n"`),
+  so the literal stands there as a string literal and any other conversion is left (a
+  literal riding on the pack with no slot behind it is its text too, as far as `Int64`'s
+  range, `ilIntLiteralText`; the `Pack` bullet under "Operand kinds"); and a slot the
+  literal is not a value of, since a narrow `Int` wraps what does not fit (`Int8` holds
+  300 as 44). A literal `0` or `-1` is not put into a divisor: the C++ refuses `10 / 0`
+  at compile time. A string literal the pass writes is one the reach never pools - it
+  pools the source's, `IlBody.sourceLiterals` - so the emitter spells it a `Str` built
+  from the literal (`StringTable.spelling`): the literal alone is a `const char*`, which
+  `println` reads as a `bool`. Measured: the corpus is 247,036 lines - 111 cases
+  byte-identical of the 151 that emit and 40 moved, 35 smaller and 5 as long
+  (renumbered), none larger; the largest are `minui-xml` (54 lines), `minui-layout` (52)
+  and `minui-dispatch` (44). Eleven goldens moved: a local that became its literal, a
+  `toString` that became a string, a separator a `Char` local held (which the concat
+  fusion takes as a literal now), and `yieldable-receiver`, its labels renumbered. The
+  compiler's own C++ is 129,509 lines, 158 fewer.
 - **Dead stores and dead locals: a slot nothing reads** (`src/linear/DeadIl.kt`) - the
   statement optimizer's `deadStores` and `deadLocals`, after the jump cleanup and before the
   span binding and the for-walk, so the form's own passes read a body without what no
@@ -622,13 +618,13 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   a dropped instruction read is unread in its turn - one walk keeps a list, and a slot whose
   last reader went puts its own writers on it - and then a declaration nothing names goes. Not
   a liveness analysis: a slot read anywhere in the body keeps every store to it, as the
-  statement pass kept them. With the statement passes deleted, the corpus is 145 cases
-  byte-identical of the 151 that emit, one smaller and five larger, 247,353 lines against
-  247,327. What is larger is one shape, found and left open (`impl_specs/
-  linear-form-next-session.md`): a machine's method writes its state through `self`, and a
-  field the program never read was a plain dead local when the statement pass ran - before the
-  machine was built. On the form it is a `SetField`, and whether a field is read is a question
-  for every method of the class at once; this pass sees one body.
+  statement pass kept them. Measured: 145 cases byte-identical of the 151 that emit, one
+  smaller and five larger, 247,353 lines against 247,327. What is larger is one shape,
+  left open (`impl_specs/linear-form-next-session.md`): a machine's method writes its
+  state through `self`, and a field the program never read was a plain dead local when
+  the statement pass ran - before the machine was built. On the form it is a `SetField`,
+  and whether a field is read is a question for every method of the class at once; this
+  pass sees one body.
 - **The local merge: one slot per type and block** (`src/linear/MergeSlotsIl.kt`) - the
   statement optimizer's `mergeLocals`, on the form, and last of all the passes: the fusion and
   the reuse take the single-use temporaries they need first (a `toString` result the fusion
@@ -637,14 +633,13 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   written once and read once inside one block, is live for that block only, so two in different
   blocks share one declaration: one fewer object constructed and destroyed, for a `Str`, a
   `List` or a class. A `Bool` is the one case the block test misses: its read is usually the
-  conditional that opens the *next* block, and the flag is dead once the branch decided. One
-  thing the statement pass did not do: it stands after the constant folds, where the statement
-  merge stood before them - a `when` subject written once with a literal was merged into a slot
-  written elsewhere, and its dispatch stayed. Measured against the compiler before: 247,327
-  lines over the corpus's 151 cases that emit against 248,371, 112 cases byte-identical, and of
-  the 39 that moved 31 smaller, 7 as long and one a line longer (`ref-container`, where the
-  fusion folds digits into a concatenation now). The merged slot stays in the frame, named by
-  no instruction.
+  conditional that opens the *next* block, and the flag is dead once the branch decided.
+  It stands after the constant folds, where the statement merge stood before them - a
+  `when` subject written once with a literal was merged into a slot written elsewhere,
+  and its dispatch stayed. Measured: 247,327 lines over the corpus's 151 cases that emit
+  (248,371 before), 112 cases byte-identical, and of the 39 that moved 31 smaller, 7 as
+  long and one a line longer (`ref-container`, where the fusion folds digits into a
+  concatenation now). The merged slot stays in the frame, named by no instruction.
 
 ## Printing it
 
@@ -673,12 +668,12 @@ labels:  0 L1   1 L2   2 L4
 ```
 
 A declaration followed by the instruction that writes it is one line in the emitted C++
-(`Str out = "";`, `ilWritesDestination`); a declaration left behind by the slot hoisting has no
-instruction of its own and stays a bare `Str _sm_expr1;`.
+(`Str out = "";`, `ilWritesDestination`); a declaration left behind by the slot hoisting
+has no instruction of its own and stays a bare `Str _sm_expr1;`.
 
 (`methods:` shows `name:kind:argCount`, plus `:static=<type>` for a static call and
-`:ret=<type>` when the call has a result; a `Method`'s receiver is its first
-argument, so `size:Method:1` is `parts.size()`.)
+`:ret=<type>` when the call has a result; a `Method`'s receiver is its first argument,
+so `size:Method:1` is `parts.size()`.)
 
 The dump is **deterministic** (tables in first-use order, one line per op) because the
 build compares outputs byte for byte, so it can become a golden category
@@ -707,7 +702,7 @@ Measured over the whole compiler (`--root src`); the numbers come from
 | ... folded at their single use | 15 |
 | place instructions (`FieldAddr`/`IndexAddr`/`GetStaticAddr`) | 944 / 139 / 9 - each a declared `*T` slot |
 | `Pack` (a container built from values) | 18 - the compiler's own list literals (`List<IlSignature>(...)`, `List<Str>(...)`, ...), one instruction each |
-| materialised literals | **0** (was 1,486 before operand literals) |
+| materialised literals | **0** |
 | assignments that copy a slot (`SetVar x, y`) | 408 |
 
 - **A synthesized slot is a frame slot, not a hole in the shape.** It exists because a value
@@ -733,27 +728,22 @@ place instruction is the one operand that has to be *built* rather than named: i
 is the address of what it names (`&x`, or `simse_addressOf(...)`), because that is what
 the slot holds.
 
-Four rules do this:
+Three rules do this:
 
 - **One instruction, one statement.** `attributes[i].size()` is an address instruction, a read
   and a call - three lines of C++, one operation each - so a backend never reconstructs an
 expression.
-- **`Declare`/`DeclareInit`**: a slot with a spelled type is declared with the frame
-  (`T name;`, at the top of the body, where every `Declare` of a typed slot stands); a
-  slot the type rules could not name is declared where its single definition is
-  (`auto name = <value>;`), which is also the only place a value is ever inlined at its
-  use - a shape with no type of its own, such as a bare `null`, prints where it is read.
-  Either way the *value* is assigned where the instruction stands, and where a jump
-  crosses such a declaration the backend opens the one block C++ requires
-  ([stmt.dcl]/3, and that is the only reason a body has braces).
-- **The flags**: `--showLinearRepresentation` (dump only) is the one left;
-  `--statementsCodegen`, `--linearCodegen` and `--no-concat` (the fusion off) are gone, and a
-  body the IL cannot spell fails with the reason instead of falling back.
-- **The one block the flat form keeps**: where a jump crosses a declaration, C++
-  wants a scope (a `goto` may not skip an initialization, MSVC C2362). The backend
-  opens exactly that block and closes it at the label the jump lands on. So "linear"
-  means *no scope the language does not force*, which is also why the emitted text
-  still has 154 bodies with braces.
+- **`Declare`/`DeclareInit`, and the one block the flat form keeps**: a slot with a
+  spelled type is declared with the frame (`T name;`, at the top of the body, where every
+  `Declare` of a typed slot stands); a slot the type rules could not name is declared
+  where its single definition is (`auto name = <value>;`) - the only place a value is
+  ever inlined at its use; a shape with no type of its own, such as a bare `null`, prints
+  where it is read. Either way the *value* is assigned where the instruction stands.
+  Where a jump crosses such a declaration, C++ wants a scope (a `goto` may not skip an
+  initialization, [stmt.dcl]/3, MSVC C2362): the backend opens exactly that block and
+  closes it at the label the jump lands on - the only reason a body has braces, and why
+  "linear" means *no scope the language does not force* (the emitted text still has 154
+  bodies with braces).
 
 Verified end to end:
 
@@ -811,7 +801,7 @@ The corpus, with the closure classes in the emitted code:
 | | |
 | --- | --- |
 | compiler bodies: byte-identical / same code / differing / not expressible | 170 / 149 / **2** / **0** |
-| the 2 differing | `collectPackages` and `driverGatherFiles`: the closure class against the statement path's `[=](...)` - the closure model, by construction |
+| the 2 differing | `collectPackages` and `driverGatherFiles`: the closure class against the statement path's `[=](...)` - the closure model, by construction (see "Codegen from the IL") |
 | `stress/lambdas` (capturing lambda, block-bodied lambda, lambdas as arguments) | builds and prints the golden output; the emitted compiler self-transpiles **byte-identically** and the corpus is 28/28 |
 
 What is *not* projected yet, all outside the corpus: a nested lambda reading an
@@ -849,12 +839,10 @@ deferred). `&lambda` rides the existing `Box`, i.e. `std::make_shared<Class>(ins
 
 ## Dropping the statement emitter
 
-The IL is the *only* input to code generation. Measured:
+The IL is the *only* input to code generation: over `src` the record is the table under
+"Codegen from the IL", and the two differences are the closure model's (`[=]` capture
+list against the class the language specifies), not gaps in the instruction set.
 
-- **The IL expresses every body of the compiler**: over `src` the report is
-  `502 bodies, 276 byte-identical, 224 identical without blocks, 2 differing, 0 not
-  expressible`. The two differences are the closure model's (`[=]` capture list against
-  the class the language specifies), not gaps in the instruction set.
 - **A machine is expressible too.** A state machine's method is lowered as any body is -
   the lowerer every body has, with a kit writing the suspension (`src/linear/
   LinearFormMachine.kt`) and a pass making the instance (`src/linear/MachineIl.kt`) - and
@@ -879,15 +867,22 @@ machine's body is just another IL body - `stress/yield`), and `iter`
 2. **`IlMethod`'s fields**: implemented as `name` + `kind` + `argCount` +
    `staticBase` + `returnType` + `argTypes` - more than the minimum, because the
    verifier and the dump both want them and a call site is where a bug shows.
-3. **Small integers inline as `Imm`** - *decided the other way*: there is no `Imm` operand
-   kind. A constant's *text* is what a backend prints, so the pool holds it (`0`, `3.14`,
-   `"abc"`, `'a'`, `true`) and the operand references it; a numeric operand would be a second
-   spelling of the same thing, and one more kind to resolve.
+3. **Literal operands, or materialised constants?** *Decided: there is no `Imm` operand
+   kind; the pool carries the literal, and a negative operand in a `Value` position means
+   "the literal at `pool[-1 - n]`"* (`0`, `3.14`, `"abc"` - quotes included - `'a'`,
+   `true`). That is the one encoding that keeps what the emitter prints *verbatim*: the
+   pool holds a string token's own text, an integer's digits and `true`/`false`, which is
+   exactly the C++ emitted verbatim - so `i > 0` stays `i > 0` instead of
+   `_sm_base1 = 0; ... i > _sm_base1`; a numeric operand would be a second spelling of
+   the same thing, and one more kind to resolve. A `null` is the exception and keeps its
+   own op (`SetVar_Null`), because its spelling depends on the expected type
+   (`Opt<T>()` vs `nullptr`) and the destination slot is where the IL has that type for
+   certain.
 4. **`SetVar_<Type>` opcodes** - *dropped*: the destination slot is typed, so
    `SetVar dst, value` says everything, and the value's own kind (a slot or a
    constant) is the operand's, not the opcode's. Six opcodes and `Move` collapsed into
    `SetVar`, plus `SetVar_Null` for the one constant whose spelling comes from the
-   type rather than from a literal (`Opt<T>()` vs `nullptr`). A `SetVar_Constant`
+   type rather than from a literal. A `SetVar_Constant`
    opcode was the alternative; it was left out because `SetVar x, 5` and
    `SetVar_Constant x, pool[5]` would then be two spellings of one instruction, and
    because the `Value` operand kind already states that a position accepts a constant.
@@ -895,15 +890,7 @@ machine's body is just another IL body - `stress/yield`), and `iter`
    `?m5`-style fallbacks (which cannot happen for an instruction the extractor built).
 6. ~~Does the IL replace the `Stmt` tree, or is it projected from it?~~ **Projected**: the
    extraction is pure and the flag proves the emitted C++ is unchanged.
-7. **Literal operands, or materialised constants?** *Decided: the pool carries the literal,
-   and a negative operand in a `Value` position means "the literal at `pool[-1 - n]`".* That
-   is the one encoding that keeps what the emitter prints *verbatim*: the pool holds a string
-   token's own text (`"abc"`, quotes included), an integer's digits and `true`/`false`, which
-   is exactly the C++ emitted verbatim - so `i > 0` stays `i > 0` instead of `_sm_base1 = 0;
-   ... i > _sm_base1`. A `null` is the exception and keeps its own op (`SetVar_Null`), because
-   its spelling depends on the expected type (`Opt<T>()` vs `nullptr`) and the destination slot
-   is where the IL has that type for certain.
-8. **Declarations: a prologue, or a `Declare` instruction?** *Decided: a `Declare`
+7. **Declarations: a prologue, or a `Declare` instruction?** *Decided: a `Declare`
    instruction* (`Declare dst=Var`), and the *prologue too*: the lowerer declares a spellable
    slot at the top of the body and turns its initializer into an assignment where it stood,
    so a body has one scope and the emitted code is a prologue by construction. The `Declare`

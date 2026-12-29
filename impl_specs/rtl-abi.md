@@ -173,20 +173,16 @@ does not fit. The whole index is one source line, 2 bytes/number instead of 4.
 
 **Why a pool and views.** An entry was a 32-byte owning `Str` (4 length + 4 capacity + 24
 inline); it is a 12-byte `StrView` (`Span<Char>` + the operations, packed by T74), text stored
-once, start-up allocating nothing - 72 literals used to heap-allocate. Compiler's own set (541
-entries, 7355-byte pool): **~19.7 KB of table before** (526 `Str` objects, 16.4 KB static +
-2.9 KB startup) against **~14.5 KB now** (pool 7355 + 1026 B index + 6492 bytes of views, no
-allocation); the initializer's two stack arrays are 4.3 KB, gone on return. The count grew
-526 -> 541 because the emission text is itself literals; the honest per-revision comparison is
-per-entry cost (32 bytes against 12 + the text) and startup allocations (72 against 0).
+once, start-up allocating nothing. Compiler's own set (541 entries, 7355-byte pool): the table
+is **~14.5 KB** (pool 7355 + 1026 B index + 6492 bytes of views, no allocation) against
+**~19.7 KB** for `Str` objects; the initializer's two stack arrays are 4.3 KB, gone on return.
+The honest per-entry comparison is per-entry cost (32 bytes against 12 + the text) and startup
+allocations (72 against 0).
 
-**The binary shrinks too.** The old table was 526 *dynamic initializers* (one
-`SmString(const char*)` each, inlined), so a pool and two loops removed ~19.9 KB of `.text` on
-the compiler's release binary against ~12.8 KB of `.rdata`/`.data` (the `Str[526]` array vs
-`StrView[541]`, plus literals that existed twice). `tools/_pe_sections.mjs`, published
-bootstrap at HEAD vs current, same flags: `.text` 1 969 196 -> 1 949 308, `.rdata` 238 072 ->
-235 560, `.data` 20 408 -> 10 072, `.pdata` 49 232 -> 46 800, file
-**2 279 424 -> 2 237 952 (-41 KB)**.
+**The binary shrinks too.** The `Str` table was 526 *dynamic initializers* (one
+`SmString(const char*)` each, inlined), so the pool and two loops removed ~19.9 KB of `.text`
+on the compiler's release binary against ~12.8 KB of `.rdata`/`.data`
+(`tools/_pe_sections.mjs`, published bootstrap at HEAD vs current, same flags; file **-41 KB**).
 
 **`starts` is `lens` shifted while no two literals share text.** The offset increment of entry
 `i` is entry `i-1`'s length, so the two streams expand to the same numbers with a leading 0
@@ -218,15 +214,13 @@ declared in `smstring.hpp`, defined in the `strconv` section) and materializes t
 as before.
 
 Measured with `tools/_bench_ab.mjs` (15 interleaved self-transpile runs, previous published
-bootstrap vs new, same flags): the `toString()` cut was **~7.5-9% slower**
-(**838.3/907.0 -> 918.1/962.4 ms** in one window), the view sites **~0-2%**
-(**804.4/827.7 -> 816.6/837.0 ms** and **830.7/865.3 -> 831.9/883.2 ms**), i.e. parity -
-expected, since the old table's read sites were construction-free too (`const Str` binds a
-comparison directly). The view form buys the memory (14.5 KB against 19.7 KB), the startup
-allocations (0 against 72), and the `+` sites that used to *copy* a long entry. Still converted
-rather than borrowed: an argument to a native taking `const Str&` (`simse_str_find`,
-`startsWith`, `split`, `appendStr`, `eprintln` - about 20 sites), the remaining allowlist entry
-from T73.
+bootstrap vs new, same flags): the `toString()` cut was **~7.5-9% slower**, the view sites
+**~0-2%** - parity, expected, since the old table's read sites were construction-free too
+(`const Str` binds a comparison directly). The view form buys the memory (14.5 KB against
+19.7 KB), the startup allocations (0 against 72), and the `+` sites that used to *copy* a long
+entry. Still converted rather than borrowed: an argument to a native taking `const Str&`
+(`simse_str_find`, `startsWith`, `split`, `appendStr`, `eprintln` - about 20 sites), the
+remaining allowlist entry from T73.
 
 **A backtick string is pooled as its `"..."` spelling.** The pool holds C++ string
 literals verbatim, because the C++ compiler is what decodes them, so a raw, multi-line
@@ -277,7 +271,7 @@ runtime-alignment task; the shim is not the normative layout.
    signed): `SmString::size_type` is `int32_t`, `npos` is `-1`. `std::size_t` appears only
    where a stdlib signature requires it (allocation, `memcpy`/`memmove`/`memchr`,
    `char_traits<char>::length`), always as an explicit widening cast, so nothing narrows a
-   `size_t` into an `Int` (this retired the C4267 warnings). `std::string` survives **only
+   `size_t` into an `Int`. `std::string` survives **only
    at the native boundary**: `simse_toStdString`/`simse_fromStdString`,
    `std::getline(std::istream&, Str&)`, `FileStream`'s recycled line buffer
    (`modules/streams/filestream.hpp`), and the `std::filesystem` use in the
@@ -358,9 +352,8 @@ runtime-alignment task; the shim is not the normative layout.
     An insert into an empty bucket skips the chain walk and the key compare
     altogether (no row hashes there, so the key cannot be present). Measured against
     the `std::unordered_map` it replaced: iteration ~8x, deep copies ~5x and miss
-    lookups ~1.6x, and ~6% faster end to end on the 6,357-line self-transpile (37
-    interleaved pairs over two windows: 62.6/68.2 and 61.5/69.5 ms against 67.2/72.7
-    and 65.2/73.8 ms), with `fill`/`erase` and the compiler's small-dictionary churn
+    lookups ~1.6x, and ~6% faster end to end on the 6,357-line self-transpile, with
+    `fill`/`erase` and the compiler's small-dictionary churn
     at parity. The one deficit is hit lookups on cache-resident tables, ~1.8x slower,
     because the bucket is a row index (a second dependent load); the
     `impl_specs/capability-matrix.md` (T41) entry has the full table and the suspects.
@@ -592,11 +585,9 @@ the remaining `List` methods (`insert`, `clear`) are still emitted as written an
 are not yet mapped.
 
 12. **`Str::size()` is `Int`.** Every language `size` accessor is `Int` (the
-    `Dictionary`/`Span`/`StrView` natives all return `Int`): `SmString::size_type` is
-    `int32_t`, so `size()`/`length()` are `Int` and `npos` is `-1`. `std::size_t` appears
-    only where a stdlib signature requires one, always as an explicit widening cast, so
-    nothing narrows a `size_t` into an `Int` (retiring the C4267 warnings on the
-    compiler's own build).
+    `Dictionary`/`Span`/`StrView` natives all return `Int`); the width facts are item 1's and
+    item 3's: `SmString::size_type` is `int32_t`, `npos` is `-1`, and `std::size_t` appears
+    only where a stdlib signature requires one, always as an explicit widening cast.
 
 13. **A value receiver is a raw pointer (`T* self`).** A method whose receiver is a
     *value* (`fun advance(...)` inside a data class, `fun f(this: Point, ...)`,
