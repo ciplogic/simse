@@ -254,7 +254,7 @@ async function runCase(build, study) {
   }
 
   const exe = path.join(work, "prog.exe");
-  const compileArgs = ["cl", "/nologo", "/std:c++20", "/EHsc", "/W3", ...build.flags,
+  const compileArgs = ["cl", "/nologo", "/std:c++20", "/EHsc", "/W3", "/D_CRT_SECURE_NO_WARNINGS", ...build.flags,
     `/I${REPO}`, `/Fo${work}${path.sep}`, `/Fe${exe}`, outCpp];
   if (build.opts.verbose) console.log(`  ${compileArgs.join(" ")}`);
   const compiled = await runProcess(compileArgs, { env: build.env });

@@ -289,7 +289,7 @@ async function main() {
         console.log(`build:            ${BOOTSTRAP_LABEL} -> ${path.relative(REPO, compiler)}`);
       }
       const boot = runClWith(env, [
-        cl, "/nologo", "/std:c++20", "/EHsc", "/W3", ...flags,
+        cl, "/nologo", "/std:c++20", "/EHsc", "/W3", "/D_CRT_SECURE_NO_WARNINGS", ...flags,
         ...defines, `/I${REPO}`,
         `/Fo${path.join(work, "bootobj")}${path.sep}`, `/Fe${compiler}`,
         `/Fd${path.join(work, "bootobj")}${path.sep}boot.pdb`,

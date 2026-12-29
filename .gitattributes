@@ -7,4 +7,6 @@ stress/native-read-file/native_data.txt -text
 
 # Emission goldens are test fixtures, not C++ the project ships. The `.cpp.out` name
 # already keeps them out of GitHub's language statistics; this keeps it true by rule.
-stress/**/expected.cpp.out linguist-detectable=false
+# They are stored with LF and compared line-endings aside, so `-text` also keeps git
+# from printing a CRLF notice for each of them on every `git add`.
+stress/**/expected.cpp.out -text linguist-detectable=false
