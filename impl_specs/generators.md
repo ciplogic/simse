@@ -239,9 +239,10 @@ program's types.
   is data and is preserved (`stress/res-comments`). Only resource text is filtered - the
   emitter's own comments stay.
 - **A reach is by name or by symbol.** The set the rule above reads holds the names the
-  program calls and the symbols some calls reach: `collectNames` records the symbol of the
-  declaration a call *names* (`nativeSymbols`), the symbol of a call on a type name
-  (`staticCallSymbol`), and - because the emitter's own spelled calls are in the set too -
+  program calls and the symbols some calls reach: the reach off the held units
+  (`ilReachOfBody`, `src/linear/ReachIl.kt`) records each call's name and the symbol its
+  record carries - of the declaration a call *names* (`nativeSymbols`), of a call on a type
+  name - and - because the emitter's own spelled calls are in the set too -
   the entry point's `simse_list_append`, which has no call site in the source (`emitFunctions`
   records it, which is why the generator pass runs *after* every body). A program that names
   an RTL symbol directly (`native("simse_str_trim") fun trimmedText(...)`) is the case the

@@ -1,70 +1,19 @@
 # The linear form: what is left
 
-Status: steps 1–13 of the old-code removal are done. Their records remain in git history
-and in `impl_specs/capability-matrix.md`; this file lists only what is still open.
+Status: steps 1–13 of the old-code removal are done, and so is the plan that followed them,
+`impl_specs/il-only-plan.md` (2026-12-29): no body analysis reads the parser's tree. Their
+records remain in git history and in `impl_specs/capability-matrix.md`; this file lists only
+what is still open.
 
 The linear form is the only codegen. Every body is lowered by `LinearFormLower.kt` (with
-the kits in `LinearFormMachine.kt` and `LinearFormTask.kt`), the optimizer/const/escape/
-async/concat/fresh-handle/sret analyses read the held units' ops, and the spelling is
-`IlPrint.kt`/`IlEmit.kt`. The parser, sema's names/checks, and declaration/type emission
-remain syntax-based by design.
+the kits in `LinearFormMachine.kt` and `LinearFormTask.kt`), the reach and the
+optimizer/const/escape/async/concat/fresh-handle/sret analyses read the held units, and the
+spelling is `IlPrint.kt`/`IlEmit.kt`. The parser, sema's names/checks, and
+declaration/type emission remain syntax-based by design: what still reads the parser's tree
+is declarations - signatures, fields, bases, statics' types, type nodes - and the lowering
+itself.
 
-Detailed implementation plan: `impl_specs/il-only-plan.md`.
-
-## What is left to reach an IL-only body pipeline
-
-### 1. The reachability walk (`collectProgramNames` / `collectNames`)
-
-`src/codegen/CgEmitType.kt` is the last large syntax walk over bodies. It walks every
-program module and every reached prelude body's declaration tree and fills:
-
-- **String literals**: `ExprStrLit` nodes are added to `this.literals` during the walk
-  because the string table is sorted/written before the body pass. `collectResourceLiterals`
-  also adds resource literals; `literals.sort()` and `emitStringTable()` then run.
-- **Reached names**: calls (`ExprCall`), bare function names in argument positions,
-  operator names synthesized from `ExprBinary` when either operand is stringy
-  (`reachOperandStringy`), `initByValue` names, member-call native symbols resolved from
-  receiver types (`staticCallSymbol` + `reachLocalTypes` / `cgOracleTypeIn`), and
-  `cgSpanIndexed` from an `ExprIndex` over a plain name.
-- **Reached types**: `collectTypeNames` over type nodes; base names from the `DataClass`
-  attribute; a `Param`/`Field` local-type map; inferred local types from `cgOracleTypeIn`
-  over initializer expressions.
-- **For-walk reach**: `forTemplateCalls` / `forOtherCalls`, wrap names
-  (`cgForMachineDecl`, `cgForWrapNameOf`, `cgForStepCall`, `cgForWrapNext`), the planning
-  counter `cgCountForTemplates` (`CgReach.kt`), and the second collection
-  (`reachAfterWalk`). This part runs because planned forms are not known until
-  `planProgramBodies` dry-runs the declarations; `reachAfterWalk` re-collects from syntax
-  and adds the planned forms' IL call names as seeds.
-
-Related helpers that go with this move:
-
-- `cgOracleTypeIn` (`src/codegen/CgExpr.kt`, ~208-line file with the type predicates) is
-  used by the reachability walk for AST expression types; once the walk reads held units it
-  should have no body-expression caller.
-- `reachOperandStringy`, `collectTypeNames`' body/declaration walk, `reachLocalTypes`, and
-  `cgSpanIndexed` are reachability-only.
-- `CgReach.kt`'s `cgCountForTemplates` walks declaration AST for template call counts; the
-  planned lowering already knows its calls, so it can replace the syntax count.
-
-**Entanglements to resolve first:** the constant scan (`ilConstScanForm`) filters prelude
-bodies by `reachesPreludeBody`, while reachability should read the held units those bodies
-produce; the reach also runs before `collectAsync` (task runtime reach), `ilReachTaskRuntime`,
-the string table and the resources table. The plan needs an order where lowering every
-needed body does not depend on the reach that the call graph is supposed to decide (e.g.
-lower prelude candidates or split declaration facts from bodies, then fixpoint the reach
-over held units).
-`collectProtocolReach` also inserts reach facts before `collectProgramNames` and reads the
-protocol declarations; it stays declaration-based but must run before the reach fixpoint.
-
-### 2. `ilConcatPoolLiterals`
-
-`src/codegen/IlConcat.kt` still walks the concat helper declarations' AST
-(`ilConcatPoolLiterals`) to add their string literals to the pool. The helper units are not
-lowered yet when `ilConcatReachScan` runs (the scan runs after `ilConstScanForm`), so the
-replacement is either to lower/keep the helper units and take their literals from the form,
-or to record literals in the body as they are lowered (`IlBody` pool / literal table).
-
-### 3. Open gaps not about syntax walks
+## What is left
 
 - **`EscapeIl` overloaded operator operands**: a declared `plus`/`get`/`set`/`compareTo`
   receives operands through a `BinaryOp`/`GetIndex`/`SetIndex`/`IndexAddr` record, and the

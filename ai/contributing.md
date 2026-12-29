@@ -114,11 +114,20 @@ changes, so refresh the bootstrap too.
 - **`Dictionary.getPtr(key)`** is the value's place (or `null`); `get` copies and `has` is the
   pointer test - use `getPtr` for lookups whose values are big (an `AstXmlNode`, a `List`).
 - **A prelude `var` is a static too** (`CgStatic.prelude`): collected so the rules type it,
-  emitted only when reached (`Emitter.staticReached`). `collectNames` records calls, not
-  variable reads, so a prelude static's readers are named in `staticReached`
+  emitted only when reached (`Emitter.staticReached`). The reach (`collectReach`) records
+  calls, not variable reads, so a prelude static's readers are named in `staticReached`
   (`resourceStore`'s are `resourcesInstall`/`resourcesEntries`).
+- **The reach is read off the held units** (`src/codegen/IlReach.kt` over
+  `src/linear/ReachIl.kt`), never off a body's syntax: a call reaches its record's name and
+  symbol, an operator the record riding the op, a type the heads of the frame's type table.
+  What only the syntax says, the lowerer records on the body as it goes
+  (`IlBody.sourceLiterals`/`forWraps`/`forSteps`/`spanIndexed`); a fact the reach needs and
+  neither carries goes there, not into a new walk. A prelude body is lowered on the round
+  that first reaches it (`reachesPreludeBody`, which reads the receiver through
+  `cgReceiverPattern` - a `this:`-form extension has one), so a body the lowerer would
+  refuse stays out of a program that never calls it. `--diagnostics reach` prints the sets.
 - **A `@SmGen` declaration with an explicit symbol is reached by that symbol, not by its
-  language name** (`collectProgramNames`): names like `get`/`has`/`count` are shared, and the
+  language name** (`collectReach`): names like `get`/`has`/`count` are shared, and the
   name alone would carry one declaration in when an unrelated one is reached (`Span.get`, the
   operator, for `Resources.get`). The section-reach loop looks only at `res` declarations for
   the same reason - a `cpp` argument is a symbol, not a section.

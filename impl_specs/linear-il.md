@@ -600,8 +600,9 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   since a narrow `Int` wraps what does not fit (`Int8` holds 300 as 44). A literal `0` or
   `-1` is not put into a divisor: the C++ refuses `10 / 0` at compile time, where the
   statement pass put it and the program divided at run time. A string literal the pass writes
-  is one the reach walk never pooled, so the emitter spells it a `Str` built from the literal
-  (`StringTable.spelling`): the literal alone is a `const char*`, which `println` reads as a
+  is one the reach never pools - it pools the source's, `IlBody.sourceLiterals` - so the
+  emitter spells it a `Str` built from the literal (`StringTable.spelling`): the literal alone
+  is a `const char*`, which `println` reads as a
   `bool`. Measured against the compiler before, with the statement passes deleted: the corpus
   is 247,036 lines against 247,353 - 111 cases byte-identical of the 151 that emit and 40
   moved, 35 smaller and 5 as long (renumbered), none larger; the largest are `minui-xml`

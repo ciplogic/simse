@@ -522,7 +522,7 @@ case; then the socket leaves and the server.
   original's. Each is copied into a field the task owns (`_sm_own<n>`), and the borrowed
   field is pointed at the copy. C++ picks the twin for a call by value and the original for
   a call by address, which is the programmer's own pointer. The twin is written only for a
-  factory the program spells itself (`collectProgramNames` has the callee's name before any
+  factory the program spells itself (`collectReach` has the callee's name before any
   rewrite runs): an awaited call never spells it, and is emitted as it always was - the
   corpus's task cases byte for byte. *Pinned:* `stress/task-spawn-copy` - a plain function
   enqueues a child with a `Str` and a `List` on a compute queue and returns, so its locals

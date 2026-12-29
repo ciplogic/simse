@@ -2211,3 +2211,34 @@ holds with the walk on: a compiler built from the walk's own emission transpiles
 bytes. The self-transpile is a little behind (3,881 ms at best and 4,129 at median against the
 published compiler's 3,949 and 4,017, five alternating pairs) - the walk's cost, as the reading
 above has it.
+
+## The reach is read off the held units (2026-12-29)
+
+**What moved** is where the two collections read. The first reach counted a template's two
+calls over the *syntax* - the walk's `collectNames` over every body, `cgCountForTemplates` over
+each planned declaration - and the second asked the syntax again. The lowerer stamps the two as
+it meets the parser's marks now (`IlBody.forWraps` and `forSteps`); the reach folds a unit's
+stamps into the first collection's counters (`forTemplateCalls`, `cgReachWrapNames`) and takes
+the unit's facts (`IlReachFacts`, `src/linear/ReachIl.kt`) for the second, and
+`planProgramBodies` sums the stamps of the functions it plans (`ilReachTemplates`) instead of
+walking their declarations. A template's name is *gone*, as before, when its wraps and steps
+outside the planned declarations, its calls in the planned forms and its other calls come to
+nothing together - and the other calls are the ops' count of the name less the stamps
+(`IlReachFacts.otherCalls`), a read of the name as a value beside: a walked loop and an ordinary
+call of the same name in one program keep the name reached. The round rule above
+(`cgReachHoldCount`, a prelude loop counted once per round of the closure) is not needed on the
+form - a body's facts are folded on the round that first reaches it, and not again.
+
+**Two things the move found.** The second collection starts from the sets the first left,
+seeded with the forms' calls (`ilCallsSeen`) - and the first build of the reach off the held
+units reset them in the second collection too: `yield-for` did not compile, `atPtr` missing, a
+name only the walk spells. The reset is the first collection's alone now. And a prelude function
+handed by name (`sort(compareLessThan)`) was reached by the walk as a bare name: the lowerer
+records it under the empty package (`noteValueName`), and the reach reads that.
+
+**Read on the corpus:** 244/244 under `--verify-il` with the goldens on, and 244/244 with the
+walk off; 53 goldens re-pinned, each net smaller, all of the reach's own and none of the
+walk's (the record: `impl_specs/capability-matrix.md`, the 2026-12-29 reach entry). The names
+the sections above spell - `collectProgramNames`, `collectNames`, `cgCountForTemplates`,
+`cgReachHoldCount` - are in git history, not the tree; `cgReachWrapNames` is still the set,
+filled from the stamps.

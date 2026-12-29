@@ -674,7 +674,8 @@ fun IlExtractor.nativeDeclSymbol(decl: *AstXmlNode, name: Str): Str {
 
 // The symbol a call on a *type name* reaches (`Resources.get(k)`), from the native
 // extensions the facts carry: the first overload of the name whose receiver's outer type is
-// `baseName`, as the emitter's own `staticCallSymbol`.
+// `baseName`. It rides the call's record, which is where the reach reads it
+// (`ilReachOfBody`, ReachIl.kt).
 fun IlExtractor.staticNativeSymbol(baseName: Str, calleeName: Str): Str {
     if (this.fn.facts == null) {
         return ""

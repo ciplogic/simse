@@ -140,7 +140,7 @@ under `--verify-il`, the second with the walk off).
   `litTextDenotes`'s escape runs are `run` again. Step 7 is in: a bare name read as a
   value that nothing answers is refused at the name (`unknown name 'x'`, the closest
   declared name hinted; `stress/diagnostic-unknown-name`). Step 8 is in: a resource
-  section is reached by its declarations' *symbols*, not their names (`collectNames`
+  section is reached by its declarations' *symbols*, not their names (`ilReachOfBody`
   records a member call's receiver-typed symbol), and a section's text is no longer an
   `Opt` coupling - the float parse is TryParse-shaped (`Str.tryToFloat(*out): Bool` the
   native, `toFloat(): Opt<Float64>` a body over it), `Dictionary.get` a section of its
@@ -157,7 +157,7 @@ under `--verify-il`, the second with the walk off).
   the call - a third hole, in the parser's receiver or the unifier. The escape
   (retention) analysis is on the form too: `src/parser/EscapeParams.kt` is deleted, and
   `src/linear/EscapeIl.kt` + `src/codegen/IlEscapeScan.kt` build the same name-keyed
-  fixpoint from the held units' ops after `ilConstScanForm`, with per-slot provenance
+  fixpoint from the held units' ops once the reach has lowered them, with per-slot provenance
   from address derivations and handle-aware stores; the corpus is 244/244 byte-identical
   and the fixed point holds. The remainders went on 2026-12-29: the fresh-handle twin's
   eligibility (`ilFreshReturns`), the task's yield-in-body refusal (the lowerer's
@@ -166,10 +166,25 @@ under `--verify-il`, the second with the walk off).
   `EpProv.hasRoot` are gone, and 22 goldens were re-pinned by classification (only the
   unused concat trio and its `"false"`/`"true"` pool entries drop out where a program's
   only `+` is arithmetic; no output changed). The corpus is 244/244 both passes, the
-  self-compile is clean under `--verify-il`, and the fixed point holds. Left: the
-  reachability walk (`collectProgramNames`/`collectNames`) is the largest syntax walk
-  still standing; overloaded operator operands are not events in `EscapeIl`; the dot form
-  for generics.
+  self-compile is clean under `--verify-il`, and the fixed point holds. The reach went the
+  same day (`impl_specs/il-only-plan.md`; the record is the 2026-12-29 entry of
+  `impl_specs/capability-matrix.md`): `collectProgramNames`/`collectNames` and the helpers
+  only they read are gone, and `src/codegen/IlReach.kt` + `src/linear/ReachIl.kt` read the
+  reach off the held units - what each body's ops call, name and construct - with a prelude
+  body lowered on the round of the fixpoint that first reaches it. The for-walk's template
+  counts are the lowerer's stamps (`IlBody.forWraps`/`forSteps`), its second reach folds the
+  facts taken per unit (`IlReachFacts`), and the concat helpers are lowered for their
+  literals alone. Two rules the walk's over-approximation needed are gone with it: a
+  `this:`-form extension is gated by its real receiver (`cgReceiverPattern`), which took the
+  `Opt`/`Res` union machinery out of the 28 programs that reach a span's operator, and an
+  operator is reached by the record that spells it, not by its receiver type being named.
+  Fifty-three goldens were re-pinned after classification, each net smaller, and no
+  program's output changed. `--diagnostics reach` prints the sets. The corpus is 244/244
+  both passes, the self-compile is clean under `--verify-il`, and the fixed point holds at
+  121,236 lines (4,087,603 bytes). The body pipeline is IL-only: what still reads the
+  parser's tree is declarations - signatures, fields, bases, statics' and type nodes - and
+  the lowering itself. Left: overloaded operator operands are not events in `EscapeIl`; the
+  dot form for generics.
 - **The linear form is finished** (2026-12-25). Every pass that ran on statements runs on
   the form and the statement passes are deleted; `impl_specs/linear-form-next-session.md`
   still lists what the work met on the way, none of it owed to the form: finds from
@@ -265,7 +280,8 @@ under `--verify-il`, the second with the walk off).
 - The oracle asks a binary expression's operands once (2026-12-19). Its rule for `a + b`
   inferred the left operand's type three times and the right one's again per operator
   candidate, so one concatenation took time exponential in its pieces - 246 ms at six,
-  72 s at nine - in the emitter's reach walk, which asks at every `+`. `stress/concat-pieces`
+  72 s at nine - in the emitter's reach walk, which asked at every `+` (the walk is gone,
+  2026-12-29: the reach reads an operator off the op's record). `stress/concat-pieces`
   pins it: over 120 s before, 153 ms after; the emission is byte-identical.
 - The compiler is linked with a 64 MB stack (2026-12-19). It walks nested syntax
   recursively in every pass, and with the linker's default 1 MB it died at about sixty

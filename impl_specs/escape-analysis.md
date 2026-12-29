@@ -146,8 +146,9 @@ that could have been a stack value, never a dangling pointer.
 
 ## The escape-parameter analysis (landed)
 
-`src/linear/EscapeIl.kt`, built once during codegen (`src/codegen/IlEscapeScan.kt`, right after
-`ilConstScanForm`) over the ops of every held unit - the whole-program table the promotion's call
+`src/linear/EscapeIl.kt`, built once during codegen (`src/codegen/IlEscapeScan.kt`, once the
+reach - `collectReach`, `src/codegen/IlReach.kt` - has lowered every body the program reaches)
+over the ops of every held unit - the whole-program table the promotion's call
 rules read (`linear/PromoteRefs.kt`). It was a pre-sema scan of the syntax
 (`src/parser/EscapeParams.kt`; deleted); the fixpoint is the same and the per-body scan is now a
 walk over the lineally lowered units. The question is *retention*, not writes: may the callee keep

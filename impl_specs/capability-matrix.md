@@ -7747,7 +7747,8 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   246 ms at six, 966 at seven, 7.5 s at eight, 72 s at nine, and ten did not finish in
   nine minutes. The stage was the emitter's collection (`--diagnostics time`: 7,406 of
   7,422 ms at eight): its reach walk asks the oracle at every `+` whether an operand is
-  a string (`reachOperandStringy`), and the oracle's rule for `a + b` inferred the left
+  a string (`reachOperandStringy`; the walk is gone since 2026-12-29 - the reach reads an
+  operator off the op's record), and the oracle's rule for `a + b` inferred the left
   operand's type three times and the right one's again per operator candidate - once to
   find a declared operator (`operatorBinaryReturn`), again for the wider numeric type,
   again for the result - with no memo, so a left-nested chain cost three times its tail
@@ -9355,12 +9356,12 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
 
 - **The remainders around the form go: fresh-handle eligibility, task yield refusal and the
   concat reach read the held units** (2026-12-29; `CgCore.kt`, `CgTask.kt`, `IlConcat.kt`,
-  `EscapeIl.kt`, `LinearFormStmt.kt`, `LinearFormTask.kt`; the record is
-  `impl_specs/linear-form-next-session.md`, "Step 13's record"). `freshReturnCount`'s AST
-  walk is replaced by `ilFreshReturns` over the held unit's ops (every return is a `CallCtor`
-  destination and an `IlVarKind.Expression` temporary, at least one return, no
-  lambdas/closures); `collectFreshHandles` runs after `ilConstScanForm`. `linHasYield` and
-  `ilContainerStmts` are deleted - the lowerer refuses a `StmtYield` in a task
+  `EscapeIl.kt`, `LinearFormStmt.kt`, `LinearFormTask.kt`; the work `impl_specs/il-only-plan.md`
+  was written around). `freshReturnCount`'s AST walk is replaced by `ilFreshReturns` over the
+  held unit's ops (every return is a `CallCtor` destination and an `IlVarKind.Expression`
+  temporary, at least one return, no lambdas/closures); `collectFreshHandles` runs after
+  `ilConstScanForm` (the reach's own lowering since the 2026-12-29 reach entry). `linHasYield`
+  and `ilContainerStmts` are deleted - the lowerer refuses a `StmtYield` in a task
   (`IL_MACHINE_TASK`) - and `TskTask` keeps only `fields`; `EpProv.hasRoot` is deleted.
   `ilConcatCapable`'s syntax walk is replaced by `ilConcatCapableBody`/`Unit` over the held
   units: a `+` or `fmtStr`/`fmtStrWith` whose destination type is `Str` (the rule
@@ -9371,5 +9372,52 @@ each. `Opt<T>` was a struct wrapping `std::optional<T>` and `Res<T>` was a struc
   changed. The corpus is 244/244 with the emission goldens under `--verify-il` and 244/244
   with `--no-for-walk --verify-il`; the self-compile under `--verify-il` is clean (no stderr
   bytes), the fixed point holds at 121,029 lines (4,079,978 bytes), and the full iterate
-  loop is green. Left: the syntax reachability walk (`collectProgramNames`/`collectNames`),
-  operator operands in `EscapeIl` and dot-form generics.
+  loop is green. Left: the syntax reachability walk (`collectProgramNames`/`collectNames` -
+  deleted the same day, the next entry), operator operands in `EscapeIl` and dot-form
+  generics.
+
+- **The reach reads the held units: the last syntax walk over bodies is gone** (2026-12-29;
+  `src/codegen/IlReach.kt` new, `src/linear/ReachIl.kt`, `CgEmitType.kt`, `CgEmitFn.kt`,
+  `CgExpr.kt`, `CgReach.kt`, `CgTask.kt`, `Codegen.kt`, `IlConcat.kt`, `IlConstScan.kt`,
+  `LinearFormStmt.kt`; the plan, and where the build left it, is `impl_specs/il-only-plan.md`).
+  The reach - what the program reaches of the prelude: the bodies, sections and generators
+  emitted, the types the emitted set is seeded from, the literals the string table pools, the
+  for-walk's template counters - was `collectProgramNames`/`collectNames`, a walk over every
+  program module and every reached prelude body's tree. It is read off the held units now, in
+  two commits. The lowerer records what only the syntax says (`IlBody.sourceLiterals`,
+  `forWraps`, `forSteps`, `spanIndexed`), and `ilReachOfUnit` folds a unit into an
+  `IlReachFacts`: each call's name and symbol by its record, a native's symbol, the declared
+  operator riding a `BinaryOp`/`GetIndex`/`SetIndex`, a function read as a value, the head of
+  every type the frame's tables name, a construction's type. `collectReach` lowers every
+  program body once, folds, and closes the prelude's declaration rules to a fixed point -
+  lowering a prelude body on the round that first reaches it, so an unreached one is never
+  lowered, and taking each unit's facts before a pass rewrites the form (the second reach and
+  the plan's template counts, `ilReachTemplates`, read the facts). The concat trio, reached
+  after the fixpoint by `ilConcatReachScan`, is lowered for its `sourceLiterals` alone
+  (`ilConcatPoolHelperLiterals`). Deleted: `collectNames`, `collectProgramNames`,
+  `reachOperandStringy`, `reachNameIsStr`, `staticCallSymbol`, `reachLocalTypes`,
+  `cgOracleTypeIn`, `cgCountForTemplates` with the syntax for-template helpers,
+  `cgReachHoldCount`, `ilConcatPoolLiterals`, `ilConstScanForm`, `ilAsyncUnitOf`.
+  **Two of the walk's over-approximations were rules, and went:** a body reached by name for a
+  receiver that "named nothing" (a `this:`-form extension) made `get` - reached for a span's
+  operator - carry `Dictionary.get`, `Resources.get` and the `Opt`/`Res` union machinery into
+  every such program (`reachesPreludeBody`/`preludeReceiverNamed` read the receiver through
+  `cgReceiverPattern` now); and every prelude operator of a named type was reached, which on
+  the exact form pulled `Span.get`/`set` and a `strops` section into programs spelling neither.
+  **Found on the way:** the second reach's seeds were wiped by the new pass resetting the sets
+  it was handed (`yield-for` did not compile: `atPtr`, a name only the walk spells) - the
+  reset is the first reach's now; and a prelude function handed by name
+  (`sort(compareLessThan)`) was reached by the walk as a bare name and by nothing since - the
+  lowerer records it under the empty package (`noteValueName`). **The goldens:** 53 re-pinned
+  after classification, 13,109 lines fewer in all and each net smaller, no program's output
+  changed: 17 lose the 6-line `Str` `set` operator body that no store through a string index
+  reaches; 28 lose 356 to 591 lines of the `Opt`/`Res` union machinery (one of them,
+  `span-binding`, gains the 3 lines of `Span.set`, which a store spells and the walk reached
+  late); 8 lose 12 to 179 lines of bodies a noise name reached - `Span.at` for a local named
+  `at`, `Dictionary.get`, a `Range` with its `contains`, the list storage section.
+  **`--diagnostics reach`** prints the sets, sorted. The bar was the owner's: the same class
+  of conservative analysis, not the walk's bytes. The corpus is 244/244 with the emission
+  goldens under `--verify-il` and 244/244 with `--no-for-walk --verify-il`; the self-compile
+  under `--verify-il` is clean (no stderr bytes), the fixed point holds at 121,236 lines
+  (4,087,603 bytes), and the full iterate loop is green. Left: operator operands in `EscapeIl`
+  and dot-form generics.

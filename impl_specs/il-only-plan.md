@@ -1,13 +1,16 @@
 # IL-only body pipeline: last reachability and literal work
 
-Status: implementation plan for the remaining non-IL body analysis. Written 2026-12-29.
-This is the detailed expansion of `impl_specs/linear-form-next-session.md`, section
-"What is left to reach an IL-only body pipeline".
+Status: implemented 2026-12-29, in two commits after the remainder slice - the lowerer's
+records (slice 1) and the reach off the held units (slices 2 to 6, switched in one validated
+commit). The plan is kept as written, for what it weighed; what was built, and where it left
+the plan's text, is the last section, "What was built". The symbols the map below names are
+in git history, not in the tree.
+
+This is the detailed expansion of `impl_specs/linear-form-next-session.md` as that file stood
+before the work, section "What is left to reach an IL-only body pipeline".
 
 Read first: `impl_specs/linear-il.md`, `impl_specs/linear-form-next-session.md`,
-`ai/contributing.md`. The workspace may contain an uncommitted slice (the 2026-12-29
-remainder slice and its 22 re-pinned goldens); land that first, so every slice below starts
-from a clean, green tree.
+`ai/contributing.md`.
 
 ## Goal
 
@@ -25,7 +28,8 @@ Do not move declarations or the type checker. The target is the body analyses.
 
 ## Current syntax work to replace (map)
 
-All line references are near the 2026-12-29 tree; search by symbol.
+All line references are to the tree the plan was written on (2026-12-29, before the work);
+search git history for the symbols.
 
 | file / function | what it does now |
 | --- | --- |
@@ -376,3 +380,61 @@ it in `../simse_bootstrap` with `Bootstrap refresh: <subject> (with the source c
 - **Failure state:** lowerings during scan save/restore `failed`/`error` /
   `ilRefusalError` / positions; keep that discipline so an unsupported body reports at its
   later emission, not during reach.
+
+## What was built (2026-12-29)
+
+Two commits: *The lowerer records what only the syntax says* (slice 1 - `IlBody.sourceLiterals`,
+`forWraps`, `forSteps`, `spanIndexed`, and `src/linear/ReachIl.kt`; emission byte-identical) and
+*The reach reads the held units* (slices 2 to 6, one commit: the reach was switched in one
+validated step and the walk deleted with it; its record is the 2026-12-29 entry of
+`impl_specs/capability-matrix.md`).
+
+**The bar moved, by the owner's word, from byte parity to the same class of analysis.** The
+reach off the form is the same *kind* of conservative analysis - a body reaches what its ops
+call, name and construct, and what those reach through the prelude's declarations - not a
+mirror of the walk. Emission may differ either way so long as the corpus is green and nothing
+regresses catastrophically; what a missing transformation costs can be added later. So slice
+2's strict parity harness (both reaches run, their sets compared) was dropped once every
+difference over the corpus was classified, and the "byte-identical" asked of slices 3 to 5
+was met in behaviour instead: 53 goldens re-pinned, each net smaller, no program's output
+changed.
+
+Where the build left the plan's text:
+
+- **Names.** `collectReach` (`src/codegen/IlReach.kt`) is `collectReachFromHeld`;
+  `ilReachOfUnit`/`ilReachOfBody` (`src/linear/ReachIl.kt`) are the `ilBodyReach*` helpers,
+  and their result is a per-unit `IlReachFacts` (`Emitter.ilReachFacts`, `ilReachStatics`) -
+  the "per-function template count table" and the second reach's input alike.
+  `ilConstScanForm` became `ilConstScanBegin` plus the lowering the reach runs itself, and
+  every lowering by a scan goes through `ilLowerHolding` (the save-and-restore of
+  `failed`/`error`).
+- **The operator rule is gone.** The plan carried "prelude operators whose receiver type is
+  referenced" into the fixpoint. That was the walk's over-approximation - an index site was
+  invisible to it, so it reached every operator of a named type - and on the form it pulled
+  `Span.get`/`set` and a `strops` section into programs that spell neither. The records
+  carry the operators exactly (the `IlMethod` riding a `BinaryOp`, a `GetIndex`, a
+  `SetIndex`).
+- **A `this:`-form extension has a receiver.** `reachesPreludeBody` and `preludeReceiverNamed`
+  read the receiver through `cgReceiverPattern`, so `get` reached for a span's operator no
+  longer carries `Dictionary.get`, `Resources.get` and the `Opt`/`Res` union machinery with
+  it: 28 goldens, 356 to 591 lines each.
+- **The trio's helpers are lowered for their literals alone**
+  (`ilConcatPoolHelperLiterals`, through `ilLowerHolding`): not held, nothing else folded -
+  so the fusion's and the escape table's inputs stay as they were, and the plan's "re-run the
+  prelude lowering fixpoint" was not needed.
+- **The second reach resets nothing.** `reachAfterWalk` empties the sets and seeds them with
+  the forms' calls before it asks the reach again, so `collectReach` resets its sets on the
+  first reach only. (The first build reset in both, and `yield-for` did not compile: `atPtr`
+  is a name only the walk spells.)
+- **A gone template's name is kept where a body calls it as its own**: the "other calls" are
+  the ops' count of the name less the stamps (`IlReachFacts.otherCalls`), a value read
+  beside.
+- **A prelude function read as a value** (`sort(compareLessThan)`) is recorded by the
+  lowerer under the empty package (`noteValueName`); the reach reads it, where the walk saw
+  a bare name.
+- **`cgSemFacts` stays**: the oracle over an expression node (`cgOracleTypeIn`) is gone with
+  its last caller, and the printer's own type questions keep the facts.
+
+The second commit's validation: the corpus 244/244 with the goldens under `--verify-il` and
+244/244 with `--no-for-walk --verify-il`; the self-compile under `--verify-il` clean; the
+fixed point at 4,087,603 bytes (from 4,079,978); the full iterate loop green.

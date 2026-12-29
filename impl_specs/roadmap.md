@@ -100,7 +100,7 @@ Spec of record: `impl_specs/generators.md`.
   `strops` (shared), `spanOf`; `strtable.hpp`, `timeops.hpp`, `listops.hpp`, `dictops.hpp`,
   `strops.hpp` are deleted. `rtl.kt`'s declarations are `@SmGen("res", ...)`; no prelude
   string/list/dictionary operation is `native`.
-- **A call records the declaration's symbol** (`collectNames`): a program naming an RTL symbol
+- **A call records the declaration's symbol** (`ilReachOfBody`): a program naming an RTL symbol
   directly (`native("simse_str_trim") fun trimmedText(...)`) links only when the section is
   reached, and the call site spells only the *symbol* (`stress/smgen-native`).
 - **Cases**: `stress/smgen-res-program` (a program's own `_res.md` supplies the text),
