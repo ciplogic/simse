@@ -207,12 +207,10 @@ fun propTypeEqual(a: AstXmlNode, b: AstXmlNode): Bool {
         if (argsA.size() != argsB.size()) {
             return false
         }
-        var i: Int = 0
-        while (i < argsA.size()) {
+        for (i in 0 until argsA.size()) {
             if (!propTypeEqual(argsA[i], argsB[i])) {
                 return false
             }
-            i++
         }
         return true
     }

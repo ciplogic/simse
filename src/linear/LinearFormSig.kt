@@ -532,10 +532,8 @@ fun ilOperandKind(op: *IlOp, index: Int): IlOperandKind {
 // The body's slots by name, for the one read no operand spells (`ilNamedCallee`).
 fun ilSlotsByName(il: *IlBody): Dictionary<Str, Int> {
     var byName: Dictionary<Str, Int> = Dictionary<Str, Int>()
-    var slot: Int = 0
-    while (slot < il.vars.size()) {
+    for (slot in 0 until il.vars.size()) {
         byName.insert(il.vars[slot].name, slot)
-        slot++
     }
     return byName
 }
@@ -743,15 +741,13 @@ fun ilOpReadsSlot(il: *IlBody, op: *IlOp, slot: Int): Bool {
         return false
     }
     val writes: Bool = ilWritesDestination(op.kind)
-    var j: Int = 0
-    while (j < op.operands.size()) {
+    for (j in 0 until op.operands.size()) {
         val kind: IlOperandKind = ilOperandKind(op, j)
         if ((kind == IlOperandKind.Var || kind == IlOperandKind.Value) && op.operands[j] == slot) {
             if (!(j == 0 && writes) && !ilOperandIsOut(il, op, j)) {
                 return true
             }
         }
-        j++
     }
     return false
 }

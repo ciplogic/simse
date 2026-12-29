@@ -1121,12 +1121,10 @@ fun ilForStorageText(il: *IlBody, storage: Str): Str {
         head = storage.substr(0, dot)
     }
     var text: Str = head
-    var slot: Int = 0
-    while (slot < il.vars.size()) {
+    for (slot in 0 until il.vars.size()) {
         if (ilIntText(slot) == head) {
             text = il.vars[slot].name
         }
-        slot++
     }
     if (dot >= 0) {
         text = text + storage.substr(dot, storage.size() - dot)
@@ -1184,10 +1182,8 @@ fun ilForLoopsTraceBody(il: *IlBody, closures: *List<IlClosure>): Unit {
             placement = "fields"
         }
         var roots: Str = ""
-        var s: Int = 0
-        while (s < source.storages.size()) {
+        for (s in 0 until source.storages.size()) {
             roots = roots + " " + ilForStorageText(il, source.storages[s])
-            s++
         }
         if (roots == "") {
             roots = " -"
@@ -1231,8 +1227,7 @@ fun ilCountCallsTo(
     wraps: *Dictionary<Str, Bool>,
     built: *Dictionary<Str, Bool>
 ): Unit {
-    var i: Int = 0
-    while (i < il.ops.size()) {
+    for (i in 0 until il.ops.size()) {
         val op: *IlOp = *il.ops[i]
         if (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid) {
             val method: *IlMethod = ilMethodOf(il, op)
@@ -1246,7 +1241,6 @@ fun ilCountCallsTo(
                 }
             }
         }
-        i++
     }
 }
 

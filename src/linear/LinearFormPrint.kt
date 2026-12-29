@@ -378,10 +378,8 @@ fun printIlBody(body: *IlBody): Str {
     while (i < body.ops.size()) {
         val op: IlOp = body.ops[i]
         var rendered: List<Str> = List<Str>()
-        var j: Int = 0
-        while (j < op.operands.size()) {
+        for (j in 0 until op.operands.size()) {
             rendered.append(ilRenderOperand(body, ilOperandKindIn(body, op, j), op.operands[j]))
-            j++
         }
 
         val ilPadRightText: Str = ilPadRight(ilIntText(i), 4)

@@ -40,8 +40,7 @@ var diagEnabledTopics: List<Str> = List<Str>()
 fun diagSetTopics(spec: Str): Unit {
     var out: List<Str> = List<Str>()
     var start: Int = -1
-    var i: Int = 0
-    while (i <= spec.size()) {
+    for (i in 0 .. spec.size()) {
         val atEnd: Bool = i == spec.size()
         var boundary: Bool = atEnd
         if (!atEnd) {
@@ -61,7 +60,6 @@ fun diagSetTopics(spec: Str): Unit {
                 start = i
             }
         }
-        i++
     }
     diagEnabledTopics = out
 }

@@ -86,15 +86,13 @@ fun Emitter.ilEscapeInput(i: Int): EpInput {
     if (scanned) {
         var slots: Dictionary<Int, Int> = Dictionary<Int, Int>()
         val body: *IlBody = *unitPtr.body
-        var s: Int = 0
-        while (s < body.vars.size()) {
+        for (s in 0 until body.vars.size()) {
             if (body.vars[s].kind == IlVarKind.Argument) {
                 val tree: Int = s - shift
                 if (tree >= 0 && tree < names.size()) {
                     slots.insert(s, tree)
                 }
             }
-            s++
         }
         scan = epScanUnit(unitPtr, slots, handles, names, machine)
     }
@@ -105,13 +103,11 @@ fun Emitter.ilEscapeInput(i: Int): EpInput {
 // `--diagnostics escape`): called once per program, after every body is lowered.
 fun Emitter.ilEscapeScan(): Unit {
     var inputs: List<EpInput> = List<EpInput>()
-    var i: Int = 0
-    while (i < this.functions.size()) {
+    for (i in 0 until this.functions.size()) {
         val fn: *CgFn = *this.functions[i]
         if (fn.name != "main") {
             inputs.append(this.ilEscapeInput(i))
         }
-        i++
     }
     epBuildFromInputs(inputs)
     if (epShow() || diagOn("escape")) {

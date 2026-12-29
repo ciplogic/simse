@@ -383,12 +383,10 @@ borrow fun xmlLambdaParams(expr: *AstXmlNode): List<Str> {
 
 // Reads the list only: a `*List<Str>` avoids copying the caller's list.
 fun xmlIsTypeParam(name: *Str, typeParams: *List<Str>): Bool {
-    var i: Int = 0
-    while (i < typeParams.size()) {
+    for (i in 0 until typeParams.size()) {
         if (typeParams[i] == name) {
             return true
         }
-        i++
     }
     return false
 }

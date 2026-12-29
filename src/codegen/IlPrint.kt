@@ -1441,8 +1441,7 @@ fun Emitter.ilMethodStrArgs(fn: *CgFn, argVals: *List<IlVal>, args: *List<Str>):
     val params: List<AstXmlNode> = xmlChildren(fn.decl, AstNodeKind.Param)
     val offset: Int = semReceiverParams(fn.decl)
     var fixed: List<Str> = List<Str>()
-    var i: Int = 0
-    while (i < args.size()) {
+    for (i in 0 until args.size()) {
         var text: Str = args[i]
         if (i < argVals.size() && ilValIsStrLit(argVals[i]) && i + offset < params.size()) {
             val paramType: *AstXmlNode = xmlChildPtr(params[i + offset], AstNodeKind.Type)
@@ -1453,7 +1452,6 @@ fun Emitter.ilMethodStrArgs(fn: *CgFn, argVals: *List<IlVal>, args: *List<Str>):
             }
         }
         fixed.append(text)
-        i++
     }
     return fixed
 }

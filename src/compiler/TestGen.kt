@@ -88,8 +88,7 @@ fun tgIsMain(decl: *AstXmlNode): Bool {
 // `fileNames` runs parallel to it, naming each module in diagnostics.
 fun tgSuite(modules: *List<AstXmlNode>, fileNames: *List<Str>): Res<Str> {
     var tests: List<TgTest> = List<TgTest>()
-    var m: Int = 0
-    while (m < modules.size()) {
+    for (m in 0 until modules.size()) {
         val module: *AstXmlNode = *modules[m]
         val fileName: Str = fileNames[m]
         val pkg: Str = xmlAttr(module, AstNodeAttributeKind.Package)
@@ -119,7 +118,6 @@ fun tgSuite(modules: *List<AstXmlNode>, fileNames: *List<Str>): Res<Str> {
         if (dropped) {
             module.Children = kept.toArray()
         }
-        m++
     }
     if (tests.size() == 0) {
         return Res<Str>.err("--tests found no @Test function among the compiled modules")
@@ -136,8 +134,7 @@ fun tgSuite(modules: *List<AstXmlNode>, fileNames: *List<Str>): Res<Str> {
         if (test.pkg != "rtl" && !packages.contains(test.pkg)) {
             packages.append(test.pkg)
         }
-        var o: Int = 0
-        while (o < t) {
+        for (o in 0 until t) {
             val other: TgTest = tests[o]
             if (other.name == test.name && other.pkg != test.pkg) {
                 val fileName: Str = test.fileName
@@ -150,7 +147,6 @@ fun tgSuite(modules: *List<AstXmlNode>, fileNames: *List<Str>): Res<Str> {
                     `@fileName:@line:@column: duplicate test name '@name' (packages '@firstPkg' and '@secondPkg'; the suite imports both, so rename one)`
                 )
             }
-            o++
         }
         t++
     }

@@ -191,10 +191,8 @@ fun Emitter.ilMachineCallArgs(
     )
     var wanted: List<AstXmlNode> = List<AstXmlNode>()
     if (dstArgs.size() >= fn.templateParams.size()) {
-        var i: Int = 0
-        while (i < fn.templateParams.size()) {
+        for (i in 0 until fn.templateParams.size()) {
             wanted.append(dstArgs[i])
-            i++
         }
     } else if (!this.machineCallArgsFromReceiver(fn, recvType, wanted)) {
         // The result names no parameter (a `Unit` terminal) and the receiver does not yield

@@ -291,8 +291,7 @@ fun ilReuseExprs(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
                 continue
             }
             var operands: List<Int> = List<Int>()
-            var j: Int = 0
-            while (j < op.operands.size()) {
+            for (j in 0 until op.operands.size()) {
                 var value: Int = op.operands[j]
                 val operandKind: IlOperandKind = ilOperandKind(op, j)
                 if (operandKind == IlOperandKind.Var || operandKind == IlOperandKind.Value) {
@@ -302,7 +301,6 @@ fun ilReuseExprs(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
                     }
                 }
                 operands.append(value)
-                j++
             }
             ops.append(IlOp(op.kind, operands))
             lines.append(il.lines[i])

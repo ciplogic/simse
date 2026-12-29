@@ -25,10 +25,8 @@ fun Parser.parseExpr(minBindingPower: Int): ExprNode {
             if (lookaheadBP < 0 || lookaheadBP < minBindingPower) {
                 break
             }
-            var k: Int = 0
-            while (k < newlines) {
+            for (k in 0 until newlines) {
                 this.advance()
-                k++
             }
         }
         // The range words are *identifier* operators (`a until b`), so they meet the Pratt

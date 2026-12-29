@@ -538,8 +538,7 @@ fun Emitter.ilCallBearingFolds(il: *IlBody, frame: *IlFrame, addressed: *Diction
     if (op.kind != IlOpKind.BinaryOp && op.kind != IlOpKind.Call && op.kind != IlOpKind.CallVoid) {
         return false // a packed element, a concatenation's part: spelled again, not once
     }
-    var j: Int = 0
-    while (j < op.operands.size()) {
+    for (j in 0 until op.operands.size()) {
         val kind: IlOperandKind = ilOperandKind(op, j)
         if ((j > 0 || !ilWritesDestination(op.kind))
             && (kind == IlOperandKind.Var || kind == IlOperandKind.Value)
@@ -548,7 +547,6 @@ fun Emitter.ilCallBearingFolds(il: *IlBody, frame: *IlFrame, addressed: *Diction
         ) {
             return false
         }
-        j++
     }
     return true
 }
@@ -937,10 +935,8 @@ fun Emitter.ilDeclGroups(
             i++
             continue
         }
-        var t: Int = 0
-        while (t < types.size()) {
+        for (t in 0 until types.size()) {
             lines.insert(printed[t], ilDeclLines(types[t], *groups[t]))
-            t++
         }
         var p: Int = types.size()
         while (p < printed.size()) {
@@ -1003,8 +999,7 @@ fun Emitter.ilLabelPositions(il: *IlBody): List<Int> {
 // last jump that crosses ([stmt.dcl]/3, MSVC C2362).
 fun Emitter.ilJumpCrossing(il: *IlBody, labelPos: *List<Int>, position: Int): IlCrossing {
     var crossing: IlCrossing = IlCrossing(-1, -1)
-    var i: Int = 0
-    while (i < position) {
+    for (i in 0 until position) {
         val op: *IlOp = *il.ops[i]
         var labelAt: Int = -1
         if (op.kind == IlOpKind.Goto) {
@@ -1024,7 +1019,6 @@ fun Emitter.ilJumpCrossing(il: *IlBody, labelPos: *List<Int>, position: Int): Il
                 }
             }
         }
-        i++
     }
     return crossing
 }

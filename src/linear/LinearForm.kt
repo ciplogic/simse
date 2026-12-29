@@ -513,10 +513,8 @@ fun ilLambdaStatements(body: *List<AstXmlNode>, unitResult: Bool): List<AstXmlNo
     var value: AstXmlNode = expr
     value.name = AstNodeKind.Value
     xmlAddChild(ret, value)
-    var i: Int = 0
-    while (i < tail) {
+    for (i in 0 until tail) {
         out.append(body[i])
-        i++
     }
     out.append(ret)
     return out

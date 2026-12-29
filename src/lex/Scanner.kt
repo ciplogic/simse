@@ -488,8 +488,7 @@ data class Scanner(
     // A newline is '\n', or '\r' not immediately followed by '\n' (so CRLF counts once); tabs
     // count as a single column.
     fun advance(count: Int): Unit {
-        var i = 0
-        while (i < count) {
+        for (i in 0 until count) {
             val ch: Char = this.source[this.pos]
             val followedByLf: Bool = this.pos + 1 < this.source.size() && this.source[this.pos + 1] == '\n'
             if (ch == '\n' || (ch == '\r' && !followedByLf)) {
@@ -499,7 +498,6 @@ data class Scanner(
                 this.column++
             }
             this.pos++
-            i++
         }
     }
 

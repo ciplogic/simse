@@ -789,13 +789,11 @@ fun IlExtractor.call(dst: Int, e: *AstXmlNode): Unit {
             List<AstNodeAttribute>(), Array<AstXmlNode>()
         )
         explicitType.attributes.append(AstNodeAttribute(AstNodeAttributeKind.Name, calleeName))
-        var k: Int = 0
-        while (k <= explicitNeeded) {
+        for (k in 0 .. explicitNeeded) {
             val bound: *AstXmlNode = genericBindings.getPtr(genericParams[k])
             if (bound != null) {
                 xmlAddChild(explicitType, semReRole(*bound, AstNodeKind.TypeArg))
             }
-            k++
         }
         operands.append(this.typeIndex(calleeName, explicitType))
         i = 0
@@ -1073,8 +1071,7 @@ fun IlExtractor.ilConfusingLambdaOverload(
         val offset: Int = semReceiverParams(fact.decl)
         var takesCallable: Bool = false
         var takesValue: Bool = false
-        var a: Int = 0
-        while (a < argNodes.size()) {
+        for (a in 0 until argNodes.size()) {
             if (xmlKind(argNodes[a]) == AstNodeCategory.ExprLambda) {
                 val at: Int = offset + a
                 if (at < params.size()) {
@@ -1088,7 +1085,6 @@ fun IlExtractor.ilConfusingLambdaOverload(
                     }
                 }
             }
-            a++
         }
         if (takesCallable && !takesValue) {
             callableCandidates++
@@ -1241,12 +1237,10 @@ fun IlExtractor.lambdaOf(e: *AstXmlNode, dst: Int, expected: AstXmlNode, owner: 
         paramTypes.append(xmlEmptyNode())
     }
     var missing: Bool = false
-    var missingAt: Int = 0
-    while (missingAt < paramTypes.size()) {
+    for (missingAt in 0 until paramTypes.size()) {
         if (xmlIsEmpty(paramTypes[missingAt])) {
             missing = true
         }
-        missingAt++
     }
     if (missing) {
         var known: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()

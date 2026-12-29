@@ -106,10 +106,8 @@ fun ilCleanJumpsRound(il: *IlBody): Bool {
     val positions: List<Int> = ilLabelPositions(il)
     // Where a jump to each label lands, asked once per label.
     var lands: List<Int> = List<Int>(labels, -1)
-    var label: Int = 0
-    while (label < labels) {
+    for (label in 0 until labels) {
         lands[label] = ilJumpLands(il, *positions, label)
-        label++
     }
 
     // The jumps retargeted, the labels they replace dropped.
@@ -211,14 +209,12 @@ fun ilCleanJumpsRound(il: *IlBody): Bool {
 // The jump with one new target; its other operands are the same.
 fun ilRetarget(op: *IlOp, target: Int): List<Int> {
     var operands: List<Int> = List<Int>()
-    var j: Int = 0
-    while (j < op.operands.size()) {
+    for (j in 0 until op.operands.size()) {
         if (ilOperandKind(op, j) == IlOperandKind.Label) {
             operands.append(target)
         } else {
             operands.append(op.operands[j])
         }
-        j++
     }
     return operands
 }

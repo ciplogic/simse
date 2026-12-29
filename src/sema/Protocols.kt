@@ -127,15 +127,13 @@ fun semProtocolSignatureText(protocolDecl: *AstXmlNode): Str {
     out = out + semProtocolMethodName(protocolDecl)
     out = out + "("
     val params: List<AstXmlNode> = semProtocolValueParams(protocolDecl)
-    var i: Int = 0
-    while (i < params.size()) {
+    for (i in 0 until params.size()) {
         if (i > 0) {
             out = out + ", "
         }
         val name: Str = xmlAttr(params[i], AstNodeAttributeKind.Name)
         val typeText: Str = semaTypeText(xmlChildPtr(params[i], AstNodeKind.Type))
         out = out + name + ": " + typeText
-        i++
     }
     out = out + ")"
     val ret: *AstXmlNode = xmlChildPtr(protocolDecl, AstNodeKind.ReturnType)

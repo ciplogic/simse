@@ -579,13 +579,11 @@ fun Emitter.collectSretFns(): Unit {
             this.ilUnitValueUses(*held.unit, used)
         }
     }
-    var heldAt: Int = 0
-    while (heldAt < this.ilHeldUnits.size()) {
+    for (heldAt in 0 until this.ilHeldUnits.size()) {
         val held: *IlHeldUnit = *this.ilHeldUnits[heldAt]
         if (held.ready) {
             this.ilUnitValueUses(*held.unit, used)
         }
-        heldAt++
     }
     for (*lowered in this.ilHeldTasks.values()) {
         this.ilUnitValueUses(*lowered.made.unit, used)

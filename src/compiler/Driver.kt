@@ -467,22 +467,18 @@ fun main(args: List<Str>): Int {
     // scanned whole - what this compiler's own build does with `--root src --root modules`).
     var roots: List<Str> = List<Str>()
     var rootTrees: List<Bool> = List<Bool>()
-    var e: Int = 0
-    while (e < extraRoots.size()) {
+    for (e in 0 until extraRoots.size()) {
         roots.append(extraRoots[e])
         rootTrees.append(extraTrees[e])
-        e++
     }
     var moduleRoots: List<Str> = List<Str>()
     var moduleTrees: List<Bool> = List<Bool>()
-    var r: Int = 0
-    while (r < roots.size()) {
+    for (r in 0 until roots.size()) {
         val expanded: Res<Str> = driverExpandRoot(roots[r], rootTrees[r], *moduleRoots, *moduleTrees)
         if (!expanded.isOk()) {
             eprintln("simse: " + expanded.Error)
             return 2
         }
-        r++
     }
     var dedupedRoots: List<Str> = List<Str>()
     var dedupedTrees: List<Bool> = List<Bool>()
@@ -644,25 +640,21 @@ fun main(args: List<Str>): Int {
     for (*progMod in modules) {
         propCollectDecls(progMod, propagateDecls)
     }
-    var pmod: Int = 0
-    while (pmod < preludeModules.size()) {
+    for (pmod in 0 until preludeModules.size()) {
         var preludeTarget: AstXmlNode = preludeModules[pmod]
         val error: Str = propRewriteModule(preludeTarget, preludeNames[pmod], propagateDecls)
         if (error != "") {
             eprintln(diagRender(error))
             return 1
         }
-        pmod++
     }
-    var rmod: Int = 0
-    while (rmod < modules.size()) {
+    for (rmod in 0 until modules.size()) {
         var programTarget: AstXmlNode = modules[rmod]
         val error: Str = propRewriteModule(programTarget, fileNames[rmod], propagateDecls)
         if (error != "") {
             eprintln(diagRender(error))
             return 1
         }
-        rmod++
     }
 
     // Constant parameters (impl_specs/const-params.md): a whole-program specialization, run with
@@ -718,15 +710,11 @@ fun main(args: List<Str>): Int {
 
     // Compilation-wide name/type resolution over the prelude and every module.
     var semaInputs: List<SemaInput> = List<SemaInput>()
-    var s: Int = 0
-    while (s < preludeModules.size()) {
+    for (s in 0 until preludeModules.size()) {
         semaInputs.append(SemaInput(preludeNames[s], preludeModules[s], true))
-        s++
     }
-    var m: Int = 0
-    while (m < modules.size()) {
+    for (m in 0 until modules.size()) {
         semaInputs.append(SemaInput(fileNames[m], modules[m], false))
-        m++
     }
     if (diagOn("sema")) {
         val semaDiag: Str = semaInputs.size().toString()
@@ -749,10 +737,8 @@ fun main(args: List<Str>): Int {
     if (hasPrelude) {
         cgInputs.append(CgInput(resolvedPrelude, mergedPrelude, true))
     }
-    var g: Int = 0
-    while (g < modules.size()) {
+    for (g in 0 until modules.size()) {
         cgInputs.append(CgInput(fileNames[g], modules[g], false))
-        g++
     }
 
     driverStageNext(DriverStage.Emit)

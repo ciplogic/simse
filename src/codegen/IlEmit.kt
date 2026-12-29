@@ -244,15 +244,13 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                 if (shared != null) {
                     // A declaration a group already lists: the first of its type prints
                     // the group's lines (`ilDeclLines`), the others print nothing.
-                    var s: Int = 0
-                    while (s < shared.size()) {
+                    for (s in 0 until shared.size()) {
                         // A continuation line is one level deeper: the same declaration.
                         var lineLvl: Int = lvl
                         if (s > 0) {
                             lineLvl = lvl + 1
                         }
                         this.ilLine(text, lineLvl, shared[s])
-                        s++
                     }
                     i++
                     continue
@@ -276,12 +274,10 @@ fun Emitter.ilEmitOps(il: *IlBody, frame: *IlFrame, level: Int): IlText {
                     // failed lowering left behind (a call that could not resolve declares
                     // its destination before reporting) is the report's consequence, not a
                     // second error of its own.
-                    var u: Int = 0
-                    while (u < il.ops.size()) {
+                    for (u in 0 until il.ops.size()) {
                         if (il.ops[u].kind == IlOpKind.Unsupported) {
                             return IlText(false, "", this.ilUnsupportedFailure(il, u))
                         }
-                        u++
                     }
                     val nameText2: Str = il.vars[slot].name
                     val at: Str = ilLineOf(il, i)
@@ -1070,8 +1066,7 @@ fun Emitter.emitClosureStruct(closure: *IlClosure): IlText {
         text.appendStr(tmpl + "\n")
     }
     text.appendStr(`struct @symbolText {` + "\n")
-    var i: Int = 0
-    while (i < closure.captures.size()) {
+    for (i in 0 until closure.captures.size()) {
         var fieldType: AstXmlNode = xmlEmptyNode()
         if (i < closure.captureTypes.size()) {
             fieldType = closure.captureTypes[i]
@@ -1083,7 +1078,6 @@ fun Emitter.emitClosureStruct(closure: *IlClosure): IlText {
         val fieldTypeText: Str = this.ilClosureTypeOfNode(fieldType)
         val captureText: Str = closure.captures[i]
         text.appendStr(`    @fieldTypeText @captureText;` + "\n")
-        i++
     }
     val indent2: Str = cgIndent(2)
     text.appendStr(`    operator @funcTypeText() const {` + "\n")

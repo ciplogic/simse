@@ -218,8 +218,7 @@ fun ilForWalkBody(il: *IlBody, closures: *List<IlClosure>, facts: *SemFacts): In
     var count: Int = 0
     // The loops the body holds when the pass starts bound the rounds: each round walks one.
     val rounds: Int = ilForLoops(il).size()
-    var round: Int = 0
-    while (round < rounds) {
+    for (round in 0 until rounds) {
         val loops: List<IlForLoop> = ilForLoops(il)
         if (loops.size() == 0) {
             return count
@@ -255,7 +254,6 @@ fun ilForWalkBody(il: *IlBody, closures: *List<IlClosure>, facts: *SemFacts): In
         if (!walked) {
             return count
         }
-        round++
     }
     return count
 }

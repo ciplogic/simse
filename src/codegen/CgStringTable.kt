@@ -121,10 +121,8 @@ data class StringTable(
         this.entries.sort((left: *Str, right: *Str) -> (left.size() > right.size())
         || ((left.size() == right.size()) && (spanOfStr(left) < spanOfStr(right))))
         this.indexAt = Dictionary<Str, Int>()
-        var i: Int = 0
-        while (i < this.entries.size()) {
+        for (i in 0 until this.entries.size()) {
             this.indexAt.insert(this.entries[i], i)
-            i++
         }
     }
 

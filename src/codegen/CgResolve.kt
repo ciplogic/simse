@@ -108,12 +108,10 @@ fun Emitter.machineCallArgsFromReceiver(fn: *CgFn, recvType: AstXmlNode, out: *L
         return false
     }
     var elementAt: Int = -1
-    var e: Int = 0
-    while (e < creator.templateParams.size()) {
+    for (e in 0 until creator.templateParams.size()) {
         if (creator.templateParams[e] == creatorElement) {
             elementAt = e
         }
-        e++
     }
     val recvArgs: List<AstXmlNode> = xmlChildren(recvType, AstNodeKind.TypeArg)
     if (elementAt < 0 || elementAt >= recvArgs.size()) {

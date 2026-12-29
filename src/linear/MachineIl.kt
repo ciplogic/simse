@@ -486,13 +486,11 @@ fun ilMachineRewrite(
 ): IlMachineInstance {
     var fields: List<IlMachineField> = List<IlMachineField>()
     var poolOf: List<Int> = List<Int>(il.vars.size(), -1)
-    var s: Int = 0
-    while (s < il.vars.size()) {
+    for (s in 0 until il.vars.size()) {
         if (field[s] && s != stateSlot) {
             fields.append(IlMachineField(names[s], ilVarType(il, s), s))
             poolOf[s] = ilForPool(il, names[s])
         }
-        s++
     }
     val instance: IlMachineInstance = IlMachineInstance(fields, stateSlot)
     var ops: List<IlOp> = List<IlOp>()
@@ -760,12 +758,10 @@ fun ilMachineTemp(
 // untyped `?` the frame uses.
 fun ilMachineType(il: *IlBody, typeNode: AstXmlNode): Int {
     if (xmlIsEmpty(typeNode)) {
-        var i: Int = 0
-        while (i < il.types.size()) {
+        for (i in 0 until il.types.size()) {
             if (il.types[i] == "?") {
                 return i
             }
-            i++
         }
         il.types.append("?")
         il.typeNodes.append(xmlEmptyNode())

@@ -686,15 +686,13 @@ fun Emitter.emitDeducedCallableOverload(
         taken.append(xmlAttr(param, AstNodeAttributeKind.Name))
     }
     var cbNames: List<Str> = List<Str>()
-    var i: Int = 0
-    while (i < callables.size()) {
+    for (i in 0 until callables.size()) {
         var cbName: Str = "_sm_cb" + (i + 1).toString()
         while (cbName in taken) {
             cbName = cbName + "_"
         }
         taken.append(cbName)
         cbNames.append(cbName)
-        i++
     }
     var params: List<Str> = List<Str>()
     var args: List<Str> = List<Str>()
@@ -711,12 +709,10 @@ fun Emitter.emitDeducedCallableOverload(
             continue
         }
         var callableAt: Int = -1
-        var c: Int = 0
-        while (c < callables.size()) {
+        for (c in 0 until callables.size()) {
             if (callables[c].name == name) {
                 callableAt = c
             }
-            c++
         }
         if (callableAt >= 0) {
             val cbName2: Str = cbNames[callableAt]

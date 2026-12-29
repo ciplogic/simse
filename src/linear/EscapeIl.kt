@@ -400,10 +400,8 @@ fun epScanUnit(
     val count: Int = handles.size()
     val nSlots: Int = body.vars.size()
     var rootAt: List<List<Bool>> = List<List<Bool>>()
-    var s: Int = 0
-    while (s < nSlots) {
+    for (s in 0 until nSlots) {
         rootAt.append(List<Bool>(count, false))
-        s++
     }
     var prov: EpProv = EpProv(rootAt, List<Bool>(nSlots, false), handles, count)
     var slotKeys: List<Int> = slots.keys()
@@ -479,8 +477,7 @@ fun epScanUnit(
 
     // The op walk: every shape that hands a rooted value out, and the call arguments whose
     // vote the callee's row decides.
-    var i: Int = 0
-    while (i < body.ops.size()) {
+    for (i in 0 until body.ops.size()) {
         val op: *IlOp = *body.ops[i]
         if (op.kind == IlOpKind.Return) {
             if (op.operands.size() > 0 && op.operands[0] >= 0) {
@@ -600,25 +597,20 @@ fun epScanUnit(
                 }
             }
         }
-        i++
     }
 
     // A capture is the closure struct keeping the value: every captured parameter escapes.
     // The capture names are the variables' source names; a receiver is never captured (the
     // lambda-`this` shape is refused).
-    var c: Int = 0
-    while (c < unit.closures.size()) {
+    for (c in 0 until unit.closures.size()) {
         val closure: *IlClosure = *unit.closures[c]
         for (*name in closure.captures) {
-            var k: Int = 0
-            while (k < sourceNames.size()) {
+            for (k in 0 until sourceNames.size()) {
                 if (sourceNames[k] == * name) {
                     scan.escapes.insert(k, true)
                 }
-                k++
             }
         }
-        c++
     }
     return scan
 }
@@ -654,8 +646,7 @@ fun epBuildFromInputs(inputs: List<EpInput>): Unit {
     // name has. A trailing Unknown entries stay in the row (they read as Unknown either way
     // through `epKindAt`; the width keeps the dump stable).
     var width: Dictionary<Str, Int> = Dictionary<Str, Int>()
-    var fi: Int = 0
-    while (fi < inputs.size()) {
+    for (fi in 0 until inputs.size()) {
         val input: EpInput = inputs[fi]
         if (input.declaredCount > 0) {
             val old: *Int = width.getPtr(input.name)
@@ -663,7 +654,6 @@ fun epBuildFromInputs(inputs: List<EpInput>): Unit {
                 width.insert(input.name, input.declaredCount)
             }
         }
-        fi++
     }
 
     // The fixpoint: Unknown everywhere to start; a round's votes are applied together, so the
@@ -802,8 +792,7 @@ fun epBuildFromInputs(inputs: List<EpInput>): Unit {
         for (*name in epTable.keys()) {
             val row: *List<EpKind> = epTable.getPtr(*name)
             var text: Str = "escape " + * name +" "
-            var k: Int = 0
-            while (k < row.size()) {
+            for (k in 0 until row.size()) {
                 if (k > 0) {
                     text = text + ","
                 }
@@ -815,7 +804,6 @@ fun epBuildFromInputs(inputs: List<EpInput>): Unit {
                 } else {
                     text = text + "Unknown"
                 }
-                k++
             }
             epNote(text)
         }

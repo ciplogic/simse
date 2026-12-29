@@ -43,12 +43,10 @@ data class Sections(
     var dry: Bool
 ) {
     fun indexOf(name: *Str): Int {
-        var i: Int = 0
-        while (i < this.sections.size()) {
+        for (i in 0 until this.sections.size()) {
             if (this.sections[i].name == name) {
                 return i
             }
-            i++
         }
         return -1
     }

@@ -178,8 +178,7 @@ fun ilReachOfBody(body: *IlBody, out: *IlReachFacts): Unit {
             out.names.insert(*symbol, true)
         }
     }
-    var k: Int = 0
-    while (k < body.ops.size()) {
+    for (k in 0 until body.ops.size()) {
         val op: *IlOp = *body.ops[k]
         val kind: IlOpKind = op.kind
         if (kind == IlOpKind.Call || kind == IlOpKind.CallVoid || kind == IlOpKind.SpanOf) {
@@ -201,7 +200,6 @@ fun ilReachOfBody(body: *IlBody, out: *IlReachFacts): Unit {
         } else if (kind == IlOpKind.CallCtor) {
             ilReachConstruction(body, *op.operands, out)
         }
-        k++
     }
     for (*name in body.forWraps.keys()) {
         val stamped: *Int = body.forWraps.getPtr(*name)

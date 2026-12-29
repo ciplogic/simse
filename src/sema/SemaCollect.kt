@@ -778,12 +778,10 @@ fun Analyzer.lookupValue(name: *Str): Opt<ValueBinding> {
 
 fun Analyzer.typeParamVisible(name: *Str): Bool {
     for (*scope in this.typeScopes) {
-        var j: Int = 0
-        while (j < scope.size()) {
+        for (j in 0 until scope.size()) {
             if (scope[j] == name) {
                 return true
             }
-            j++
         }
     }
     return false

@@ -22,8 +22,7 @@ import common
 fun semFnArgUnifies(fn: *SemFnFact, argTypes: List<AstXmlNode>): Bool {
     val params: List<AstXmlNode> = xmlChildren(fn.decl, AstNodeKind.Param)
     val base: Int = semReceiverParams(fn.decl)
-    var t: Int = 0
-    while (t < argTypes.size()) {
+    for (t in 0 until argTypes.size()) {
         if (t + base >= params.size()) {
             return false
         }
@@ -41,7 +40,6 @@ fun semFnArgUnifies(fn: *SemFnFact, argTypes: List<AstXmlNode>): Bool {
                 return false
             }
         }
-        t++
     }
     return true
 }
@@ -197,12 +195,10 @@ fun SemInfer.functionReturnOf(
             return xmlEmptyNode()
         }
         var bound: Bool = true
-        var a: Int = 0
-        while (a < typeArgs.size()) {
+        for (a in 0 until typeArgs.size()) {
             if (bound) {
                 bound = semBindOne(bindings, fn.templateParams[a], typeArgs[a])
             }
-            a++
         }
         if (!bound) {
             return xmlEmptyNode()

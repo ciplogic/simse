@@ -171,8 +171,7 @@ fun ilFactsOf(il: *IlBody): IlFacts {
         val storedThrough: Bool = op.kind == IlOpKind.Store
         val passesOn: Bool = ilIsCall(op.kind) || op.kind == IlOpKind.CallCtor
                 || op.kind == IlOpKind.Pack
-        var j: Int = 0
-        while (j < op.operands.size()) {
+        for (j in 0 until op.operands.size()) {
             val kind: IlOperandKind = ilOperandKind(op, j)
             if (kind == IlOperandKind.Var || kind == IlOperandKind.Value) {
                 val slot: Int = op.operands[j]
@@ -190,7 +189,6 @@ fun ilFactsOf(il: *IlBody): IlFacts {
                     }
                 }
             }
-            j++
         }
         // A call through a slot of callable type reads it by name (`ilNamedCallee`): a read
         // no operand carries, so a pass that rewrites operands - the local merge - cannot

@@ -147,10 +147,8 @@ fun cgJoinLength(parts: *List<Str>, separatorLen: Int): Int {
 fun cgIndent(level: Int): Str {
     var out: Str = ""
     out.reserve(level * 4)
-    var i: Int = 0
-    while (i < level) {
+    for (i in 0 until level) {
         out.appendStr("    ")
-        i++
     }
     return out
 }

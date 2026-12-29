@@ -948,12 +948,10 @@ fun ilSpanRebindsRoot(body: *IlSpanBody, loop: *IlSpanLoop, root: *IlSpanRoot): 
     // declared under it (the renaming tells them apart, the tree did not).
     var named: List<Int> = List<Int>()
     if (root.slot >= 0) {
-        var s: Int = 0
-        while (s < il.vars.size()) {
+        for (s in 0 until il.vars.size()) {
             if (ilSpanNamed(il, s) && ilSpanVarName(il, s) == root.name) {
                 named.append(s)
             }
-            s++
         }
     }
     var at: Int = loop.headAt
@@ -1769,8 +1767,7 @@ fun ilSpanSource(body: *IlSpanBody, root: *IlSpanRoot, declares: *List<IlOp>, pt
 fun ilSpanInsert(il: *IlBody, edits: *List<IlSpanEdit>, dropped: *List<Int>): Unit {
     // In order of position - a small list, so the simple sort, steady where positions meet.
     var ordered: List<IlSpanEdit> = List<IlSpanEdit>()
-    var e: Int = 0
-    while (e < edits.size()) {
+    for (e in 0 until edits.size()) {
         var at: Int = ordered.size()
         while (at > 0 && ordered[at - 1].at > edits[e].at) {
             at--
@@ -1787,7 +1784,6 @@ fun ilSpanInsert(il: *IlBody, edits: *List<IlSpanEdit>, dropped: *List<Int>): Un
             k++
         }
         ordered = shifted
-        e++
     }
     var ops: List<IlOp> = List<IlOp>()
     var lines: List<Int> = List<Int>()
@@ -2097,8 +2093,7 @@ fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): 
     var entries: List<IlSpanEntry> = List<IlSpanEntry>()
     var entryHeads: List<Int> = List<Int>()
     val indexType: Int = ilForIntType(il)
-    var b: Int = 0
-    while (b < binds.size()) {
+    for (b in 0 until binds.size()) {
         val bind: *IlSpanBind = *binds[b]
         if (bind.reads.size() > 0) {
             // The root's type through the pointer or the reference it is reached by.
@@ -2196,7 +2191,6 @@ fun ilSpanApply(body: *IlSpanBody, binds: *List<IlSpanBind>, facts: *SemFacts): 
                 }
             }
         }
-        b++
     }
     var o: Int = owns.size() - 1
     while (o >= 0) {
@@ -2242,8 +2236,7 @@ fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
     var rewritten: List<Int> = List<Int>(il.ops.size(), 0)
     var binds: List<IlSpanBind> = List<IlSpanBind>()
     val ordered: List<IlSpanLoop> = ilSpanPostOrder(*loops)
-    var i: Int = 0
-    while (i < ordered.size()) {
+    for (i in 0 until ordered.size()) {
         val loop: *IlSpanLoop = *ordered[i]
         if (!ilSpanYields(*body, loop)) {
             val roots: List<IlSpanRoot> = ilSpanRoots(*body, loop, *rewritten)
@@ -2309,7 +2302,6 @@ fun ilSpanHoistBody(body: IlSpanBody, facts: *SemFacts): Bool {
                 r++
             }
         }
-        i++
     }
     // The reading decides and records; the body pass rewrites.
     if (ilSpanReading) {

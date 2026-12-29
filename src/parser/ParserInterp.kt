@@ -322,13 +322,11 @@ fun Parser.parseInterpolatedQuoted(raw: *Str, pos: SourcePos): ExprNode {
     }
 
     var templateText: Str = Str()
-    var k: Int = 0
-    while (k < segments.size()) {
+    for (k in 0 until segments.size()) {
         if (k > 0) {
             templateText.append(separator)
         }
         templateText.appendStrPtr(segments[k])
-        k++
     }
 
     var args: List<AstXmlNode> = List<AstXmlNode>()

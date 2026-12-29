@@ -633,10 +633,8 @@ fun ilVerifyFindings(il: *IlBody, found: *List<Str>): Unit {
     var dispatchJump: List<Bool> = List<Bool>(ops, false)
     var resumes: List<Int> = List<Int>(ops, -1)
     if (fieldCount > 0) {
-        var t: Int = 0
-        while (t < dispatch.jumps.size()) {
+        for (t in 0 until dispatch.jumps.size()) {
             dispatchJump[dispatch.jumps[t]] = true
-            t++
         }
         resumes = ilVerifyResumes(il, *dispatch, *branchOf, *blockOf)
     }
@@ -988,12 +986,10 @@ fun ilVerifyNeverWritten(il: *IlBody, found: *List<Str>): List<Str> {
             continue
         }
         val fieldText: Str = name.substr(dot + 1, name.size() - dot - 1)
-        var f: Int = 0
-        while (f < fieldCount) {
+        for (f in 0 until fieldCount) {
             if (!written[f] && ilPoolText(il, fields.pool[f]) == fieldText) {
                 out.append(name + ":*")
             }
-            f++
         }
     }
     return out
@@ -1060,10 +1056,8 @@ fun ilVerifyCompare(il: *IlBody, baseline: *List<Str>, stage: Str): Unit {
 fun ilVerifyStage(unit: *IlUnit, baseline: *List<List<Str>>, stage: Str): Unit {
     var own: List<Str> = baseline[0]
     ilVerifyCompare(*unit.body, *own, stage)
-    var i: Int = 0
-    while (i < unit.lambdas.size()) {
+    for (i in 0 until unit.lambdas.size()) {
         var lambdaOwn: List<Str> = baseline[i + 1]
         ilVerifyCompare(*unit.lambdas[i], *lambdaOwn, stage)
-        i++
     }
 }

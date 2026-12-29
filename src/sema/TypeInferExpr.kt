@@ -176,10 +176,8 @@ fun semInstantiateMember(decl: *AstXmlNode, base: *AstXmlNode, memberType: AstXm
         return memberType
     }
     var bindings: Dictionary<Str, AstXmlNode> = Dictionary<Str, AstXmlNode>()
-    var i: Int = 0
-    while (i < classParams.size()) {
+    for (i in 0 until classParams.size()) {
         bindings.insert(classParams[i], args[i])
-        i++
     }
     return semSubstitute(memberType, bindings, classParams)
 }

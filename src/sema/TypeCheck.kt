@@ -319,8 +319,7 @@ fun tcReceiverDeclaresName(facts: *SemFacts, name: *Str, receiverType: *AstXmlNo
     // resolved against after the declared functions (`Emitter.fillFacts` does the same).
     val natives: *List<SemExtFact> = facts.nativeExtensions.getPtr(name)
     if (natives != null) {
-        var i: Int = 0
-        while (i < natives.size()) {
+        for (i in 0 until natives.size()) {
             val ext: SemExtFact = (*natives)[i]
             if (!xmlIsEmpty(ext.receiver)) {
                 val pattern: AstXmlNode = semResolveTypeAlias(ext.receiver, *facts.types)
@@ -331,7 +330,6 @@ fun tcReceiverDeclaresName(facts: *SemFacts, name: *Str, receiverType: *AstXmlNo
                     return true
                 }
             }
-            i++
         }
     }
     return false

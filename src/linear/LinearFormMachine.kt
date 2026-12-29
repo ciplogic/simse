@@ -209,14 +209,12 @@ fun IlExtractor.machineTest(entry: List<IlOp>, literal: Str, label: Int): List<I
 // the source writes that has no type to make a field of (`_sm_for<n>` is the lowerer's name
 // for the loop's slot).
 fun IlExtractor.machineRefuseUntyped(): Unit {
-    var s: Int = 0
-    while (s < this.out.vars.size()) {
+    for (s in 0 until this.out.vars.size()) {
         val kind: IlVarKind = this.out.vars[s].kind
         if ((kind == IlVarKind.Argument || kind == IlVarKind.Local)
             && xmlIsEmpty(ilVarType(*this.out, s))
         ) {
-            var i: Int = 0
-            while (i < this.out.ops.size()) {
+            for (i in 0 until this.out.ops.size()) {
                 val op: IlOp = *this.out.ops[i]
                 if ((op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit)
                     && op.operands.size() > 0 && op.operands[0] == s
@@ -225,7 +223,6 @@ fun IlExtractor.machineRefuseUntyped(): Unit {
                     this.col = this.out.cols[i]
                     break
                 }
-                i++
             }
             val name: Str = this.out.vars[s].name
             if (this.machine == IL_MACHINE_TASK) {
@@ -251,7 +248,6 @@ fun IlExtractor.machineRefuseUntyped(): Unit {
             }
             return
         }
-        s++
     }
 }
 

@@ -1218,14 +1218,12 @@ fun ilFoldConstantsRound(il: *IlBody): Bool {
 // The instruction with operand `j` replaced.
 fun ilWithOperand(op: IlOp, j: Int, value: Int): IlOp {
     var operands: List<Int> = List<Int>()
-    var k: Int = 0
-    while (k < op.operands.size()) {
+    for (k in 0 until op.operands.size()) {
         if (k == j) {
             operands.append(value)
         } else {
             operands.append(op.operands[k])
         }
-        k++
     }
     return IlOp(op.kind, operands)
 }

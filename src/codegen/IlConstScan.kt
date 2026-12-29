@@ -32,10 +32,8 @@ fun Emitter.ilConstScanBegin(): Unit {
     this.ilHeldStatics = List<IlHeldUnit>()
     this.ilHeldTasks = Dictionary<Int, CgTaskLowered>()
     this.ilHeldMachines = Dictionary<Int, IlMachineMade>()
-    var units: Int = 0
-    while (units < this.functions.size()) {
+    for (units in 0 until this.functions.size()) {
         this.ilHeldUnits.append(IlHeldUnit(ilEmptyUnit(), false))
-        units++
     }
 }
 

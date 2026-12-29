@@ -2347,8 +2347,7 @@ fun bpBorrowParams(
     // round weighed, classified against the tables as they stood with it.
     bpFacts = factList
     bpFactsByName = Dictionary<Str, List<Int>>()
-    var factsAt: Int = 0
-    while (factsAt < factList.size()) {
+    for (factsAt in 0 until factList.size()) {
         val fact: *BpPure = *factList[factsAt]
         val factName: Str = fact.name
         var known: *List<Int> = bpFactsByName.getPtr(factName)
@@ -2357,7 +2356,6 @@ fun bpBorrowParams(
             known = bpFactsByName.getPtr(factName)
         }
         known.append(factsAt)
-        factsAt++
     }
 
     // Both sides are rewritten: a Simse-bodied prelude declaration borrows exactly like a module

@@ -410,8 +410,7 @@ fun cpDecide(
             return ()
         }
     }
-    var i: Int = 0
-    while (i < params.size()) {
+    for (i in 0 until params.size()) {
         val declared: *AstXmlNode = xmlChildPtr(*params[i], AstNodeKind.Type)
         val written: Bool = cpParamWritten(decl, xmlAttr(params[i], AstNodeAttributeKind.Name))
         if (!written && !xmlIsEmpty(declared) && !cpIsPlaceType(declared)
@@ -423,7 +422,6 @@ fun cpDecide(
                 return (ConstFold(name, i, local))
             }
         }
-        i++
     }
     return ()
 }

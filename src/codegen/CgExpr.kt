@@ -129,12 +129,10 @@ fun Emitter.unifyType(pattern: *AstXmlNode, actual: *AstXmlNode, typeParams: *Li
             if (patternArgs.size() != actualArgs.size()) {
                 return false
             }
-            var i: Int = 0
-            while (i < patternArgs.size()) {
+            for (i in 0 until patternArgs.size()) {
                 if (!this.unifyType(patternArgs[i], actualArgs[i], typeParams)) {
                     return false
                 }
-                i++
             }
             return true
         }

@@ -46,12 +46,10 @@ fun getSourceGens(): *List<SourceGenerator> {
 
 fun sourceGenFind(name: *Str): Int {
     val gens: *List<SourceGenerator> = getSourceGens()
-    var i: Int = 0
-    while (i < gens.size()) {
+    for (i in 0 until gens.size()) {
         if (gens[i].name == name) {
             return i
         }
-        i++
     }
     return -1
 }

@@ -74,8 +74,7 @@ fun Emitter.collectAsync(): Unit {
                 val unitPtr: *IlUnit = this.ilHeldUnitOf(i)
                 if (unitPtr != null) {
                     val body: *IlBody = *unitPtr.body
-                    var k: Int = 0
-                    while (k < body.ops.size()) {
+                    for (k in 0 until body.ops.size()) {
                         val op: *IlOp = *body.ops[k]
                         val kind: IlOpKind = op.kind
                         if (kind == IlOpKind.Call || kind == IlOpKind.CallVoid
@@ -110,7 +109,6 @@ fun Emitter.collectAsync(): Unit {
                                 }
                             }
                         }
-                        k++
                     }
                 }
                 i++
@@ -330,8 +328,7 @@ fun Emitter.asyncLowersAsTask(at: Int): Bool {
 fun Emitter.asyncShowDump(colored: List<Bool>, reasons: List<Str>): Unit {
     var lines: List<Str> = List<Str>()
     var sync: Int = 0
-    var i: Int = 0
-    while (i < this.functions.size()) {
+    for (i in 0 until this.functions.size()) {
         val fn: *CgFn = *this.functions[i]
         var node: Str = fn.name
         if (!xmlIsEmpty(fn.receiver) || fn.isMethod) {
@@ -349,7 +346,6 @@ fun Emitter.asyncShowDump(colored: List<Bool>, reasons: List<Str>): Unit {
         } else {
             sync++
         }
-        i++
     }
     lines.sort(compareLessThan)
     for (*line in lines) {

@@ -1166,8 +1166,7 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
             this.pushScope()
             val names: List<Str> = xmlLambdaParams(expr)
             val paramTypes: List<AstXmlNode> = xmlChildren(expr, AstNodeKind.ParamType)
-            var i: Int = 0
-            while (i < names.size()) {
+            for (i in 0 until names.size()) {
                 var type: AstXmlNode = xmlEmptyNode()
                 if (paramTypes.size() == names.size()) {
                     type = paramTypes[i]
@@ -1176,7 +1175,6 @@ fun Analyzer.analyzeExpr(expr: *AstXmlNode): Unit {
                     this.resolveType(type)
                 }
                 this.declareValue(names[i], true, false, type)
-                i++
             }
             if (paramTypes.size() != names.size()) {
                 for (*paramType in paramTypes) {

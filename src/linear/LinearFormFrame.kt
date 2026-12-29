@@ -288,18 +288,15 @@ fun IlExtractor.bodyContext(): *SemBody {
 fun IlExtractor.frameTypes(): *Dictionary<Str, AstXmlNode> {
     if (this.frameNamesStale) {
         this.frameNames.clear()
-        var s: Int = 0
-        while (s < this.out.vars.size()) {
+        for (s in 0 until this.out.vars.size()) {
             if (this.out.vars[s].name.startsWith("_sm_")) {
                 val own: AstXmlNode = ilVarType(this.out, s)
                 if (!xmlIsEmpty(own)) {
                     this.frameNames.insert(this.out.vars[s].name, own)
                 }
             }
-            s++
         }
-        var depth: Int = 0
-        while (depth < this.scopes.size()) {
+        for (depth in 0 until this.scopes.size()) {
             val scope: *Dictionary<Str, Int> = *this.scopes[depth]
             val names: List<Str> = scope.keys()
             for (sourceName in names) {
@@ -309,7 +306,6 @@ fun IlExtractor.frameTypes(): *Dictionary<Str, AstXmlNode> {
                     this.frameNames.insert(sourceName, typeNode)
                 }
             }
-            depth++
         }
         this.frameNamesStale = false
     }

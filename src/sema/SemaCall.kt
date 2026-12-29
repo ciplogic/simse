@@ -212,11 +212,9 @@ fun Analyzer.checkCallArity(call: *AstXmlNode): Unit {
         val paramCount: Int = xmlCount(overload, AstNodeKind.Param)
         if (paramCount == argCount) {
             val args: List<AstXmlNode> = xmlChildren(call, AstNodeKind.Arg)
-            var a: Int = 0
-            while (a < argCount) {
+            for (a in 0 until argCount) {
                 this.checkHandleArgument(name, overload, a, args[a])
                 this.checkViewArgument(name, overload, a, args[a])
-                a++
             }
             return
         }
@@ -278,10 +276,8 @@ fun Analyzer.checkUnionConstruction(
     val callee: *AstXmlNode = xmlChildPtr(call, AstNodeKind.Callee)
     val typeArgs: List<AstXmlNode> = xmlChildren(callee, AstNodeKind.TypeArg)
     if (params.size() == typeArgs.size()) {
-        var t: Int = 0
-        while (t < params.size()) {
+        for (t in 0 until params.size()) {
             bindings.insert(params[t], typeArgs[t])
-            t++
         }
     }
     val fields: List<AstXmlNode> = xmlChildren(decl, AstNodeKind.Field)
@@ -916,8 +912,7 @@ fun Analyzer.checkExtensionCallArity(call: *AstXmlNode): Unit {
 // allocates - on every iteration; the pointer form hands out the element's place instead.
 // `--no-borrow` turns it off with the rest of the rewrite.
 fun Analyzer.promoteForLoops(stmts: *List<AstXmlNode>): Unit {
-    var i: Int = 0
-    while (i < stmts.size()) {
+    for (i in 0 until stmts.size()) {
         val stmt: *AstXmlNode = *stmts[i]
         // The one statement list the analysis walk does not promote itself: a bare block's
         // body (parser-synthesized code - the `&&`/`||` desugar - lives there). An `if`'s
@@ -941,7 +936,6 @@ fun Analyzer.promoteForLoops(stmts: *List<AstXmlNode>): Unit {
             this.promoteForAt(stmts, i)
             this.promotePlaceAt(stmts, i)
         }
-        i++
     }
 }
 
@@ -1124,14 +1118,12 @@ fun Analyzer.promotePlaceAt(stmts: *List<AstXmlNode>, index: Int): Unit {
     xmlAddChild(wrap, place)
     wrap.name = AstNodeKind.Init
     var replaced: Bool = false
-    var at: Int = 0
-    while (at < decl.Children.count()) {
+    for (at in 0 until decl.Children.count()) {
         if (decl.Children[at].name == AstNodeKind.Init) {
             decl.Children[at] = wrap
             replaced = true
             break
         }
-        at++
     }
     if (!replaced) {
         xmlAddChild(decl, wrap)
@@ -1148,14 +1140,12 @@ fun Analyzer.promotePlaceAt(stmts: *List<AstXmlNode>, index: Int): Unit {
         xmlAddChild(decl, pointer)
     } else {
         var swapped: Bool = false
-        var atType: Int = 0
-        while (atType < decl.Children.count()) {
+        for (atType in 0 until decl.Children.count()) {
             if (decl.Children[atType].name == AstNodeKind.Type) {
                 decl.Children[atType] = pointer
                 swapped = true
                 break
             }
-            atType++
         }
         if (!swapped) {
             xmlAddChild(decl, pointer)
