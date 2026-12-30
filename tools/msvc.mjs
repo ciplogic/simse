@@ -80,7 +80,19 @@ export function developerEnv(arch, tool) {
     const env = { ...process.env };
     for (const line of sourced.stdout.toString().split(/\r?\n/)) {
       const eq = line.indexOf("=");
-      if (eq > 0) env[line.slice(0, eq)] = line.slice(eq + 1);
+      if (eq > 0) {
+        const key = line.slice(0, eq);
+        // The bat names the variable the install's way (`PATH` or `Path`); keep the
+        // case the ambient environment already uses, so a lookup finds one key.
+        let target = key;
+        for (const existing of Object.keys(env)) {
+          if (existing.toUpperCase() === key.toUpperCase()) {
+            target = existing;
+            break;
+          }
+        }
+        env[target] = line.slice(eq + 1);
+      }
     }
     return env;
   } finally {
@@ -90,7 +102,8 @@ export function developerEnv(arch, tool) {
 
 // cl.exe from the developer environment, or null when it is not there.
 export function whichCl(env) {
-  return Bun.which("cl", { PATH: env.PATH });
+  const pathVar = env.PATH !== undefined ? env.PATH : env.Path;
+  return Bun.which("cl", { PATH: pathVar });
 }
 
 // Run cl.exe with stdio inherited; returns its exit code.

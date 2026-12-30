@@ -174,6 +174,10 @@ nothing.
   `./build.bat --release --cpp ../simse_bootstrap/builds/simse_bootstrap.cpp --exe simse.exe`.
 - A compiler change the *running* compiler cannot apply to its own sources is the **two-build
   rule** (`ai/contributing.md`).
+- **A case that may hang** (a pass that never settles, a program that loops forever): the harness
+  has no timeout of its own, so run it under the wrapper,
+  `bun tools/run-timeout.mjs 120 -- bun tools/stress.js --filter <case>`, which kills the whole
+  process tree when the time is up and exits `124`.
 - The same bootstrap builds with GCC 12+ / Clang 15+ on Linux (`docs/building-on-linux.md`);
   the harness scripts drive `cl.exe`.
 
@@ -196,7 +200,8 @@ nothing.
 - `stress/` — the end-to-end corpus (`stress/README.md`). `examples/` — the runnable examples.
 - `tools/` — the JavaScript harness: `iterate.js` (the loop), `stress.js` (the corpus),
   `bootstrap.js` (the fixed point), `vscheck.mjs` (the VS project check), `msvc.mjs` (the
-  MSVC toolchain they share, also used by `build.js`), `roots.mjs` (`build.js`'s module
+  MSVC toolchain they share, also used by `build.js`), `run-timeout.mjs` (a command under a
+  wall-clock timeout), `roots.mjs` (`build.js`'s module
   discovery) and `bootstrap-path.mjs` (the sibling checkout's path). The `smt`
   toolset is not part of this harness: it is a Simse program under `bin/smt-tool/`, built and
   run by `smt.bat`, and its `build`/`run` commands drive the native toolchain themselves
