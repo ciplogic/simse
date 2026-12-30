@@ -1,13 +1,11 @@
 // MergeSlotsIl.kt: one slot per type and block, instead of one per local (the statement optimizer's
 // `mergeLocals`, on the form): two slots each written once and read once inside one block, neither
-// live while the other is, share one - one fewer object constructed and destroyed (a `Str`, a
-// `List`, a class; a scalar buys only a shorter declaration). The flag case the plain block test
-// misses: a `Bool` local's one read is usually the `if` that closes its block, and that jump stands
-// in the *next* block (`IlFacts.blocks` counts a boundary where it starts), so a `Bool` written in
-// one block and read by the next block's opening conditional shares too - only `Bool`: a `Str`/
-// object slot wants its block to hold it. Each restriction is a refusal: a local's or expression
-// slot declared bare at the top, storage never handed out (`IlFacts.escapes`), written once, read
-// once after the write, both in one block - or the flag's case.
+// live while the other is, share one - one fewer object constructed and destroyed. The flag case
+// the plain block test misses: a `Bool` written in one block and read by the next block's opening
+// conditional shares too - only `Bool`, since a `Str`/object slot wants its block to hold it. Each
+// restriction is a refusal: a local's or expression slot declared bare at the top, storage never
+// handed out (`IlFacts.escapes`), written once, read once after the write, both in one block - or
+// the flag's case.
 
 package linear
 
@@ -139,36 +137,7 @@ fun ilMergeSlots(il: *IlBody): Bool {
 
     // The write and the read of a merged slot name its owner; its declaration goes. The slot
     // stays in the frame, named by no instruction: a declaration is printed for a `Declare`, and this one's is gone.
-    var ops: List<IlOp> = List<IlOp>()
-    var lines: List<Int> = List<Int>()
-    var cols: List<Int> = List<Int>()
-    i = 0
-    while (i < il.ops.size()) {
-        val op: *IlOp = *il.ops[i]
-        if (op.kind == IlOpKind.Declare && op.operands.size() > 0 && merge.has(op.operands[0])) {
-            i++
-            continue
-        }
-        var operands: List<Int> = List<Int>()
-        for (j in 0 until op.operands.size()) {
-            var value: Int = op.operands[j]
-            val kind: IlOperandKind = ilOperandKind(op, j)
-            if (kind == IlOperandKind.Var || kind == IlOperandKind.Value) {
-                val target: *Int = merge.getPtr(value)
-                if (target != null) {
-                    value = * target
-                }
-            }
-            operands.append(value)
-        }
-        ops.append(IlOp(op.kind, operands))
-        lines.append(il.lines[i])
-        cols.append(il.cols[i])
-        i++
-    }
-    il.ops = ops
-    il.lines = lines
-    il.cols = cols
+    ilApplySlotMerge(il, *Dictionary<Int, Bool>(), *merge)
     return true
 }
 

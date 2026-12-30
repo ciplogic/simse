@@ -320,97 +320,13 @@ fun ilReceiverTypeText(typeNode: *AstXmlNode): Str {
 
 // The rule the table leaves implicit: the first `Var` operand of an op that produces a value is where the value goes.
 fun ilWritesDestination(kind: IlOpKind): Bool {
-    // Written out rather than derived: deriving it needs to know which operands produce a value.
     when (kind) {
-        IlOpKind.Addr -> {
-            return true
-        }
-
-        IlOpKind.SetVar -> {
-            return true
-        }
-
-        IlOpKind.SetVar_Null -> {
-            return true
-        }
-
-        IlOpKind.BinaryOp -> {
-            return true
-        }
-
-        IlOpKind.UnaryOp -> {
-            return true
-        }
-
-        IlOpKind.Cast -> {
-            return true
-        }
-
-        IlOpKind.Box -> {
-            return true
-        }
-
-        IlOpKind.Deref -> {
-            return true
-        }
-
-        IlOpKind.CopyValue -> {
-            return true
-        }
-
-        IlOpKind.GetField -> {
-            return true
-        }
-
-        IlOpKind.GetIndex -> {
-            return true
-        }
-
-        IlOpKind.FieldAddr -> {
-            return true
-        }
-
-        IlOpKind.IndexAddr -> {
-            return true
-        }
-
-        IlOpKind.GetStatic -> {
-            return true
-        }
-
-        IlOpKind.GetStaticAddr -> {
-            return true
-        }
-
-        IlOpKind.Call -> {
-            return true
-        }
-
-        IlOpKind.SpanOf -> {
-            return true
-        }
-
-        IlOpKind.CallIndirect -> {
-            return true
-        }
-
-        IlOpKind.CallCtor -> {
-            return true
-        }
-
-        IlOpKind.Pack -> {
-            return true
-        }
-
-        IlOpKind.Concat -> {
-            return true
-        }
-
-        IlOpKind.Lambda -> {
-            return true
-        }
-
-        IlOpKind.Unsupported -> {
+        IlOpKind.Addr, IlOpKind.SetVar, IlOpKind.SetVar_Null, IlOpKind.BinaryOp,
+        IlOpKind.UnaryOp, IlOpKind.Cast, IlOpKind.Box, IlOpKind.Deref, IlOpKind.CopyValue,
+        IlOpKind.GetField, IlOpKind.GetIndex, IlOpKind.FieldAddr, IlOpKind.IndexAddr,
+        IlOpKind.GetStatic, IlOpKind.GetStaticAddr, IlOpKind.Call, IlOpKind.SpanOf,
+        IlOpKind.CallIndirect, IlOpKind.CallCtor, IlOpKind.Pack, IlOpKind.Concat,
+        IlOpKind.Lambda, IlOpKind.Unsupported -> {
             return true
         }
     }
@@ -757,6 +673,48 @@ fun ilOperandAt(operands: *List<Int>, index: Int): Int {
         return -1
     }
     return operands[index]
+}
+
+// The rewrite a slot-merging pass ends with: the instructions in `dropped` go, so does the
+// declaration of a slot in `replaced` (a slot nothing writes any more), and every `Var`/`Value`
+// read of a replaced slot becomes a read of the one it merged into.
+fun ilApplySlotMerge(il: *IlBody, dropped: *Dictionary<Int, Bool>, replaced: *Dictionary<Int, Int>): Unit {
+    var ops: List<IlOp> = List<IlOp>()
+    var lines: List<Int> = List<Int>()
+    var cols: List<Int> = List<Int>()
+    var i: Int = 0
+    while (i < il.ops.size()) {
+        val op: *IlOp = *il.ops[i]
+        if (dropped.has(i)) {
+            i++
+            continue
+        }
+        if ((op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit)
+            && op.operands.size() > 0 && replaced.has(op.operands[0])
+        ) {
+            i++
+            continue
+        }
+        var operands: List<Int> = List<Int>()
+        for (j in 0 until op.operands.size()) {
+            var value: Int = op.operands[j]
+            val operandKind: IlOperandKind = ilOperandKind(op, j)
+            if (operandKind == IlOperandKind.Var || operandKind == IlOperandKind.Value) {
+                val target: *Int = replaced.getPtr(value)
+                if (target != null) {
+                    value = * target
+                }
+            }
+            operands.append(value)
+        }
+        ops.append(IlOp(op.kind, operands))
+        lines.append(il.lines[i])
+        cols.append(il.cols[i])
+        i++
+    }
+    il.ops = ops
+    il.lines = lines
+    il.cols = cols
 }
 
 fun ilPoolText(body: *IlBody, index: Int): Str {

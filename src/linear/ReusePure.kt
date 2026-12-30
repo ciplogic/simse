@@ -1,24 +1,20 @@
 // ReusePure.kt: a *pure* call of an unchanged variable answers the same value every time, so one
-// call is enough - a body that views the same string over and over (`semIsBuiltinType`'s shape)
-// keeps one view. At the IL: "the same call" is two instructions naming the same callee and argument
-// slot. Refusals, never guesses: only callees the emitter called *pure* (`pureCallees`, `Codegen.kt`;
-// a `data` mark is a promise); the argument a frame slot this body never writes and never hands to a
-// call that could write it (`escapes` - a write-mask position may be written through, changing what
-// a later view sees); the first call of a key in the body's first block, the one position that
-// dominates every use; the slot the first call writes having no writer outside this key's own calls
-// (one group of calls keeps the first's value at every use - `_sm_expr1` in `semIsBuiltinType`:
-// nineteen calls, one slot); nothing reordered. A slot merged into a *different* slot keeps neither
-// its call nor its `Declaration`; a group sharing one slot drops the calls and keeps the declaration.
+// call is enough - a body that views the same string over and over keeps one view. At the IL: "the
+// same call" is two instructions naming the same callee and argument slot. Refusals, never guesses:
+// only callees the emitter called *pure* (`pureCallees`, `Codegen.kt`; a `data` mark is a promise);
+// the argument a frame slot this body never writes and never hands to a call that could write it
+// (`escapes`); the first call of a key in the body's first block, the one position that dominates
+// every use; the slot the first call writes having no writer outside this key's own calls; nothing
+// reordered. A slot merged into a *different* slot keeps neither its call nor its `Declaration`; a
+// group sharing one slot drops the calls and keeps the declaration.
 
 package linear
 
 import common
 
-// The callees whose call may be reused - read the argument, answer the same value for the same
-// argument, write nothing. The names are the emitter's `pureCallees`: every `data` function
-// (`spanOfStr`, `lenOf`, `isEmpty`, a user's `toLen`, ...). A `data` mark is a *promise* - one that
-// writes its receiver would make the reuse wrong - which is why the set is built from explicit
-// marks, never inferred yet.
+// The callees whose call may be reused - a pure read of an argument, no writes. The names are the
+// emitter's `pureCallees`. A `data` mark is a *promise*; the set is built from explicit marks,
+// never inferred.
 fun ilReuseCall(pure: *Dictionary<Str, Bool>, name: *Str): Bool {
     return pure.has(name)
 }
@@ -33,12 +29,10 @@ fun ilReuseDst(op: *IlOp): Int {
 
 // A call-like instruction: one that names a callee (or a function slot) and reads arguments.
 fun ilReuseIsCallLike(kind: IlOpKind): Bool {
-    return ilCallLike(kind) || kind == IlOpKind.CallVoid || kind == IlOpKind.CallIndirect
-            || kind == IlOpKind.CallIndirectVoid || kind == IlOpKind.CallCtor
+    return ilReuseCallOp(kind)
 }
 
-// The index of the callee's method entry for a call-like op, or -1 when the op names none (the
-// indirect forms - an unknown callee is a refusal, never a "safe").
+// The index of the callee's method entry for a call-like op, or -1 when the op names none.
 fun ilReuseMethodIndex(op: *IlOp): Int {
     if (ilCallLike(op.kind) && op.operands.size() > 1) {
         return op.operands[1]
@@ -57,15 +51,9 @@ fun ilReuseArgBase(kind: IlOpKind): Int {
     return 2
 }
 
-// Whether reading a slot in an argument of this call is safe for the slot: the callee is one
-// this pass reuses (a pure read), or the parameter is *by value* - a value the callee cannot
-// write through. A raw pointer or a counted reference is not.
 // Whether a call-like op writes the slot at operand `j`: the method record's write mask
 // (`IlMethod.writes`, the `Out` role - impl_specs/linear-form-plan.md, step 3). A call
 // with no record - the indirect forms, a construction - may write anything it is given.
-// This replaces the old conservative rule (a handle-typed argument to any non-pure callee
-// counts as written): the mask is that rule per callee, proved where the borrow fixpoint
-// closed and marked where the author did.
 fun ilReuseWritesArg(il: *IlBody, op: *IlOp, j: Int): Bool {
     val methodIndex: Int = ilReuseMethodIndex(op)
     if (methodIndex < 0 || methodIndex >= il.methods.size()) {
@@ -102,8 +90,7 @@ fun ilReuseHit(il: *IlBody, pure: *Dictionary<Str, Bool>, op: *IlOp): IlReuseHit
     return IlReuseHit(method.name, arg, op.operands[0])
 }
 
-// The index of the body's first control-flow op. The run before it is the first block: the
-// straight-line code under the hoisted declarations, reached before anything can branch.
+// The index of the body's first control-flow op; the run before it is the first block.
 fun ilReuseFirstBlockEnd(il: *IlBody): Int {
     for ((*op, i) in il.ops) {
         val kind: IlOpKind = op.kind
@@ -139,7 +126,7 @@ fun ilReuseHasCall(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
 }
 
 // The body's instruction list, with every repeated pure call of an unchanged slot merged into
-// the first one. Answers whether the body changed.
+// the first one.
 fun ilReusePure(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
     val count: Int = il.vars.size()
     if (count == 0 || il.ops.size() == 0 || !ilReuseHasCall(il, pure)) {
@@ -242,45 +229,7 @@ fun ilReusePure(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
     if (dropped.size() == 0) {
         return false
     }
-
-    // The reads of a slot merged into another become reads of that one; a merged-away call and the
-    // declaration of a slot nothing writes any more both go.
-    var ops: List<IlOp> = List<IlOp>()
-    var lines: List<Int> = List<Int>()
-    var cols: List<Int> = List<Int>()
-    i = 0
-    while (i < il.ops.size()) {
-        val op: *IlOp = *il.ops[i]
-        if (dropped.has(i)) {
-            i++
-            continue
-        }
-        if ((op.kind == IlOpKind.Declare || op.kind == IlOpKind.DeclareInit)
-            && op.operands.size() > 0 && replaced.has(op.operands[0])
-        ) {
-            i++
-            continue
-        }
-        var operands: List<Int> = List<Int>()
-        for (j in 0 until op.operands.size()) {
-            var value: Int = op.operands[j]
-            val kind: IlOperandKind = ilOperandKind(op, j)
-            if (kind == IlOperandKind.Var || kind == IlOperandKind.Value) {
-                val target: *Int = replaced.getPtr(value)
-                if (target != null) {
-                    value = * target
-                }
-            }
-            operands.append(value)
-        }
-        ops.append(IlOp(op.kind, operands))
-        lines.append(il.lines[i])
-        cols.append(il.cols[i])
-        i++
-    }
-    il.ops = ops
-    il.lines = lines
-    il.cols = cols
+    ilApplySlotMerge(il, *dropped, *replaced)
     return true
 }
 
