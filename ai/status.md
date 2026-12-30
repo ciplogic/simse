@@ -57,14 +57,19 @@ what it cost is `impl_specs/capability-matrix.md`; the user-facing plan is
   or beside a variable no call can write, an invariant address folds at its read; `--diagnostics il`
   says why any other does not
 - the optimizer passes live on the form: constant globals and branches, local merge, dead stores,
-  locals and machine fields, jump cleanup, concat fusion, span binding, for-walk (the
-  statement-stage optimizer and its folder are deleted)
+  locals and machine fields, jump cleanup, concat fusion, span binding, loop-invariant motion,
+  for-walk (the statement-stage optimizer and its folder are deleted)
 - the for-walk runs by default (`--no-for-walk` is the hatch): each proved loop becomes a counter
   walk, in plain and flattened bodies; the reach sees the walked form and plans wraps per machine;
   bodies outside the plan keep their machines; `--diagnostics walk` traces (`impl_specs/for-walk.md`)
 - span binding (on the form): a qualifying loop indexes a bound span; places, call arguments,
   element writes and reads go through the span; a task keeps its span across a suspension in its
   state
+- loop-invariant motion (on the form, `src/linear/LicmIl.kt`, after the span binding): a pure call
+  or an address-free read in a loop's header block - a `while`'s condition - whose operands the
+  loop cannot change is computed once, in the preheader; a loop's body is never a candidate;
+  `--no-licm` is the hatch, `--no-licm-calls` and `--no-licm-reads` its two stages
+  (`impl_specs/linear-il.md`, `stress/licm-*`)
 - the reach is computed on the form (`--diagnostics reach`): a prelude body is lowered on the round
   that first reaches it, and an operator is reached by the record that spells it
 - escape/retention analysis runs on the form (`src/linear/EscapeIl.kt`,
@@ -98,10 +103,10 @@ what it cost is `impl_specs/capability-matrix.md`; the user-facing plan is
 
 ### Tooling / corpus
 - flags: `--showLinearRepresentation`, `--showAsync`, `--showBorrow`, `--showEscape`, `--no-borrow`,
-  `--no-escape`, `--no-check-types`, `--no-for-walk`, `--verify-il`, `--profile`, `--version`;
+  `--no-escape`, `--no-check-types`, `--no-for-walk`, `--no-licm`, `--verify-il`, `--profile`, `--version`;
   `--diagnostics` topics: `il`, `reach`, `sema`, `walk`, `time`; the `--show*` flags show, and
   choose nothing
-- stress corpus: 244 cases, 54 emission goldens; `bun tools/iterate.js --full` runs the corpus
+- stress corpus: 251 cases, 58 emission goldens; `bun tools/iterate.js --full` runs the corpus
   under `--verify-il` and again with the walk off; the bootstrap fixed point and the self-compile
   under `--verify-il` hold
 - the single amalgamated output is ~121k lines / 4.09 MB; `tools/_foldscan.mjs` is a measurement

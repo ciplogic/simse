@@ -309,12 +309,11 @@ int main(int argc, char** argv) {
     ns1_makeTable(&table);
     total = 0;
     i = 0;
-    L1:;
     _sm_expr2 = simse_lenOf(table);
+    L1:;
     if (!(i < _sm_expr2)) goto L2;
     stepFn = table[i];
-    _sm_expr2 = stepFn(10);
-    total = total + _sm_expr2;
+    total = total + stepFn(10);
     i = i + 1;
     goto L1;
     L2:;

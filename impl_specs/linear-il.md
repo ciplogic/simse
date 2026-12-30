@@ -640,6 +640,22 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   (248,371 before), 112 cases byte-identical, and of the 39 that moved 31 smaller, 7 as
   long and one a line longer (`ref-container`, where the fusion folds digits into a
   concatenation now). The merged slot stays in the frame, named by no instruction.
+- **The loop-invariant motion: what a loop cannot change is computed once**
+  (`src/linear/LicmIl.kt`) - after the span binding and before the for-walk, reading the loops the
+  program wrote. What moves is a loop's header block only, the straight run from the label to its
+  first jump - a `while`'s condition: a read that takes no address (`GetField`, `BinaryOp`,
+  `UnaryOp`) whose slot operands the loop writes nowhere, by an instruction or through a call's
+  write mask, and never hands out, over a value-typed base; and a call the purity table proves,
+  over literals and by-value slots the loop leaves alone. Refused: a header jumped into from
+  before it, a destination the loop writes again, a division whose divisor is anything but a
+  literal other than 0 and -1, a read of literals alone, a loop that writes a static (stage 1's
+  callee may read one). A loop's body is never a candidate: what it computes may stand under a
+  guard, or past a zero trip. The motion runs to a fixed point, one loop's hoists a round - the
+  loops are read again after each, the rewrite having moved every index - and settles, each round
+  moving an op across a label. Measured: eleven goldens move, 26,318 lines to 26,298; the
+  compiler's own C++ is 122,685 lines, 4 fewer, some two hundred lines moved; a self-transpile
+  takes the same 5.6 s with the pass off. `--no-licm` turns it off, `--no-licm-calls` and
+  `--no-licm-reads` one stage (`stress/licm-*`; four of the seven pin the hoist in a golden).
 
 ## Printing it
 
@@ -647,8 +663,8 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
 then one line per instruction with the operands resolved and the source line appended. Every
 body the emitter reads is printed - a task's `run`, a machine's method and a lambda's with
 the plain ones - as the emitter reads it, after the concat fusion, the reference promotion
-and the pure-call reuse; the for-walk and the span binding read a body before them, and
-the topic `spandump` prints it there. Real output, verbatim:
+and the pure-call reuse; the for-walk, the loop-invariant motion and the span binding read a
+body before them, and the topic `spandump` prints it there. Real output, verbatim:
 
 ```
 # src/codegen/Codegen.kt:54  ns1_cgJoin (*List<Str> parts, Str separator) -> Str

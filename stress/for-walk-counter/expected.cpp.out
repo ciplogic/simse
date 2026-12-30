@@ -773,7 +773,7 @@ Str plus(Span<Char>* self, Span<Char> other) {
 }
 Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     Bool _sm_expr1;
-    Int points, i, _sm_expr3, used;
+    Int points, i, _sm_expr3, used, _sm_expr10;
     Str out, _sm_expr12;
     Char ch;
     _sm_expr1 = items == nullptr;
@@ -784,8 +784,8 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     L2:;
     points = 0;
     i = 0;
-    L3:;
     _sm_expr3 = size(simse_addressOf(templateText));
+    L3:;
     _sm_expr1 = i < _sm_expr3;
     if (!(_sm_expr1)) goto L4;
     _sm_expr1 = (templateText.ptr[i]) == separator;
@@ -797,8 +797,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     i = i + 1;
     goto L3;
     L4:;
-    _sm_expr3 = simse_lenOf((*items));
-    _sm_expr1 = points != _sm_expr3;
+    _sm_expr1 = points != simse_lenOf((*items));
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
@@ -808,9 +807,9 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     simse_str_reserve(out, size(simse_addressOf(templateText)));
     used = 0;
     i = 0;
+    _sm_expr10 = size(simse_addressOf(templateText));
     L9:;
-    _sm_expr3 = size(simse_addressOf(templateText));
-    _sm_expr1 = i < _sm_expr3;
+    _sm_expr1 = i < _sm_expr10;
     if (!(_sm_expr1)) goto L10;
     ch = (templateText.ptr[i]);
     _sm_expr1 = ch == separator;

@@ -836,7 +836,7 @@ Opt<V> get(Dictionary<K, V>* self, K key) {
 }
 Str fmtStr(Span<Char> fmt, List<Str>* items) {
     Bool _sm_expr1;
-    Int points, i, _sm_expr3, used;
+    Int points, i, _sm_expr3, used, _sm_expr10;
     Str out, _sm_expr12;
     Char ch;
     _sm_expr1 = items == nullptr;
@@ -847,8 +847,8 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     L2:;
     points = 0;
     i = 0;
-    L3:;
     _sm_expr3 = size(simse_addressOf(fmt));
+    L3:;
     _sm_expr1 = i < _sm_expr3;
     if (!(_sm_expr1)) goto L4;
     _sm_expr1 = (fmt.ptr[i]) == '|';
@@ -860,8 +860,7 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     i = i + 1;
     goto L3;
     L4:;
-    _sm_expr3 = simse_lenOf((*items));
-    _sm_expr1 = points != _sm_expr3;
+    _sm_expr1 = points != simse_lenOf((*items));
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
@@ -871,9 +870,9 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     simse_str_reserve(out, size(simse_addressOf(fmt)));
     used = 0;
     i = 0;
+    _sm_expr10 = size(simse_addressOf(fmt));
     L9:;
-    _sm_expr3 = size(simse_addressOf(fmt));
-    _sm_expr1 = i < _sm_expr3;
+    _sm_expr1 = i < _sm_expr10;
     if (!(_sm_expr1)) goto L10;
     ch = (fmt.ptr[i]);
     _sm_expr1 = ch == '|';
@@ -894,7 +893,7 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
 }
 Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     Bool _sm_expr1;
-    Int points, i, _sm_expr3, used;
+    Int points, i, _sm_expr3, used, _sm_expr10;
     Str out, _sm_expr12;
     Char ch;
     _sm_expr1 = items == nullptr;
@@ -905,8 +904,8 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     L2:;
     points = 0;
     i = 0;
-    L3:;
     _sm_expr3 = size(simse_addressOf(templateText));
+    L3:;
     _sm_expr1 = i < _sm_expr3;
     if (!(_sm_expr1)) goto L4;
     _sm_expr1 = (templateText.ptr[i]) == separator;
@@ -918,8 +917,7 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     i = i + 1;
     goto L3;
     L4:;
-    _sm_expr3 = simse_lenOf((*items));
-    _sm_expr1 = points != _sm_expr3;
+    _sm_expr1 = points != simse_lenOf((*items));
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
@@ -929,9 +927,9 @@ Str fmtStrWith(Char separator, Span<Char> templateText, List<Str>* items) {
     simse_str_reserve(out, size(simse_addressOf(templateText)));
     used = 0;
     i = 0;
+    _sm_expr10 = size(simse_addressOf(templateText));
     L9:;
-    _sm_expr3 = size(simse_addressOf(templateText));
-    _sm_expr1 = i < _sm_expr3;
+    _sm_expr1 = i < _sm_expr10;
     if (!(_sm_expr1)) goto L10;
     ch = (templateText.ptr[i]);
     _sm_expr1 = ch == separator;
@@ -1614,7 +1612,7 @@ Int ns1_partTextProcessing() {
         _sm_base15, _sm_base17, _sm_base19;
     List<Str> words, keys;
     Dictionary<Str, Int> counts;
-    Int i, _sm_expr2, k;
+    Int i, _sm_expr2, _sm_expr5, k, _sm_expr12;
     Bool _sm_expr1;
     Str* word;
     Opt<Int> seen, _sm_base7, _sm_base8;
@@ -1624,8 +1622,8 @@ Int ns1_partTextProcessing() {
     words = split(simse_addressOf(text), &_sm_base2);
     counts = simse_dictionaryOf<Str, Int>();
     i = 0;
-    L1:;
     _sm_expr2 = simse_lenOf(words);
+    L1:;
     _sm_expr1 = i < _sm_expr2;
     if (!(_sm_expr1)) goto L2;
     word = simse_addressOf(words[i]);
@@ -1636,8 +1634,8 @@ Int ns1_partTextProcessing() {
     goto L4;
     L3:;
     _sm_base5 = *(word);
-    _sm_expr2 = simse_optValue(simse_addressOf(seen));
-    simse_dict_insert(counts, _sm_base5, _sm_expr2 + 1);
+    _sm_expr5 = simse_optValue(simse_addressOf(seen));
+    simse_dict_insert(counts, _sm_base5, _sm_expr5 + 1);
     goto L5;
     L4:;
     _sm_base6 = *(word);
@@ -1658,12 +1656,12 @@ Int ns1_partTextProcessing() {
     simse_list_sort(keys, compareLessThan);
     k = 0;
     _sm_span3 = simse_spanOf(&keys);
+    _sm_expr12 = simse_lenOf(keys);
     L6:;
-    _sm_expr2 = simse_lenOf(keys);
-    _sm_expr1 = k < _sm_expr2;
+    _sm_expr1 = k < _sm_expr12;
     if (!(_sm_expr1)) goto L7;
-    _sm_expr2 = simse_lenOf((*(simse_addressOf((_sm_span3.ptr[k])))));
-    _sm_expr1 = _sm_expr2 > simse_lenOf(longest);
+    _sm_expr5 = simse_lenOf((*(simse_addressOf((_sm_span3.ptr[k])))));
+    _sm_expr1 = _sm_expr5 > simse_lenOf(longest);
     if (_sm_expr1) goto L8;
     goto L9;
     L8:;

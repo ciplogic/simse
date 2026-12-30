@@ -274,21 +274,19 @@ Int ns1_renderOffers(List<ns1_Offer> items, Str* out) {
     ns1_Offer* it;
     Str _sm_expr3;
     i = 0;
-    L1:;
     _sm_expr2 = simse_lenOf(items);
+    L1:;
     if (!(i < _sm_expr2)) goto L2;
     it = simse_addressOf(items[i]);
     simse_str_append((*out), '[');
     _sm_expr3 = it->sku;
     simse_str_appendStr((*out), _sm_expr3);
     simse_str_append((*out), ':');
-    _sm_expr2 = it->qty;
-    simse_str_append((*out), Char(48 + _sm_expr2));
+    simse_str_append((*out), Char(48 + it->qty));
     simse_str_append((*out), ']');
     i = i + 1;
     goto L1;
     L2:;
-    _sm_expr2 = simse_lenOf(items);
     return _sm_expr2;
 }
 // stress/for-promote/src/main.kt

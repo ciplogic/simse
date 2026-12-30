@@ -646,6 +646,19 @@ fun Emitter.emitUnit(unit: *IlUnit, info: *IlFunction, level: Int, measure: Bool
     if (ilVerify()) {
         ilVerifyStage(unit, *baseline, "the span binding")
     }
+    // The loop-invariant motion (src/linear/LicmIl.kt), two stages: a pure zero-argument
+    // call, then a read whose operands cannot change while the loop runs, hoisted into
+    // the preheader. After the span binding - the span is the loop's own derivation, and
+    // what is left of the binding is the reads the motion takes - and before the for-walk,
+    // which makes a counter of a loop this pass may already have lightened.
+    if (ilLicm()) {
+        diagStageStart()
+        ilLicmUnit(unit, *this.pureCallees)
+        diagStageEnd(CompileStage.Optimize)
+        if (ilVerify()) {
+            ilVerifyStage(unit, *baseline, "the loop-invariant motion")
+        }
+    }
     // The for-walk: each loop the proof accepts becomes the counter walk
     // (src/linear/ForWalkRewrite.kt). A pass like the three after it, and checked like one:
     // what it adds is its own against the extraction's.

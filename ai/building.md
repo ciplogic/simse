@@ -160,6 +160,8 @@ nothing.
                                                                       # before it
 ./simse.exe --root src --root modules -o unborrowed.cpp --no-borrow                    # the auto-borrow rewrite off (params and for)
 ./simse.exe --root src --root modules -o noescape.cpp --no-escape                      # the escape-parameter analysis off (promotion's call rules)
+./simse.exe --root my/src -o nolicm.cpp --no-licm                   # the loop-invariant motion off (src/linear/LicmIl.kt);
+                                                                    # --no-licm-calls and --no-licm-reads turn one stage off
 ./simse.exe --root stress/when-strings/src -o when.cpp                  # the when-over-strings lowering
 ./simse.exe --root src --root modules -o prof.cpp --profile                            # RAII timers + call tree (simse_profile.txt)
 ```

@@ -5622,7 +5622,7 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
         _sm_base19, name, _sm_base23, _sm_base25, _sm_base27, _sm_base29, _sm_base31, _sm_base33, _sm_base35,
         _sm_base37;
     ns3_XmlNode doc, _sm_expr56;
-    Int line, _sm_expr21, _sm_expr25, _sm_expr38, _sm_expr44, _sm_expr50, index;
+    Int line, _sm_expr21, _sm_expr25, _sm_expr38, _sm_expr44, _sm_expr50, index, _sm_expr53;
     Span<Char> _sm_expr6;
     Res<Int> checked, widthResult, heightResult, spacing, padding, mapped;
     ns2_Frame f;
@@ -5759,9 +5759,9 @@ void ns2_loadScreen(Res<ns2_Frame>* _sm_out, Str text) {
     ns2_setPadding(_sm_expr49, _sm_expr50, simse_resValue(simse_addressOf(padding)));
     index = 0;
     children = doc.Children;
+    _sm_expr53 = simse_array_count(children);
     L24:;
-    _sm_expr21 = simse_array_count(children);
-    _sm_expr1 = index < _sm_expr21;
+    _sm_expr1 = index < _sm_expr53;
     if (!(_sm_expr1)) goto L25;
     _sm_expr56 = children[index];
     ns2_xmlMapElement(&mapped, &f, f.root, _sm_expr56);
@@ -8001,7 +8001,7 @@ void ns3_xmlWritePretty(Str* _sm_out, ns3_XmlNode node) {
 void ns3_xmlWriteLevel(Str* _sm_out, ns3_XmlNode node, Str indent, Int depth) {
     Str pad, out, _sm_expr2, _sm_expr5, _sm_expr6, _sm_expr11, _sm_expr17, _sm_expr18, _sm_expr23,
         _sm_base18, _sm_expr24, _sm_expr26;
-    Int i, a, _sm_expr4, elements, c, t, k;
+    Int i, a, _sm_expr4, elements, c, t, _sm_expr16, k;
     Bool _sm_expr1;
     List<ns3_Attribute>* _sm_base1;
     ns3_Attribute* attribute;
@@ -8081,9 +8081,9 @@ void ns3_xmlWriteLevel(Str* _sm_out, ns3_XmlNode node, Str indent, Int depth) {
     simse_str_append(out, '>');
     t = 0;
     _sm_span4 = simse_spanOf(&texts);
+    _sm_expr16 = simse_lenOf(texts);
     L14:;
-    _sm_expr4 = simse_lenOf(texts);
-    _sm_expr1 = t < _sm_expr4;
+    _sm_expr1 = t < _sm_expr16;
     if (!(_sm_expr1)) goto L15;
     ns3_xmlEscape(&_sm_expr17, simse_addressOf((_sm_span4.ptr[t])));
     simse_str_appendStr(out, _sm_expr17);

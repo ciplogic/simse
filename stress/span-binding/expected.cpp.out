@@ -207,11 +207,12 @@ void set(Str* self, Int index, Char value) {
 }
 // stress/span-binding/src/main.kt
 void ns1_fill(Str* dst) {
-    Int w, x;
+    Int w, x, _sm_expr2;
     w = 64;
     x = 1;
+    _sm_expr2 = w - 1;
     L1:;
-    if (!(x < w - 1)) goto L2;
+    if (!(x < _sm_expr2)) goto L2;
     set(dst, x, Char(x & 127));
     x = x + 1;
     goto L1;

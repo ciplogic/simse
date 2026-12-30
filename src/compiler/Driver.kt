@@ -332,6 +332,25 @@ fun main(args: List<Str>): Int {
                 ilSetForWalk(false)
             }
 
+            // The loop-invariant motion off (src/linear/LicmIl.kt): both stages, the pure
+            // call and the invariant read, stay in the loop. The escape hatch if a hoist is
+            // ever wrong.
+            "--no-licm" -> {
+                ilSetLicm(false)
+            }
+
+            // Stage 1 of the loop-invariant motion off: pure calls stay in the loop; the
+            // invariant reads still move.
+            "--no-licm-calls" -> {
+                ilSetLicmCalls(false)
+            }
+
+            // Stage 2 of the loop-invariant motion off: invariant reads stay in the loop;
+            // pure calls still move.
+            "--no-licm-reads" -> {
+                ilSetLicmReads(false)
+            }
+
             // The assignability check off (src/sema/TypeCheck.kt, impl_specs/linear-form-plan.md
             // step 1b): arguments, initializers, assignments and returns compared against their
             // declared types, a failure an error at the expression's line; the escape hatch.
@@ -403,7 +422,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-borrow] [--no-check-types] [--no-for-walk] [--verify-il] [--no-escape] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-borrow] [--no-check-types] [--no-for-walk] [--no-licm] [--no-licm-calls] [--no-licm-reads] [--verify-il] [--no-escape] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 

@@ -938,7 +938,7 @@ void initByValue(Str* self) {
 }
 Str fmtStr(Span<Char> fmt, List<Str>* items) {
     Bool _sm_expr1;
-    Int points, i, _sm_expr3, used;
+    Int points, i, _sm_expr3, used, _sm_expr10;
     Str out, _sm_expr12;
     Char ch;
     _sm_expr1 = items == nullptr;
@@ -949,8 +949,8 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     L2:;
     points = 0;
     i = 0;
-    L3:;
     _sm_expr3 = size(simse_addressOf(fmt));
+    L3:;
     _sm_expr1 = i < _sm_expr3;
     if (!(_sm_expr1)) goto L4;
     _sm_expr1 = (fmt.ptr[i]) == '|';
@@ -962,8 +962,7 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     i = i + 1;
     goto L3;
     L4:;
-    _sm_expr3 = simse_lenOf((*items));
-    _sm_expr1 = points != _sm_expr3;
+    _sm_expr1 = points != simse_lenOf((*items));
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
@@ -973,9 +972,9 @@ Str fmtStr(Span<Char> fmt, List<Str>* items) {
     simse_str_reserve(out, size(simse_addressOf(fmt)));
     used = 0;
     i = 0;
+    _sm_expr10 = size(simse_addressOf(fmt));
     L9:;
-    _sm_expr3 = size(simse_addressOf(fmt));
-    _sm_expr1 = i < _sm_expr3;
+    _sm_expr1 = i < _sm_expr10;
     if (!(_sm_expr1)) goto L10;
     ch = (fmt.ptr[i]);
     _sm_expr1 = ch == '|';
