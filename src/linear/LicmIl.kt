@@ -28,8 +28,9 @@
 //     re-initialisation of its slot, and taking it out leaves later iterations reading
 //     whatever an earlier one left behind;
 //   - a read that can trap - a built-in `/` or `%` whose divisor is not a literal proved
-//     non-zero (and not -1, the `Int` minimum's trap): the preheader runs it even on a
-//     zero-trip loop, or above a guard inside the loop that never holds;
+//     non-zero (and not -1, the `Int` minimum's trap): the rule for the day a body op is a
+//     candidate, where the preheader would run it above a guard that never holds - a header's
+//     own op runs on every entry either way, the zero-trip one included;
 //   - a read of literals only - the emitter folds it where it stands, and hoisting it
 //     only materialises a slot the loop then reads;
 //   - the base of a `GetField` being a pointer or a handle - a read through a
@@ -43,15 +44,26 @@
 // next write (the sentinel a loop-top reset guards, written below only on a search hit)
 // would then see the previous iteration's value instead of the invariant one.
 //
-// A hoisted instruction also runs in the preheader on paths that skipped it - a zero-trip
-// loop, a cold arm inside the loop. For a trapping read that is a refusal above; for the
-// rest it is a once-per-entry cost taken deliberately (a fresh string built for an error
-// arm is the known price - refusing it wants the guard analysis this pass does not do).
+// What moves is the header block's own, and the header runs on every entry, the zero-trip
+// one too: the preheader evaluates what the condition evaluated, once, and nothing more. A
+// body op is never a candidate, so nothing is computed on a path the original skipped (a
+// cold arm's string, a `continue`-guarded update). Taking one would want a guard analysis,
+// or a peeled first trip to compute it in - `ilLicmStraightEnd` names the body ops that run
+// on every trip, the ones a peel could take, and the trace reads it.
 //
 // Where the pass stands in `emitUnit` (`src/codegen/IlMachine.kt`): after the span binding
 // and before the for-walk, reading the body the optimizer left - the loops the program
 // wrote, before a walk makes a counter of one. Checked like the passes around it: what it
 // adds is its own against the extraction's, under `--verify-il`.
+//
+// `--diagnostics licm` says why: one line per instruction of a candidate kind inside a loop -
+// where it stands, and the reason it does not move, or that it does. Three places: the
+// header block (a candidate, read every round; the last round's lines are the settled
+// reasons), the body's straight run (`straight`: every trip, never a candidate today, a
+// `GetIndex` included - what a peeled first trip could take; first round alone), and the
+// rest of the body (`body`, first round alone). The reasons are the `Why` functions', the
+// predicates the hoist reads: "" is a proof that holds. The reading a new rule is ranked
+// by, as `il`'s `not folded` lines are the typed fold's.
 
 package linear
 
@@ -138,18 +150,12 @@ data class IlLicmFrozen(
     var callFrozen: List<Bool>
 )
 
-// The slots a loop writes, by any op inside it, and the calls that may write through an
-// argument. A candidate that reads its own destination is refused: the write changes the
-// value the next iteration reads, so the instruction is loop-carried, not invariant.
-fun ilLicmFrozenOf(il: *IlBody, loop: *IlSpanLoop): IlLicmFrozen {
+// The slot each address names, over the whole body (`ilFactsOf`'s roots - `Addr`, a field or
+// element address, a `Deref`/`Box` view of one): the address of a local is taken before the
+// loop as often as in it, and a call in the loop writes through it - `readLineInto(&buffer)`
+// fills `buffer`, which no call operand names. Read of the body alone: once a round.
+fun ilLicmRoots(il: *IlBody): List<Int> {
     val slots: Int = il.vars.size()
-    var frozen: List<Bool> = List<Bool>(slots, false)
-    var writes: List<Int> = List<Int>(slots, 0)
-    var callFrozen: List<Bool> = List<Bool>(slots, false)
-    // The slot each address names, over the whole body (`ilFactsOf`'s roots - `Addr`, a
-    // field or element address, a `Deref`/`Box` view of one): the address of a local is
-    // taken before the loop as often as in it, and a call in the loop writes through it -
-    // `readLineInto(&buffer)` fills `buffer`, which no call operand names.
     var roots: List<Int> = List<Int>(slots, -1)
     var a: Int = 0
     while (a < il.ops.size()) {
@@ -169,6 +175,21 @@ fun ilLicmFrozenOf(il: *IlBody, loop: *IlSpanLoop): IlLicmFrozen {
         }
         a++
     }
+    return roots
+}
+
+// The slots a loop writes, by any op inside it, and the calls that may write through an
+// argument. A candidate that reads its own destination is refused: the write changes the
+// value the next iteration reads, so the instruction is loop-carried, not invariant.
+// `roots` and `jumpers` are the body's (`ilLicmRoots`, `ilForJumpers`), read of the loop's
+// own ops here.
+fun ilLicmFrozenOf(
+    il: *IlBody, loop: *IlSpanLoop, roots: *List<Int>, jumpers: *List<List<Int>>
+): IlLicmFrozen {
+    val slots: Int = il.vars.size()
+    var frozen: List<Bool> = List<Bool>(slots, false)
+    var writes: List<Int> = List<Int>(slots, 0)
+    var callFrozen: List<Bool> = List<Bool>(slots, false)
     var i: Int = loop.headAt + 1
     while (i < loop.endAt && i < il.ops.size()) {
         if (loop.inside[i]) {
@@ -260,7 +281,6 @@ fun ilLicmFrozenOf(il: *IlBody, loop: *IlSpanLoop): IlLicmFrozen {
     // A header jumped into from before it: the preheader is not on every path in.
     var joinsHeader: Bool = false
     val header: Int = ilOperandAt(il.ops[loop.headAt].operands, 0)
-    val jumpers: List<List<Int>> = ilForJumpers(il)
     if (header >= 0 && header < jumpers.size()) {
         for (j in jumpers[header]) {
             if (j < loop.headAt) {
@@ -269,25 +289,6 @@ fun ilLicmFrozenOf(il: *IlBody, loop: *IlSpanLoop): IlLicmFrozen {
         }
     }
     return IlLicmFrozen(frozen, joinsHeader, writes, callFrozen)
-}
-
-// Whether the loop holds a call whose mask says nothing about what it writes - the
-// unplaced callee, whose every argument is frozen above.
-fun ilLicmHasUnplacedCall(il: *IlBody, loop: *IlSpanLoop): Bool {
-    var i: Int = loop.headAt + 1
-    while (i < loop.endAt && i < il.ops.size()) {
-        if (loop.inside[i]) {
-            val op: *IlOp = *il.ops[i]
-            if (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid) {
-                val method: *IlMethod = ilMethodOf(il, *op)
-                if (method != null && method.unplaced) {
-                    return true
-                }
-            }
-        }
-        i++
-    }
-    return false
 }
 
 // Whether the loop writes a static.
@@ -304,81 +305,88 @@ fun ilLicmHasStaticWrite(il: *IlBody, loop: *IlSpanLoop): Bool {
 
 // ---- the candidate's proof ------------------------------------------------------------
 
-// The operand slots an instruction reads: the `Var`/`Value` positions that are neither the
-// destination nor a call's method record.
-fun ilLicmOperandSlots(il: *IlBody, op: *IlOp, slots: List<Int>): List<Int> {
-    var out: List<Int> = List<Int>()
-    var j: Int = 0
-    while (j < op.operands.size()) {
-        val kind: IlOperandKind = ilOperandKind(*op, j)
-        if (kind == IlOperandKind.Var || kind == IlOperandKind.Value) {
-            val slot: Int = op.operands[j]
-            val isDst: Bool = j == 0 && ilWritesDestination(op.kind)
-            val isRecord: Bool = (op.kind == IlOpKind.Call && j == 1)
-                    || (op.kind == IlOpKind.CallVoid && j == 0)
-            if (!isDst && !isRecord && slot >= 0 && slot < slots.size()) {
-                out.append(slot)
-            }
-        }
-        j++
+// Whether the loop writes a slot - by an instruction, or through a call's argument. Split
+// by the writer, for the trace's reason.
+fun ilLicmFrozenWhy(frozen: *IlLicmFrozen, slot: Int): Str {
+    if (slot < 0 || slot >= frozen.frozen.size()) {
+        return ""
     }
-    return out
+    if (!frozen.frozen[slot]) {
+        return ""
+    }
+    if (slot < frozen.callFrozen.size() && frozen.callFrozen[slot]) {
+        return "an operand a call writes"
+    }
+    return "an operand the loop writes"
 }
 
 // The destination's proof: the loop writes the candidate's slot nowhere else - no second
 // instruction, and no call through an argument. The candidate's own write is the one the
 // count allows; a second one means the value a read sees is the loop's, not the invariant's.
-fun ilLicmDstStands(op: *IlOp, frozen: *IlLicmFrozen): Bool {
+// "" when it stands, else the reason.
+fun ilLicmDstWhy(op: *IlOp, frozen: *IlLicmFrozen): Str {
     if (!ilWritesDestination(op.kind) || ilOperandKind(*op, 0) != IlOperandKind.Var) {
-        return true
+        return ""
     }
     val dst: Int = ilOperandAt(op.operands, 0)
     if (dst < 0 || dst >= frozen.writes.size()) {
-        return true
+        return ""
     }
-    return frozen.writes[dst] <= 1 && !frozen.callFrozen[dst]
+    if (frozen.writes[dst] > 1) {
+        return "a destination the loop writes again"
+    }
+    if (frozen.callFrozen[dst]) {
+        return "a destination a call writes"
+    }
+    return ""
 }
 
 // The trap proof for a stage-2 read: a built-in division is the one read here that can
 // trap on its operands (`x / 0`, and `Int` minimum / -1). Hoisting it into the preheader
-// runs it on a zero-trip loop, or above a guard inside the loop that never holds, where
-// the loop's own copy never ran at all. Proved impossible only one way: the divisor is an
+// would run it above a guard inside the loop that never holds, where the loop's own copy
+// never ran at all - a header's own op runs on every entry, the zero-trip one too, so for
+// it the rule is caution and not need. Proved impossible only one way: the divisor is an
 // integer literal neither 0 nor -1. A slot divisor the loop cannot change can still be
 // zero, and a declared operator is a call on its own terms - neither is proved.
-fun ilLicmTrapStands(il: *IlBody, op: *IlOp): Bool {
+// "" when the read cannot trap, else the reason.
+fun ilLicmTrapWhy(il: *IlBody, op: *IlOp): Str {
     if (op.kind != IlOpKind.BinaryOp || op.operands.size() < 4) {
-        return true
+        return ""
     }
     val at: Int = op.operands[1]
     if (at < 0 || at >= il.pool.size()) {
-        return true
+        return ""
     }
     val symbol: Str = il.pool[at]
     if (symbol != "/" && symbol != "%") {
-        return true
+        return ""
     }
     if (op.operands.size() > 4 && op.operands[4] >= 0) {
-        return false
+        return "a division by a declared operator"
     }
     val text: Str = ilLiteralText(il, op.operands[3])
     if (ilLiteralKindOfText(text) != IlLiteralKind.Int) {
-        return false
+        return "a division whose divisor is not an integer literal"
     }
     val value: Opt<Int> = ilLiteralInt(text)
     if (!value.hasValue()) {
-        return false
+        return "a division whose divisor is not an integer literal"
     }
-    return value.value() != 0 && value.value() != -1
+    if (value.value() == 0 || value.value() == -1) {
+        return "a division by 0 or -1"
+    }
+    return ""
 }
 
 // Stage 1: a call the purity table proves, whose arguments are literals or slots the loop
-// cannot change.
-fun ilLicmCallStands(il: *IlBody, pure: *Dictionary<Str, Bool>, op: *IlOp, frozen: *IlLicmFrozen): Bool {
-    if (!ilLicmDstStands(*op, *frozen)) {
-        return false
+// cannot change. "" when it stands, else the reason.
+fun ilLicmCallWhy(il: *IlBody, pure: *Dictionary<Str, Bool>, op: *IlOp, frozen: *IlLicmFrozen): Str {
+    val dstWhy: Str = ilLicmDstWhy(*op, *frozen)
+    if (dstWhy != "") {
+        return dstWhy
     }
     if (!ilReusePureCall(il, *pure, *op)) {
-        return false
+        return "a call the purity table does not prove"
     }
     val slots: Int = il.vars.size()
     val base: Int = ilReuseArgBase(op.kind)
@@ -393,27 +401,42 @@ fun ilLicmCallStands(il: *IlBody, pure: *Dictionary<Str, Bool>, op: *IlOp, froze
             // in the loop may rewrite through an alias no slot names. Not `escapes`: the
             // facts walk hands every argument to every call out, pure ones included, where
             // `ReusePure`'s rule is the precise one - a call that may write the position.
-            if (slot >= slots || frozen.frozen[slot] || ilLicmIsByRef(il, slot)) {
-                return false
+            if (slot >= slots) {
+                return "an argument no slot names"
+            }
+            val frozenWhy: Str = ilLicmFrozenWhy(*frozen, slot)
+            if (frozenWhy != "") {
+                return frozenWhy
+            }
+            if (ilLicmIsByRef(il, slot)) {
+                return "an argument held by reference"
             }
         }
         if (slot >= 0 && kind == IlOperandKind.Out) {
-            return false
+            return "an argument the callee writes"
         }
         j++
     }
-    return true
+    return ""
 }
 
 // Stage 2: a read whose every slot operand is invariant and never handed out, and whose
 // base - the first `Var` operand - is a value type, so the read reaches storage the loop's
-// own writes name.
-fun ilLicmReadStands(il: *IlBody, facts: *IlFacts, op: *IlOp, frozen: *IlLicmFrozen): Bool {
-    if (!ilLicmDstStands(*op, *frozen)) {
-        return false
+// own writes name. "" when it stands, else the reason. `allowTrap` skips the trap proof: the
+// trace asks what a hoist would take if the read ran where the original ran it (a peeled
+// first trip); the hoist itself never does.
+fun ilLicmReadWhy(
+    il: *IlBody, facts: *IlFacts, op: *IlOp, frozen: *IlLicmFrozen, allowTrap: Bool
+): Str {
+    val dstWhy: Str = ilLicmDstWhy(*op, *frozen)
+    if (dstWhy != "") {
+        return dstWhy
     }
-    if (!ilLicmTrapStands(il, *op)) {
-        return false
+    if (!allowTrap) {
+        val trapWhy: Str = ilLicmTrapWhy(il, *op)
+        if (trapWhy != "") {
+            return trapWhy
+        }
     }
     val slots: Int = il.vars.size()
     var seenSlot: Bool = false
@@ -426,13 +449,14 @@ fun ilLicmReadStands(il: *IlBody, facts: *IlFacts, op: *IlOp, frozen: *IlLicmFro
             val isDst: Bool = j == 0 && ilWritesDestination(op.kind)
             if (!isDst && slot >= 0 && slot < slots) {
                 seenSlot = true
+                val frozenWhy: Str = ilLicmFrozenWhy(*frozen, slot)
+                if (frozenWhy != "") {
+                    return frozenWhy
+                }
                 if (facts.escapes[slot]) {
-                    return false
+                    return "an operand handed out"
                 }
-                if (frozen.frozen[slot]) {
-                    return false
-                }
-                if (op.kind == IlOpKind.GetField
+                if ((op.kind == IlOpKind.GetField || op.kind == IlOpKind.GetIndex)
                     && bases.size() == 0 && ilOperandKind(*op, j) == IlOperandKind.Var
                 ) {
                     bases.append(slot)
@@ -442,54 +466,114 @@ fun ilLicmReadStands(il: *IlBody, facts: *IlFacts, op: *IlOp, frozen: *IlLicmFro
         j++
     }
     if (bases.size() > 0 && ilLicmIsByRef(il, bases[0])) {
-        return false
+        return "a base held by reference"
     }
     if (!seenSlot) {
         // A read of literals only (`_sm_expr9 = -1`): the emitter folds it where it stands
         // and reads the slot in place - hoisting only materialises a named slot instead.
-        return false
+        return "a read of literals only"
     }
-    return true
+    return ""
 }
 
-// Whether an op runs on every trip to the loop's header. The pass hoists into the preheader,
-// which is not on every path a candidate stands on: a `throw`'s string, an error path's
-// message, a `continue`-guarded update - each is built or run only when the loop takes the path
-// that reaches it, and hoisting such a candidate moves work above a guard that decided it. A
-// candidate is proved safe only where the walk from the header reaches it without crossing a
-// jump - straight-line code, the body's own run - and refuses it everywhere else.
-fun ilLicmRunsEveryTrip(il: *IlBody, loop: *IlSpanLoop, at: Int): Bool {
-    var seen: List<Bool> = List<Bool>(il.ops.size(), false)
-    var work: List<Int> = List<Int>()
-    work.append(loop.headAt + 1)
-    var w: Int = 0
-    while (w < work.size()) {
-        val here: Int = work[w]
-        w++
-        if (here <= loop.headAt || here >= il.ops.size() || seen[here]) {
-            continue
+// The candidate's proof by its stage: "" when it stands, else the reason. A loop that
+// writes a static refuses stage 1 whole - its callee may read one. An opcode that is no
+// candidate's never stands.
+fun ilLicmWhy(il: *IlBody, facts: *IlFacts, pure: *Dictionary<Str, Bool>, op: *IlOp, loop: *IlSpanLoop,
+    frozen: *IlLicmFrozen
+): Str {
+    if (ilLicmCallKind(op.kind)) {
+        if (!ilLicmCallsFlag) {
+            return "the call stage is off"
         }
-        seen[here] = true
-        // The candidate itself is what the walk is for: reaching it answers the question, and
-        // nothing past it is weighed - a jump into the candidate's own middle would make the
-        // reach meaningless, and the loop's back edge is not on the path either.
-        if (here == at) {
-            return true
+        if (ilLicmHasStaticWrite(il, *loop)) {
+            return "a loop that writes a static"
         }
-        val op: *IlOp = *il.ops[here]
-        // A jump ends the straight line: whatever follows is reached only by that jump.
-        if (op.kind == IlOpKind.Goto || op.kind == IlOpKind.IfTrue || op.kind == IlOpKind.IfFalse
-            || op.kind == IlOpKind.Return || op.kind == IlOpKind.ReturnVoid
+        return ilLicmCallWhy(il, *pure, *op, *frozen)
+    }
+    if (ilLicmReadKind(op.kind)) {
+        if (!ilLicmReadsFlag) {
+            return "the read stage is off"
+        }
+        return ilLicmReadWhy(il, *facts, *op, *frozen, false)
+    }
+    return "an opcode that is no candidate"
+}
+
+// Where the body's straight run ends, for the trace (`--diagnostics licm`): the last op
+// before the back jump when nothing between the header's jump and that jump is a label or a
+// jump - a body with no `continue`, no inner guard, one trip one pass. An op in that run
+// runs on every trip that has a next one, which is what a hoist into a peeled first trip
+// would need of it; -1 when the body is not that shape.
+fun ilLicmStraightEnd(il: *IlBody, loop: *IlSpanLoop, headerEnd: Int): Int {
+    if (headerEnd >= loop.backAt || headerEnd < loop.headAt) {
+        return -1
+    }
+    var at: Int = headerEnd + 1
+    while (at < loop.backAt && at < il.ops.size()) {
+        val kind: IlOpKind = (*il.ops[at]).kind
+        if (kind == IlOpKind.Label || kind == IlOpKind.Goto || kind == IlOpKind.IfTrue
+            || kind == IlOpKind.IfFalse || kind == IlOpKind.Return || kind == IlOpKind.ReturnVoid
         ) {
-            continue
+            return -1
         }
-        work.append(here + 1)
-        if (here >= loop.backAt) {
-            // Past the last op the loop's own run can reach on the way to the back jump.
-            continue
+        at++
+    }
+    // The back jump must be the loop's last op: past it, the shape is not a plain body.
+    if (loop.backAt + 1 < loop.endAt && loop.backAt + 1 < il.ops.size()
+        && loop.inside[loop.backAt + 1]
+    ) {
+        return -1
+    }
+    return loop.backAt - 1
+}
+
+// `--diagnostics licm`: one line for an instruction of a candidate kind inside a loop -
+// where it stands (`place`: the header block, a candidate; the body, never one) and why
+// it does not move, or that it does.
+fun ilLicmTrace(il: *IlBody, op: *IlOp, at: Int, place: Str, round: Int, why: Str): Unit {
+    val fileDiag: Str = il.file
+    var lineDiag: Str = "0"
+    if (at >= 0 && at < il.lines.size()) {
+        lineDiag = il.lines[at].toString()
+    }
+    val kind: Str = ilOpKindText(op.kind)
+    val sym: Str = il.symbol
+    var callee: Str = ""
+    if (op.kind == IlOpKind.Call || op.kind == IlOpKind.CallVoid) {
+        val method: *IlMethod = ilMethodOf(il, *op)
+        if (method != null) {
+            callee = method.name
         }
     }
-    return false
+    var decision: Str = "hoisted"
+    if (why != "") {
+        decision = "refused: " + why
+    }
+    val roundText: Str = round.toString()
+    diagTrace("licm", `licm file=@fileDiag line=@lineDiag round=@roundText @place @kind @callee @decision in @sym`)
+}
+
+// Where the header block ends: the last op that runs on every trip to the loop's header -
+// the straight run from the label to its first jump, the jump included (the back jump is
+// one, so the run never passes it). The pass hoists into the preheader, which is not on
+// every path a candidate stands on: a `throw`'s string, an error path's message, a
+// `continue`-guarded update - each is built or run only when the loop takes the path that
+// reaches it, and hoisting such a candidate moves work above a guard that decided it. A
+// candidate is proved safe only in that run, and refused everywhere else.
+fun ilLicmHeaderEnd(il: *IlBody, loop: *IlSpanLoop): Int {
+    var at: Int = loop.headAt + 1
+    while (at < loop.endAt && at < il.ops.size() && at <= loop.backAt) {
+        val kind: IlOpKind = (*il.ops[at]).kind
+        // A jump ends the straight line: whatever follows is reached only by that jump.
+        if (kind == IlOpKind.Goto || kind == IlOpKind.IfTrue || kind == IlOpKind.IfFalse
+            || kind == IlOpKind.Return || kind == IlOpKind.ReturnVoid
+        ) {
+            return at
+        }
+        at++
+    }
+    return at - 1
 }
 
 // ---- the rewrite ---------------------------------------------------------------------
@@ -502,35 +586,92 @@ fun ilLicmBody(il: *IlBody, pure: *Dictionary<Str, Bool>): Bool {
     if (!ilLicmCallsFlag && !ilLicmReadsFlag) {
         return false
     }
+    // `--diagnostics licm`: the body's instructions of a candidate kind, read as the pass
+    // reads them - the body's ops in the first round alone, since a rewrite moves them.
+    val trace: Bool = diagOn("licm")
     var changed: Bool = false
     var progress: Bool = true
+    var round: Int = 0
     while (progress) {
+        round++
         progress = false
         val loops: List<IlSpanLoop> = ilSpanLoops(il)
+        if (loops.size() == 0) {
+            break
+        }
+        // The facts and the body's tables read the body, not the loop or the candidate: once
+        // a round, however many loops stand in it and however many candidates in a loop.
+        val facts: IlFacts = ilFactsOf(il)
+        val roots: List<Int> = ilLicmRoots(il)
+        val jumpers: List<List<Int>> = ilForJumpers(il)
         var i: Int = 0
         while (i < loops.size() && !progress) {
             val loop: IlSpanLoop = loops[i]
             if (loop.headAt > 0 && loop.endAt > loop.headAt) {
-                val facts: IlFacts = ilFactsOf(il)
+                val frozen: IlLicmFrozen = ilLicmFrozenOf(il, *loop, *roots, *jumpers)
+                val headerEnd: Int = ilLicmHeaderEnd(il, *loop)
+                // The trace alone reads the body's straight run, and the first round alone.
+                var straightEnd: Int = -1
+                if (trace && round == 1) {
+                    straightEnd = ilLicmStraightEnd(il, *loop, headerEnd)
+                }
                 var hoisted: List<Int> = List<Int>()
                 var at: Int = loop.headAt + 1
                 while (at < loop.endAt && at < il.ops.size()) {
-                    if (loop.inside[at] && ilLicmRunsEveryTrip(il, *loop, at)) {
+                    if (loop.inside[at]) {
                         val op: *IlOp = *il.ops[at]
-                        val frozen: IlLicmFrozen = ilLicmFrozenOf(il, *loop)
-                        if (frozen.joinsHeader) {
-                            // The preheader is not on every path in: nothing moves.
-                            break
-                        }
-                        if (ilLicmCallsFlag && ilLicmCallKind(op.kind)
-                            && !ilLicmHasStaticWrite(il, *loop)
-                            && ilLicmCallStands(il, *pure, *op, *frozen)
-                        ) {
-                            hoisted.append(at)
-                        } else if (ilLicmReadsFlag && ilLicmReadKind(op.kind)
-                            && ilLicmReadStands(il, *facts, *op, *frozen)
-                        ) {
-                            hoisted.append(at)
+                        val headerRun: Bool = at <= headerEnd
+                        val candidate: Bool = ilLicmCallKind(op.kind) || ilLicmReadKind(op.kind)
+                        val straightRun: Bool = trace && round == 1 && !headerRun && straightEnd >= 0
+                            && at <= straightEnd
+                        val traced: Bool = trace && round == 1 && candidate
+                        if (headerRun || traced || (straightRun && op.kind == IlOpKind.GetIndex)) {
+                            var why: Str = ""
+                            var place: Str = "body"
+                            if (frozen.joinsHeader) {
+                                // The preheader is not on every path in: nothing moves.
+                                why = "a header jumped into from before it"
+                                if (headerRun) {
+                                    place = "header"
+                                } else if (straightRun) {
+                                    place = "straight"
+                                }
+                            } else {
+                                if (op.kind == IlOpKind.GetIndex) {
+                                    // Not a candidate: it traps where the loop never runs. The
+                                    // trace asks what a peeled first trip would take.
+                                    why = ilLicmReadWhy(il, *facts, *op, *frozen, true)
+                                    if (why == "") {
+                                        val trapWhy: Str = ilLicmTrapWhy(il, *op)
+                                        why = "stands where it runs: it traps (" + trapWhy + ")"
+                                    }
+                                    place = "straight"
+                                } else {
+                                    why = ilLicmWhy(il, *facts, *pure, *op, *loop, *frozen)
+                                    if (headerRun) {
+                                        place = "header"
+                                    } else if (straightRun) {
+                                        // A trapping read is a refusal for the hoist; where the
+                                        // peeled trip ran it, the trap is the original's own.
+                                        if (why != "" && ilLicmReadKind(op.kind)
+                                            && ilLicmReadWhy(il, *facts, *op, *frozen, true) == ""
+                                        ) {
+                                            why = "stands where it runs: it traps (" + ilLicmTrapWhy(il, *op) + ")"
+                                        }
+                                        place = "straight"
+                                    }
+                                }
+                            }
+                            if (headerRun) {
+                                if (why == "") {
+                                    hoisted.append(at)
+                                }
+                                if (trace) {
+                                    ilLicmTrace(il, *op, at, place, round, why)
+                                }
+                            } else {
+                                ilLicmTrace(il, *op, at, place, round, why)
+                            }
                         }
                     }
                     at++
