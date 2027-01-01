@@ -656,10 +656,6 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   compiler's own C++ is 122,685 lines, 4 fewer, some two hundred lines moved; a self-transpile
   takes the same 5.6 s with the pass off. `--no-licm` turns it off, `--no-licm-calls` and
   `--no-licm-reads` one stage (`stress/licm-*`; four of the seven pin the hoist in a golden).
-  `--diagnostics licm` says why a candidate does not move: one line per instruction of a
-  candidate kind in a loop, its place (the header block; the body's straight run, every trip -
-  what a peeled first trip could take; the rest of the body) and the reason, the predicates
-  the hoist reads being the ones that spell it (`ilLicmWhy` and the `Why` functions under it).
 
 ## Printing it
 

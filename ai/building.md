@@ -127,11 +127,7 @@ made on the form, read off the ops - in four shapes: `refuse <root>: <reason>`, 
 <conversion> bound <slot>`, the fallback's `<root> -> <conversion>` (a conversion before
 each read), and `<root> -> <conversion> nothing taken` (the proof accepts the root and
 every read of it in the loop stays on the container: nothing is bound, no slot numbered);
-`licm` prints, for every instruction of a candidate kind inside a loop, where it stands - the
-header block (a candidate; the last round's lines are the settled reasons), the body's straight
-run (`straight`: every trip, what a peeled first trip could take), the rest of the body - and
-why the loop-invariant motion does not take it (`src/linear/LicmIl.kt`), the reading a new rule
-is ranked by, as the `il` topic's `not folded` lines are the fold's; `spandump` each unit as the pass reads it, before the fusion, the promotion and the reuse,
+`spandump` each unit as the pass reads it, before the fusion, the promotion and the reuse,
 and again as it leaves the pass where it changed; a task's body is read once more, before
 its class is written, for a span its state keeps across a suspension, and that reading
 dumps nothing (`impl_specs/for-walk.md`, "The span binding on the form"). `codegen`
@@ -166,8 +162,6 @@ nothing.
 ./simse.exe --root src --root modules -o noescape.cpp --no-escape                      # the escape-parameter analysis off (promotion's call rules)
 ./simse.exe --root my/src -o nolicm.cpp --no-licm                   # the loop-invariant motion off (src/linear/LicmIl.kt);
                                                                     # --no-licm-calls and --no-licm-reads turn one stage off
-./simse.exe --root my/src -o a.cpp --diagnostics licm               # the motion's refusals: each candidate-kind op in a
-                                                                    # loop, its place and the reason it does not move
 ./simse.exe --root stress/when-strings/src -o when.cpp                  # the when-over-strings lowering
 ./simse.exe --root src --root modules -o prof.cpp --profile                            # RAII timers + call tree (simse_profile.txt)
 ```
