@@ -301,6 +301,10 @@ function tryRewrite(lines, loop, labelDefs, jumpers) {
     // The step is either the bottom latch or the header's pre-increment; without either,
     // it is not a counter walk.
     if (latch < 0 && preInc < 0 && !derivedCounter) return null;
+    // A bottom latch is the body's last statement: a step anywhere earlier (a
+    // decrement-first loop) is not this shape, and taking it as the latch would splice
+    // the rest of the body away.
+    if (latch >= 0 && latch !== back - 1) return null;
     // One back edge: a second `goto` to the header is a continue, which the splice would
     // mistake for the latch and orphan.
     if ((jumpers.get(label) ?? 0) !== 1) return null;

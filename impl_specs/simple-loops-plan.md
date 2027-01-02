@@ -123,17 +123,22 @@ LICM hoisting a header's bound load into a preheader (it would change the held-b
 picture on its own), and anything on the vectorizer's 32-bit index temporaries beyond
 what the index widths already do.
 
-## Step 0 status (2027-01-02, this branch)
+## Step 0 verdict (2027-01-02, this branch): GATE NOT MET - stopped with the table
 
 `tools/proto-loops.mjs` is finished: it transpiles each port, recognizes the shapes above
 in the emitted C++, rewrites them into `for` (a nested walk exits with `goto` to the
 enclosing header; header bound reads hoist once; refused: a second `goto` to the header -
-a continue - any label in the body, header work the body writes), builds both with the
-bench's flags and times interleaved; a row whose output disagrees is dropped. All sixteen
-ports now rewrite and agree on output.
+a continue - any label in the body, a step that is not the body's last statement - a
+decrement-first loop, which one rewrite turned into an empty `for` - and header work the
+body writes), builds both with the bench's flags and times interleaved; a row whose
+output disagrees is dropped. Fifteen ports rewrite and agree; `calc` drops its
+decrement-first scan loop and, with the adjacency rule, keeps it goto.
 
-The gate has no verdict yet: every run so far happened on a machine 3-4x above its quiet
-load (base `sum` 466 ms against 112 ms quiet; the same row swung -13.3% to +9.0% between
-runs), which compresses the deltas into noise. The quiet single-row measurements stand
-(sum -5.2%, the manual `for` -25%); the gate needs one quiet `bun tools/proto-loops.mjs`
-run - it prints the verdict itself.
+The quiet-machine gate over all sixteen (5 interleaved reps, base rows at their quiet
+levels): **no row gained 5% or more, nine lost 1-5%** (`bintrees` -5.0% the largest
+gain, `blur` +2.7% and `words` +2.0% the larger losses). The kernel-only check on `sum`
+- only the span walk rewritten, the rest of the port untouched - gave 119 against
+124 ms, -4%, where the same shape had measured -25% the day before (103 to 77 ms). That
+earlier number did not reproduce; on this evidence the `for` shape is neutral to
+slightly negative whole-process, and the emitter change is not worth it. The branch
+stops here; the tool stays for whoever picks the question up again.
