@@ -215,9 +215,10 @@ T get(Span<T>* self, Int index) {
 }
 void resourcesInstall(Span<Char>* table, Int tableCount, Int* index, Int count) {
     Span<Span<Char>> views;
-    Int i, _sm_expr4;
+    Int i;
     ResourceEntry entry;
     Span<Char> _sm_expr2, _sm_expr5;
+    Int64 _sm_expr4;
     views = Span<Span<Char>>{table, tableCount};
     i = 0;
     L1:;

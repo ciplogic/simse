@@ -987,6 +987,18 @@ fun SemInfer.binaryFromTypes(op: Str, lhsType: AstXmlNode, rhsType: AstXmlNode):
         if (!xmlIsEmpty(operatorType)) {
             return operatorType
         }
+        // `a + b` with a text on the right is the text, whatever `a` is: `n + " items"` is `n`'s
+        // digits and the text, as `" items: " + n` is (both are lowered the same way,
+        // `ilPlusText`). The operator's answer above asks only the left operand's type; for a
+        // number's it fell through to that number - a type no `+` over a text can have, which
+        // the emitter then spelled as one.
+        if (op == "+") {
+            val rhsPointee: AstXmlNode = semPointee(rhsType)
+            val rhsBase: AstXmlNode = semResolveTypeAlias(*rhsPointee, *this.facts.types)
+            if (semIsStrType(rhsBase) || semaIsSpanType(*rhsBase)) {
+                return semNamedType("Str")
+            }
+        }
     }
     // Two numeric scalars answer the *wider* one (`Int - Int64` is an `Int64`): the left
     // operand alone made `0 - big` a 32-bit expression whose value wrapped on assignment.

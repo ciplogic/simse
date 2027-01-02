@@ -465,8 +465,10 @@ body whose dump has neither is fully covered by the IL.
   type without one is the compiler's member report at the item; an enum, which has none
   by design, is its value as `println` prints it, `e.toInt().toString()` - and a lone
   argument is the list itself only while it is a list of `Str`s (`packStart`). The
-  constants pass makes a literal number or bool riding on the pack a string literal
-  (`ilStringified`; it had done so for a slot's literal only, so `"x${5}y"` printed
+  constants pass makes a literal riding on the pack a string literal (`ilStringified`): a
+  number of any width, a bool, a float literal, a `UInt64` built from a literal, or the
+  `toString()` of one of those - a `Char` item as its byte, not its value (it had done so
+  for a slot's literal only, so `"x${5}y"` printed
   `x@y`). And after the fusion a pack left for the runtime has each remaining item of a
   part type made a one-part `Concat` where the pack stands (`ilPackItemsText`), spelled
   by the expansion that writes the same item inside a fused chain - so `fmtStr(tpl, n)`
@@ -482,15 +484,18 @@ body whose dump has neither is fully covered by the IL.
   which the backend *expands* into a length sum, one `resize` and one slot write per part
   (the Java 9 `StringConcatFactory` shape, `ilConcatStatements` in
   `src/codegen/IlCodeGen.kt`, over the prelude's Simse bodies `strCountDigits`/
-  `strAddInt`/`strBoolView` - src/rtl/rtl.kt): no call, so a
+  `strAddIntAt`/`strBoolView` - src/rtl/rtl.kt): no call, so a
   *literal* part contributes a compile-time integer to the sum and a destination that is
-  the chain's own first part is appended onto in place. It declines rather than guess - a
-  `+` operand that is a number (`s + n` appends one *byte*), a format that is not a
-  literal, a separator that is not, a `+`-count that does not match the packed items, a
-  destination the chain reads somewhere but first - and leaves the call as it was for
-  the runtime's own `fmtStr`/`fmtStrWith` to answer, its items made `Str`s first (the
-  `Pack` bullet above). The fusion has no off switch: `--no-concat` is gone with the
-  unfused path, which could not build `Str + Char`.
+  the chain's own first part is appended onto in place. A `+` whose destination is `Str`
+  takes either operand's text as an item does (`ilIsTextPlus`: a number, a `Bool` or a
+  `Char` as written, anything else through `toString()`), so `s + n` is `s` and the digits
+  and not one byte; a lone `n.toString()` on a number or a `Bool` is a one-part chain, and
+  two literal neighbors are pooled as one literal. It declines rather than guess - a
+  format that is not a literal, a separator that is not, a `+`-count that does not match
+  the packed items, a destination the chain reads somewhere but first - and leaves the
+  call as it was for the runtime's own `fmtStr`/`fmtStrWith` to answer, its items made
+  `Str`s first (the `Pack` bullet above). The fusion has no off switch: `--no-concat` is
+  gone with the unfused path, which could not build `Str + Char`.
 - **A repeated pure call of an unchanged slot is merged into the first one**
   (`src/linear/ReusePure.kt`). A `Str` tested against literals lowers to a view of it per
   test - `spanOfStr(name) == "Int" || spanOfStr(name) == "Int8" || ...` (`Parser.kt`'s
@@ -656,6 +661,36 @@ checked like the others under `--verify-il`, and the `time` topic times them tog
   compiler's own C++ is 122,685 lines, 4 fewer, some two hundred lines moved; a self-transpile
   takes the same 5.6 s with the pass off. `--no-licm` turns it off, `--no-licm-calls` and
   `--no-licm-reads` one stage (`stress/licm-*`; four of the seven pin the hoist in a golden).
+- **The index widths: what is only ever an index is declared pointer-wide**
+  (`src/linear/WidenIndexIl.kt`) - after the for-walk and before the concat fusion. An `Int`
+  slot the frame owns whose every read is the index of a pointer or a span (`base.ptr[i]`,
+  `*Char`, unsafe's `ByteView`), an operand of the built-in `+`/`-`/`*` writing such a slot,
+  or one side of a built-in comparison whose other side is such a slot or a literal, is
+  declared `Int64`: the value is the same (every write stored an `Int`), and the index C++
+  spells is the pointer-wide one MSVC's auto-vectorizer asks for. A 32-bit temporary between
+  a loop's counter and a load is its reason 1300; a 32-bit *counter* is 1300 again under
+  `/GL`, where the function is inlined and the trip count known; and a counter widened beside
+  an `Int` bound is 1302, the comparison widening every iteration - so a loop's counter goes
+  with its bound and its temporaries, or not at all. And not every counter should: inside a
+  loop the two sides of a comparison widen only when the loop writes one of them and not the
+  other - the counter, against a bound it leaves alone (`x < w - 1`, computed once before
+  the loop). A bound the loop writes itself (`_sm_lw = span.len` in a for-walk's header,
+  `while (i < view.len)`) is one C++ loads every iteration, and there the widened loop is
+  the worse one: MSVC vectorizes bench `sum`'s span scan at the `Int` counter (103 ms) and
+  refuses it widened (1302, 140 ms). Nothing else moves: a slot read as a
+  number - a call's argument, a cast, a pack item, a return - keeps its type, as does one
+  compared with a slot that does, and an argument is never one (its type is the signature's).
+  A read is judged per operand position (`ilOperandKind`): a `BinaryOp`'s symbol is a pool
+  index, which is some slot's number as often as not. Measured: bench `blur` through row
+  views, its kernel 46 ms to 33 ms under the bench's `/GL` flags (the expert C++ row: 34 ms),
+  the loop four pixels per iteration through `movd`/`punpck`/`paddd` either way; without
+  `/GL` the standalone compile vectorized at 33 ms all along; the sixteen bench rows as
+  `run.js` times them, 0.989x their geometric mean against the compiler before, no row
+  outside run-to-run noise. 41 goldens move, the prelude's digit writer (`end`, `pair`) in
+  most of them. `--no-index-widths` turns it off.
+  Not done, measured: the same `sum` loop written as a C++ `for` runs in 77 ms at either
+  counter width - MSVC's canonical shape - against 103 ms for the goto form the emitter
+  writes; a `for`-shaped emission is an emitter change that touches every loop.
 
 ## Printing it
 
@@ -664,7 +699,7 @@ then one line per instruction with the operands resolved and the source line app
 body the emitter reads is printed - a task's `run`, a machine's method and a lambda's with
 the plain ones - as the emitter reads it, after the concat fusion, the reference promotion
 and the pure-call reuse; the for-walk, the loop-invariant motion and the span binding read a
-body before them, and the topic `spandump` prints it there. Real output, verbatim:
+body before them, the index widths too, and the topic `spandump` prints it there. Real output, verbatim:
 
 ```
 # src/codegen/Codegen.kt:54  ns1_cgJoin (*List<Str> parts, Str separator) -> Str

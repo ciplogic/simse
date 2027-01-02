@@ -332,6 +332,13 @@ fun main(args: List<Str>): Int {
                 ilSetForWalk(false)
             }
 
+            // The index widths off (src/linear/WidenIndexIl.kt): a slot only ever read as an
+            // index stays the `Int` it was declared. The escape hatch if a widened slot is
+            // ever wrong.
+            "--no-index-widths" -> {
+                ilSetIndexWidths(false)
+            }
+
             // The loop-invariant motion off (src/linear/LicmIl.kt): both stages, the pure
             // call and the invariant read, stay in the loop. The escape hatch if a hoist is
             // ever wrong.
@@ -422,7 +429,7 @@ fun main(args: List<Str>): Int {
 
             "-h", "--help" -> {
                 println("simse " + simseVersion)
-                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-borrow] [--no-check-types] [--no-for-walk] [--no-licm] [--no-licm-calls] [--no-licm-reads] [--verify-il] [--no-escape] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
+                println("usage: simse <input.kt>... [-o <output.cpp>] [--prelude <dir>] [--root <dir>]... [--module <dir>]... [--tests] [--no-borrow] [--no-check-types] [--no-for-walk] [--no-index-widths] [--no-licm] [--no-licm-calls] [--no-licm-reads] [--verify-il] [--no-escape] [--showLinearRepresentation] [--showBorrow] [--showEscape] [--showAsync] [--profile] [--profile-file <path>] [--profile-nanos] [--diagnostics <topics>] [--version]")
                 return 0
             }
 

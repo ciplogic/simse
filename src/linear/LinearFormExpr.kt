@@ -1134,17 +1134,23 @@ fun IlExtractor.packArgument(wanted: AstXmlNode, slot: Int): Int {
 }
 
 // An item of the stringification builtins (`fmtStr`, `fmtStrWith`) whose type no concatenation
-// appends is its `toString`: the member call goes through the call's own extraction, so a type that
-// has none is the compiler's member report at the item - where the item stood raw in a `List<Str>`
-// for cl.exe to refuse. What stands as it is: a `Str`, a borrowed one, and the types the fusion
-// appends (`ilConcatAppends`). An enum is its value, `e.toInt()` alone, an `Int` item like any other
-// whose digits the fusion writes (not `e.toInt().toString()`: a call written here is in no syntax,
-// `C3861` on a program that spells no `toString` of its own). A literal is bound to a slot first
-// (`boxSource`); the call carries the item's position, so the report lands there.
+// appends is its `toString` (`ilTextItem`): the member call goes through the call's own extraction,
+// so a type that has none is the compiler's member report at the item - where the item stood raw in
+// a `List<Str>` for cl.exe to refuse.
 fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode {
     if (!tcIsStringifyBuiltin(xmlAttr(callee, AstNodeAttributeKind.Name))) {
         return item
     }
+    return this.ilTextItem(item)
+}
+
+// The text of a concatenated operand: what stands as it is a `Str`, a borrowed one, and the types
+// the fusion appends (`ilConcatAppends`); anything else is its `toString`. An enum is its value,
+// `e.toInt()` alone, an `Int` item like any other whose digits the fusion writes (not
+// `e.toInt().toString()`: a call written here is in no syntax, `C3861` on a program that spells no
+// `toString` of its own). A literal is bound to a slot first (`boxSource`); the call carries the
+// item's position, so the report lands there.
+fun IlExtractor.ilTextItem(item: AstXmlNode): AstXmlNode {
     var type: AstXmlNode = this.argumentType(item)
     var receiver: AstXmlNode = item
     if (xmlIsEmpty(type)) {
@@ -1179,6 +1185,37 @@ fun IlExtractor.ilStringItem(callee: *AstXmlNode, item: AstXmlNode): AstXmlNode 
         member = "toInt"
     }
     return ilItemCallOn(receiver, member, item)
+}
+
+// Whether `a + b` is the text concatenation - the one whose destination is a `Str` and whose
+// operands stand as text: no operator of the left operand's own type takes the right one
+// (`operatorRecord`'s direct match - `Tag.plus(other: Tag): Str` is its user's, and takes what
+// it takes), which leaves the built-in: a `Str` or a text on either side.
+fun IlExtractor.ilIsTextPlus(slot: Int, lhs: *AstXmlNode): Bool {
+    if (ilVarTypeName(this.out, slot) != "Str" || this.fn.facts == null) {
+        return false
+    }
+    val leftType: AstXmlNode = this.argumentType(*lhs)
+    if (!xmlIsEmpty(leftType)) {
+        val direct: Int = this.spellingTarget("plus", leftType, 1)
+        if (direct >= 0 && direct < this.fn.facts.functions.size()) {
+            val found: *SemFnFact = *this.fn.facts.functions[direct]
+            if (xmlAttr(found.decl, AstNodeAttributeKind.IsOperator) == "true") {
+                return false
+            }
+        }
+    }
+    return true
+}
+
+// The right operand of `+` over a `Str` (`a + b`): its text (`ilTextItem`), except a view - the
+// runtime's `plus` takes a `StrView` as it is, where a text made of it first would only copy.
+fun IlExtractor.ilPlusText(item: AstXmlNode): AstXmlNode {
+    val type: AstXmlNode = this.argumentType(item)
+    if (!xmlIsEmpty(type) && ilTypeText(semPointee(*type)) == "StrView") {
+        return item
+    }
+    return this.ilTextItem(item)
 }
 
 // Whether a type node names an enum, as the call extraction asks it (`receiverIsValue`).

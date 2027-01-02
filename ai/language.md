@@ -93,8 +93,12 @@ a literal dollar (`\$` when the next byte would start one). An item of any type 
 whichever way the compiler answers the call: a number, a `Bool` or a `Char` as written,
 an enum as its value, anything else through its `toString()` (`"f=$f"` on a `Float64` works)
 - and a type with no
-`toString()` is an error at the item. `+` concatenates `Str`; `fmtStr("|.|", a, b)` builds one
-buffer (prefer it to a chain of `+`). A method chain may wrap onto continuation lines that
+`toString()` is an error at the item. `+` concatenates when either side is a text, taking
+every operand's text the way an item does (`"n=" + n`, `"" + flag + '!'`); a chain of `+`
+and `fmtStr("|.|", a, b)` both build one buffer, as does a lone `n.toString()`, and an
+operand the compiler can evaluate - `"x = " + 7`, `(2.5).toString()`, `true.toString()` -
+is its text in the program (adjacent literals joined). `out.appendInt(n)` appends the digits
+in place (`appendUInt64` for `unsafe.UInt64`). A method chain may wrap onto continuation lines that
 start with `.` — the one newline an expression may span (`Box(1)` then `.bumped()` on the
 next line); a newline that starts no `.` ends the expression.
 

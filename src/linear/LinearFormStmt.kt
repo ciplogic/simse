@@ -904,21 +904,32 @@ fun IlExtractor.intoAt(slot: Int, e: *AstXmlNode): Unit {
             val lhs: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Lhs)
             val rhs: *AstXmlNode = xmlChildPtr(e, AstNodeKind.Rhs)
             val opText: Str = xmlAttr(e, AstNodeAttributeKind.Op)
-            val leftSlot: Int = this.operandOf(lhs)
-            val rightSlot: Int = this.operandOf(rhs)
+            // `a + b` over a `Str` (`ilIsTextPlus`): each operand is its text, as an interpolated
+            // item's (`ilTextItem`) - a number or a bool stays raw, its digits a part of the fused
+            // chain; a type the fusion cannot append is its `toString` here, so the chain fuses
+            // and the runtime's `plus` never meets an operand C++ refuses. Either side may be the
+            // text (`n + " items"` too: `binaryFromTypes`).
+            var rhsNode: AstXmlNode = *rhs
+            var lhsNode: AstXmlNode = *lhs
+            if (opText == "+" && this.ilIsTextPlus(slot, lhs)) {
+                rhsNode = this.ilPlusText(*rhs)
+                lhsNode = this.ilPlusText(*lhs)
+            }
+            val leftSlot: Int = this.operandOf(*lhsNode)
+            val rightSlot: Int = this.operandOf(*rhsNode)
             if (opText == "==" || opText == "!=") {
                 this.ilTypeNullOperand(lhs, rhs, leftSlot)
                 this.ilTypeNullOperand(rhs, lhs, rightSlot)
             }
             // Before the handle operands are read through (`binaryOperand`): the operands'
             // own slots are what the frame typed, and the rule reads a handle itself.
-            this.typeBinaryFromOperands(slot, opText, leftSlot, lhs, rightSlot, rhs)
-            val left: Int = this.binaryOperand(lhs, rhs, leftSlot)
-            val right: Int = this.binaryOperand(rhs, lhs, rightSlot)
+            this.typeBinaryFromOperands(slot, opText, leftSlot, *lhsNode, rightSlot, *rhsNode)
+            val left: Int = this.binaryOperand(*lhsNode, *rhsNode, leftSlot)
+            val right: Int = this.binaryOperand(*rhsNode, *lhsNode, rightSlot)
             this.emit(
                 IlOpKind.BinaryOp, ilOps5(
                     slot, this.poolIndex(opText), left, right,
-                    this.operatorRecord(opText, slot, left, lhs, right, rhs)
+                    this.operatorRecord(opText, slot, left, *lhsNode, right, *rhsNode)
                 )
             )
             return

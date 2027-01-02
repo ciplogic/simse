@@ -1,16 +1,18 @@
 // MergeConcat.kt: the IL's n-ary concatenation (impl_specs/linear-il.md, "Concat") - a `+` chain over
 // `Str` and an `fmtStr`/`fmtStrWith` (literal separator) become *one* `Concat` over every part, which
 // the emitter expands into one length sum, one `resize` and one slot write per part
-// (src/rtl/_res.md's `strcat` section). Three shapes, each refusing rather than guessing: a `Str`
-// temp or a number's text read exactly once, and the `Pack`/`Deref`/`Call` of an `fmtStr`. A *part*
-// is what the emitter can append (`ilConcatPartText`, src/codegen/IlCodeGen.kt): an owned `Str`, a
-// `Char`, a pooled literal, or - only from a fold - a number or bool; a `StrView` slot refuses (it
-// may look into the `Str` the concat writes into), as do a raw number operand (C++ appends
-// `(char) n`), a `Char` (`Int8` would blur part kinds) and a float fold. The *destination* needs a
-// declaration of its own and is read at most once, as the first part (`s = s + x`). When the fusion
-// declines, every appended-type item of a pack into a `List<Str>` is made its text, one `Concat` of
-// the item alone (`ilPackItemsText`); a literal number never comes that far (`ilStringified`,
-// ConstIl.kt) and any other type is its `toString` already (`ilStringItem`, LinearFormExpr.kt).
+// (src/rtl/_res.md's `strcat` section). A `toString` on a number or a bool alone is the one-part
+// `Concat` of its receiver, written the same way. Four shapes, each refusing rather than guessing: a
+// `Str` temp or a number's text read exactly once, and the `Pack`/`Deref`/`Call` of an `fmtStr`. A
+// *part* is what the emitter can append (`ilConcatPartText`, src/codegen/IlCodeGen.kt): an owned
+// `Str`, a `Char`, a pooled literal, or a number or bool - folded from a `toString` receiver or
+// raw, as an interpolated item stands (`"a" + n` is `"a$n"`); a `StrView` slot refuses (it may look
+// into the `Str` the concat writes into), as does a float fold. An operand of another type is its
+// `toString` before the `+` is lowered (`ilTextItem`, LinearFormExpr.kt), as an `fmtStr` item's is.
+// The *destination* needs a declaration of its own and is read at most once, as the first part
+// (`s = s + x`). When the fusion declines, every appended-type item of a pack into a `List<Str>` is
+// made its text, one `Concat` of the item alone (`ilPackItemsText`); a literal number never comes
+// that far (`ilStringified`, ConstIl.kt).
 
 package linear
 
@@ -124,9 +126,10 @@ fun ilConcatAppends(text: Str): Bool {
     return text == "Str" || text == "Char" || ilConcatNumberOk(text)
 }
 
-// Whether a `+` operand may be a part *without* a fold: a literal, or a `Str`/`Char` value.
-// A `StrView` value is refused (it could look into the destination) and so is a number
-// (`s + n` appends `(char) n`, which is not the same as its digits).
+// Whether a `+` operand may be a part *without* a fold: a literal, a `Str`/`Char` value, or a
+// number or bool value - its digits or word, as a folded `toString` receiver's would be written
+// (`"a" + n` and `"a$n"` are one text). A `StrView` value is refused (it could look into the
+// destination) and so is a handle: what it holds is read through first (`binaryOperand`).
 fun ilConcatOperandOk(il: *IlBody, operand: Int): Bool {
     if (operand < 0) {
         return ilConcatConstantOk(il, operand)
@@ -139,7 +142,7 @@ fun ilConcatOperandOk(il: *IlBody, operand: Int): Bool {
         return false
     }
     val text: Str = ilTypeText(typeNode)
-    return text == "Str" || text == "Char"
+    return text == "Str" || text == "Char" || ilConcatNumberOk(text)
 }
 
 // A literal part: the pool's own first character says which kind it is.
@@ -240,11 +243,38 @@ data class IlConcatFuser(
         this.cols.append(col)
     }
 
+    // The parts of one `Concat`, its *destination* first. Literals that stand next to each other
+    // are one literal - `"a" + "b" + x`, and `"x=" + 7` once the constant pass made `7` the text
+    // `"7"`: a join of two texts is one text, written with one copy. Their spellings join as
+    // written (an escape stays an escape), so the merged entry is a literal the pool holds as any
+    // other (`ilConcatPoolIndex`).
     fun emitConcat(dst: Int, parts: *List<Int>, line: Int, col: Int): Unit {
         var operands: List<Int> = List<Int>()
         operands.append(dst)
-        for (part in parts) {
-            operands.append(part)
+        var merging: Bool = false
+        var merged: Str = ""
+        var i: Int = 0
+        while (i < parts.size()) {
+            val part: Int = parts[i]
+            var text: Str = ""
+            if (part < 0 && -1 - part < this.il.pool.size()) {
+                text = this.il.pool[-1 - part]
+            }
+            if (text.size() >= 2 && text[0] == '\"' && text[text.size() - 1] == '\"') {
+                merged = merged + text.substr(1, text.size() - 2)
+                merging = true
+            } else {
+                if (merging) {
+                    operands.append(-1 - ilConcatPoolIndex(this.il, `"@merged"`))
+                    merging = false
+                    merged = ""
+                }
+                operands.append(part)
+            }
+            i++
+        }
+        if (merging) {
+            operands.append(-1 - ilConcatPoolIndex(this.il, `"@merged"`))
         }
         this.ops.append(IlOp(IlOpKind.Concat, operands))
         this.lines.append(line)
@@ -359,6 +389,15 @@ data class IlConcatFuser(
             }
         }
         if (!ilConcatOperandOk(this.il, operand)) {
+            // A number or bool literal is its text, as a `Pack` item's is made (`ilStringified`):
+            // `"a" + 5` and a `val` the constant pass folded to `5` both stand as `"5"`.
+            if (operand < 0) {
+                val quoted: Int = ilStringified(this.il, operand)
+                if (quoted != 1) {
+                    parts.append(quoted)
+                    return true
+                }
+            }
             return false
         }
         parts.append(operand)
@@ -588,6 +627,25 @@ data class IlConcatFuser(
                     this.emitConcat(ilConcatDst(op), *withParts, line, col)
                     i++
                     continue
+                }
+                // A `toString` on a number or a bool with nothing appended: one `Concat` of the
+                // receiver alone, the digits written into the result's own buffer. The callee's
+                // way (`intToStr`: a text built, returned as a copy, copied again) was three times
+                // the digits' own cost; the expansion has none of it. The destination needs a
+                // type node of its own, as a chain's does (`plusParts`): a slot without one has
+                // no declaration the expansion could assign, and the call stays.
+                val alone: Int = this.foldReceiver(op)
+                val aloneDst: Int = ilConcatDst(op)
+                if (alone >= 0 && aloneDst != alone && aloneDst < this.il.vars.size()
+                    && !xmlIsEmpty(ilVarType(this.il, aloneDst))
+                ) {
+                    var parts: List<Int> = List<Int>()
+                    parts.append(alone)
+                    if (ilConcatDstOk(aloneDst, *parts)) {
+                        this.emitConcat(aloneDst, *parts, line, col)
+                        i++
+                        continue
+                    }
                 }
             }
             if (op.kind == IlOpKind.BinaryOp) {

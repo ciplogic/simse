@@ -59,10 +59,10 @@ fun ilConcatPoolOf(il: *IlBody): IlConcatPool {
 }
 
 // Whether a body's ops hold anything the concat fusion could fire on: a `+` writing a `Str`
-// slot or an `fmtStr`/`fmtStrWith` call writing one - the same destination rule `plusParts`
-// and `fmtParts` apply (`MergeConcat.kt`), so only what fusion rewrites counts, and arithmetic
-// `+` drags in nothing. Conservative where fusion can still decline: a yes costs three small
-// bodies; a wrong no leaves a program referencing functions nothing emitted.
+// slot, an `fmtStr`/`fmtStrWith` call writing one, or a `toString` call on a number or a bool
+// (`MergeConcat.kt`, `run` - a one-part `Concat`) - only what fusion rewrites counts, and
+// arithmetic `+` drags in nothing. Conservative where fusion can still decline: a yes costs three
+// small bodies; a wrong no leaves a program referencing functions nothing emitted.
 fun ilConcatCapableBody(body: *IlBody): Bool {
     for (*op in body.ops) {
         if (op.kind == IlOpKind.BinaryOp && op.operands.size() > 1) {
@@ -79,7 +79,7 @@ fun ilConcatCapableBody(body: *IlBody): Bool {
             val record: Int = op.operands[1]
             if (record >= 0 && record < body.methods.size()) {
                 val name: Str = body.methods[record].name
-                if (name == "fmtStr" || name == "fmtStrWith") {
+                if (name == "fmtStr" || name == "fmtStrWith" || name == "toString") {
                     val dst: Int = op.operands[0]
                     if (dst >= 0 && dst < body.vars.size()) {
                         if (ilTypeName(body, body.vars[dst].typeIndex) == "Str") {
@@ -125,6 +125,7 @@ fun Emitter.ilConcatReachScan(facts: *SemFacts): Unit {
         }
         if (ilConcatCapableUnit(unitPtr)) {
             this.referencedNames.insert("strAddInt", true)
+            this.referencedNames.insert("strAddIntAt", true)
             this.referencedNames.insert("strCountDigits", true)
             this.referencedNames.insert("strBoolView", true)
             this.ilConcatPoolHelperLiterals(facts)
@@ -142,8 +143,8 @@ fun Emitter.ilConcatPoolHelperLiterals(facts: *SemFacts): Unit {
         if (!helper.prelude || !helper.hasBody) {
             continue
         }
-        if (helper.name != "strAddInt" && helper.name != "strCountDigits"
-            && helper.name != "strBoolView"
+        if (helper.name != "strAddInt" && helper.name != "strAddIntAt"
+            && helper.name != "strCountDigits" && helper.name != "strBoolView"
         ) {
             continue
         }
@@ -350,7 +351,8 @@ fun Emitter.ilConcatStatements(il: *IlBody, frame: *IlFrame, op: *IlOp, level: I
 // One part's value, spelled the way its operand is (`ilOperandVal`/`ilValText`): a pooled literal
 // becomes its table entry, a lowering-invented piece the literal itself, a slot its name. A
 // *handle* slot is dereferenced - a folded `toString` reads its receiver through `*T`/`&T`, and
-// the part writes that value, never the pointer.
+// the part writes that value, never the pointer - except the receiver `this` of a method on a
+// scalar (`fun Int.f()`), which the emitter already spells as the value (`(*self)`).
 fun Emitter.ilConcatPartText(il: *IlBody, frame: *IlFrame, part: Int): Str {
     val v: IlVal = this.ilOperandVal(il, frame, part, 0)
     if (v.kind == IlValKind.Empty) {
@@ -359,7 +361,8 @@ fun Emitter.ilConcatPartText(il: *IlBody, frame: *IlFrame, part: Int): Str {
     var text: Str = this.ilValText(il, frame, v, 0, xmlEmptyNode())
     if (part >= 0) {
         var typeNode: AstXmlNode = ilVarType(il, part)
-        if (this.isHandleType(*typeNode)) {
+        val isThis: Bool = v.kind == IlValKind.Name && v.text == "this"
+        if (this.isHandleType(*typeNode) && !isThis) {
             text = `(*@text)`
         }
     }

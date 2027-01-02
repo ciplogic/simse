@@ -40,8 +40,9 @@ define it as an intrinsic and move the logic out").
 The string library's whole surface (`find`/`findFrom`, `lastIndexOf`, `split`,
 `replace`, `trim`, `substr`, `startsWith`/`endsWith`, case folding, the `Char`
 predicates, `toInt` with `from_chars` semantics, `intToStr`), the array conversions,
-`fmtStr`/`fmtStrWith`, the `Opt`/`Res` bodies, the concat trio (`strCountDigits` over
-`bitWidth64`, `strAddInt`, `strBoolView`), and the resource format's hex/quote
+`fmtStr`/`fmtStrWith`, the `Opt`/`Res` bodies, the concat group (`strCountDigits`, a
+comparison tree over the magnitude; `strAddIntAt`/`strAddInt`, the pair-table digit writer
+that `appendInt` and `intToStr` share; `strBoolView`), and the resource format's hex/quote
 helpers. The borrow prover's `mutates` mark (`specs/attributes.md`) is what makes
 result-building bodies provable; `bpCppCalled` scans the *resource texts* for
 C++-faced names - and only those (headers precede every declaration, so a name in a

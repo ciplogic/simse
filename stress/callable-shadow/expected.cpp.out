@@ -40,13 +40,13 @@ using ns1_Step = Func<Int(Int)>;
 // The program's string literals: one pool, and two run-length encoded index
 // series (offsets as deltas, then lengths), each as what to subtract from the
 // previous value; strtable.hpp has the stream format.
-static const Int __sm_stringCount = 1;
+static const Int __sm_stringCount = 4;
 static const char __sm_stringPool[] =
-    "" 
+    "00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899" "false" "true" "" 
 ;
-static const Int16 __sm_stringStarts[] = {1,1,0};
-static const Int16 __sm_stringLens[] = {1,1,0};
-static_assert(sizeof(__sm_stringPool) - 1 == 0, "the string pool and its length index disagree");
+static const Int16 __sm_stringStarts[] = {4,4,0,-200,195,1};
+static const Int16 __sm_stringLens[] = {4,4,-200,195,1,4};
+static_assert(sizeof(__sm_stringPool) - 1 == 209, "the string pool and its length index disagree");
 static Span<Char> __sm_stringTable[__sm_stringCount];
 static struct __SmStringTableInitType {
     __SmStringTableInitType() {
@@ -84,11 +84,6 @@ template <class T>
 void simse_list_plusAssign(List<T>& self, const std::type_identity_t<T>& value);
 void simse_str_appendStrPtr(Str& self, const Str* value);
 void simse_str_reserve(Str& self, Int count);
-
-template <class T>
-void simse_list_clear(List<T>& self);
-template <class T>
-void simse_list_reserve(List<T>& self, Int count);
 
 Int simse_lenOf(const Str& self);
 template <class T, int N>
@@ -219,6 +214,15 @@ SteppedRange step(Range* self, Int by);
 SteppedRange step(SteppedRange* self, Int by);
 template <class T>
 Int size(Span<T>* self);
+template <class T>
+T get(Span<T>* self, Int index);
+Str substr(Span<Char>* self, Int from, Int count);
+Str toString(Span<Char>* self);
+Int strCountDigits(Int64 value);
+void strAddIntAt(Char* target, Int at, Int64 value, Int count);
+void strAddInt(Char* target, Int64 value, Int count);
+Span<Char> strBoolView(Bool value);
+Str substr(Str* self, Int start, Int len);
 Str intToStr(Int64 value);
 Str toString(Int* self);
 Str toString(Int64* self);
@@ -253,12 +257,58 @@ template <class T>
 Int size(Span<T>* self) {
     return self->len;
 }
-Str intToStr(Int64 value) {
-    Int64 rest;
+template <class T>
+T get(Span<T>* self, Int index) {
+    T _sm_expr1;
+    _sm_expr1 = self->ptr[index];
+    return _sm_expr1;
+}
+Str substr(Span<Char>* self, Int from, Int count) {
+    Int len, begin, take;
     Bool _sm_expr1;
-    Str reversed, out;
-    Int digit, i;
-    Char ch;
+    Str out;
+    len = size(self);
+    begin = from;
+    _sm_expr1 = begin < 0;
+    if (_sm_expr1) goto L1;
+    goto L2;
+    L1:;
+    begin = 0;
+    L2:;
+    _sm_expr1 = begin > len;
+    if (_sm_expr1) goto L3;
+    goto L4;
+    L3:;
+    begin = len;
+    L4:;
+    take = len - begin;
+    _sm_expr1 = count >= 0;
+    if (_sm_expr1) goto L7;
+    goto L6;
+    L7:;
+    _sm_expr1 = count < take;
+    if (_sm_expr1) goto L5;
+    goto L6;
+    L5:;
+    take = count;
+    L6:;
+    _sm_expr1 = take > 0;
+    if (_sm_expr1) goto L8;
+    goto L9;
+    L8:;
+    simse_str_setBytes(out, self->ptr, begin, take);
+    L9:;
+    return out;
+}
+Str toString(Span<Char>* self) {
+    Str _sm_expr1;
+    _sm_expr1 = substr(self, 0, size(self));
+    return _sm_expr1;
+}
+Int strCountDigits(Int64 value) {
+    Int64 rest, _sm_expr19;
+    Bool _sm_expr1;
+    Int digits, _sm_expr3;
     rest = value;
     _sm_expr1 = rest > 0;
     if (_sm_expr1) goto L1;
@@ -266,39 +316,302 @@ Str intToStr(Int64 value) {
     L1:;
     rest = 0 - rest;
     L2:;
-    reversed = __sm_stringTable[0];
-    _sm_expr1 = rest == 0;
+    digits = 0;
+    _sm_expr3 = -100000000;
+    _sm_expr1 = rest > _sm_expr3;
     if (_sm_expr1) goto L3;
     goto L4;
     L3:;
-    simse_str_append(reversed, '0');
-    L4:;
-    _sm_expr1 = rest < 0;
-    if (!(_sm_expr1)) goto L6;
-    digit = 0 - Int(rest % 10);
-    ch = Char('0' + digit);
-    simse_str_append(reversed, ch);
-    rest = rest / 10;
-    goto L4;
-    L6:;
-    out = __sm_stringTable[0];
-    digit = simse_lenOf(reversed);
-    simse_str_reserve(out, digit + 1);
-    _sm_expr1 = value < 0;
+    _sm_expr3 = -10000;
+    _sm_expr1 = rest > _sm_expr3;
+    if (_sm_expr1) goto L5;
+    goto L6;
+    L5:;
+    _sm_expr3 = -100;
+    _sm_expr1 = rest > _sm_expr3;
     if (_sm_expr1) goto L7;
     goto L8;
     L7:;
-    simse_str_append(out, '-');
-    L8:;
-    digit = simse_lenOf(reversed);
-    i = digit - 1;
+    _sm_expr3 = -10;
+    _sm_expr1 = rest > _sm_expr3;
+    if (_sm_expr1) goto L9;
+    goto L10;
     L9:;
-    _sm_expr1 = i >= 0;
+    digits = 1;
+    goto L56;
+    L10:;
+    digits = 2;
+    goto L56;
+    L8:;
+    _sm_expr3 = -1000;
+    _sm_expr1 = rest > _sm_expr3;
+    if (_sm_expr1) goto L13;
+    goto L14;
+    L13:;
+    digits = 3;
+    goto L56;
+    L14:;
+    digits = 4;
+    goto L56;
+    L6:;
+    _sm_expr3 = -1000000;
+    _sm_expr1 = rest > _sm_expr3;
+    if (_sm_expr1) goto L17;
+    goto L18;
+    L17:;
+    _sm_expr3 = -100000;
+    _sm_expr1 = rest > _sm_expr3;
+    if (_sm_expr1) goto L19;
+    goto L20;
+    L19:;
+    digits = 5;
+    goto L56;
+    L20:;
+    digits = 6;
+    goto L56;
+    L18:;
+    _sm_expr3 = -10000000;
+    _sm_expr1 = rest > _sm_expr3;
+    if (_sm_expr1) goto L23;
+    goto L24;
+    L23:;
+    digits = 7;
+    goto L56;
+    L24:;
+    digits = 8;
+    goto L56;
+    L4:;
+    _sm_expr19 = -10000000000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L27;
+    goto L28;
+    L27:;
+    _sm_expr19 = -1000000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L29;
+    goto L30;
+    L29:;
+    _sm_expr19 = -10000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L31;
+    goto L32;
+    L31:;
+    _sm_expr3 = -1000000000;
+    _sm_expr1 = rest > _sm_expr3;
+    if (_sm_expr1) goto L33;
+    goto L34;
+    L33:;
+    digits = 9;
+    goto L56;
+    L34:;
+    digits = 10;
+    goto L56;
+    L32:;
+    _sm_expr19 = -100000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L37;
+    goto L38;
+    L37:;
+    digits = 11;
+    goto L56;
+    L38:;
+    digits = 12;
+    goto L56;
+    L30:;
+    _sm_expr19 = -100000000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L41;
+    goto L42;
+    L41:;
+    _sm_expr19 = -10000000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L43;
+    goto L44;
+    L43:;
+    digits = 13;
+    goto L56;
+    L44:;
+    digits = 14;
+    goto L56;
+    L42:;
+    _sm_expr19 = -1000000000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L47;
+    goto L48;
+    L47:;
+    digits = 15;
+    goto L56;
+    L48:;
+    digits = 16;
+    goto L56;
+    L28:;
+    _sm_expr19 = -100000000000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L51;
+    goto L52;
+    L51:;
+    digits = 17;
+    goto L56;
+    L52:;
+    _sm_expr19 = -1000000000000000000;
+    _sm_expr1 = rest > _sm_expr19;
+    if (_sm_expr1) goto L54;
+    goto L55;
+    L54:;
+    digits = 18;
+    goto L56;
+    L55:;
+    digits = 19;
+    L56:;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L57;
+    goto L58;
+    L57:;
+    digits = digits + 1;
+    L58:;
+    return digits;
+}
+void strAddIntAt(Char* target, Int at, Int64 value, Int count) {
+    Int64 rest, end, pair, _sm_expr9, _sm_expr10, _sm_expr12, _sm_expr19, _sm_expr26;
+    Bool _sm_expr1;
+    Span<Char> pairs;
+    Int _sm_expr4, chunk, i, top;
+    Char _sm_expr8, _sm_expr11;
+    rest = value;
+    _sm_expr1 = rest > 0;
+    if (_sm_expr1) goto L1;
+    goto L2;
+    L1:;
+    rest = 0 - rest;
+    L2:;
+    pairs = __sm_stringTable[0];
+    end = at + count;
+    _sm_expr1 = value < 0;
+    if (_sm_expr1) goto L3;
+    goto L4;
+    L3:;
+    target[at] = '-';
+    L4:;
+    _sm_expr4 = -1000000000;
+    _sm_expr1 = rest <= _sm_expr4;
+    if (!(_sm_expr1)) goto L6;
+    _sm_expr4 = Int(rest % 1000000000);
+    chunk = 0 - _sm_expr4;
+    rest = rest / 1000000000;
+    i = 0;
+    L7:;
+    _sm_expr1 = i < 4;
+    if (!(_sm_expr1)) goto L8;
+    pair = chunk % 100;
+    chunk = chunk / 100;
+    end = end - 2;
+    _sm_expr9 = pair * 2;
+    _sm_expr8 = (pairs.ptr[_sm_expr9]);
+    target[end] = _sm_expr8;
+    _sm_expr10 = end + 1;
+    _sm_expr12 = _sm_expr9 + 1;
+    _sm_expr11 = (pairs.ptr[_sm_expr12]);
+    target[_sm_expr10] = _sm_expr11;
+    i = i + 1;
+    goto L7;
+    L8:;
+    end = end - 1;
+    _sm_expr8 = Char('0' + chunk);
+    target[end] = _sm_expr8;
+    goto L4;
+    L6:;
+    _sm_expr4 = Int(rest);
+    top = 0 - _sm_expr4;
+    L9:;
+    _sm_expr1 = top >= 100;
     if (!(_sm_expr1)) goto L10;
-    simse_str_append(out, reversed[i]);
-    i = i - 1;
+    pair = top % 100;
+    top = top / 100;
+    end = end - 2;
+    _sm_expr19 = pair * 2;
+    _sm_expr8 = (pairs.ptr[_sm_expr19]);
+    target[end] = _sm_expr8;
+    _sm_expr10 = end + 1;
+    _sm_expr12 = _sm_expr19 + 1;
+    _sm_expr11 = (pairs.ptr[_sm_expr12]);
+    target[_sm_expr10] = _sm_expr11;
     goto L9;
     L10:;
+    _sm_expr1 = top >= 10;
+    if (_sm_expr1) goto L11;
+    goto L12;
+    L11:;
+    end = end - 2;
+    _sm_expr26 = top * 2;
+    _sm_expr8 = (pairs.ptr[_sm_expr26]);
+    target[end] = _sm_expr8;
+    pair = end + 1;
+    _sm_expr10 = _sm_expr26 + 1;
+    _sm_expr11 = (pairs.ptr[_sm_expr10]);
+    target[pair] = _sm_expr11;
+    goto L13;
+    L12:;
+    end = end - 1;
+    _sm_expr8 = Char('0' + top);
+    target[end] = _sm_expr8;
+    L13:;
+}
+void strAddInt(Char* target, Int64 value, Int count) {
+    strAddIntAt(target, 0, value, count);
+}
+Span<Char> strBoolView(Bool value) {
+    if (value) goto L1;
+    goto L2;
+    L1:;
+    return __sm_stringTable[2];
+    L2:;
+    return __sm_stringTable[1];
+}
+Str substr(Str* self, Int start, Int len) {
+    Int begin, _sm_expr3, count;
+    Bool _sm_expr1;
+    Str out;
+    begin = start;
+    _sm_expr1 = begin < 0;
+    if (_sm_expr1) goto L1;
+    goto L2;
+    L1:;
+    begin = 0;
+    L2:;
+    _sm_expr3 = simse_lenOf((*self));
+    _sm_expr1 = begin > _sm_expr3;
+    if (_sm_expr1) goto L3;
+    goto L4;
+    L3:;
+    begin = simse_lenOf((*self));
+    L4:;
+    _sm_expr3 = simse_lenOf((*self));
+    count = _sm_expr3 - begin;
+    _sm_expr1 = len >= 0;
+    if (_sm_expr1) goto L7;
+    goto L6;
+    L7:;
+    _sm_expr1 = len < count;
+    if (_sm_expr1) goto L5;
+    goto L6;
+    L5:;
+    count = len;
+    L6:;
+    _sm_expr1 = count > 0;
+    if (_sm_expr1) goto L8;
+    goto L9;
+    L8:;
+    simse_str_setBytes(out, simse_str_data(self), begin, count);
+    L9:;
+    return out;
+}
+Str intToStr(Int64 value) {
+    Str out;
+    Int count;
+    out = __sm_stringTable[3];
+    count = strCountDigits(value);
+    simse_str_resize(out, count);
+    strAddInt(simse_str_data(&out), value, count);
     return out;
 }
 Str toString(Int* self) {
@@ -339,6 +652,8 @@ int main(int argc, char** argv) {
         simse_list_append(args, Str(argv[simse_argIndex]));
         simse_argIndex = simse_argIndex + 1;
     }
+    Char* __sm_catP;
+    Int __sm_catC0;
     Func<Int(Int)> step, captured;
     Int total, _sm_expr1, _sm_expr2;
     Str _sm_expr5;
@@ -347,7 +662,10 @@ int main(int argc, char** argv) {
     _sm_expr2 = step(10);
     _sm_expr1 = _sm_expr2 + ns1_runStepper(captured);
     total = _sm_expr1 + captured(5);
-    _sm_expr5 = toString(simse_addressOf(total));
+    __sm_catC0 = strCountDigits(total);
+    _sm_expr5.resize(__sm_catC0);
+    __sm_catP = simse_str_data(&_sm_expr5);
+    strAddInt(__sm_catP, total, __sm_catC0);
     simse_println((_sm_expr5), stdout);
 }
 
@@ -404,16 +722,6 @@ inline void simse_str_appendStrPtr(Str& self, const Str* value) {
 
 inline void simse_str_reserve(Str& self, Int count) {
     self.reserve((Str::size_type) count);
-}
-
-template <class T>
-inline void simse_list_clear(List<T>& self) {
-    self.clear();
-}
-
-template <class T>
-inline void simse_list_reserve(List<T>& self, Int count) {
-    self.reserve(count);
 }
 
 inline Int simse_lenOf(const Str& self) {

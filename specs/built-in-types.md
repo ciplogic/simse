@@ -129,7 +129,7 @@ The binary operators, loosest first (each row binds tighter than the one above i
 | `<` `>` `<=` `>=` | ordering |
 | `\|` `^` `&` | bitwise or, xor, and - integers (and `Bool`, where they are the non-short-circuit forms) |
 | `<<` `>>` `..` | shifts - integers; `..` builds a range - `a..b` is `a.rangeTo(b)` |
-| `+` `-` | additive; `+` also concatenates `Str` |
+| `+` `-` | additive; `+` also concatenates - with a text on either side, see "`Str`" below |
 | `*` `/` `%` | multiplicative |
 
 All of them are left-associative and none is an assignment. `!` negates a `Bool`; `~`
@@ -214,6 +214,22 @@ Status: required for the first implementation.
   the string keeps its size, and appends past the reservation grow it as usual.
 - `appendStr(s: Str)` appends in place (`out = out + s` rebuilds the whole buffer);
   `appendStrPtr(s: *Str)` is the same for a text the caller only borrows.
+- `appendInt(value: Int64)` appends a number's decimal digits in place: the digit count is
+  found first (a comparison tree over the magnitude), the buffer grows once, and the digits
+  are written two at a time from a 200-byte pair table (`"0001...9899"`), nine at a pass.
+  An `Int` widens to the argument. `unsafe` adds `appendUInt64(value: UInt64)` in the same
+  shape. Every text the compiler builds from a number - `n.toString()`, `"n=" + n`, an
+  item - is written this way.
+
+`+` concatenates when either operand is a text - a `Str`, a `StrView` or a `Span<Char>` -
+and takes each operand's text as an interpolation item does: a number, a `Bool` or a `Char`
+as written (a `Char` as its byte), a text as itself, any other value through its
+`toString()`. A chain of `+` over texts is one buffer, as `fmtStr`'s is, and so is a lone
+`n.toString()` on a number or a `Bool`. An operand the compiler can evaluate is its text in
+the program: an `Int` of any width, a `Bool`, a `Char` (its byte), a `Float64` or `Float32`
+literal, a `UInt64` built from a literal, or the `toString()` of one of those - `"n=" + 7`
+is built with the literal `"7"` at hand and `(2.5).toString()` *is* the literal `"2.500000"`
+- and two literal neighbors in one concatenation are one literal (`"a" + "b"` is `"ab"`).
 
 `fmtStr(fmt: StrView, items: *List<Str>): Str` writes one template whole, replacing its
 `|` characters in order with one item each. The format is a `StrView` because a format is
@@ -330,9 +346,10 @@ carriage return).
 
 Every scalar has a `toString(): Str`:
 
-- `Int`, `Int8`, `Int16`, `Int32`, `Int64`, `Float32`, `Float64`, and `Char` use
-  the corresponding `std::to_string` conversion (`Char` stringifies as its integer
-  value); and
+- `Int`, `Int8`, `Int16`, `Int32` and `Int64` spell their decimal digits through the
+  runtime's digit writer (the one `appendInt` uses, "Minimal `Str` API" above - the same text
+  `std::to_string` gives); `Float32`, `Float64`, and `Char` (as its integer value) use the
+  corresponding `std::to_string` conversion; and
 - `Bool.toString()` yields `"true"` or `"false"`.
 
 The numeric builtins `min(a, b)` and `max(a, b)` return the smaller/larger of two

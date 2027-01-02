@@ -382,30 +382,87 @@ fun fmtStrWith(separator: Char, templateText: StrView, items: *List<Str>): Str {
 // `Concat` instruction (impl_specs/linear-il.md) that the emitter expands; these bodies are what an
 // expansion calls, no program names them. The digits peel *negatively*, so `INT64_MIN` needs no unsigned arithmetic.
 
-// The digit count of `value`, sign included, exact for every width: one `bitWidth64`, then the log10
-// guess `bits * 1233 / 4096` (1233/4096 is log10 of 2) - one comparison against 10^guess settles which.
-// `guess >= 19` happens only at `INT64_MIN`, whose 20 digits are answered without building 10^19.
+// The digit count of `value`, sign included, exact for every width: a compare tree over the powers of
+// ten - five comparisons at most, no loop and no table. The magnitude is held *negated* (a non-positive
+// `Int64`), so `INT64_MIN` is itself and its 19 digits need no unsigned arithmetic.
 fun strCountDigits(value: Int64): Int {
-    if (value > 0 - 10 && value < 10) {
-        if (value < 0) {
-            return 2
+    var rest: Int64 = value
+    if (rest > 0) {
+        rest = 0 - rest
+    }
+    var digits: Int = 0
+    if (rest > -100000000) {
+        if (rest > -10000) {
+            if (rest > -100) {
+                if (rest > -10) {
+                    digits = 1
+                } else {
+                    digits = 2
+                }
+            } else {
+                if (rest > -1000) {
+                    digits = 3
+                } else {
+                    digits = 4
+                }
+            }
+        } else {
+            if (rest > -1000000) {
+                if (rest > -100000) {
+                    digits = 5
+                } else {
+                    digits = 6
+                }
+            } else {
+                if (rest > -10000000) {
+                    digits = 7
+                } else {
+                    digits = 8
+                }
+            }
         }
-        return 1
-    }
-    val bits: Int = bitWidth64(value)
-    val guess: Int = bits * 1233 / 4096
-    if (guess >= 19) {
-        return 20
-    }
-    var limit: Int64 = 10
-    var i: Int = 1
-    while (i < guess) {
-        limit = limit * 10
-        i++
-    }
-    var digits: Int = guess
-    if (value >= limit || value <= 0 - limit) {
-        digits++
+    } else {
+        if (rest > -10000000000000000) {
+            if (rest > -1000000000000) {
+                if (rest > -10000000000) {
+                    if (rest > -1000000000) {
+                        digits = 9
+                    } else {
+                        digits = 10
+                    }
+                } else {
+                    if (rest > -100000000000) {
+                        digits = 11
+                    } else {
+                        digits = 12
+                    }
+                }
+            } else {
+                if (rest > -100000000000000) {
+                    if (rest > -10000000000000) {
+                        digits = 13
+                    } else {
+                        digits = 14
+                    }
+                } else {
+                    if (rest > -1000000000000000) {
+                        digits = 15
+                    } else {
+                        digits = 16
+                    }
+                }
+            }
+        } else {
+            if (rest > -100000000000000000) {
+                digits = 17
+            } else {
+                if (rest > -1000000000000000000) {
+                    digits = 18
+                } else {
+                    digits = 19
+                }
+            }
+        }
     }
     if (value < 0) {
         digits++
@@ -413,31 +470,71 @@ fun strCountDigits(value: Int64): Int {
     return digits
 }
 
-// The digits of `value` written straight into the `count` bytes `target` already owns (`strCountDigits`'s
-// answer, sign included), walking *back* from the least significant - no second buffer, one division per
-// digit (a table bought nothing at one-to-three digits and its static cost was real).
-fun strAddInt(target: *Char, value: Int64, count: Int): Unit {
+// The digits of `value` written into the `count` bytes `target` owns from `at` (`strCountDigits`'s answer,
+// sign included), walking *back* from the least significant: no second buffer. The magnitude peels
+// *negatively* (`INT64_MIN` stays itself), nine digits at a time - each chunk an `Int`, so the pairs
+// divide by 100 as a 32-bit multiply and the pair itself is two bytes of a 200-byte table; one 64-bit
+// division per chunk, not per digit.
+fun strAddIntAt(target: *Char, at: Int, value: Int64, count: Int): Unit {
     var rest: Int64 = value
     if (rest > 0) {
         rest = 0 - rest
     }
-    // `at` starts at `count` for a sign and no sign alike: each write pre-decrements, so
-    // the D digits land at count-1 .. count-D - position 0 when a sign was counted, and
-    // the '-' written there survives.
-    var at: Int = count
+    val pairs: StrView = "00010203040506070809101112131415161718192021222324252627282930313233343536373839404142434445464748495051525354555657585960616263646566676869707172737475767778798081828384858687888990919293949596979899"
+    // `end` is one past the last digit written so far; a sign takes the first byte.
+    var end: Int = at + count
     if (value < 0) {
-        target[0] = '-'
+        target[at] = '-'
     }
-    while (rest <= -10) {
-        val digit: Int = 0 - Int(rest % 10)
-        at--
-        val ch: Char = Char('0' + digit)
-        target[at] = ch
-        rest = rest / 10
+    while (rest <= -1000000000) {
+        var chunk: Int = 0 - Int(rest % 1000000000)
+        rest = rest / 1000000000
+        var i: Int = 0
+        while (i < 4) {
+            val pair: Int = chunk % 100
+            chunk = chunk / 100
+            end = end - 2
+            target[end] = pairs[pair * 2]
+            target[end + 1] = pairs[pair * 2 + 1]
+            i++
+        }
+        end--
+        target[end] = Char('0' + chunk)
     }
-    at--
-    val last: Char = Char('0' + Int(0 - rest))
-    target[at] = last
+    // The top chunk, 0..999999999: pairs while two digits remain, then a pair or the one digit - no
+    // leading zero.
+    var top: Int = 0 - Int(rest)
+    while (top >= 100) {
+        val pair: Int = top % 100
+        top = top / 100
+        end = end - 2
+        target[end] = pairs[pair * 2]
+        target[end + 1] = pairs[pair * 2 + 1]
+    }
+    if (top >= 10) {
+        end = end - 2
+        target[end] = pairs[top * 2]
+        target[end + 1] = pairs[top * 2 + 1]
+    } else {
+        end--
+        target[end] = Char('0' + top)
+    }
+}
+
+// The digits of `value` written straight into the `count` bytes `target` owns - the concatenation
+// expansion's call (`ilConcatStatements`, src/codegen/IlConcat.kt), the cursor at the first byte.
+fun strAddInt(target: *Char, value: Int64, count: Int): Unit {
+    strAddIntAt(target, 0, value, count)
+}
+
+// The digits of `value` appended to the text in place - the building block an emitter loop wants
+// (`out.appendInt(n)`), where `out.appendStr(n.toString())` would make a text of the digits first.
+// One `resize` makes the room, the write fills it.
+fun appendInt(this: Str, value: Int64): Unit {
+    val count: Int = strCountDigits(value)
+    val at: Int = this.size()
+    this.resize(at + count)
+    strAddIntAt(strBytes(*this), at, value, count)
 }
 
 // The two texts a bool can be, as views over the string pool - the same table shape the
@@ -798,34 +895,15 @@ fun Char.isSpace(): Bool {
     return this == ' ' || this == '\t' || this == '\n' || this == '\r'
 }
 
-// The decimal spelling of a signed 64-bit value, `INT64_MIN` included: digits peeled *negatively*, so
-// the negation never crosses `+9223372036854775807`. A plain function, not an extension, on purpose -
-// an extension additionally requires its receiver's type named somewhere (src/codegen/CgProtocol.kt).
+// The decimal spelling of a signed 64-bit value, `INT64_MIN` included: the digit count sizes one
+// text and `strAddInt` fills it in place - no reversed temporary (the concat trio is the same pair of
+// bodies, `strCountDigits`/`strAddInt`). A plain function, not an extension, on purpose - an extension
+// additionally requires its receiver's type named somewhere (src/codegen/CgProtocol.kt).
 fun intToStr(value: Int64): Str {
-    var rest: Int64 = value
-    if (rest > 0) {
-        rest = 0 - rest
-    }
-    var reversed: Str = ""
-    if (rest == 0) {
-        reversed.append('0')
-    }
-    while (rest < 0) {
-        val digit: Int = 0 - Int(rest % 10)
-        val ch: Char = Char('0' + digit)
-        reversed.append(ch)
-        rest = rest / 10
-    }
     var out: Str = ""
-    out.reserve(reversed.size() + 1)
-    if (value < 0) {
-        out.append('-')
-    }
-    var i: Int = reversed.size() - 1
-    while (i >= 0) {
-        out.append(reversed[i])
-        i--
-    }
+    val count: Int = strCountDigits(value)
+    out.resize(count)
+    strAddInt(strBytes(*out), value, count)
     return out
 }
 

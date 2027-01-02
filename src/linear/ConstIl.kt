@@ -12,6 +12,8 @@ import compiler
 
 import common
 
+import unsafe
+
 // The pool entry of a literal, added when the body has none. A literal operand is negative: it names `pool[-1-n]`.
 fun ilLiteral(il: *IlBody, text: Str): Int {
     var i: Int = 0
@@ -202,10 +204,35 @@ fun ilBoolLiteral(il: *IlBody, value: Bool): Int {
     return ilLiteral(il, text)
 }
 
-// The string literal an `Int` or a `Bool` literal's `toString` is, in the pool's spelling
-// (a string keeps its quotes), or 1 for any other literal. The arithmetic writes a negative
-// number as one literal, so the text is read back as its value.
+// The string literal an `Int`, a `Bool`, a `Char` or a float literal's `toString` is, in the
+// pool's spelling (a string keeps its quotes), or 1 for any other literal. The arithmetic writes
+// a negative number as one literal, so the text is read back as its value. A literal riding on
+// a `Pack` has no slot, so a float is spelled as the `Float64` it is.
 fun ilStringified(il: *IlBody, literal: Int): Int {
+    return ilStringifiedAs(il, literal, "")
+}
+
+// The string literal a `Pack` item of a literal is (`ilPackRead`, and a literal riding on the
+// pack): as `ilStringified`, except a `Char` - an *item* is its character (`"x@c|y"` with `'Z'`
+// is `xZy`), where its `toString` is the byte's number. The spelling joins as written: an escape
+// is the same in both literals, an apostrophe needs none in a string.
+fun ilItemStringified(il: *IlBody, literal: Int): Int {
+    val text: Str = ilLiteralText(il, literal)
+    if (ilLiteralKindOfText(text) == IlLiteralKind.Char && text.size() >= 2) {
+        val inner: Str = text.substr(1, text.size() - 2)
+        if (inner.size() == 1) {
+            return ilLiteral(il, `"@inner"`)
+        }
+        return 1
+    }
+    return ilStringified(il, literal)
+}
+
+// The same for a literal that stands for a slot of type `typeName`: a float's text is
+// `std::to_string` of the *slot's* width, a `Float32` rounding before it spells - the compiler
+// asks its own `toString`, the very function the program would have run, so the folded text is
+// what the call would have written.
+fun ilStringifiedAs(il: *IlBody, literal: Int, typeName: Str): Int {
     val text: Str = ilLiteralText(il, literal)
     val kind: IlLiteralKind = ilLiteralKindOfText(text)
     var digits: Str = ""
@@ -216,11 +243,144 @@ fun ilStringified(il: *IlBody, literal: Int): Int {
         if (digits == "") {
             return 1
         }
+    } else if (kind == IlLiteralKind.Char) {
+        digits = ilCharLiteralText(text)
+        if (digits == "") {
+            return 1
+        }
+    } else if (kind == IlLiteralKind.Float) {
+        digits = ilFloatLiteralText(text, typeName)
+        if (digits == "") {
+            return 1
+        }
     } else {
         return 1
     }
     val quoted: Str = `"@digits"`
     return ilLiteral(il, quoted)
+}
+
+// The decimal text of a character literal - what `Char.toString()` writes, the byte *signed*
+// (`'\xFF'` is -1): a plain printable byte, a one-letter escape, `\x` hex or octal. Empty for
+// anything this cannot say (a `\u` name, a multi-byte character): the literal stays a call.
+fun ilCharLiteralText(text: Str): Str {
+    if (text.size() < 3 || text[0] != '\'' || text[text.size() - 1] != '\'') {
+        return ""
+    }
+    val inner: Str = text.substr(1, text.size() - 2)
+    var byte: Int = -1
+    if (inner.size() == 1 && inner[0] >= ' ' && inner[0] <= '~') {
+        byte = Int(inner[0])
+    } else if (inner.size() == 2 && inner[0] == '\\') {
+        val escape: Char = inner[1]
+        if (escape == '\\' || escape == '\'' || escape == '\"' || escape == '?') {
+            byte = Int(escape)
+        } else if (escape == '0') {
+            byte = 0
+        } else {
+            val simple: Int = litEscapeByte(escape)
+            if (simple >= 0 && simple <= 13) {
+                byte = simple
+            }
+        }
+    } else if (inner.size() > 2 && inner[0] == '\\' && inner[1] == 'x') {
+        val digits: Str = inner.substr(2, inner.size() - 2)
+        var value: Int = 0
+        var ok: Bool = true
+        var d: Int = 0
+        while (d < digits.size()) {
+            if (!litIsHexDigit(digits[d])) {
+                ok = false
+            }
+            value = value * 16 + litHexValue(digits[d])
+            d++
+        }
+        if (ok && value <= 255) {
+            byte = value
+        }
+    }
+    if (byte < 0) {
+        return ""
+    }
+    val asByte: Int64 = Int64(Char(byte))
+    return asByte.toString()
+}
+
+// The text of a float literal as `std::to_string` spells it (`%f`: six decimals), read back by
+// the prelude's own `toFloat` (`strtod`, the same read the emitter's `toFloat` gives a program).
+// Empty when the spelling does not read back whole: the literal stays a call.
+fun ilFloatLiteralText(text: Str, typeName: Str): Str {
+    val parsed: Opt<Float64> = text.toFloat()
+    if (!parsed.hasValue()) {
+        return ""
+    }
+    if (typeName == "Float32") {
+        val narrow: Float32 = Float32(parsed.value())
+        return narrow.toString()
+    }
+    return parsed.value().toString()
+}
+
+// The value of an integer literal the width of an `Int64` - what `ilIntLiteralText` accepts - or
+// none: for a construction's argument the bits are needed, not the text.
+fun ilLiteralInt64(text: Str): Opt<Int64> {
+    val parsed: Opt<Int64> = litParseInt64(text)
+    if (parsed.hasValue()) {
+        return parsed
+    }
+    if (ilIntLiteralText(text) == "") {
+        return simse_optNone<Int64>()
+    }
+    var digits: Str = text
+    var negative: Bool = false
+    if (digits.size() > 0 && digits[0] == '-') {
+        negative = true
+        digits = digits.substr(1, digits.size() - 1)
+    }
+    // At most nineteen digits (`ilIntLiteralText`'s bound): the last sum cannot pass `INT64_MAX`
+    // unwrapped, and `INT64_MIN`'s own magnitude wraps onto itself, which negation keeps.
+    var value: Int64 = 0
+    var d: Int = 0
+    while (d < digits.size()) {
+        value = value * 10 + Int(digits[d] - '0')
+        d++
+    }
+    if (negative) {
+        value = 0 - value
+    }
+    return simse_optSome<Int64>(value)
+}
+
+// The text of a `toString` whose receiver is a `UInt64` a construction built from one literal -
+// the construction the slot's one writer is, spelled by the module's own native
+// (`simse_u64_toString`, keyed as `ilMathFold` keys the math wrappers): run here, as
+// `ilStringifiedAs` runs the prelude's `toString`. 1 when the receiver is no such construction.
+fun ilConstructedText(il: *IlBody, op: IlOp, writerAt: Int): Int {
+    val record: Int = op.operands[1]
+    if (record < 0 || record >= il.methods.size()) {
+        return 1
+    }
+    val method: IlMethod = *il.methods[record]
+    if (method.symbol != "simse_u64_toString") {
+        return 1
+    }
+    if (writerAt < 0 || writerAt >= il.ops.size()) {
+        return 1
+    }
+    val def: IlOp = *il.ops[writerAt]
+    if (def.kind != IlOpKind.Call || def.operands.size() != 3 || def.operands[2] >= 0) {
+        return 1
+    }
+    val literal: Str = ilLiteralText(il, def.operands[2])
+    if (ilLiteralKindOfText(literal) != IlLiteralKind.Int) {
+        return 1
+    }
+    val bits: Opt<Int64> = ilLiteralInt64(literal)
+    if (!bits.hasValue()) {
+        return 1
+    }
+    val text: Str = UInt64(bits.value()).toString()
+    return ilLiteral(il, `"@text"`)
 }
 
 // The decimal text of an integer literal - what `Int64.toString()` writes for it: by its
@@ -305,12 +465,39 @@ fun ilLiteralFits(il: *IlBody, slot: Int, literal: Int): Bool {
     return value.value() >= low && value.value() <= high
 }
 
-// Whether `toString` on the slot folds whole: the two kinds the fold reads, a `Bool` and an `Int` of a 32-bit width.
+// Whether `toString` on the slot folds whole: the kinds the fold reads - a `Bool`, an `Int` of
+// any width, a `Char` (its signed byte) and a float of either width (`ilStringifiedAs`).
 fun ilToStringFolds(il: *IlBody, slot: Int): Bool {
     if (ilIsNarrowInt(il, slot)) {
         return true
     }
-    return slot >= 0 && slot < il.vars.size() && ilTypeName(il, il.vars[slot].typeIndex) == "Bool"
+    if (slot < 0 || slot >= il.vars.size()) {
+        return false
+    }
+    val typeIndex: Int = il.vars[slot].typeIndex
+    if (typeIndex < 0 || typeIndex >= il.types.size()) {
+        return false
+    }
+    val name: Str = il.types[typeIndex]
+    return name == "Bool" || name == "Int64" || name == "Char"
+        || name == "Float32" || name == "Float64"
+}
+
+// Whether a `Pack` item of the slot is its text (`ilPackRead`): everything `toString` folds
+// except a `Char`, which an item writes as its byte - `"c=@c"` is `c=!`, never `c=33`.
+fun ilPackTextFolds(il: *IlBody, slot: Int): Bool {
+    return ilToStringFolds(il, slot) && !ilIsChar(il, slot)
+}
+
+fun ilIsChar(il: *IlBody, slot: Int): Bool {
+    if (slot < 0 || slot >= il.vars.size()) {
+        return false
+    }
+    val typeIndex: Int = il.vars[slot].typeIndex
+    if (typeIndex < 0 || typeIndex >= il.types.size()) {
+        return false
+    }
+    return il.types[typeIndex] == "Char"
 }
 
 // How a `Pack` reads an element: 1 as its value (an element of the list's own type), 2 as
@@ -327,7 +514,7 @@ fun ilPackRead(il: *IlBody, op: *IlOp, slot: Int): Int {
     if (wanted == ilTypeText(slotType)) {
         return 1
     }
-    if (wanted == "Str" && ilToStringFolds(il, slot)) {
+    if (wanted == "Str" && ilPackTextFolds(il, slot)) {
         return 2
     }
     return 0
@@ -1007,12 +1194,15 @@ fun ilFoldConstantsRound(il: *IlBody): Bool {
     // nothing hands out: the literal each stands for (1 - an operand no literal has - when none).
     var writes: List<Int> = List<Int>(slots, 0)
     var literalOf: List<Int> = List<Int>(slots, 1)
+    // The one instruction that writes a slot, for a construction the fold reads back.
+    var writerOf: List<Int> = List<Int>(slots, -1)
     var i: Int = 0
     while (i < count) {
         val op: IlOp = il.ops[i]
         if (facts.writes[i].size() == 1) {
             val slot: Int = facts.writes[i][0]
             writes[slot] = writes[slot] + 1
+            writerOf[slot] = i
             if (op.kind == IlOpKind.SetVar && op.operands.size() > 1 && op.operands[1] < 0
                 && ilLiteralFits(il, slot, op.operands[1])
             ) {
@@ -1058,7 +1248,7 @@ fun ilFoldConstantsRound(il: *IlBody): Bool {
                     if (current.kind == IlOpKind.Pack) {
                         value = 1
                         if (ilPackRead(il, *current, slot) == 2) {
-                            value = ilStringified(il, * found)
+                            value = ilStringifiedAs(il, * found, ilTypeName(il, il.vars[slot].typeIndex))
                         }
                     }
                     if (value != 1) {
@@ -1078,7 +1268,7 @@ fun ilFoldConstantsRound(il: *IlBody): Bool {
                 val riding: Int = current.operands[k]
                 var quoted: Int = 1
                 if (riding < 0) {
-                    quoted = ilStringified(il, riding)
+                    quoted = ilItemStringified(il, riding)
                 }
                 if (quoted != 1) {
                     current = ilWithOperand(*current, k, quoted)
@@ -1097,25 +1287,41 @@ fun ilFoldConstantsRound(il: *IlBody): Bool {
                 gone = true
             }
         } else {
-            // `toString` on a slot a literal stands for: the call goes whole, so the receiver
-            // is spelled with the literal only where nothing spells it.
+            // `toString` on a slot a literal stands for: the call goes whole, spelled with the
+            // literal's text - at the slot's own width (`ilStringifiedAs`). A slot a `UInt64`
+            // construction built from a literal is spelled by that native, run here.
             var receiverLit: Int = 1
+            var receiverSlot: Int = -1
             if (ilIsToString(*current, il) && current.operands[2] >= 0
                 && current.operands[2] < slots
             ) {
-                val found: *Int = available.getPtr(current.operands[2])
+                receiverSlot = current.operands[2]
+                val found: *Int = available.getPtr(receiverSlot)
                 if (found != null) {
                     receiverLit = * found
                 }
             }
-            var offered: IlOp = current
-            if (receiverLit < 0) {
-                offered = ilWithOperand(*current, 2, receiverLit)
+            var text: Int = 1
+            if (receiverSlot >= 0) {
+                if (receiverLit < 0) {
+                    text = ilStringifiedAs(il, receiverLit, ilTypeName(il, il.vars[receiverSlot].typeIndex))
+                } else {
+                    text = ilConstructedText(il, *current, writerOf[receiverSlot])
+                }
             }
-            val folded: Opt<IlOp> = ilFoldOp(il, *offered)
-            if (folded.hasValue()) {
-                current = folded.value()
+            if (text != 1) {
+                current = IlOp(IlOpKind.SetVar, ilOps2(current.operands[0], text))
                 changed = true
+            } else {
+                var offered: IlOp = current
+                if (receiverLit < 0) {
+                    offered = ilWithOperand(*current, 2, receiverLit)
+                }
+                val folded: Opt<IlOp> = ilFoldOp(il, *offered)
+                if (folded.hasValue()) {
+                    current = folded.value()
+                    changed = true
+                }
             }
         }
         if (!gone) {

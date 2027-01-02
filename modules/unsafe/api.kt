@@ -300,3 +300,52 @@ borrow fun uMod(this: UInt64, other: UInt64): UInt64
 
 @SmGen("res", "u64", "simse_u64_toString")
 fun toString(this: UInt64): Str
+
+// The digits appended to a text in place: `out.appendUInt64(u)`, the unsigned sibling of the
+// prelude's `appendInt` (src/rtl/rtl.kt) for an emitter loop that reuses one buffer. `UInt8`,
+// `UInt16` and `UInt32` need no own - their value fits an `Int64`: `out.appendInt(u.toInt64())`.
+@SmGen("res", "u64", "simse_u64_appendTo")
+fun appendUInt64(this: Str, value: UInt64): Unit
+
+// A borrowed view over a text's bytes read *unsigned*: `u[i]` is 0..255, one zero-extending load.
+// `StrView` hands out a `Char`, which a byte stencil then masks (`Int(c) & 255`) - a sign-extending
+// load and a mask per byte, the shape MSVC's vectorizer widens no faster than its scalar loop
+// (bench `blur`). The view owns nothing: `bytesOf(*text)` borrows the text, which must outlive it
+// and not change under it. The reads and the writes are raw C++ (`_res.md`'s `u8` section): the
+// unsigned load itself, which the language has no type to spell. The index is an `Int64`, so an
+// emitter's offset temporary meets the pointer at its own width (`src/linear/WidenIndexIl.kt`).
+data class ByteView(var ptr: *Char, var len: Int) {
+    fun size(): Int {
+        return this.len
+    }
+
+    // From `start` to the end (unchecked): the pointer advances through the element's address,
+    // as a span's does.
+    fun slice(start: Int): ByteView {
+        return ByteView(*this.ptr[start], this.len - start)
+    }
+}
+
+// The view over a text's bytes, from its data pointer: the pointer moves when the text grows,
+// so the view is valid only while the text is not changed.
+fun bytesOf(text: *Str): ByteView {
+    return ByteView(strBytes(text), text.size())
+}
+
+// The unsigned byte at `index` of a byte pointer, 0..255: a zero-extending load. `borrow` (it
+// writes nothing), `mutates:0` for the write below (it writes through parameter 0 alone).
+@SmGen("res", "u8", "simse_u8_at")
+borrow fun u8At(bytes: *Char, index: Int64): Int
+
+@SmGen("res", "u8", "simse_u8_put", "mutates:0")
+fun u8Put(bytes: *Char, index: Int64, value: Int): Unit
+
+// The indexer over them: `u[i]` reads unsigned, `u[i] = v` stores the low byte. Each is one
+// call the link-time inliner takes into the loop that makes it.
+operator fun get(this: ByteView, index: Int64): Int {
+    return u8At(this.ptr, index)
+}
+
+operator fun set(this: ByteView, index: Int64, value: Int): Unit {
+    u8Put(this.ptr, index, value)
+}

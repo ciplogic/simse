@@ -162,6 +162,8 @@ nothing.
 ./simse.exe --root src --root modules -o noescape.cpp --no-escape                      # the escape-parameter analysis off (promotion's call rules)
 ./simse.exe --root my/src -o nolicm.cpp --no-licm                   # the loop-invariant motion off (src/linear/LicmIl.kt);
                                                                     # --no-licm-calls and --no-licm-reads turn one stage off
+./simse.exe --root my/src -o nowide.cpp --no-index-widths           # the index widths off (src/linear/WidenIndexIl.kt):
+                                                                    # a counter or temporary only ever read as an index stays Int
 ./simse.exe --root stress/when-strings/src -o when.cpp                  # the when-over-strings lowering
 ./simse.exe --root src --root modules -o prof.cpp --profile                            # RAII timers + call tree (simse_profile.txt)
 ```

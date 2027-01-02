@@ -581,6 +581,7 @@ fun Emitter.ilFuseConcatUnit(unit: *IlUnit): Unit {
         // The other two the expansion calls: no AST call site exists for the emitter to
         // have walked, so the whole trio is recorded here or the bodies are dropped while
         // the emitted calls stay (src/rtl/rtl.kt).
+        this.referencedNames.insert("strAddIntAt", true)
         this.referencedNames.insert("strCountDigits", true)
         this.referencedNames.insert("strBoolView", true)
     }
@@ -666,6 +667,19 @@ fun Emitter.emitUnit(unit: *IlUnit, info: *IlFunction, level: Int, measure: Bool
         ilForWalkApply(unit, info.facts)
         if (ilVerify()) {
             ilVerifyStage(unit, *baseline, "the for-walk")
+        }
+    }
+    // The index widths (src/linear/WidenIndexIl.kt): a slot every read takes as a pointer's
+    // or a span's index - a loop's counter with its bound, or a temporary between the two - is
+    // declared `Int64`, the offset width MSVC's vectorizer takes. After the for-walk, which may
+    // make a counter of a loop the reads index by; before the fusion and the merges, which share
+    // the single-use slots. Checked like a pass.
+    if (ilIndexWidths()) {
+        diagStageStart()
+        ilWidenIndexUnit(unit)
+        diagStageEnd(CompileStage.Optimize)
+        if (ilVerify()) {
+            ilVerifyStage(unit, *baseline, "the index widths")
         }
     }
     diagStageStart()
